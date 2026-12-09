@@ -71,6 +71,8 @@ This is the profile implemented now, not the final portability promise.
 
 ## Build and run
 
+For `.cyt` syntax highlighting, see the [Cytlus extension for Visual Studio Code](editors/vscode/README.md).
+
 Download the Windows x64 ZIP or Linux x64 tar.gz from the [v0.1.0 release](https://github.com/shunniita/cytlus/releases/tag/v0.1.0). Both archives include a quickstart and C interoperability examples.
 
 ### Run the Windows x64 ZIP

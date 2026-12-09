@@ -71,6 +71,8 @@ Cytlusは、必要な部分式を左から右へ各1回評価します。実引�
 
 ## ビルドして動かす
 
+Visual Studio Codeで `.cyt` ファイルを色分けするには、[Cytlus拡張](editors/vscode/README.md)をインストールしてください。
+
 [v0.1.0のリリースページ](https://github.com/shunniita/cytlus/releases/tag/v0.1.0)からWindows x64のZIPまたはLinux x64のtar.gzを取得できます。両方にクイックスタートとC連携の実行例を同梱しています。
 
 ### Windows x64 版 ZIP で試す
