@@ -1,0 +1,3 @@
+pub struct Point {}
+pub enum E { V(i32) }
+pub enum Self { V }

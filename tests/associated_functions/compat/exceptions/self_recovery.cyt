@@ -1,0 +1,3 @@
+struct Point {}
+impl Point { fn read(p: Self) { Self::read(p); let = ; } }
+fn main() {}

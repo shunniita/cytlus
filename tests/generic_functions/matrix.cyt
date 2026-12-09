@@ -1,0 +1,79 @@
+import std;
+import matrix_support;
+
+extern "C" fn record(value: i32);
+
+#[move]
+struct Owned { value: i32 }
+struct Tagged<T> { id: i32, data: T }
+
+fn mark<T>(number: i32, value: T) -> T {
+    record(number);
+    return value;
+}
+
+fn array<T>(x: T, y: T) -> [T; 2] {
+    return [mark::<T>(3, x), mark::<T>(4, y)];
+}
+
+fn observe<T>(value: &mut Tagged<T>) -> i32 {
+    defer { record(value.id); }
+    defer { record(6); }
+    value.id = 7;
+    return mark::<i32>(5, value.id);
+}
+
+fn unwrap_or<T>(option: std.Option<T>, fallback: T) -> T {
+    return match(option) {
+        std.Option::Some(value) => value,
+        std.Option::None() => fallback
+    };
+}
+
+fn result_or<T, E>(result: std.Result<T, E>, fallback: T) -> T {
+    return match(result) {
+        std.Result::Ok(value) => value,
+        std.Result::Err(_) => fallback
+    };
+}
+
+fn countdown<T>(n: i32, value: T) -> T {
+    if n == 0 { return value; }
+    return countdown::<T>(n - 1, value);
+}
+
+#[export]
+fn gf_run(which: i32) -> i32 {
+    if which == 0 {
+        let x = 25;
+        let y = matrix_support.first::<i32>(x, 99);
+        if matrix_support.first::<bool>(true, false) { return y + x; }
+        return 0;
+    }
+    if which == 1 {
+        let item = matrix_support.first::<Owned>(Owned { value: 19 }, Owned { value: 99 });
+        return item.value;
+    }
+    if which == 2 {
+        let first = matrix_support.first::<i32>(mark::<i32>(1, 8), mark::<i32>(2, 9));
+        let xs = matrix_support.first::<[i32; 2]>(array::<i32>(10, 20), [0, 0]);
+        return first + xs[0] + xs[1];
+    }
+    if which == 3 {
+        let item = unwrap_or::<Owned>(
+            std.Option::<Owned>::Some(Owned { value: 40 }), Owned { value: 99 }
+        );
+        return item.value + unwrap_or::<i32>(std.Option::<i32>::None(), 2);
+    }
+    if which == 4 {
+        let ok = result_or::<i32, bool>(std.Result::<i32, bool>::Ok(20), 99);
+        let err = result_or::<i32, bool>(std.Result::<i32, bool>::Err(true), 3);
+        return ok + err;
+    }
+    if which == 5 {
+        let mut item = Tagged::<Owned> { id: 0, data: Owned { value: 11 } };
+        let id = observe::<Owned>(&mut item);
+        return id + item.data.value;
+    }
+    return countdown::<i32>(3, 17);
+}

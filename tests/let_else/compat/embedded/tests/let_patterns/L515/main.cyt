@@ -1,0 +1,1 @@
+#[move] struct Resource { val: i32 } struct Container { res: Resource } fn consume(r: Resource) -> i32 { return r.val; } fn main() -> i32 { let c = Container { res: Resource { val: 42 } }; let Container { res: r } = c; return consume(r); }

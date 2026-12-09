@@ -1,0 +1,15 @@
+// expect: 0
+extern "C" fn abcdefghijklmnopqrstuvwxyzabcde(value: i32) -> i32;
+extern "C" fn cytlus_checked_add_i32(value: i32) -> i32;
+extern "C" fn cytlus_abs(value: i32) -> i32;
+extern "C" fn cytlus___abcdefghijklmnopqrst_0(value: i32) -> i32;
+fn abs(value: i32) -> i32 { return value + 1; }
+fn cytlus___abcdefghijklmnopqrst_1_more() -> i32 { return 3; }
+fn main() -> i32 {
+    let __abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz = 5;
+    if abcdefghijklmnopqrstuvwxyzabcde(17) != 17 { return 1; }
+    if cytlus_abs(abs(cytlus_checked_add_i32(10))) != 14 { return 2; }
+    if cytlus___abcdefghijklmnopqrst_0(__abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz) != 5 { return 3; }
+    if cytlus___abcdefghijklmnopqrst_1_more() != 3 { return 4; }
+    return 0;
+}

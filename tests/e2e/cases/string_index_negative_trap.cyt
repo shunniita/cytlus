@@ -1,0 +1,5 @@
+// expect: trap
+fn main() -> i32 {
+    let at: i8 = -1;
+    return "ab"[at] as i32;
+}

@@ -1,0 +1,3 @@
+import shapes;
+
+extern "C" fn inspect(read: &shapes.Point, write: &mut shapes.Segment);

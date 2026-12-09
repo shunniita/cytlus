@@ -1,0 +1,7 @@
+trait Add {}
+
+fn sum<T: Add>(x: T) -> T {
+    return x + x;
+}
+
+fn main() {}

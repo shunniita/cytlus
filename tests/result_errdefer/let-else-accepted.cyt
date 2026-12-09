@@ -1,0 +1,8 @@
+import std;
+
+fn main() -> i32 {
+    let o = std.Option::<i32>::Some(42);
+    let std.Option::Some(v): std.Option<i32> = o else { return 1; };
+    if v != 42 { return 2; }
+    return 0;
+}

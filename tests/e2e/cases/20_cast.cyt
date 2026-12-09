@@ -1,0 +1,42 @@
+// expect: 31
+// テスト: 整数間の明示変換。4分類それぞれの境界ちょうどと、u64 → i64 の小さい値
+//
+// total の各ビットは1つの性質だけを検証する。複数の性質を1つの if に
+// まとめると、回帰したときに終了コードから原因を切り分けられなくなる。
+fn main() -> i32 {
+    let mut total: i32 = 0;
+
+    // signed -> signed の縮小。i8 の両端ちょうど
+    let s_min: i32 = -128;
+    let s_max: i32 = 127;
+    if (s_min as i8 as i32 == -128 && s_max as i8 as i32 == 127) {
+        total = total + 1;
+    }
+
+    // unsigned -> unsigned の縮小。u8 の上限ちょうど
+    let u_max: u32 = 255;
+    if (u_max as u8 as u32 == 255) {
+        total = total + 2;
+    }
+
+    // signed -> unsigned。下限ちょうど
+    let zero: i32 = 0;
+    if (zero as u8 as i32 == 0) {
+        total = total + 4;
+    }
+
+    // unsigned -> signed の小さい値。下限比較を素朴に出すとここで trap する
+    let small: u64 = 5;
+    if (small as i64 == 5) {
+        total = total + 8;
+    }
+
+    // unsigned -> signed。i64 の上限ちょうど
+    let boundary: u64 = 9223372036854775807;
+    let converted: i64 = boundary as i64;
+    if (converted == 9223372036854775807) {
+        total = total + 16;
+    }
+
+    return total;
+}

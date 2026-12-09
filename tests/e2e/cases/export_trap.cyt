@@ -1,0 +1,13 @@
+// expect: trap
+extern "C" fn c_later() -> i32;
+extern "C" fn c_pair(a: i32, b: i32) -> i32;
+extern "C" fn c_after();
+fn boom() -> i32 {
+    let maximum: i32 = 2147483647;
+    return maximum + 1;
+}
+#[export] fn export_trap() -> i32 {
+    let result: i32 = c_pair(boom(), c_later());
+    c_after();
+    return result;
+}

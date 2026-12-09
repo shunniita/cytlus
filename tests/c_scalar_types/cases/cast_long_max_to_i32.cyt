@@ -1,0 +1,14 @@
+// exit: 0
+// trap-if: LONG_MAX > INT32_MAX
+
+extern "C" fn vendor_long_max() -> c_long;
+extern "C" fn vendor_long_is_max(value: c_long) -> i32;
+
+#[export]
+fn cst_run() -> i32 {
+    let max_val: c_long = vendor_long_max();
+    if vendor_long_is_max(max_val) != 1 { return 1; }
+    let narrowed: i32 = max_val as i32;
+    if vendor_long_is_max(narrowed as c_long) != 1 { return 2; }
+    return 0;
+}

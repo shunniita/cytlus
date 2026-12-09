@@ -1,0 +1,188 @@
+// expect: 84
+// 配列を実引数に渡すと値渡しになり、callee内の操作と別parameterへの渡しが呼出し側に影響しない。
+struct Holder {
+    values: [i32; 3],
+}
+
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+struct Wrapper {
+    pair: [i32; 2],
+}
+
+fn sum3(a: [i32; 3]) -> i32 {
+    return a[0] + a[1] * 10 + a[2] * 100;
+}
+
+fn sum_row(m: [[i32; 2]; 2]) -> i32 {
+    return m[0][0] + m[0][1] * 10 + m[1][0] * 100 + m[1][1] * 1000;
+}
+
+fn pair_value(p: [i32; 2]) -> i32 {
+    return p[0] * 10 + p[1];
+}
+
+fn point_x(points: [Point; 2]) -> i32 {
+    return points[1].x;
+}
+
+fn bump_local(a: [i32; 3]) -> i32 {
+    let mut local = a;
+    local[0] = 99;
+    return local[0] + a[0];
+}
+
+fn both(left: [i32; 3], right: [i32; 3]) -> i32 {
+    let mut copy = left;
+    copy[0] = 50;
+    return copy[0] * 1000 + right[0] * 100 + left[0];
+}
+
+fn nested(m: [[i32; 2]; 2], w: Wrapper) -> i32 {
+    let mut row = m[1];
+    row[0] = 70;
+    return row[0] + m[1][0] + w.pair[1];
+}
+
+fn relay(a: [i32; 3], m: [[i32; 2]; 2]) -> i32 {
+    return sum3(a) * 10000 + pair_value(m[1]);
+}
+
+fn copies(a: [i32; 3], m: [[i32; 2]; 2]) -> i32 {
+    let mut typed: [i32; 3] = a;
+    let mut typed_row: [i32; 2] = m[1];
+    let mut dst: [i32; 3] = [0, 0, 0];
+    dst = a;
+    let mut dst_row: [i32; 2] = [0, 0];
+    dst_row = m[1];
+    let mut lit: [[i32; 3]; 2] = [a, a];
+    let mut lit_rows: [[i32; 2]; 2] = [m[1], m[0]];
+    let mut h = Holder { values: a };
+    let mut w = Wrapper { pair: m[1] };
+
+    typed[1] = 50;
+    typed_row[0] = 40;
+    dst[0] = 90;
+    dst_row[1] = 80;
+    lit[0][1] = 60;
+    lit_rows[1][0] = 70;
+    h.values[2] = 30;
+    w.pair[0] = 20;
+
+    if (typed[0] + typed[1] * 10 + typed[2] * 100 != 801) {
+        return 1;
+    }
+    if (typed_row[0] + typed_row[1] * 10 != 80) {
+        return 2;
+    }
+    if (dst[0] + dst[1] * 10 + dst[2] * 100 != 410) {
+        return 3;
+    }
+    if (dst_row[0] + dst_row[1] * 10 != 803) {
+        return 4;
+    }
+    if (lit[0][0] + lit[0][1] * 10 + lit[0][2] * 100 != 901) {
+        return 5;
+    }
+    if (lit[1][0] + lit[1][1] * 10 + lit[1][2] * 100 != 321) {
+        return 6;
+    }
+    if (lit_rows[0][0] + lit_rows[0][1] * 10 != 43) {
+        return 7;
+    }
+    if (lit_rows[1][0] + lit_rows[1][1] * 10 != 90) {
+        return 8;
+    }
+    if (h.values[0] + h.values[1] * 10 + h.values[2] * 100 != 3021) {
+        return 9;
+    }
+    if (w.pair[0] + w.pair[1] * 10 != 60) {
+        return 10;
+    }
+    if (a[0] + a[1] * 10 + a[2] * 100 != 321) {
+        return 11;
+    }
+    if (m[0][0] + m[0][1] * 10 + m[1][0] * 100 + m[1][1] * 1000 != 4321) {
+        return 12;
+    }
+    return 0;
+}
+
+fn make() -> [i32; 3] {
+    return [4, 5, 6];
+}
+
+fn main() -> i32 {
+    let mut local: [i32; 3] = [1, 2, 3];
+    if (sum3([1, 2, 3]) != 321) {
+        return 1;
+    }
+    if (sum3(local) != 321) {
+        return 2;
+    }
+
+    let holder = Holder { values: [7, 8, 9] };
+    if (sum3(holder.values) != 987) {
+        return 3;
+    }
+
+    let matrix: [[i32; 2]; 2] = [[1, 2], [3, 4]];
+    if (pair_value(matrix[1]) != 34) {
+        return 4;
+    }
+    if (sum_row(matrix) != 4321) {
+        return 5;
+    }
+
+    if (sum3(make()) != 654) {
+        return 6;
+    }
+
+    let points: [Point; 2] = [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }];
+    if (point_x(points) != 3) {
+        return 7;
+    }
+
+    if (bump_local(local) != 100) {
+        return 8;
+    }
+    if (local[0] != 1) {
+        return 9;
+    }
+
+    if (both(local, local) != 50101) {
+        return 10;
+    }
+    if (local[0] != 1 || local[1] != 2 || local[2] != 3) {
+        return 11;
+    }
+
+    let wrapper = Wrapper { pair: [5, 6] };
+    if (nested(matrix, wrapper) != 79) {
+        return 12;
+    }
+    if (matrix[1][0] != 3 || wrapper.pair[1] != 6) {
+        return 13;
+    }
+
+    if (copies(local, matrix) != 0) {
+        return 16;
+    }
+    if (local[0] != 1 || local[1] != 2 || local[2] != 3 || matrix[1][0] != 3 || matrix[1][1] != 4) {
+        return 17;
+    }
+
+    local[1] = 20;
+    if (sum3(local) != 501) {
+        return 14;
+    }
+
+    if (relay(local, matrix) != 5010034) {
+        return 15;
+    }
+
+    return 84;
+}

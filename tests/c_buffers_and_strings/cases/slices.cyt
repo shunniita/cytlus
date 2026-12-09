@@ -1,0 +1,28 @@
+extern "C" fn cbs_read(data: &[u8], #[length_of(data)] length: size_t, first: c_int, expected: c_int) -> c_int;
+extern "C" fn cbs_write(#[length_of(data)] length: i64, data: &mut [u8], first: c_int, expected: c_int) -> c_int;
+extern "C" fn cbs_pair(#[length_of(left)] n: c_int, left: &[u8], right: &[u8], #[length_of(right)] m: u8) -> c_int;
+
+fn relay(shared: &[u8], edit: &mut [u8]) -> i32 {
+    if cbs_read(&shared, 10 as c_int, 4 as c_int) as i32 != 1 { return 1; }
+    if cbs_read(&shared[1..3], 11 as c_int, 2 as c_int) as i32 != 1 { return 2; }
+    if cbs_write(&mut edit, 50 as c_int, 4 as c_int) as i32 != 1 { return 3; }
+    if cbs_read(&edit, 50 as c_int, 4 as c_int) as i32 != 1 { return 4; }
+    if cbs_write(&mut edit[1..3], 90 as c_int, 2 as c_int) as i32 != 1 { return 5; }
+    return 0;
+}
+
+#[export] fn cbs_run() -> i32 {
+    let source: [u8; 4] = [10, 11, 12, 13];
+    let mut edit: [u8; 4] = [0, 0, 0, 0];
+    if cbs_read(&source, 10 as c_int, 4 as c_int) as i32 != 1 { return 1; }
+    if cbs_read(&source[1..3], 11 as c_int, 2 as c_int) as i32 != 1 { return 2; }
+    if cbs_write(&mut edit, 20 as c_int, 4 as c_int) as i32 != 1 { return 3; }
+    if cbs_read(&edit, 20 as c_int, 4 as c_int) as i32 != 1 { return 4; }
+    if cbs_write(&mut edit[1..3], 70 as c_int, 2 as c_int) as i32 != 1 { return 5; }
+    if edit[0] != 20 || edit[1] != 70 || edit[2] != 71 || edit[3] != 23 { return 6; }
+    if cbs_pair(&source, &source[2..4]) as i32 != 1 { return 7; }
+    let relayed = relay(&source, &mut edit);
+    if relayed != 0 { return 10 + relayed; }
+    if edit[0] != 50 || edit[1] != 90 || edit[2] != 91 || edit[3] != 53 { return 8; }
+    return 0;
+}

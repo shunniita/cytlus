@@ -1,0 +1,12 @@
+pub struct Item {
+    main: i32,
+}
+
+pub fn echo(main: i32) -> i32 {
+    return main;
+}
+
+pub fn local() -> i32 {
+    let main = 22;
+    return main;
+}

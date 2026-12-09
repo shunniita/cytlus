@@ -1,0 +1,118 @@
+{
+  "entries": {
+    "tests/method_syntax/compat/legacy/main.cyt": [
+      "tests/method_syntax/compat/legacy/support.cyt"
+    ],
+    "tests/method_syntax/compat/bound_call.cyt": [],
+    "tests/method_syntax/compat/const_field_call.cyt": [],
+    "tests/method_syntax/compat/field_call.cyt": [],
+    "tests/method_syntax/compat/height_call_overflow.cyt": [],
+    "tests/method_syntax/compat/height_limit.cyt": [],
+    "tests/method_syntax/compat/height_member_overflow.cyt": [],
+    "tests/traits/matrix/cross_module/main.cyt": [
+      "tests/traits/matrix/cross_module/support.cyt"
+    ],
+    "tests/traits/matrix/impl_calls_trait.cyt": [],
+    "tests/traits/matrix/impl_main.cyt": [],
+    "tests/traits/matrix/introduction.cyt": [],
+    "tests/traits/matrix/move.cyt": [],
+    "tests/traits/matrix/references.cyt": [],
+    "tests/traits/compat/identifier_fn_trait.cyt": [],
+    "tests/traits/compat/identifier_let_impl_self.cyt": [],
+    "tests/traits/compat/identifier_struct_impl.cyt": [],
+    "tests/traits/compat/identifier_struct_self.cyt": [],
+    "tests/traits/compat/recovery_trait_call.cyt": [],
+    "tests/traits/compat/recovery_trait_return.cyt": []
+  },
+  "files": {
+    "tests/method_syntax/compat/bound_call.cyt": [
+      "8ec7d2057424e8ea94948e479c9683bc38827a0f495d26af0b78ab276dfa8a3f",
+      "2123c1120150de3fed5a87e86f9691108af76672013a4c486673d2325ed065c3"
+    ],
+    "tests/method_syntax/compat/const_field_call.cyt": [
+      "3d9f1ec77118c1e41c491219688b95abd04fa89c9a42cadb85d2e622c2d46a15",
+      "cf9af74d36026003efb73ad86daa142cf9e74f6984706f3240aed2c2e5f09e9a"
+    ],
+    "tests/method_syntax/compat/field_call.cyt": [
+      "f21b2da751f7dc990532f16bb95f73f0f78fffc8d59b367a12d34e12a0492371",
+      "1acfee7def1fcc3a41e697d4fa294ab06ff3f5a7948865e138e36b33eca1c2c8"
+    ],
+    "tests/method_syntax/compat/height_call_overflow.cyt": [
+      "007f799ff45c87b3ee5d3e69e7e8d5174f9bdd39f60dec3a6db09e60d8fc36dc",
+      "105b0c0ac10b735e2424e023ffc9b83f6f7e17288805217a945c0045de6b52df"
+    ],
+    "tests/method_syntax/compat/height_limit.cyt": [
+      "1d1bf513465271802e4f00eb759d8b695dbde339d358bbd8781a68aee8e27dca",
+      "6d1ec5fc5f789beb99cbe7cf1581a39b6b53dbf04ae00a8098aa5e69b0d75180"
+    ],
+    "tests/method_syntax/compat/height_member_overflow.cyt": [
+      "5cae63861085ff8c50d9fe28980b6645b3bf70665b4e4d8df44cf725608964f1",
+      "412b5636e8b56606a4d7fcd308236f6e45418a57815f824f17b863fdf1f9ea3b"
+    ],
+    "tests/method_syntax/compat/legacy/main.cyt": [
+      "be4a713ff6a4f5faa110bc0d29d1441af3345d4967f84fbfdaae8c7560ec0bc4",
+      "543f151939044002eb38f684c2bc45a70c79421608e8abec10ecd43d455b6a1e"
+    ],
+    "tests/method_syntax/compat/legacy/support.cyt": [
+      "f89bbba73b41db7cb8a2af04d971fd64130d02bdafab5455b71b78efaca61cce",
+      "cabb406bc01f845bc4422d93ebc7e8ef6745261bd7079a45a6197fb61e140705"
+    ],
+    "tests/traits/compat/identifier_fn_trait.cyt": [
+      "468545212890afe25767676748fd579aec449d44b961ba8357306d9eb741472b",
+      "793e0f200ea4ef9914d460ea41f42def30b41997f0e7e39838c009a23c4ca2a1"
+    ],
+    "tests/traits/compat/identifier_let_impl_self.cyt": [
+      "eb5c034e08116badf5799374b5f6abe6d7fb02aa19c5eb40a2a01f8f6c124a69",
+      "49ebf28222301dff8fd8689e87ece4f63683d249fa0c6b7e72357a0bb7191959"
+    ],
+    "tests/traits/compat/identifier_struct_impl.cyt": [
+      "37f811fb986fcf6f21701c312b268a83d6bce6739f5370e0013c875a2e8f4039",
+      "2804709bfbb771e41fe5795e63b303e19a951c5ad48761da2d492c34060eb2d9"
+    ],
+    "tests/traits/compat/identifier_struct_self.cyt": [
+      "b33ffba5b021342ee34f360dbeb9099d719380991a164beecaacb70c326c550b",
+      "66ac9bb78a7e8ef828c162db160974b81aa71e72c9bafad552c40ac012b53fe9"
+    ],
+    "tests/traits/compat/recovery_trait_call.cyt": [
+      "a5bccd988efd1ca5397007fda842c67b20fbc547700e9bbf169886b82f9752e9",
+      "5ed12249ac4ca294f846a2587888a06ce243c63bee58564faa79dbfd917f9342"
+    ],
+    "tests/traits/compat/recovery_trait_return.cyt": [
+      "7073276138db51449594845b70a80793fee4429b6f3f256009881fc307727201",
+      "c1b239f4aef5001ab7e63ff7258d09472b99735deb1b21c09c9707d4ea1747fd"
+    ],
+    "tests/traits/matrix/cross_module/main.cyt": [
+      "ff3708980af4dc85e2925915d47fe1f5e2ba691fb65ffdbb5df78e2ce33c2fe3",
+      "d446b9a210143cd5deeb5aae76571f1cb90f6478cf6dd7f1cf6e68e55b276337"
+    ],
+    "tests/traits/matrix/cross_module/support.cyt": [
+      "d5369b66d94de6541d10ed0332509b0f670160c6f11004fbe5ec8a33028e623b",
+      "03638813df557f39acb2e1a31d72e181b499c356237c0ab90d7f295fe59dc034"
+    ],
+    "tests/traits/matrix/impl_calls_trait.cyt": [
+      "77d448a754869216aaa791cc1a72aa165157ed807e50112b673bee9b0f8d9856",
+      "11c189b43970ac2145d9eb1249e2c68e8e2e3dd7707d925934cbc9eb26b3aac1"
+    ],
+    "tests/traits/matrix/impl_main.cyt": [
+      "a4e24bf3a901989d48a573e6b68d25c3e208ed04a4ead8ca5432de15ec77820e",
+      "acfd761f284015bfbccea98506d693def279ff620a745c947c4315379dbf7b0a"
+    ],
+    "tests/traits/matrix/introduction.cyt": [
+      "2b37bee0d0640216a2c9f3e75faaaa21e6e39f160c29d7ba9e1d8fb7555bf110",
+      "3f9c35d765d6e8cf764e62dbd76eba4cc143ccaaf877f4669d60ec4c1b49375d"
+    ],
+    "tests/traits/matrix/move.cyt": [
+      "1d961fdee36ecbd48b58acb38baff2b1b501feae4f77f45155a40a3740cabb4a",
+      "345135b2e8353e8a3d5d42c25f1ab0b6073b6c6438441d6aad562d955196ce42"
+    ],
+    "tests/traits/matrix/references.cyt": [
+      "cc4f351f158060f5a40274e2e1e17b9caf70b5247b1e787f06f714b0f66efbc5",
+      "3b91302eb72818a14e0db134f25daf14d392587186d8334da7966c21cbcccf25"
+    ]
+  },
+  "specialization": {
+    "path": "tests/match_patterns/compat/docs/generic_types/specialization/main.cyt",
+    "start_stderr": "error: `impl` requires `TRAIT for TYPE`\n --> tests/match_patterns/compat/docs/generic_types/specialization/main.cyt:1:28\n  |\n1 | struct Box<T> { field: T } impl Box<i32> {}\n  |                            ^^^^\n\n",
+    "current_stderr": "error: type impl requires a non-generic struct or enum declared in the same module\n --> tests/match_patterns/compat/docs/generic_types/specialization/main.cyt:1:33\n  |\n1 | struct Box<T> { field: T } impl Box<i32> {}\n  |                                 ^^^^^^^^\n\n"
+  }
+}

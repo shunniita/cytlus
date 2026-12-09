@@ -1,0 +1,9 @@
+import std;
+fn read() -> std.Result<i32, i32> { return std.Result::<i32, i32>::Ok(3); }
+fn probe() -> std.Result<i32, i32> {
+    let value = read()?;
+    return std.Result::<i32, i32>::Ok(value);
+}
+#[export] fn entry() -> i32 {
+    return match(probe()) { std.Result::Ok(v) => v, std.Result::Err(e) => e };
+}

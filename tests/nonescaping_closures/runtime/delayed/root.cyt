@@ -1,0 +1,1 @@
+extern "C" fn note(n:i32); extern "C" fn history()->i32; fn run(f:fn()->Unit){f();} fn go(){let mut x=3;let first=fn()->Unit{note(x);};defer run(first);defer run(fn()->Unit{note(x);});x=9;} fn main()->i32{go();return history();}

@@ -1,0 +1,10 @@
+fn probe(value: i32) -> i32 {
+    let saved = fn() -> i32 { return value; };
+    if true {
+        let value = 7;
+        let inner = fn(value: i32) -> i32 { let saved = value + 1; return saved; };
+        return 10 * saved() + inner(value);
+    }
+    return 0;
+}
+fn main() -> i32 { return probe(3); }

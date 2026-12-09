@@ -1,0 +1,15 @@
+struct Pair<A, B> { first: A, second: B }
+enum Maybe<T> { None, Some(T) }
+enum Outcome<T, E> { Ok(T), Err(E) }
+fn score(value: Outcome<i32, bool>) -> i32 {
+    return match(value) { Outcome::Ok(n) => n, Outcome::Err(_) => 0 };
+}
+fn main() -> i32 {
+    let pair = Pair::<i32, bool> { first: 7, second: true };
+    let nested = Maybe::<Pair<i32, bool>>::Some(pair);
+    let n = match(nested) { Maybe::Some(p) => p.first, Maybe::None() => 0 };
+    let empty = Maybe::<bool>::None();
+    let failed = Outcome::<i32, bool>::Err(true);
+    let ok = match(empty) { Maybe::Some(_) => 0, Maybe::None() => score(failed) };
+    return n + score(Outcome::<i32, bool>::Ok(35)) + ok;
+}

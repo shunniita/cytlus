@@ -1,0 +1,6 @@
+fn first(values: &[i32]) -> i32 { return values[0]; }
+
+fn main() -> i32 {
+    let values: [i32; 3] = [1, 42, 3];
+    return first(&values[1..2]);
+}

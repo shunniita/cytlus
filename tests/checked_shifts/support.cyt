@@ -1,0 +1,19 @@
+import std;
+
+pub fn left(a: i32, b: i32) -> i32 {
+    return match(checked_shl(a, b)) {
+        std.Option::Some(value) => value,
+        std.Option::None() => 0
+    };
+}
+
+fn right_option<T>(a: i32, b: i32) -> std.Option<i32> {
+    return checked_shr(a, b);
+}
+
+pub fn right(a: i32, b: i32) -> i32 {
+    return match(right_option::<bool>(a, b)) {
+        std.Option::Some(value) => value,
+        std.Option::None() => 0
+    };
+}

@@ -1,0 +1,78 @@
+{
+  "feature_name": "integer-shift-semantics",
+  "created_at": "2026-09-12T00:00:00Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-2「整数の演算」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例と、あふれ・シフト量・0除算の停止）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "user",
+      "approved_via": "Chat approval: 設計承認。次は？",
+      "approved_on": "2026-09-18",
+      "recorded_at": "2026-09-17T15:20:34Z",
+      "approved_artifact_sha256": "17b11aaac372e3bc0881de73c752b94a2d8d36eb0462375ece20ae88fb881728",
+      "artifact_path": "design.md",
+      "repository_commit": "e978b1aa94844e7a29622e53e3de9eeddbe724dc",
+      "approval_scope": "診断件数等の訂正とC11/C23の8構成を含む現在の設計全体。tasksの承認とshift実装開始は含まない。",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-2「整数の演算」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例と、あふれ・シフト量・0除算の停止）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "user",
+      "approved_via": "Chat approval: というわけで、ちょっと手直ししてから承認にしてください",
+      "approved_on": "2026-09-18",
+      "recorded_at": "2026-09-17T18:03:29Z",
+      "approved_artifact_sha256": "fd1c62d48a1dd9d879bb1fa92bf07f3442984c1301d7aa0e6de915c6378b22a3",
+      "artifact_path": "tasks.md",
+      "baseline_commit": "e978b1aa94844e7a29622e53e3de9eeddbe724dc",
+      "approval_scope": "外部レビューの3点（比較元、5.1依存関係と本文順序、5.2のCI証拠）および冒頭表示を修正した全10タスク。承認記録までの依頼であり、実装は未着手。",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-2「整数の演算」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例と、あふれ・シフト量・0除算の停止）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "approval_history": {
+    "design": [
+      {
+        "generated": true,
+        "approved": true,
+        "approved_by": "user",
+        "approved_via": "Chat approval: じゃあ承認します。しばらく寝るので、いっぱい作業を進めておいてください",
+        "approved_artifact_sha256": "db4fee27d279c7269d28c4dd29fc6c211c7d2d13b0b0974741cf019bfbe21b79",
+        "approval_scope": "2026-09-17再レビューでAPPROVEDとなったdesign.md。承認後の状態表示とC17照合済み出典の追記は意味を変えない。新規タスクの承認は別工程。",
+        "artifact_path": "approval/design-20260917-approved.md",
+        "recorded_at": "2026-09-16T16:25:28Z",
+        "timestamp_note": "recorded_atは記録処理時刻。承認発言の取得時刻ではない。"
+      }
+    ]
+  },
+  "ci_update_authorization": {
+    "approved_by": "user",
+    "scope": "Ubuntu 24.04のGCC 14 / Clang 18を明示し、C11/C23のCI検証と関連文書を更新",
+    "approved_via": "じゃあそうするようにCI設定を修正しておいてください。ついでに文書もそれに合わせておいて"
+  },
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-09-18T14:15:30Z",
+    "validated_commit": "d3419e44849cb793b4d4b97eb9ef16ae3be0bee0",
+    "completion_record_commit": "d07ea85c42372249fe48323928b16e58d02a73cb",
+    "ci_tested_commit": "2874bfdf61b5a8f1b2fe122136c14a9fc5a7180d",
+    "ci_run_url": "https://github.com/shunniita/newlang_to_C/actions/runs/35353798581",
+    "report": "implementation-validation.md",
+    "verification_record": "verification/task-5.2.json",
+    "note": "validated_commitは全10タスクと5.2証拠を記録したコミット、completion_record_commitはfeature GO報告と状態を記録したコミット、ci_tested_commitは指定8構成を実行した実装コミット。3コミット間でコード・テスト・CI設定は同一。44受入基準の対応・境界・回帰を独立監査し、GCC 14/Clang 18のC11/C23・O0/O2全8構成CIを確認した。元TDD証跡の部分的不足はverification/evidence-repair.mdに残し、事後negative controlを当時の実施証明に読み替えない。機能GOはリリース・merge承認ではない。"
+  }
+}

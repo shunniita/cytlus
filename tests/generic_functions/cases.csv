@@ -1,0 +1,8 @@
+id,function,value,expect,trace
+first_copy,gf_run,0,50,
+first_move,gf_run,1,19,
+call_and_array_order,gf_run,2,38,1;2;3;4
+option,gf_run,3,42,
+result,gf_run,4,23,
+borrow_and_defer,gf_run,5,18,5;6;7
+same_instance_recursion,gf_run,6,17,

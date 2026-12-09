@@ -1,0 +1,47 @@
+{
+  "feature_name": "hosted-entry-point",
+  "created_at": "2026-11-28T12:06:58+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "813cb02ad8a78f016876f6172edfc2bccfc092501ba72b3c096f6b41f66fcafc",
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "PASS",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "180219da9748d57371d401bb03015570aa61bdc37ffcfbe7e629d06840a064f0",
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "GO",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "e84b39034540c5aa7d0fff5147fa022235883e7e47c55b4ab7c46ad440dae6f6",
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "PASS",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked"
+}

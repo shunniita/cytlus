@@ -1,0 +1,7 @@
+import std;
+
+const N: i32 = std.min(1, 2);
+
+fn main() -> i32 {
+    return N;
+}

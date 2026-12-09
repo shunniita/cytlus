@@ -1,0 +1,20 @@
+// expect: 0
+extern "C" fn c_roundtrip(value: i32) -> i32;
+#[export] fn abcdefghijklmnopqrstuvwxyzabcde() -> i32 { return 31; }
+#[export] fn api() -> i32 { return 2; }
+#[export] fn api_more() -> i32 { return 3; }
+#[export] fn cytlus_checked_add_i32(value: i32) -> i32 { return value; }
+#[export] fn cytlus_abs(value: i32) -> i32 { return value; }
+#[export] fn cytlus_temp0() -> i32 { return 5; }
+fn abs(value: i32) -> i32 { return value + 1; }
+fn ordinary_visible(value: i32) -> i32 {
+    return c_roundtrip(cytlus_abs(abs(cytlus_checked_add_i32(value)))) + cytlus_temp0();
+}
+#[export] fn cytlus___abcdefghijklmnopqrst_0() -> i32 { return 7; }
+fn cytlus___abcdefghijklmnopqrst_1_more() -> i32 { return 11; }
+#[export] fn export_names() -> i32 {
+    let __abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz: i32 = 1;
+    return ordinary_visible(__abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz)
+        + abcdefghijklmnopqrstuvwxyzabcde() + api() + api_more()
+        + cytlus___abcdefghijklmnopqrst_0() + cytlus___abcdefghijklmnopqrst_1_more();
+}

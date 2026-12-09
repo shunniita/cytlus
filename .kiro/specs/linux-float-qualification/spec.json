@@ -1,0 +1,31 @@
+{
+  "feature_name": "linux-float-qualification",
+  "created_at": "2026-12-06T15:00:00+09:00",
+  "updated_at": "2026-12-06T21:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がlinux-float-qualificationの要件（043d250d。対象はx86_64・glibcに限る、認定記録の掲載はv0.1.0のrelease作業で扱う、CIは毎PRに別ジョブで実行）を、Codexの独立レビューの指摘を反映した版の説明と全文の提示に基づいて承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がlinux-float-qualificationの設計（5c8aa8af。platformはruntime.host.platformで決め、項目がなければWindowsとして既存の検査を同じ順序で行う。glibcはobjdump -pのNEEDED、LD_DEBUG=libsのローダー記録、読み込んだlibc.so.6の版表示で観測する。Release受入に渡す1つのdirectoryを1つの候補とし、OSの混在を拒否する。CIはfloat-linuxジョブ）を、Codexの独立レビューの指摘を反映した版の説明と全文の提示に基づいて承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md"
+    }
+  },
+  "ready_for_implementation": true
+}

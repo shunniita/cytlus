@@ -1,0 +1,302 @@
+import std;
+import support;
+
+extern "C" fn shift_observe_signed(value: i64) -> bool;
+extern "C" fn shift_observe_unsigned(value: u64) -> bool;
+extern "C" fn shift_mark(marker: i32);
+extern "C" fn shift_note_none();
+
+#[export] fn shift_shl_i8(a: i8, b: i8) -> bool {
+    return match(checked_shl(a, b)) {
+        std.Option::Some(value) => shift_observe_signed(value as i64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shr_i8(a: i8, b: i8) -> bool {
+    return match(checked_shr(a, b)) {
+        std.Option::Some(value) => shift_observe_signed(value as i64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shl_i16(a: i16, b: i16) -> bool {
+    return match(checked_shl(a, b)) {
+        std.Option::Some(value) => shift_observe_signed(value as i64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shr_i16(a: i16, b: i16) -> bool {
+    return match(checked_shr(a, b)) {
+        std.Option::Some(value) => shift_observe_signed(value as i64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shl_i32(a: i32, b: i32) -> bool {
+    return match(checked_shl(a, b)) {
+        std.Option::Some(value) => shift_observe_signed(value as i64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shr_i32(a: i32, b: i32) -> bool {
+    return match(checked_shr(a, b)) {
+        std.Option::Some(value) => shift_observe_signed(value as i64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shl_i64(a: i64, b: i64) -> bool {
+    return match(checked_shl(a, b)) {
+        std.Option::Some(value) => shift_observe_signed(value),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shr_i64(a: i64, b: i64) -> bool {
+    return match(checked_shr(a, b)) {
+        std.Option::Some(value) => shift_observe_signed(value),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shl_u8(a: u8, b: u8) -> bool {
+    return match(checked_shl(a, b)) {
+        std.Option::Some(value) => shift_observe_unsigned(value as u64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shr_u8(a: u8, b: u8) -> bool {
+    return match(checked_shr(a, b)) {
+        std.Option::Some(value) => shift_observe_unsigned(value as u64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shl_u16(a: u16, b: u16) -> bool {
+    return match(checked_shl(a, b)) {
+        std.Option::Some(value) => shift_observe_unsigned(value as u64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shr_u16(a: u16, b: u16) -> bool {
+    return match(checked_shr(a, b)) {
+        std.Option::Some(value) => shift_observe_unsigned(value as u64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shl_u32(a: u32, b: u32) -> bool {
+    return match(checked_shl(a, b)) {
+        std.Option::Some(value) => shift_observe_unsigned(value as u64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shr_u32(a: u32, b: u32) -> bool {
+    return match(checked_shr(a, b)) {
+        std.Option::Some(value) => shift_observe_unsigned(value as u64),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shl_u64(a: u64, b: u64) -> bool {
+    return match(checked_shl(a, b)) {
+        std.Option::Some(value) => shift_observe_unsigned(value),
+        std.Option::None() => false
+    };
+}
+
+#[export] fn shift_shr_u64(a: u64, b: u64) -> bool {
+    return match(checked_shr(a, b)) {
+        std.Option::Some(value) => shift_observe_unsigned(value),
+        std.Option::None() => false
+    };
+}
+
+fn is_none<T>(result: std.Option<T>) -> bool {
+    return match(result) {
+        std.Option::Some(_) => false,
+        std.Option::None() => true
+    };
+}
+
+#[export] fn shift_invalid_literal() -> i32 {
+    if !is_none::<i8>(checked_shl(1i8, 8)) { return 1; }
+    if !is_none::<i8>(checked_shr(1i8, 8)) { return 2; }
+    if !is_none::<i16>(checked_shl(1i16, 16)) { return 3; }
+    if !is_none::<i16>(checked_shr(1i16, 16)) { return 4; }
+    if !is_none::<i32>(checked_shl(1i32, 32)) { return 5; }
+    if !is_none::<i32>(checked_shr(1i32, 32)) { return 6; }
+    if !is_none::<i64>(checked_shl(1i64, 64)) { return 7; }
+    if !is_none::<i64>(checked_shr(1i64, 64)) { return 8; }
+    if !is_none::<u8>(checked_shl(1u8, 8)) { return 9; }
+    if !is_none::<u8>(checked_shr(1u8, 8)) { return 10; }
+    if !is_none::<u16>(checked_shl(1u16, 16)) { return 11; }
+    if !is_none::<u16>(checked_shr(1u16, 16)) { return 12; }
+    if !is_none::<u32>(checked_shl(1u32, 32)) { return 13; }
+    if !is_none::<u32>(checked_shr(1u32, 32)) { return 14; }
+    if !is_none::<u64>(checked_shl(1u64, 64)) { return 15; }
+    if !is_none::<u64>(checked_shr(1u64, 64)) { return 16; }
+    return 0;
+}
+
+#[export] fn shift_invalid_constant() -> i32 {
+    if !is_none::<i8>(checked_shl(1i8, (7i8 + 1))) { return 1; }
+    if !is_none::<i8>(checked_shr(1i8, (7i8 + 1))) { return 2; }
+    if !is_none::<i16>(checked_shl(1i16, (15i16 + 1))) { return 3; }
+    if !is_none::<i16>(checked_shr(1i16, (15i16 + 1))) { return 4; }
+    if !is_none::<i32>(checked_shl(1i32, (31i32 + 1))) { return 5; }
+    if !is_none::<i32>(checked_shr(1i32, (31i32 + 1))) { return 6; }
+    if !is_none::<i64>(checked_shl(1i64, (63i64 + 1))) { return 7; }
+    if !is_none::<i64>(checked_shr(1i64, (63i64 + 1))) { return 8; }
+    if !is_none::<u8>(checked_shl(1u8, (7u8 + 1))) { return 9; }
+    if !is_none::<u8>(checked_shr(1u8, (7u8 + 1))) { return 10; }
+    if !is_none::<u16>(checked_shl(1u16, (15u16 + 1))) { return 11; }
+    if !is_none::<u16>(checked_shr(1u16, (15u16 + 1))) { return 12; }
+    if !is_none::<u32>(checked_shl(1u32, (31u32 + 1))) { return 13; }
+    if !is_none::<u32>(checked_shr(1u32, (31u32 + 1))) { return 14; }
+    if !is_none::<u64>(checked_shl(1u64, (63u64 + 1))) { return 15; }
+    if !is_none::<u64>(checked_shr(1u64, (63u64 + 1))) { return 16; }
+    return 0;
+}
+
+fn tap(marker: i32, value: i32) -> i32 {
+    shift_mark(marker);
+    return value;
+}
+
+#[export] fn shift_discard(right: bool, amount: i32) -> i32 {
+    defer shift_mark(8);
+    defer shift_mark(6);
+    if right {
+        checked_shr(tap(1, 1), tap(2, amount));
+    } else {
+        checked_shl(tap(1, 1), tap(2, amount));
+    }
+    shift_mark(9);
+    return 0;
+}
+
+fn trap_argument(right: bool, first: bool, n: i32) -> std.Result<i32, i32> {
+    defer shift_mark(8);
+    errdefer shift_mark(7);
+    defer shift_mark(6);
+    if right {
+        if first {
+            checked_shr(tap(3, tap(1, 1) + n), tap(2, 1));
+        } else {
+            checked_shr(tap(1, 1), tap(3, tap(2, 1) + n));
+        }
+    } else {
+        if first {
+            checked_shl(tap(3, tap(1, 1) + n), tap(2, 1));
+        } else {
+            checked_shl(tap(1, 1), tap(3, tap(2, 1) + n));
+        }
+    }
+    shift_mark(9);
+    return std.Result::<i32, i32>::Err(17);
+}
+
+#[export] fn shift_trap(right: bool, first: bool, n: i32) -> i32 {
+    return match(trap_argument(right, first, n)) {
+        std.Result::Ok(_) => 1,
+        std.Result::Err(_) => 2
+    };
+}
+
+fn option_argument(marker: i32, value: i32) -> std.Option<i32> {
+    shift_mark(marker);
+    if value == 0 { return std.Option::<i32>::None(); }
+    return std.Option::<i32>::Some(value);
+}
+
+fn result_argument(marker: i32, value: i32) -> std.Result<i32, i32> {
+    shift_mark(marker);
+    if value == 0 { return std.Result::<i32, i32>::Err(17); }
+    return std.Result::<i32, i32>::Ok(value);
+}
+
+fn option_shift(right: bool, first: bool, n: i32) -> std.Option<i32> {
+    defer shift_mark(8);
+    defer shift_mark(6);
+    if right {
+        if first {
+            checked_shr(tap(3, option_argument(1, n)?), tap(2, 1));
+        } else {
+            checked_shr(tap(1, 1), tap(3, option_argument(2, n)?));
+        }
+    } else {
+        if first {
+            checked_shl(tap(3, option_argument(1, n)?), tap(2, 1));
+        } else {
+            checked_shl(tap(1, 1), tap(3, option_argument(2, n)?));
+        }
+    }
+    shift_mark(9);
+    return std.Option::<i32>::Some(1);
+}
+
+#[export] fn shift_option(right: bool, first: bool, n: i32) -> i32 {
+    return match(option_shift(right, first, n)) {
+        std.Option::Some(_) => 1,
+        std.Option::None() => 0
+    };
+}
+
+fn result_shift(right: bool, first: bool, n: i32) -> std.Result<i32, i32> {
+    defer shift_mark(8);
+    errdefer shift_mark(7);
+    defer shift_mark(6);
+    if right {
+        if first {
+            checked_shr(tap(3, result_argument(1, n)?), tap(2, 1));
+        } else {
+            checked_shr(tap(1, 1), tap(3, result_argument(2, n)?));
+        }
+    } else {
+        if first {
+            checked_shl(tap(3, result_argument(1, n)?), tap(2, 1));
+        } else {
+            checked_shl(tap(1, 1), tap(3, result_argument(2, n)?));
+        }
+    }
+    shift_mark(9);
+    return std.Result::<i32, i32>::Ok(1);
+}
+
+#[export] fn shift_result(right: bool, first: bool, n: i32) -> i32 {
+    return match(result_shift(right, first, n)) {
+        std.Result::Ok(_) => 1,
+        std.Result::Err(error) => if error == 17 { 0 } else { 2 }
+    };
+}
+
+fn shl_i32() -> i32 { return 17; }
+fn shr_i32() -> i32 { return 29; }
+fn raw_shift(a: i32, b: i32) -> i32 { return (a << b) >> b; }
+
+#[export] fn shift_coexist(amount: i32) -> i32 {
+    if shl_i32() != 17 { return 1; }
+    if shr_i32() != 29 { return 2; }
+    if support.left(-7, 2) != -28 { return 3; }
+    if support.right(-5, 1) != -3 { return 4; }
+    if wrapping_add(127i8, 1) != -128i8 { return 5; }
+    if saturating_add(127i8, 1) != 127i8 { return 6; }
+    if !match(checked_rem(-7, 2)) {
+        std.Option::Some(value) => value == -1,
+        std.Option::None() => false
+    } { return 7; }
+    let none = is_none::<i32>(checked_shl(1, amount));
+    if amount == 32 {
+        if !none { return 8; }
+        shift_note_none();
+    } else if none { return 8; }
+    if raw_shift(5, amount) != 5 { return 9; }
+    return 0;
+}

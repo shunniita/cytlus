@@ -1,0 +1,21 @@
+// expect: 63
+// 受け渡し・代入・比較・符号なし添字。各条件が1bitずつ加点する。
+struct Label { text: str, size: i64 }
+fn label(text: str) -> Label { return Label { text: text, size: text.len }; }
+fn pick(items: [str; 3], at: u8) -> str { return items[at]; }
+fn main() -> i32 {
+    let items: [str; 3] = ["zero", "one", "two"];
+    let mut current = pick(items, 1u8);
+    let saved = current;
+    current = "changed";
+    let l = label(saved);
+    let last: u64 = 2;
+    let mut score = 0;
+    if saved == "one" { score = score + 1; }
+    if current != saved && current == "changed" { score = score + 2; }
+    if l.size == 3 && l.text == items[1] { score = score + 4; }
+    if "abc" != "abd" && "abc" != "ab" && !("ab" == "abc") { score = score + 8; }
+    if "" == "" && "\0" != "" { score = score + 16; }
+    if items[2][last] == 111 && label("four").text.len == 4 { score = score + 32; }
+    return score;
+}

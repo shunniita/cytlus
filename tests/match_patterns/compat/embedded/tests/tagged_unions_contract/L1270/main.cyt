@@ -1,0 +1,1 @@
+enum Flag { On, Off } fn f(flag: Flag) -> i32 { return match (flag) { _ => 1 }; }

@@ -1,0 +1,99 @@
+{
+  "feature_name": "integer-range-patterns",
+  "created_at": "2026-11-26T02:07:53+09:00",
+  "updated_at": "2026-12-06T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "e3ad898fb426777156660b9ccb1ff38a540a68d63e95d292c8b683ea64458dd7",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "authorization_basis": "Provisional approval under the user's instruction to continue with follow-up specifications. Formal review deferred.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "d2234cb52fb733b80bb2365782e666d826ffb33be486b948d65f3121dc956315",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "authorization_basis": "Provisional approval of the independently reviewed design under the instruction to continue.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "501d0bb0ead5849e8900cd1fbec94575a00602ae0a98c95b7ddbd778d6d3e3e3",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "authorization_basis": "Provisional approval after independent review under the instruction to resume.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "evidence": "planning-review.md",
+        "task_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "2": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/integer-range-patterns/task-2/commands.md",
+        "task_diff_sha256": "1180584955b7c1d4149d9e7c0cc03f841317997d2848d7d5bd61d9916e4d272c"
+      },
+      "3": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/integer-range-patterns/task-3/commands.md",
+        "task_diff_sha256": "73f6d591cf361f580cfe5cd9882e64838fa4160f1d8e027887e1cca994930dff"
+      },
+      "4": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/integer-range-patterns/task-4/commands.md",
+        "task_diff_sha256": "31064305188ef8d7a4984b2b033bbd73a5b58d00e88b80d5c0466f023ae79418"
+      },
+      "5": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/integer-range-patterns/task-5/commands.md",
+        "task_diff_sha256": "37a8adfe9e574012019d2e06de0df38dd3379ebdd6ca54963217eeaae77f258a"
+      },
+      "6": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/integer-range-patterns/task-6/commands.md",
+        "task_diff_sha256": "5fabafece2b5253fbeb03e655b6b7e641bdc98b92ac6a0185ed256f710a6eb3d"
+      },
+      "7": {
+        "verdict": "APPROVED",
+        "evidence": "validation.md",
+        "task_diff_sha256": "f29259e6b14337814ad5bbbd14636ee38b7b4402060fe2aee6225b00e31a3feb"
+      }
+    },
+    "feature_go": true,
+    "feature_go_scope": "Windows x64 local technical verification",
+    "human_reviewed": false,
+    "verification_record": "validation.md"
+  }
+}

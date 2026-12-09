@@ -1,0 +1,7 @@
+extern "C" fn cbs_mark(value: i32) -> i32;
+extern "C" fn cbs_watch_len(first: i32, data: &[u8], #[length_of(data)] n: i8, last: i32) -> i32;
+
+#[export] fn cbs_run() -> i32 {
+    let text = "ABC";
+    return cbs_watch_len(cbs_mark(1), &text.bytes[0..4], cbs_mark(2));
+}

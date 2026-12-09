@@ -1,0 +1,8 @@
+fn forward(cb: fn(i32) -> i32, xs: &[i32]) -> i32 {
+    let n = xs[0] + xs[xs.len - 1] + (xs.len as i32);
+    return cb(n);
+}
+
+pub fn run(cb: fn(i32) -> i32, xs: &[i32]) -> i32 {
+    return forward(cb, &xs);
+}

@@ -1,0 +1,7 @@
+// expect: 42
+import a;
+
+fn main() -> i32 {
+    let item = a.Item { main: 20 };
+    return a.echo(item.main) + a.local();
+}

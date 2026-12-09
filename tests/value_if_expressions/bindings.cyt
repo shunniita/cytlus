@@ -1,0 +1,30 @@
+import std;
+extern "C" fn record(n: i32);
+#[move] struct Ticket { n: i32 }
+fn tick(n: i32) -> i32 { record(n); return n; }
+fn choose<T>(yes: bool, a: T, b: T) -> T {
+    return if yes { a } else { b };
+}
+fn invoke(f: fn() -> std.Option<i32>) -> i32 {
+    return match(f()) { std.Option::Some(n) => n, std.Option::None() => -3 };
+}
+fn probe(mode: i32) -> std.Option<i32> {
+    record(40);
+    if mode == 2 { return std.Option::<i32>::None(); }
+    return std.Option::<i32>::Some(1);
+}
+fn take(t: Ticket) -> i32 { return t.n; }
+#[export] fn run_case(mode: i32) -> i32 {
+    let outer = 6;
+    let n = if mode > 0 {
+        let outer = tick(outer + 1) in invoke(fn() -> std.Option<i32> {
+            defer record(70);
+            let n = probe(mode)?;
+            return std.Option::<i32>::Some(outer + n);
+        })
+    } else { tick(4) };
+    let selected = choose::<Ticket>(mode != 1, Ticket { n: n }, Ticket { n: 11 });
+    let items: [i32; 2] = if mode == 0 { [0, tick(2)] } else { [0, tick(5)] };
+    record(80);
+    return take(selected) + items[1] + outer;
+}

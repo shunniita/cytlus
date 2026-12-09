@@ -1,0 +1,5 @@
+fn main() -> i32 {
+    let array: [i32; 2] = [1, 2];
+    for (a, b) in array step missing() {}
+    return 0;
+}

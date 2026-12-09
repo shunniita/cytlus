@@ -1,0 +1,4 @@
+const P: i32 = 1;
+struct P {}
+impl P { fn read(p: Self) {} }
+fn main() { P::read(P {}); }

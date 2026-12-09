@@ -1,0 +1,272 @@
+[
+  {
+    "mode": 0,
+    "name": "short-skip-0",
+    "stdout": "1 3 5 6 7 8 90 => 1\n"
+  },
+  {
+    "mode": 2,
+    "name": "short-skip-2",
+    "stdout": "1 3 5 6 7 8 90 => 1\n"
+  },
+  {
+    "mode": 4,
+    "name": "short-skip-4",
+    "stdout": "1 3 5 6 7 8 90 => 1\n"
+  },
+  {
+    "mode": 1,
+    "name": "short-error-1",
+    "stdout": "1 90 => -101\n"
+  },
+  {
+    "mode": 3,
+    "name": "short-error-3",
+    "stdout": "1 3 90 => -103\n"
+  },
+  {
+    "mode": 5,
+    "name": "short-error-5",
+    "stdout": "1 3 5 90 => -105\n"
+  },
+  {
+    "mode": 6,
+    "name": "short-error-6",
+    "stdout": "1 3 5 6 90 => -106\n"
+  },
+  {
+    "mode": 7,
+    "name": "short-error-7",
+    "stdout": "1 3 5 6 7 90 => -107\n"
+  },
+  {
+    "mode": 8,
+    "name": "short-error-8",
+    "stdout": "1 3 5 6 7 8 90 => -108\n"
+  },
+  {
+    "mode": 19,
+    "name": "if-skip-else-if",
+    "stdout": "9 90 => 7\n"
+  },
+  {
+    "mode": 10,
+    "name": "else-if-selected",
+    "stdout": "1 2 3 91 90 => 7\n"
+  },
+  {
+    "mode": 11,
+    "name": "else-if-error-1",
+    "stdout": "1 90 => -101\n"
+  },
+  {
+    "mode": 12,
+    "name": "else-if-error-2",
+    "stdout": "1 2 90 => -102\n"
+  },
+  {
+    "mode": 13,
+    "name": "else-if-error-3",
+    "stdout": "1 2 3 91 90 => -103\n"
+  },
+  {
+    "mode": 20,
+    "name": "expression-match-false-guard-falls-through",
+    "stdout": "1 3 5 6 90 => 6\n"
+  },
+  {
+    "mode": 21,
+    "name": "expression-match-error-1",
+    "stdout": "1 90 => -101\n"
+  },
+  {
+    "mode": 23,
+    "name": "expression-match-error-3",
+    "stdout": "1 3 90 => -103\n"
+  },
+  {
+    "mode": 25,
+    "name": "expression-match-error-5",
+    "stdout": "1 3 5 90 => -105\n"
+  },
+  {
+    "mode": 26,
+    "name": "expression-match-error-6",
+    "stdout": "1 3 5 6 90 => -106\n"
+  },
+  {
+    "mode": 30,
+    "name": "statement-match-false-guard-falls-through",
+    "stdout": "1 3 5 6 91 90 => 6\n"
+  },
+  {
+    "mode": 31,
+    "name": "statement-match-error-1",
+    "stdout": "1 90 => -101\n"
+  },
+  {
+    "mode": 33,
+    "name": "statement-match-error-3",
+    "stdout": "1 3 90 => -103\n"
+  },
+  {
+    "mode": 35,
+    "name": "statement-match-error-5",
+    "stdout": "1 3 5 90 => -105\n"
+  },
+  {
+    "mode": 36,
+    "name": "statement-match-error-6",
+    "stdout": "1 3 5 6 91 90 => -106\n"
+  },
+  {
+    "mode": 40,
+    "name": "while-repeat-continue",
+    "stdout": "1 91 2 4 91 3 90 => 2\n"
+  },
+  {
+    "mode": 41,
+    "name": "while-error-1",
+    "stdout": "1 90 => -101\n"
+  },
+  {
+    "mode": 42,
+    "name": "while-error-2",
+    "stdout": "1 91 2 90 => -102\n"
+  },
+  {
+    "mode": 43,
+    "name": "while-error-3",
+    "stdout": "1 91 2 4 91 3 90 => -103\n"
+  },
+  {
+    "mode": 44,
+    "name": "while-error-4",
+    "stdout": "1 91 2 4 91 90 => -104\n"
+  },
+  {
+    "mode": 50,
+    "name": "for-repeat-update-continue",
+    "stdout": "1 91 4 2 5 91 4 3 90 => 2\n"
+  },
+  {
+    "mode": 51,
+    "name": "for-error-1",
+    "stdout": "1 90 => -101\n"
+  },
+  {
+    "mode": 52,
+    "name": "for-error-2",
+    "stdout": "1 91 4 2 90 => -102\n"
+  },
+  {
+    "mode": 53,
+    "name": "for-error-3",
+    "stdout": "1 91 4 2 5 91 4 3 90 => -103\n"
+  },
+  {
+    "mode": 54,
+    "name": "for-error-4",
+    "stdout": "1 91 4 90 => -104\n"
+  },
+  {
+    "mode": 55,
+    "name": "for-error-5",
+    "stdout": "1 91 4 2 5 91 90 => -105\n"
+  },
+  {
+    "mode": 60,
+    "name": "range-once-in-source-order",
+    "stdout": "1 3 2 91 90 => 1\n"
+  },
+  {
+    "mode": 61,
+    "name": "range-error-1",
+    "stdout": "1 90 => -101\n"
+  },
+  {
+    "mode": 63,
+    "name": "range-error-3",
+    "stdout": "1 3 90 => -103\n"
+  },
+  {
+    "mode": 62,
+    "name": "range-error-2",
+    "stdout": "1 3 2 90 => -102\n"
+  },
+  {
+    "mode": 70,
+    "name": "array-source-once",
+    "stdout": "1 2 91 3 91 90 => 5\n"
+  },
+  {
+    "mode": 71,
+    "name": "array-error-1",
+    "stdout": "1 90 => -101\n"
+  },
+  {
+    "mode": 72,
+    "name": "array-error-2",
+    "stdout": "1 2 91 90 => -102\n"
+  },
+  {
+    "mode": 73,
+    "name": "array-error-3",
+    "stdout": "1 2 91 3 91 90 => -103\n"
+  },
+  {
+    "mode": 80,
+    "name": "enum-final-variant",
+    "stdout": "2 3 => 10\n"
+  },
+  {
+    "mode": 82,
+    "name": "enum-guard-error",
+    "stdout": "2 => -102\n"
+  },
+  {
+    "mode": 83,
+    "name": "enum-arm-error",
+    "stdout": "2 3 => -103\n"
+  },
+  {
+    "mode": 90,
+    "name": "unit-match",
+    "stdout": "1 2 3 3 => 7\n"
+  },
+  {
+    "mode": 91,
+    "name": "unit-subject-error",
+    "stdout": "1 => -101\n"
+  },
+  {
+    "mode": 92,
+    "name": "unit-guard-error",
+    "stdout": "1 2 => -102\n"
+  },
+  {
+    "mode": 93,
+    "name": "unit-arm-error",
+    "stdout": "1 2 3 => -103\n"
+  },
+  {
+    "mode": 109,
+    "name": "observed-subject",
+    "stdout": "0 1 2 => 9\n"
+  },
+  {
+    "mode": 100,
+    "name": "observed-index-error",
+    "stdout": "0 => -100\n"
+  },
+  {
+    "mode": 101,
+    "name": "observed-guard-error",
+    "stdout": "0 1 => -101\n"
+  },
+  {
+    "mode": 102,
+    "name": "observed-arm-error",
+    "stdout": "0 1 2 => -102\n"
+  }
+]

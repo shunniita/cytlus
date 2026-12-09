@@ -1,0 +1,8 @@
+// expect: 7
+extern "C" fn c_exit_seven();
+extern "C" fn c_after();
+fn main() -> i32 {
+    c_exit_seven();
+    c_after();
+    return 0;
+}

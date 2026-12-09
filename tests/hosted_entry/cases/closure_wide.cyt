@@ -1,0 +1,21 @@
+extern "C" fn mark(n: i32);
+
+fn first(xs: &[i32]) -> i32 { return xs[xs.len - 2]; }
+fn invoke(cb: fn() -> i32) -> i32 { return cb(); }
+
+#[export] fn call_entry() -> i32 {
+    let f = fn() -> i32 {
+        defer mark(4);
+        mark(3);
+        let values: [i32; 2] = [main(), 99];
+        return first(&values);
+    };
+    return invoke(f);
+}
+
+fn main() -> i32 {
+    defer mark(2);
+    mark(1);
+    let values: [i32; 2] = [65536, 7];
+    return first(&values);
+}

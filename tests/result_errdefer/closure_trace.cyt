@@ -1,0 +1,5 @@
+extern "C" fn record(n: i32);
+extern "C" fn unlinked_callback();
+
+pub fn report<T>(value: T) -> T { record(42); return value; }
+fn unused() { unlinked_callback(); }

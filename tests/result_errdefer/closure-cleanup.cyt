@@ -1,0 +1,101 @@
+import std;
+import closure_trace;
+extern "C" fn record(n: i32);
+
+fn choose(ok: bool) -> std.Option<i32> {
+    if ok { return std.Option::<i32>::Some(7); }
+    return std.Option::<i32>::None();
+}
+
+fn outer(mode: i32) -> std.Result<i32, i32> {
+    errdefer record(9);
+    defer record(8);
+    let inner = fn(flag: bool) -> std.Result<i32, i32> {
+        defer record(1);
+        errdefer record(2);
+        let std.Option::Some(value) = choose(flag) else {
+            defer record(3);
+            return std.Result::<i32, i32>::Err(9);
+        };
+        let snapshot = fn() -> i32 { return value; };
+        return std.Result::<i32, i32>::Ok(snapshot());
+    };
+    let n = match(inner(mode == 0)) {
+        std.Result::Ok(v) => v,
+        std.Result::Err(e) => -e
+    };
+    if mode == 2 { return std.Result::<i32, i32>::Err(n); }
+    return std.Result::<i32, i32>::Ok(n);
+}
+
+fn snapshots() -> std.Result<i32, i32> {
+    let mut x = 1;
+    let first = fn() -> i32 { return x; };
+    defer record(first());
+    errdefer record(first());
+    x = 2;
+    let second = fn() -> i32 { return x; };
+    defer record(second());
+    defer {
+        let last = fn() -> i32 { return x; };
+        record(last());
+    }
+    x = 3;
+    let inner = fn() -> std.Result<i32, i32> {
+        errdefer record(99);
+        return std.Result::<i32, i32>::Ok(10);
+    };
+    match(inner()) { std.Result::Ok(v) => { record(v); }, std.Result::Err(_) => {} }
+    return std.Result::<i32, i32>::Err(-1);
+}
+
+#[export] fn run_case(mode: i32) -> i32 {
+    if mode >= 5 {
+        let traverse = fn() -> std.Result<i32, i32> {
+            errdefer closure_trace.report::<i32>(0);
+            for i in 0..3 {
+                defer record(10 + i);
+                let std.Option::Some(v) = choose(i == 1) else {
+                    defer record(20 + i);
+                    if i == 2 { break; }
+                    continue;
+                };
+                if mode == 6 { return std.Result::<i32, i32>::Ok(v); }
+                record(v);
+            }
+            return std.Result::<i32, i32>::Err(9);
+        };
+        return match(traverse()) {
+            std.Result::Ok(v) => v,
+            std.Result::Err(e) => -e
+        };
+    }
+    if mode == 4 {
+        return match(snapshots()) {
+            std.Result::Ok(v) => v,
+            std.Result::Err(e) => e
+        };
+    }
+    if mode == 3 {
+        defer {
+            record(2);
+            let f = fn() -> i32 {
+                defer record(5);
+                let std.Option::Some(v) = choose(false) else {
+                    record(3);
+                    return 17;
+                };
+                record(99);
+                return v;
+            };
+            record(f());
+            record(6);
+        }
+        record(1);
+        return 0;
+    }
+    return match(outer(mode)) {
+        std.Result::Ok(v) => v,
+        std.Result::Err(e) => e
+    };
+}

@@ -1,0 +1,14 @@
+// exit: 0
+// trap-if: UINT_MAX > INT_MAX
+
+extern "C" fn vendor_uint_max() -> c_uint;
+extern "C" fn vendor_uint_is_max(value: c_uint) -> i32;
+
+#[export]
+fn cst_run() -> i32 {
+    let max_val: c_uint = vendor_uint_max();
+    if vendor_uint_is_max(max_val) != 1 { return 1; }
+    let converted: c_int = max_val as c_int;
+    if vendor_uint_is_max(converted as c_uint) != 1 { return 2; }
+    return 0;
+}

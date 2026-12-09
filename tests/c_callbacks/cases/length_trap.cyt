@@ -1,0 +1,19 @@
+extern "C" fn cbc_mark(value: i32) -> i32;
+extern "C" fn cbc_watch(first: i32, callback: fn() -> Unit, bytes: &[u8], #[length_of(bytes)] length: i8, text: str, last: i32);
+extern "C" fn cbc_prepare_abort();
+#[callback] fn never() { cbc_mark(99); }
+fn main() -> i32 {
+    cbc_prepare_abort();
+    let bytes: [u8; 128] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
+    cbc_watch(cbc_mark(1), never, &bytes, "Cytlus", cbc_mark(4));
+    return 1;
+}

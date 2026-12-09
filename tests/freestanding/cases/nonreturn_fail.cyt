@@ -1,0 +1,15 @@
+extern "C" fn record(v: i32);
+
+fn g() {
+    record(1);
+    let a: i32 = 2147483647;
+    let b: i32 = 1;
+    let r: i32 = a + b;
+    record(2);
+}
+
+fn main() -> i32 {
+    g();
+    record(3);
+    return 0;
+}

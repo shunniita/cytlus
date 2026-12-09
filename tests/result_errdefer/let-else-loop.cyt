@@ -1,0 +1,28 @@
+import std;
+extern "C" fn record(v: i32);
+
+fn choose(i: i32) -> std.Option<i32> {
+    if i == 1 { return std.Option::<i32>::Some(7); }
+    return std.Option::<i32>::None();
+}
+
+fn traverse(mode: i32) -> std.Result<i32, i32> {
+    defer record(1);
+    errdefer record(2);
+    for i in 0..3 {
+        defer record(10 + i);
+        let std.Option::Some(v) = choose(i) else {
+            defer record(20 + i);
+            if mode == 0 { return std.Result::<i32, i32>::Err(8); }
+            if mode == 1 { break; }
+            continue;
+        };
+        if mode == 2 { return std.Result::<i32, i32>::Ok(v); }
+        record(v);
+    }
+    return std.Result::<i32, i32>::Err(9);
+}
+
+#[export] fn run_case(mode: i32) -> i32 {
+    return match(traverse(mode)) { std.Result::Ok(v) => v, std.Result::Err(e) => -e };
+}

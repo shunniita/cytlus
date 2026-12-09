@@ -1,0 +1,32 @@
+import std;
+
+extern "C" fn record(event: i32);
+
+struct Cursor { value: i32 }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<i32> {
+        record(78);
+        if cursor.value == 5 { return std.Option::<i32>::None(); }
+        let value = cursor.value;
+        cursor.value += 1;
+        return std.Option::<i32>::Some(value);
+    }
+}
+
+fn sum<T>(start: i32) -> i32 {
+    let scan = fn(first: i32) -> i32 {
+        let mut cursor = Cursor { value: first };
+        let mut total = 0;
+        for n in cursor { total += n; }
+        return total;
+    };
+    return scan(start);
+}
+
+fn main() -> i32 {
+    if sum::<i32>(3) != 7 { return 1; }
+    record(83);
+    if sum::<bool>(4) != 4 { return 2; }
+    return 42;
+}

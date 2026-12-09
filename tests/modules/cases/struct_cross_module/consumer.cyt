@@ -1,0 +1,9 @@
+import producer;
+
+pub fn process_payload(p: producer.Payload, multiplier: i32) -> i32 {
+    return p.code + p.amount * multiplier;
+}
+
+pub fn update_payload(p: producer.Payload, delta: i32) -> producer.Payload {
+    return producer.Payload { code: p.code + 1, amount: p.amount + delta };
+}

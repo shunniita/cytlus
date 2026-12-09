@@ -1,0 +1,8 @@
+import support;
+fn main() {
+    support.Point::new();
+    support /* module */ . Point :: new (42,);
+    support.E::V();
+    support.E::V(true);
+    support.Self::V();
+}

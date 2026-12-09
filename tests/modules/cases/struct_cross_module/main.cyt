@@ -1,0 +1,9 @@
+// expect: 51
+import producer;
+import consumer;
+
+fn main() -> i32 {
+    let p = producer.create_payload(10, 5);
+    let updated = consumer.update_payload(p, 3);
+    return consumer.process_payload(updated, 5);
+}

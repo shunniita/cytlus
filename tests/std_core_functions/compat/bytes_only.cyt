@@ -1,0 +1,7 @@
+import bytes;
+
+fn main() -> i32 {
+    let values: [u8; 2] = [3, 7];
+    bytes.find(&values, 7);
+    return 42;
+}

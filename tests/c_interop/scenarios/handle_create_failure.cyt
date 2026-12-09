@@ -1,0 +1,22 @@
+// requires: c-scalar-types opaque-handles
+// exit: 0
+
+import std;
+
+extern "C" type cia_counter;
+extern "C" fn cia_counter_new(initial: c_int) -> std.Option<cia_counter>;
+extern "C" fn cia_counter_free(counter: cia_counter);
+extern "C" fn cia_counter_live() -> c_int;
+
+fn unexpected_success(counter: cia_counter) -> i32 {
+    cia_counter_free(counter);
+    return 2;
+}
+
+fn main() -> i32 {
+    if cia_counter_live() as i32 != 0 { return 1; }
+    return match(cia_counter_new(-1 as c_int)) {
+        std.Option::Some(counter) => unexpected_success(counter),
+        std.Option::None() => if cia_counter_live() as i32 == 0 { 0 } else { 3 },
+    };
+}

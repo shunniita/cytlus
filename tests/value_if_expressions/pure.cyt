@@ -1,0 +1,18 @@
+extern "C" fn record(n: i32);
+fn tick(tag: i32, value: i32) -> i32 { record(tag); return value; }
+fn flag(tag: i32, value: bool) -> bool { record(tag); return value; }
+fn join(left: i32, middle: i32, right: i32) -> i32 {
+    record(7);
+    return left + middle + right;
+}
+#[export] fn run_case(mode: i32) -> i32 {
+    let n = 8;
+    let mut cells: [i32; 2] = [5, 9];
+    cells[tick(1, 1)] = join(tick(2, 2), if flag(3, mode == 0) {
+        let n = tick(4, n + 1) in let n = tick(5, n + 2) in n
+    } else { tick(8, 3) }, tick(6, 1));
+    (if flag(9, mode == 0) { record(10) } else { record(11) });
+    let skipped = mode == 0 || (if flag(12, mode == 1) { flag(13, true) } else { flag(14, false) });
+    if skipped { record(15); }
+    return cells[1] + n;
+}

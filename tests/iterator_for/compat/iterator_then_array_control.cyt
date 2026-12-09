@@ -1,0 +1,6 @@
+struct Cursor {}
+fn scan(cursor: &mut Cursor, array: [i32; 1]) {
+    /*                   */
+    for (u, v) in array {}
+}
+fn later() { let = ; }

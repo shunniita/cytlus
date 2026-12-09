@@ -1,0 +1,28 @@
+import std;
+extern "C" fn record(n: i32);
+struct Reading { in: i32 }
+
+fn in(n: i32) -> i32 { record(n); return n; }
+fn identity<T>(n: T) -> T { return n; }
+fn adjust(n: i32, mode: i32) -> std.Option<i32> {
+    record(30);
+    if mode == 3 { return std.Option::<i32>::None(); }
+    return std.Option::<i32>::Some(n + 1);
+}
+fn price(mode: i32) -> std.Option<i32> {
+    defer record(90);
+    let row = Reading { in: 7 };
+    let mut fee = 0;
+    if in(mode) > 0 {
+        let base = in(row.in);
+        let step = adjust(base, mode)?;
+        fee = identity::<i32>(step);
+    } else {
+        fee = in(4);
+    }
+    for n in 0..2 { fee += n; }
+    return std.Option::<i32>::Some(fee);
+}
+#[export] fn run_case(mode: i32) -> i32 {
+    return match(price(mode)) { std.Option::Some(n) => n, std.Option::None() => -1 };
+}

@@ -1,0 +1,5 @@
+import std;
+
+pub fn found(n: i32) -> std.Result<std.Option<i32>, bool> {
+    return std.Result::<std.Option<i32>, bool>::Ok(std.Option::<i32>::Some(n));
+}

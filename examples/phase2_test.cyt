@@ -1,0 +1,14 @@
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn main() -> i32 {
+    let mut p = Point { x: 1, y: 2 };
+    p.x = p.x + 1;
+    p.y = p.y * 2;
+    while (p.x < 10) {
+        p.x = p.x + 1;
+    }
+    return p.x;
+}

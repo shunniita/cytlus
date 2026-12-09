@@ -1,0 +1,43 @@
+{
+  "feature_name": "codegen-modularization",
+  "created_at": "2026-09-08T13:04:57Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-09-08T17:32:21Z",
+    "validated_commit": "9f64053",
+    "note": "承認済みの6 executable taskを完了し、test、cast、checked arithmetic、hosted trapをprivate child moduleへ段階的に分割した。CodeGeneratorの公開入口、生成順序、CNames、生成C、診断、test path、依存方向は不変。独立reviewは全taskとfeature全体でAPPROVED。final run_compactはRust 576、snapshot 56、arithmetic 544、gcc/clang E2E O0/O2各56、C23各1、contract 1がすべてexit 0でbaselineと一致し、CLI smoke、format、diff、35/35 requirements coverageも成功した。",
+    "post_review": {
+      "decision": "GO",
+      "validated_at": "2026-09-09T15:26:13Z",
+      "validated_commit": "d14ffda",
+      "note": "外部review後に不要なpub(super) 2箇所とtest-only import配置を修正し、visibilityおよびtraceability記録を訂正した。残る提案はreview-follow-ups.mdで後続または不採用理由を記録した。standard 10 stepと独立reviewはすべて成功し、意味論、生成C、診断、公開APIの変更はない。"
+    }
+  }
+}

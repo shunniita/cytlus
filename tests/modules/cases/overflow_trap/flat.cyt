@@ -1,0 +1,9 @@
+// expect: trap
+fn add_overflow(x: i32) -> i32 {
+    return x + 1;
+}
+
+fn main() -> i32 {
+    let max = 2147483647;
+    return add_overflow(max);
+}

@@ -1,0 +1,145 @@
+import std;
+
+extern "C" fn ab_end();
+extern "C" fn ab_left();
+extern "C" fn ab_right();
+extern "C" fn ab_index();
+extern "C" fn ab_negation();
+extern "C" fn ab_cleanup_first();
+extern "C" fn ab_cleanup_second();
+extern "C" fn ab_deferred();
+extern "C" fn ab_value(value: i32);
+
+fn left<T>(value: T) -> T {
+    ab_left();
+    return value;
+}
+
+fn right<T>(value: T) -> T {
+    ab_right();
+    return value;
+}
+
+fn negand<T>(value: T) -> T {
+    ab_negation();
+    return value;
+}
+
+fn index_at(index: i32) -> i32 {
+    ab_index();
+    return index;
+}
+
+fn left_divide<T: Div>(value: T, divisor: T) -> T {
+    ab_left();
+    return value / divisor;
+}
+
+fn try_left<T>(value: T, stop: bool) -> std.Result<T, i32> {
+    ab_left();
+    if stop { return std.Result::<T, i32>::Err(17); }
+    return std.Result::<T, i32>::Ok(value);
+}
+
+fn try_right<T>(value: T, stop: bool) -> std.Result<T, i32> {
+    ab_right();
+    if stop { return std.Result::<T, i32>::Err(17); }
+    return std.Result::<T, i32>::Ok(value);
+}
+
+fn try_index(stop: bool) -> std.Result<i32, i32> {
+    ab_index();
+    if stop { return std.Result::<i32, i32>::Err(17); }
+    return std.Result::<i32, i32>::Ok(0);
+}
+
+fn binary<T: Add>(a: T, b: T) -> T {
+    let sum = left::<T>(a) + right::<T>(b);
+    return sum;
+}
+
+fn unary<T: Neg>(value: T) -> T {
+    return -negand::<T>(value);
+}
+
+fn compound<T: Copy + Add>(row: &mut [T; 1], index: i32, value: T) {
+    defer { ab_cleanup_first(); }
+    defer { ab_cleanup_second(); }
+    row[index_at(index)] += right::<T>(value);
+    ab_end();
+}
+
+fn binary_trap<T: Add + Div>(a: T, divisor: T, b: T) -> T {
+    defer { ab_cleanup_first(); }
+    defer { ab_cleanup_second(); }
+    let sum = left_divide::<T>(a, divisor) + right::<T>(b);
+    ab_end();
+    return sum;
+}
+
+fn binary_early<T: Add>(a: T, b: T, stop: bool) -> std.Result<T, i32> {
+    defer { ab_cleanup_first(); }
+    defer { ab_cleanup_second(); }
+    let sum = try_left::<T>(a, stop)? + right::<T>(b);
+    ab_end();
+    return std.Result::<T, i32>::Ok(sum);
+}
+
+fn compound_early<T: Copy + Add>(row: &mut [T; 1], value: T, stop_index: bool) -> std.Result<i32, i32> {
+    defer { ab_cleanup_first(); }
+    defer { ab_cleanup_second(); }
+    row[try_index(stop_index)?] += try_right::<T>(value, !stop_index)?;
+    ab_end();
+    return std.Result::<i32, i32>::Ok(42);
+}
+
+fn delayed<T: Copy + Add>(initial: T, increment: T, replacement: T, output: &mut T) {
+    let mut current = initial;
+    defer {
+        ab_deferred();
+        output = left::<T>(current) + right::<T>(increment);
+    }
+    current = replacement;
+    ab_end();
+}
+
+#[export]
+fn ab_run(mode: i32) -> i32 {
+    if mode == 0 { return binary::<i32>(7, 35); }
+    if mode == 1 {
+        ab_value(unary::<i32>(42));
+        return 42;
+    }
+    if mode == 2 || mode == 5 || mode == 8 {
+        let mut row: [i32; 1] = [if mode == 8 { 2147483647 } else { 7 }];
+        compound::<i32>(&mut row, if mode == 5 { 1 } else { 0 }, if mode == 8 { 1 } else { 35 });
+        ab_value(row[0]);
+        return 42;
+    }
+    if mode == 3 {
+        let mut output = 0;
+        delayed::<i32>(3, 2, 40, &mut output);
+        ab_value(output);
+        return 42;
+    }
+    if mode == 4 {
+        ab_value(binary_trap::<i32>(7, mode - 4, 35));
+        return 99;
+    }
+    if mode == 6 {
+        return match (binary_early::<i32>(7, 35, mode == 6)) {
+            std.Result::Ok(sum) => sum,
+            std.Result::Err(code) => code,
+        };
+    }
+    if mode == 7 || mode == 9 {
+        let mut row: [i32; 1] = [7];
+        let outcome = compound_early::<i32>(&mut row, 35, mode == 7);
+        ab_value(row[0]);
+        return match (outcome) {
+            std.Result::Ok(code) => code,
+            std.Result::Err(code) => code,
+        };
+    }
+    return 99;
+}

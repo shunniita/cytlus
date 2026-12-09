@@ -1,0 +1,16 @@
+fn equality_bool(left: bool, right: bool, expected: bool) -> bool {
+    return (left == right) == expected && (left != right) != expected;
+}
+
+fn equality_str(left: str, right: str, expected: bool) -> bool {
+    return (left == right) == expected && (left != right) != expected;
+}
+
+fn main() -> i32 {
+    if !equality_bool(true, true, true) { return 1; }
+    if !equality_bool(true, false, false) { return 2; }
+    if !equality_str("a\0x", "a\0y", false) { return 3; }
+    if !equality_str("a\0x", "a\0", false) { return 4; }
+    if !equality_str("a\0x", "a\0x", true) { return 5; }
+    return 42;
+}

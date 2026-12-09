@@ -1,0 +1,14 @@
+// exit: 0
+// trap-if: ULLONG_MAX > INT64_MAX
+
+extern "C" fn vendor_ulonglong_max() -> c_ulonglong;
+extern "C" fn vendor_ulonglong_is_max(value: c_ulonglong) -> i32;
+
+#[export]
+fn cst_run() -> i32 {
+    let max_val: c_ulonglong = vendor_ulonglong_max();
+    if vendor_ulonglong_is_max(max_val) != 1 { return 1; }
+    let narrowed: i64 = max_val as i64;
+    if vendor_ulonglong_is_max(narrowed as c_ulonglong) != 1 { return 2; }
+    return 0;
+}

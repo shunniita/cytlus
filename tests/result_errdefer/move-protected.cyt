@@ -1,0 +1,9 @@
+import std;
+#[move] struct Handle { n: i32 }
+fn read(h: &Handle) {}
+fn eat(h: Handle) {}
+fn bad(o: std.Option<i32>, h: Handle) -> i32 {
+    defer read(&h);
+    eat(h);
+    return 0;
+}

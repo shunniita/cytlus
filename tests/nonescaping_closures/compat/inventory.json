@@ -1,0 +1,100 @@
+{
+  "start_commit": "15de0ddb55024b60f6fa8f13e2ad9bba2ae5bd20",
+  "inherited_inventory_sha256": "c04a45d795706b78752f2a4787c538ef38b8b7255d6da7b459f4a9d4213efd3e",
+  "entries": {
+    "tests/nonescaping_closures/compat/direct_call.cyt": [],
+    "tests/nonescaping_closures/compat/shadowed_function.cyt": [],
+    "tests/nonescaping_closures/compat/function_value.cyt": [],
+    "tests/nonescaping_closures/compat/borrow_siblings.cyt": [],
+    "tests/nonescaping_closures/compat/borrow_nested.cyt": [],
+    "tests/nonescaping_closures/compat/slice_read.cyt": [],
+    "tests/nonescaping_closures/compat/slice_write.cyt": [],
+    "tests/readonly_array_slices/compat/fixed_reference.cyt": [],
+    "tests/readonly_array_slices/compat/fixed_reference_length_mismatch.cyt": [],
+    "tests/readonly_array_slices/compat/array_value_generic.cyt": [],
+    "tests/readonly_array_slices/compat/reference_order.cyt": [],
+    "tests/readonly_array_slices/compat/string_index.cyt": [],
+    "tests/readonly_array_slices/compat/fixed_reference_syntax.cyt": [],
+    "tests/readonly_array_slices/runtime.cyt": [
+      "tests/readonly_array_slices/slice_module.cyt"
+    ]
+  },
+  "files": {
+    "tests/nonescaping_closures/compat/direct_call.cyt": [
+      "afe776ed76d000dd97ae8c24e431023213a960c57be2476a38a27041f61ad39f",
+      "2a42c589391c1a323f40dd8cea70058b67734d7229b4996b9af6d808091079ee"
+    ],
+    "tests/nonescaping_closures/compat/shadowed_function.cyt": [
+      "1c3963a3b82df31de5b4f8bae69ced7dab99e0fd65d75ecc98e767b627ce0917",
+      "385b2040e9276fd3e10fc6d6dda890d3884866ca995b0d59463e65d52e19aa00"
+    ],
+    "tests/nonescaping_closures/compat/function_value.cyt": [
+      "7f8e6457ee4046ec2286e30a85bad59028782f6528daf6e75bc7479a49892cb5",
+      "17510e95167c24346f7729f76b32e305bfffb74e629edf418c488c3046c62e86"
+    ],
+    "tests/nonescaping_closures/compat/borrow_siblings.cyt": [
+      "d4cc609c926a1e4a9c9c1fcd3b15fd6a52c99131f8dcdadd662d4c7b6bce2d41",
+      "412dc2b6ec57fca581c72ff7b39980cf39feb166cef62b989137aa6b6b17b22a"
+    ],
+    "tests/nonescaping_closures/compat/borrow_nested.cyt": [
+      "f7c6056c756e4cf7d512ae38a0451e62ab49df4d79cd9fdfc3570343b322bf72",
+      "3f166394e86e5f19b4c02b400b1f8a6bcb49b18880684beb7ac21c26a1307d3d"
+    ],
+    "tests/nonescaping_closures/compat/slice_read.cyt": [
+      "01e41504f9baa9eeca3a45c749c577bc2f8c4da0947ab556bcfa3931a50f5dd6",
+      "c3183cc892eba9ffcc07637c6b1a209b46309298948fcab3e58580f236cbe9bc"
+    ],
+    "tests/nonescaping_closures/compat/slice_write.cyt": [
+      "14c21063fc416f9e90eed9c74047b268d3600cd2074f709b85c69ce0ffb4e71a",
+      "48789b6e99a1f9c17a92dea876e231e34177893648fbd886c887221dde085ba2"
+    ],
+    "tests/readonly_array_slices/compat/fixed_reference.cyt": [
+      "a33a5b5d595651a59e8f7efc33aa2c134f9962e24644a399f512bddda14d62f7",
+      "d38d946e997eb1b0eceea74825fa14f924b22c969d2e8920773d17a2fa2c601a"
+    ],
+    "tests/readonly_array_slices/compat/fixed_reference_length_mismatch.cyt": [
+      "7af116a9bc7912b081b95a0003d6d4d13cf730bd31518fb6ed1b5e3d59b48a18",
+      "a6e0c566e15b5b8c7a804776f4faf81d0af697b7702c730c3851efdf5a6b01d5"
+    ],
+    "tests/readonly_array_slices/compat/array_value_generic.cyt": [
+      "3033de9f2b29e353bf3092890e35e549eb4d4489b5f021ac9f1c6bf1fb3abe60",
+      "59d99156f46b5ba01d15c06d9457210afa3a43441758e59c4bad092a5b5cabdb"
+    ],
+    "tests/readonly_array_slices/compat/reference_order.cyt": [
+      "339516d120b2aac5753c5570744815ac691dd44bfd38cf019a52dc8908e2a5de",
+      "56b45aa76b7eeb2ede043dfbede45c827e391418008adf788c47e8ffa9fc057a"
+    ],
+    "tests/readonly_array_slices/compat/string_index.cyt": [
+      "c5f1330f1a3f4d11995e9721fd9798e138d261e64e2f0c55a3c909490070e16d",
+      "410bce68e1b6a5c1c02ea5ae7f8e095174213fc916e857c09143ca44c2f24d72"
+    ],
+    "tests/readonly_array_slices/compat/fixed_reference_syntax.cyt": [
+      "d241c145be34ef55c012eb1c4c24d362a7e9818dbe6ebc5b5dcae7f85af75a6b",
+      "f7325df146094269e16f48e6f3d5ce4673a3f06328e6a93e28837e551a3aefb9"
+    ],
+    "tests/readonly_array_slices/runtime.cyt": [
+      "218d00acb110edb927ac79747782ad2600897ea03738546622e443519b90de1f",
+      "98c3038dfc8e1a550ad815fb3be73c7b37ddc1f165bf126e6d9ae68dd80191cb"
+    ],
+    "tests/readonly_array_slices/slice_module.cyt": [
+      "bdcfba4ce861e05a3bcfd77ddd06fc0ea22a6d4c002218863e8f34c8eec3f028",
+      "a670c16daba2d4e513f96e167f06def76cc41e242429d43db3599eb81820144a"
+    ]
+  },
+  "expected_exit": {
+    "tests/nonescaping_closures/compat/direct_call.cyt": 0,
+    "tests/nonescaping_closures/compat/shadowed_function.cyt": 1,
+    "tests/nonescaping_closures/compat/function_value.cyt": 1,
+    "tests/nonescaping_closures/compat/borrow_siblings.cyt": 0,
+    "tests/nonescaping_closures/compat/borrow_nested.cyt": 1,
+    "tests/nonescaping_closures/compat/slice_read.cyt": 0,
+    "tests/nonescaping_closures/compat/slice_write.cyt": 1,
+    "tests/readonly_array_slices/compat/fixed_reference.cyt": 0,
+    "tests/readonly_array_slices/compat/fixed_reference_length_mismatch.cyt": 1,
+    "tests/readonly_array_slices/compat/array_value_generic.cyt": 0,
+    "tests/readonly_array_slices/compat/reference_order.cyt": 0,
+    "tests/readonly_array_slices/compat/string_index.cyt": 0,
+    "tests/readonly_array_slices/compat/fixed_reference_syntax.cyt": 1,
+    "tests/readonly_array_slices/runtime.cyt": 0
+  }
+}

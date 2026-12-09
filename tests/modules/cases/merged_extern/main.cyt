@@ -1,0 +1,10 @@
+// expect: 23
+import side_left;
+import side_right;
+
+fn main() -> i32 {
+    let l = side_left.left_sum(10);
+    let r = side_right.right_sum(20);
+    let total = l + r;
+    return total - 307;
+}

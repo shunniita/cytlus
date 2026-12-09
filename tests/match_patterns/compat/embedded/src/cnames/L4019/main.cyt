@@ -1,0 +1,24 @@
+enum E { Pair(i32, i32), One(i32), Empty }
+fn bump(v: i32) -> i32 { return v; }
+fn combine(a: i32, b: i32) -> i32 { return a + b; }
+fn idx() -> i32 { return 0; }
+fn f(arr: [E; 2], e: E) -> i32 {
+  let x: i32 = 100;
+  let mut acc: i32 = 0;
+  match (&arr[idx()]) {
+    E::One(x) => {
+      defer { acc = acc + x; }
+      acc = acc + combine(bump(x), bump(x));
+    },
+    _ => {},
+  }
+  let first: i32 = match (e) {
+    E::Pair(x, y) => match (arr[0]) {
+      E::One(z) => x + y + z,
+      _ => x,
+    },
+    E::One(x) => x,
+    E::Empty() => 0,
+  };
+  return acc + first + x;
+}

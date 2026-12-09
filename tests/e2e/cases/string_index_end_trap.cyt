@@ -1,0 +1,6 @@
+// expect: trap
+fn main() -> i32 {
+    let text = "ab";
+    let at: i64 = text.len;
+    return text[at] as i32;
+}

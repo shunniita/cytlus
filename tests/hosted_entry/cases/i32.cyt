@@ -1,0 +1,11 @@
+extern "C" fn mark(value: i32);
+extern "C" fn next_value() -> i32;
+extern "C" fn bump();
+#[export] fn call_entry() -> i32 { mark(4); let value = main(); mark(5); return value; }
+fn main() -> i32 {
+    defer bump();
+    mark(1);
+    if next_value() == 7 { mark(2); return next_value(); }
+    mark(3);
+    return next_value();
+}

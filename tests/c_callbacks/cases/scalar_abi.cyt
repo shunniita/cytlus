@@ -1,0 +1,72 @@
+extern "C" fn cbc_i8(callback: fn(i8) -> i8) -> i32;
+extern "C" fn cbc_i16(callback: fn(i16) -> i16) -> i32;
+extern "C" fn cbc_i32(callback: fn(i32) -> i32) -> i32;
+extern "C" fn cbc_i64(callback: fn(i64) -> i64) -> i32;
+extern "C" fn cbc_u8(callback: fn(u8) -> u8) -> i32;
+extern "C" fn cbc_u16(callback: fn(u16) -> u16) -> i32;
+extern "C" fn cbc_u32(callback: fn(u32) -> u32) -> i32;
+extern "C" fn cbc_u64(callback: fn(u64) -> u64) -> i32;
+extern "C" fn cbc_char(callback: fn(c_char) -> c_char) -> i32;
+extern "C" fn cbc_schar(callback: fn(c_schar) -> c_schar) -> i32;
+extern "C" fn cbc_uchar(callback: fn(c_uchar) -> c_uchar) -> i32;
+extern "C" fn cbc_short(callback: fn(c_short) -> c_short) -> i32;
+extern "C" fn cbc_ushort(callback: fn(c_ushort) -> c_ushort) -> i32;
+extern "C" fn cbc_int(callback: fn(c_int) -> c_int) -> i32;
+extern "C" fn cbc_uint(callback: fn(c_uint) -> c_uint) -> i32;
+extern "C" fn cbc_long(callback: fn(c_long) -> c_long) -> i32;
+extern "C" fn cbc_ulong(callback: fn(c_ulong) -> c_ulong) -> i32;
+extern "C" fn cbc_longlong(callback: fn(c_longlong) -> c_longlong) -> i32;
+extern "C" fn cbc_ulonglong(callback: fn(c_ulonglong) -> c_ulonglong) -> i32;
+extern "C" fn cbc_size(callback: fn(size_t) -> size_t) -> i32;
+extern "C" fn cbc_bool(callback: fn(bool) -> bool) -> i32;
+extern "C" fn cbc_f32(callback: fn(f32) -> f32) -> i32;
+extern "C" fn cbc_f64(callback: fn(f64) -> f64) -> i32;
+#[callback] fn value_i8(value: i8) -> i8 { if value == 0 as i8 { return 1 as i8; } return value; }
+#[callback] fn value_i16(value: i16) -> i16 { if value == 0 as i16 { return 1 as i16; } return value; }
+#[callback] fn value_i32(value: i32) -> i32 { if value == 0 as i32 { return 1 as i32; } return value; }
+#[callback] fn value_i64(value: i64) -> i64 { if value == 0 as i64 { return 1 as i64; } return value; }
+#[callback] fn value_u8(value: u8) -> u8 { if value == 0 as u8 { return 1 as u8; } return value; }
+#[callback] fn value_u16(value: u16) -> u16 { if value == 0 as u16 { return 1 as u16; } return value; }
+#[callback] fn value_u32(value: u32) -> u32 { if value == 0 as u32 { return 1 as u32; } return value; }
+#[callback] fn value_u64(value: u64) -> u64 { if value == 0 as u64 { return 1 as u64; } return value; }
+#[callback] fn value_char(value: c_char) -> c_char { if value as i64 == 0i64 { return 1 as c_char; } return value; }
+#[callback] fn value_schar(value: c_schar) -> c_schar { if value as i64 == 0i64 { return 1 as c_schar; } return value; }
+#[callback] fn value_uchar(value: c_uchar) -> c_uchar { if value as u64 == 0u64 { return 1 as c_uchar; } return value; }
+#[callback] fn value_short(value: c_short) -> c_short { if value as i64 == 0i64 { return 1 as c_short; } return value; }
+#[callback] fn value_ushort(value: c_ushort) -> c_ushort { if value as u64 == 0u64 { return 1 as c_ushort; } return value; }
+#[callback] fn value_int(value: c_int) -> c_int { if value as i64 == 0i64 { return 1 as c_int; } return value; }
+#[callback] fn value_uint(value: c_uint) -> c_uint { if value as u64 == 0u64 { return 1 as c_uint; } return value; }
+#[callback] fn value_long(value: c_long) -> c_long { if value as i64 == 0i64 { return 1 as c_long; } return value; }
+#[callback] fn value_ulong(value: c_ulong) -> c_ulong { if value as u64 == 0u64 { return 1 as c_ulong; } return value; }
+#[callback] fn value_longlong(value: c_longlong) -> c_longlong { if value as i64 == 0i64 { return 1 as c_longlong; } return value; }
+#[callback] fn value_ulonglong(value: c_ulonglong) -> c_ulonglong { if value as u64 == 0u64 { return 1 as c_ulonglong; } return value; }
+#[callback] fn value_size(value: size_t) -> size_t { if value as u64 == 0u64 { return 1 as size_t; } return value; }
+#[callback] fn value_bool(value: bool) -> bool { return !value; }
+#[callback] fn value_f32(value: f32) -> f32 { return value * -2.0f32; }
+#[callback] fn value_f64(value: f64) -> f64 { return value * -2.0f64; }
+fn main() -> i32 {
+    if cbc_i8(value_i8) != 1 { return 1; }
+    if cbc_i16(value_i16) != 1 { return 2; }
+    if cbc_i32(value_i32) != 1 { return 3; }
+    if cbc_i64(value_i64) != 1 { return 4; }
+    if cbc_u8(value_u8) != 1 { return 5; }
+    if cbc_u16(value_u16) != 1 { return 6; }
+    if cbc_u32(value_u32) != 1 { return 7; }
+    if cbc_u64(value_u64) != 1 { return 8; }
+    if cbc_char(value_char) != 1 { return 9; }
+    if cbc_schar(value_schar) != 1 { return 10; }
+    if cbc_uchar(value_uchar) != 1 { return 11; }
+    if cbc_short(value_short) != 1 { return 12; }
+    if cbc_ushort(value_ushort) != 1 { return 13; }
+    if cbc_int(value_int) != 1 { return 14; }
+    if cbc_uint(value_uint) != 1 { return 15; }
+    if cbc_long(value_long) != 1 { return 16; }
+    if cbc_ulong(value_ulong) != 1 { return 17; }
+    if cbc_longlong(value_longlong) != 1 { return 18; }
+    if cbc_ulonglong(value_ulonglong) != 1 { return 19; }
+    if cbc_size(value_size) != 1 { return 20; }
+    if cbc_bool(value_bool) != 1 { return 21; }
+    if cbc_f32(value_f32) != 1 { return 22; }
+    if cbc_f64(value_f64) != 1 { return 23; }
+    return 0;
+}

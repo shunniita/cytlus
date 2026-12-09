@@ -1,0 +1,1 @@
+enum Tag{N(i32),Empty} fn use_it(f:fn()->bool)->bool{return f();} fn choose(k:i32)->i32{let v=Tag::N(k);match(v){Tag::N(n) if use_it(fn()->bool{return n==3;})=>{return 7;},Tag::N(n)=>{return 9;},Tag::Empty()=>{return 2;}}return 0;} fn main()->i32{return 10*choose(3)+choose(4);}

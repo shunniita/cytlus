@@ -1,0 +1,26 @@
+[
+  {
+    "mode": 0,
+    "name": "let-else-return",
+    "exit": 0,
+    "stdout": "20 10 2 1 => -8\n"
+  },
+  {
+    "mode": 1,
+    "name": "let-else-break",
+    "exit": 0,
+    "stdout": "20 10 2 1 => -9\n"
+  },
+  {
+    "mode": 2,
+    "name": "loop-return-ok",
+    "exit": 0,
+    "stdout": "20 10 11 1 => 7\n"
+  },
+  {
+    "mode": 3,
+    "name": "let-else-continue",
+    "exit": 0,
+    "stdout": "20 10 7 11 22 12 2 1 => -9\n"
+  }
+]

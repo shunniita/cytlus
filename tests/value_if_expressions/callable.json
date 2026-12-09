@@ -1,0 +1,4 @@
+[
+  {"name":"capture-outer-in-initializer","mode":0,"stdout":"1 => 11\n"},
+  {"name":"capture-shadow-in-body","mode":1,"stdout":"2 2 => 16\n"}
+]

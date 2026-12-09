@@ -1,0 +1,2 @@
+enum Choice { A }
+#[export] fn invalid(value: Choice) {}

@@ -1,0 +1,16 @@
+
+enum Pack { Val(i32) }
+struct Container { wrap: Pack, arr: [i32; 2] }
+
+fn compute((Container { wrap: Pack::Val(a), arr: [b, c] }, (d, e)): (Container, (i32, i32))) -> i32 {
+    return a + b + c + d + e;
+}
+
+fn main() -> i32 {
+    let (Container { wrap: Pack::Val(w), arr: [x, y] }, (z, bonus)) = (
+        Container { wrap: Pack::Val(10), arr: [5, 5] },
+        (1, 1)
+    );
+    let arg = Container { wrap: Pack::Val(10), arr: [4, 4] };
+    return (w + x + y + z + bonus) + compute((arg, (1, 1)));
+}

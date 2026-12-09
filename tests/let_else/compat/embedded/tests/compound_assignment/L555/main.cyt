@@ -1,0 +1,7 @@
+
+fn main() -> i32 {
+    let mut x: i32 = 1;
+    let mut shift: i32 = 35;
+    x <<= shift;
+    return 0;
+}

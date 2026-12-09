@@ -1,0 +1,1 @@
+#[move] struct Handle { n: i32 } enum Boxed { Some(Handle), Empty } fn eat(h: Handle) -> i32 { return h.n; } fn pair(h: &Handle, n: i32) -> i32 { return h.n + n; } fn f(b: Boxed, outer: Handle) -> i32 { return pair(&outer, match (b) { Boxed::Some(outer) => eat(outer), Boxed::Empty() => 0 }); }

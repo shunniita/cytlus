@@ -1,0 +1,18 @@
+// expect: trap
+// テスト: 停止の入口が置き換えられないこと
+//
+// fn abort() {} は互換シグネチャの void abort(void) を素朴に出すと <stdlib.h> の
+// abort を置き換えてしまい、停止するという保証自体が処理系依存になる。ここでの
+// abort は c-target-name-safety の改名対象なので、生成 C 上ではユーザー定義の
+// 空関数が別名になり、cytlus_trap が呼ぶ本物の abort() はそのまま残る。
+//
+// 検査が働かなければ加算は成功し、この関数は 0 で終わる。
+fn abort() {
+}
+
+fn main() -> i32 {
+    let a: i32 = 2147483647;
+    let b: i32 = 1;
+    let r: i32 = a + b;
+    return 0;
+}

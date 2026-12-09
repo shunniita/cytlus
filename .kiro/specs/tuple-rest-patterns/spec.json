@@ -1,0 +1,79 @@
+{
+  "feature_name": "tuple-rest-patterns",
+  "created_at": "2026-11-26",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "0dca2b703571dc5e40873784ac34f2154e3d9bd00a78d3b4a1648bdbe255b17f",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "authorization_basis": "Provisional approval under the deferred match feature delegation and the instruction to continue.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "7d907c005d800b60d2892200e6777cd405579c0d16b5c8ca3c74e1a29703960c",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "b1bb3e8df4cfaa7110a47e48cbf9ce33d90e2327f41131820773b5a1f261d4a3",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "evidence": "research.md",
+        "task_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "2": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/tuple-rest-patterns/task-2/commands.md",
+        "task_diff_sha256": "b7d907ac98353ae63cd7bc51c0d9a44ca8df4b4870d861ae056b246ea0ecd843"
+      },
+      "3": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/tuple-rest-patterns/task-3/commands.md",
+        "task_diff_sha256": "f6fd47fe8d8287157f93649b7eb6b1f8ef717b8ffed09986ece149ed5231f547"
+      },
+      "4": {
+        "verdict": "APPROVED",
+        "evidence": "validation.md",
+        "task_diff_sha256": "559783886900ac4fb8293164fd07313fedf9310b18a3387a93f72c5470445fa1"
+      }
+    },
+    "feature_go": true,
+    "feature_go_scope": "Windows x64 local technical verification",
+    "human_reviewed": false,
+    "verification_record": "validation.md"
+  }
+}

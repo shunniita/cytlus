@@ -1,0 +1,46 @@
+{
+  "feature_name": "array-parameter-semantics",
+  "created_at": "2026-09-07T17:18:22Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approved_at": "2026-09-29T00:00:00Z",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approved_at": "2026-09-29T00:00:00Z",
+      "reapproved_at": "2026-10-01T00:00:00Z",
+      "revision_note": "2026-09-29にced9b2dの版で承認。2026-10-01、tasksレビューの指摘を受けてFile Structure Planを2か所改訂した（src/semantic.rsで書き換える既存テスト3件の期待、roadmap Superseded Ownership 196行の更新）。改訂版は2026-10-01に再承認済み",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approved_at": "2026-10-01T00:00:00Z",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "validation": {
+    "decision": "GO",
+    "validated_on": "2026-10-01",
+    "validation_date_timezone": "Asia/Tokyo",
+    "validated_code_commit": "17a60d1db63fd219fd5dd16f34cc060845116c75",
+    "compact_run_id": "20260930T202357516Z-79beea9df41240a5a628edb08bba83bf",
+    "report": "implementation-validation.md",
+    "recorded_in_commit": "9446210d4468577a6b5ce83812b5b4027e66822c",
+    "note": "9446210でGOを記録した際にspec.jsonのphaseを更新し忘れていたため、2026-10-08に実施済みの検証結果を転記した。2026-10-12 JSTの再レビューで、元報告には検証日だけがあるため、推定のUTC時刻を日付とAsia/Tokyoへ修正した。検証のやり直しではない。GOはrelease承認を示さない"
+  }
+}

@@ -1,0 +1,27 @@
+[
+  {
+    "name": "both-ok",
+    "mode": "0",
+    "stdout": "1 2 30 8 6 4 7 => 10\n"
+  },
+  {
+    "name": "first-err",
+    "mode": "1",
+    "stdout": "1 9 8 5 6 4 7 => -41\n"
+  },
+  {
+    "name": "second-err",
+    "mode": "2",
+    "stdout": "1 2 9 8 5 6 4 7 => -42\n"
+  },
+  {
+    "name": "bypassed",
+    "mode": "3",
+    "stdout": "8 6 4 7 => 0\n"
+  },
+  {
+    "name": "closure-recovers",
+    "mode": "4",
+    "stdout": "1 2 9 8 6 4 7 => 42\n"
+  }
+]

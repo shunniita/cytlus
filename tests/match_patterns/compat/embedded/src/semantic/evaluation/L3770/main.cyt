@@ -1,0 +1,7 @@
+enum E { One(i32), Zero }
+fn f(e: &E) -> i32 {
+  return match (e) {
+    E::One(v) => v,
+    E::Zero() => 0,
+  };
+}

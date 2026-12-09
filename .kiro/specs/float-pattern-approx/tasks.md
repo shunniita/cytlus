@@ -1,0 +1,41 @@
+# Implementation Plan
+
+- [x] 1. 浮動小数点リテラルパターンを拒否し、専用経路を削除する
+- [x] 1.1 `PatternChecker` の `Pattern::Float` 分岐を拒否診断に置き換える
+  - 照合位置の型にかかわらず、リテラルの範囲に設計どおりの診断を1件出して `None` を返す。
+  - `match` の arm・`|`・入れ子・`let`・`let-else`・仮引数・整数の照合位置で、診断が各1件で派生診断が無いことを単体テストで固定する。
+  - _Requirements: 1.1, 1.2, 1.3, 1.5_
+  - _Boundary: src/semantic/patterns.rs_
+- [x] 1.2 照合値・網羅性・C 生成の浮動小数点経路を削除する
+  - `ResolvedPattern::Float`、`check_float_pattern_literal`、`Constructor::Float`、`WitnessPattern::FloatNaN`、`PatternCheck::Float` と、それらの単体テストを削除する。
+  - 受理を前提にした既存テストを、拒否の確認またはガードへの書き換えに改める。`f32`・`f64` 対象の `match` が `_`・束縛・ガードで従来どおり動くことを確かめる。
+  - _Requirements: 1.4_
+  - _Boundary: src/semantic/patterns, src/semantic/typing.rs, src/codegen/tagged_unions.rs, tests/match_patterns_contract.rs, src/parser/patterns.rs, src/semantic/moves/flow.rs_
+  - _Depends: 1.1_
+
+- [x] 2. 組込み境界 `Float` と `std.approx_eq` を追加する
+- [x] 2.1 組込み境界 `Float` を追加する
+  - `BuiltinBound::Float` を名前・解決・具体型の判定に加える。同名 trait 優先、明示 `impl` の拒否、他の境界を保証しないことを単体テストで固定する。
+  - _Requirements: 3.1, 3.2, 3.3, 3.4_
+  - _Boundary: src/semantic/traits.rs, src/semantic/typing.rs_
+- [x] 2.2 同梱 `std` に `approx_eq` を追加し、統合テストを書く
+  - 設計の本体を `src/stdlib/std.cyt` に加える。
+  - `tests/float_pattern_approx.rs` で、gcc・clang、hosted・`--freestanding`、`f32`・`f64` の値の表（有限値、正負のゼロ、各引数の NaN、無限大、負・NaN・正の無限大の許容誤差）を実行する。`approx_eq::<i32>` の境界診断、未使用時の生成 C、`const` 文脈からの呼び出しの拒否を確かめる。
+  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 4.3_
+  - _Boundary: src/stdlib/std.cyt, tests/float_pattern_approx.rs_
+  - _Depends: 2.1_
+
+- [x] 3. 互換性を検証し、文書を更新する
+- [x] 3.1 開始版との差分比較を記録する
+  - `tests/` 以下の全 `.cyt` を開始版と現在で比較し、浮動小数点リテラルパターンを含む入力以外の一致と、除いた入力の一覧を `verification/task-3.1.md` に記録する。同名 trait `Float` や `Float` という名前の宣言を持つ入力も比較に含める。
+  - _Requirements: 4.1, 4.2_
+  - _Depends: 1.2, 2.2_
+- [x] 3.2 文書と steering を更新する
+  - `docs/LANGUAGE_SPEC.md`・`docs/TAGGED_UNIONS.md` から受理の記述を除き、拒否例とガードでの書き換え例を載せる。`docs/STD.md` に `approx_eq` と `Float` を載せる。掲載例を既存の文書検査で実行する。
+  - `.kiro/steering/roadmap.md` の Superseded Ownership と仕様一覧、`tech.md`・`product.md` の該当箇所を更新する。
+  - _Requirements: 4.4, 4.5_
+  - _Depends: 1.2, 2.2_
+- [x] 3.3 標準検証を通す
+  - `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`、`run_compact.ps1` を通す。変更した関数の複雑度を `cccc` で確認する。
+  - _Requirements: 4.1, 4.3_
+  - _Depends: 3.1, 3.2_

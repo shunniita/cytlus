@@ -1,0 +1,53 @@
+{
+  "feature_name": "c-scalar-types",
+  "created_at": "2026-12-06T17:54:08+09:00",
+  "updated_at": "2026-12-09T20:58:43+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がc-scalar-typesの要件（bd3699dd。型名はsize_tだけCの綴りでほかはc_接頭辞、使える場所はC境界とローカル変数に限り演算・比較・structのfield（#[repr(C)]を含む）は不可、変換は処理系の幅で判定して収まらなければtrap）を承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がc-scalar-typesの設計（273e648d。Codexの独立レビューの指摘を全件反映した版。ResolvedType::CIntを新設し、シグネチャの位置は宣言のABIから決める、範囲は<limits.h>の値でintmax_t/uintmax_tに広げて比較、<stddef.h>・<limits.h>はCの整数型を使うプログラムに限り名前の保護と一緒に出す、推論で集約・型引数・捕捉へ入る経路も拒否、名前の予約は型を導入する宣言に限る）を承認。",
+      "revisions": [
+        {
+          "date": "2026-12-07",
+          "summary": "固定名の検査（<stddef.h>の衝突の診断と<limits.h>の名前の保護）を#[repr(C)] structの名前にも適用する。4.2のレビューで見つけた穴について、利用者が「検査を広げる」を選んだ。タスク4.3として追加。"
+        }
+      ]
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "user_decision": "2026-12-09 利用者がv0.1.0の承認資料に記載した範囲を正式承認。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "c3fd6ed2a5c10597d48fb2c2aa1556aa7db258eb1ff15f654c4d652fe71f46cc",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content at the reviewed commit",
+      "artifact_commit": "05863e8d15fdab343a6d2307b7a5a6a96ba46213",
+      "approved_at": "2026-12-09"
+    }
+  },
+  "ready_for_implementation": true,
+  "approval_history": [
+    {
+      "phase": "tasks",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md"
+    }
+  ]
+}

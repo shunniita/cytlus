@@ -1,0 +1,5 @@
+import unused;
+
+fn main() -> i32 {
+    return 0;
+}

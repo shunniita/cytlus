@@ -1,0 +1,12 @@
+// expect: trap
+fn boom() -> i32 {
+    let maximum: i32 = 2147483647;
+    return maximum + 1;
+}
+fn spin() -> i32 {
+    while (true) { }
+    return 0;
+}
+fn main() -> i32 {
+    return wrapping_div(wrapping_add(boom(), spin()), spin());
+}

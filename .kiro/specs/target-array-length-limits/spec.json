@@ -1,0 +1,71 @@
+{
+  "feature_name": "target-array-length-limits",
+  "created_at": "2026-11-22T00:27:30+09:00",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "c89615671ea117f03a8534ee8e97c5ff95346fc7f5e49ff302d2a206cca516e9",
+      "human_approval": {
+        "approved_by": "shunniita",
+        "approved_via": "Chat approval: その方向で進めよう",
+        "approved_on": "2026-11-22",
+        "scope": "要件方針12件の承認と設計作成への進行",
+        "artifact_path": "requirements.md",
+        "artifact_sha256": "c89615671ea117f03a8534ee8e97c5ff95346fc7f5e49ff302d2a206cca516e9",
+        "review_note": "会話中の方針の承認を要件文書に反映した。"
+      },
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "576d02536f838cc4d0890022d222d986093f360eb2e7d16ce51a018dace3b992",
+      "human_approval": {
+        "approved_by": "shunniita",
+        "approved_via": "Chat approval: おｋ，承認",
+        "approved_on": "2026-11-22",
+        "scope": "956114d の設計とタスク作成・実装への進行",
+        "artifact_path": "design.md",
+        "artifact_sha256": "576d02536f838cc4d0890022d222d986093f360eb2e7d16ce51a018dace3b992"
+      },
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "3ae0d280535578f2436461e7926714db200463239c74b1dfef43049078592f99",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed checkboxes normalized to unchecked",
+      "authorization_basis": "shunniita が2026-11-22に承認した設計に従い、実装まで進める委任",
+      "review_mode": "inline",
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "2.1",
+      "2.2"
+    ],
+    "feature_go": true,
+    "human_reviewed": false,
+    "feature_go_scope": "ローカル技術検証",
+    "review_mode": "inline",
+    "verification_record": "verification/task-2.2.md"
+  }
+}

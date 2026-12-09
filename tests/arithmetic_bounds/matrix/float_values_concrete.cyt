@@ -1,0 +1,51 @@
+fn ab_add32(a: f32, b: f32) -> f32 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn ab_sub32(a: f32, b: f32) -> f32 {
+    let left = a;
+    let right = b;
+    return left - right;
+}
+
+fn ab_mul32(a: f32, b: f32) -> f32 {
+    let left = a;
+    let right = b;
+    return left * right;
+}
+
+fn ab_div32(a: f32, b: f32) -> f32 {
+    let left = a;
+    let right = b;
+    return left / right;
+}
+
+fn ab_negate32(value: f32) -> f32 { return -value; }
+
+fn ab_add64(a: f64, b: f64) -> f64 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn ab_sub64(a: f64, b: f64) -> f64 {
+    let left = a;
+    let right = b;
+    return left - right;
+}
+
+fn ab_mul64(a: f64, b: f64) -> f64 {
+    let left = a;
+    let right = b;
+    return left * right;
+}
+
+fn ab_div64(a: f64, b: f64) -> f64 {
+    let left = a;
+    let right = b;
+    return left / right;
+}
+
+fn ab_negate64(value: f64) -> f64 { return -value; }

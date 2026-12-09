@@ -1,0 +1,19 @@
+pub fn increment(p: &mut i32, amount: i32) {
+    p = p + amount;
+}
+
+pub fn read(p: &i32) -> i32 {
+    return p;
+}
+
+extern "C" fn record(v: i32);
+
+pub fn ordered_increment(p: &mut i32, amount: i32) {
+    record(30);
+    p = p + amount;
+}
+
+pub fn ordered_read(p: &i32) -> i32 {
+    record(40);
+    return p;
+}

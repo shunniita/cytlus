@@ -1,0 +1,29 @@
+// expect: 78
+// 配列localのコピーは型注釈の有無によらず独立した値になる。
+fn main() -> i32 {
+    let mut source: [i32; 3] = [10, 20, 30];
+    let mut inferred = source;
+
+    source[0] = 11;
+    if (inferred[0] != 10) {
+        return 1;
+    }
+
+    inferred[1] = 21;
+    if (source[1] != 20) {
+        return 2;
+    }
+
+    let mut typed: [i32; 3] = inferred;
+    inferred[2] = 31;
+    typed[0] = 12;
+
+    if (typed[0] != 12 || typed[1] != 21 || typed[2] != 30) {
+        return 3;
+    }
+    if (inferred[0] != 10 || inferred[1] != 21 || inferred[2] != 31) {
+        return 4;
+    }
+
+    return 78;
+}

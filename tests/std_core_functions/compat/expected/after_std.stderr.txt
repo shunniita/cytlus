@@ -1,0 +1,6 @@
+error: expected `i32`, found `bool`
+ --> tests/std_core_functions/compat/after_std/other.cyt:7:12
+  |
+7 |     return value(
+  |            ^^^^^^
+

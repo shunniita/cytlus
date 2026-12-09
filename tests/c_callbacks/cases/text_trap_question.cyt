@@ -1,0 +1,12 @@
+import std;
+extern "C" fn cbc_mark(value: i32) -> i32;
+extern "C" fn cbc_watch(first: i32, callback: fn() -> Unit, bytes: &[u8], #[length_of(bytes)] length: i8, text: str, last: i32);
+extern "C" fn cbc_prepare_abort();
+#[callback] fn never() { cbc_mark(99); }
+fn marked(value: i32) -> std.Option<i32> { return std.Option::<i32>::Some(cbc_mark(value)); }
+fn probe() -> std.Option<i32> {
+    let bytes: [u8; 1] = [12];
+    cbc_watch(marked(1)?, never, &bytes, "a\0b", marked(4)?);
+    return std.Option::<i32>::Some(8);
+}
+fn main() -> i32 { cbc_prepare_abort(); return std.unwrap_or::<i32>(probe(), 9); }

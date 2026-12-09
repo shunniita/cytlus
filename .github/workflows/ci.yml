@@ -1,0 +1,502 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  evidence-contract:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -p test_evidence_archive.py -v
+
+  # gcc・clang では見えない MSVC 固有の不具合（定数の型付けなど）を検出する
+  msvc-e2e:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: MSVC E2E
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/e2e/run_e2e.ps1 -Compiler msvc
+      - name: MSVC C interop acceptance
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_interop/run_acceptance.ps1 -Compiler msvc
+      - name: Upload MSVC C interop failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msvc-c-interop-failure-logs
+          path: target/test-logs/c-interop/**
+      - name: MSVC C scalar types
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_scalar_types/run_boundary.ps1 -Compiler msvc -Std c11 -Opt O0
+      - name: Upload MSVC C scalar types failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msvc-c-scalar-types-failure-logs
+          path: target/test-logs/c-scalar-types/**
+      - name: MSVC C float boundary runner contract tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_float_boundary/test_runner.ps1
+      - name: MSVC C float boundary
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_float_boundary/run_boundary.ps1 -Compiler msvc -Std c11 -Opt O0,O2
+      - name: Upload MSVC C float boundary failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msvc-c-float-boundary-failure-logs
+          path: target/test-logs/c-float-boundary/**
+      - name: MSVC C buffers and strings runner contract tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_buffers_and_strings/test_runner.ps1
+      - name: MSVC C buffers and strings
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_buffers_and_strings/run_boundary.ps1 -Compiler msvc -Std c11 -Opt O0
+      - name: Upload MSVC C buffers and strings failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msvc-c-buffers-and-strings-failure-logs
+          path: target/test-logs/c-buffers-and-strings/**
+      - name: MSVC C callbacks runner contract tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_callbacks/test_runner.ps1
+
+      - name: MSVC C callbacks
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_callbacks/run_runtime.ps1 -Compiler msvc -Std c11 -Opt O0 -Profile hosted,freestanding
+
+      - name: Upload MSVC C callbacks failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msvc-c-callbacks-failure-logs
+          path: target/test-logs/c-callbacks/**
+
+
+  msvc-numeric:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: MSVC arithmetic
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/arith/run_arith.ps1 -Compiler msvc
+      - name: MSVC floating point
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/float/run_float.ps1 -Compiler msvc
+      - name: Upload MSVC failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msvc-numeric-failure-logs
+          path: |
+            target/test-logs/arith/**/*.log
+            target/test-logs/float/**/*.log
+            target/test-logs/float/**/*.measurement.json
+
+  float-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Select C compilers
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/c-compilers"
+          ln -s "$(command -v gcc-14)" "$RUNNER_TEMP/c-compilers/gcc"
+          ln -s "$(command -v clang-18)" "$RUNNER_TEMP/c-compilers/clang"
+          echo "$RUNNER_TEMP/c-compilers" >> "$GITHUB_PATH"
+
+      - name: Disable core dumps for intentional abort tests
+        run: |
+          sysctl kernel.core_pattern
+          sudo sysctl -w kernel.core_pattern=/dev/null
+
+      - name: Require PowerShell 7.5 or later
+        shell: pwsh
+        run: |
+          if ($PSVersionTable.PSVersion -lt [version]'7.5') { throw 'PowerShell 7.5 or later is required' }
+
+      - name: Build
+        run: cargo build
+
+      - name: float
+        shell: bash
+        run: |
+          mkdir -p target/test-logs/float-ci
+          pwsh -NoProfile -File tests/float/run_float.ps1 \
+            > target/test-logs/float-ci/float.stdout.log 2> target/test-logs/float-ci/float.stderr.log
+
+      - name: float-release
+        if: success() || failure()
+        shell: bash
+        run: |
+          mkdir -p target/test-logs/float-ci
+          pwsh -NoProfile -File tests/float/test_release.ps1 -CandidateLog target/test-logs/float-ci/float.stdout.log \
+            > target/test-logs/float-ci/float-release.stdout.log 2> target/test-logs/float-ci/float-release.stderr.log
+
+      - name: Upload float failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: float-linux-failure
+          path: |
+            target/test-logs/float/**
+            target/test-logs/float-ci/**
+
+  test:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Select C compilers
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/c-compilers"
+          ln -s "$(command -v gcc-14)" "$RUNNER_TEMP/c-compilers/gcc"
+          ln -s "$(command -v clang-18)" "$RUNNER_TEMP/c-compilers/clang"
+          echo "$RUNNER_TEMP/c-compilers" >> "$GITHUB_PATH"
+
+      - name: Toolchain versions
+        run: |
+          rustc --version
+          gcc --version | head -1
+          clang --version | head -1
+
+      - name: Disable core dumps for intentional abort tests
+        run: |
+          # A piped crash reporter can delay SIGABRT process exit past the E2E timeout.
+          sysctl kernel.core_pattern
+          sudo sysctl -w kernel.core_pattern=/dev/null
+
+      - name: Require C23 compilers
+        shell: bash
+        run: |
+          for compiler in gcc clang; do
+            printf '#if !defined(__STDC_VERSION__) || __STDC_VERSION__ <= 201710L\n#error C23 mode required\n#endif\nint main(void) { return 0; }\n' | "$compiler" -std=c23 -Werror -x c -fsyntax-only -
+          done
+
+      - name: Build
+        run: cargo build --locked
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Rust tests
+        run: cargo test
+
+      - name: External C integer reference ABI and runtime tests
+        shell: bash
+        run: |
+          export PATH="$PATH:/usr/lib/llvm-18/bin"
+          python3 -B tests/extern_scalar_references/run_abi.py target/debug/cytlusc
+          python3 -B tests/extern_scalar_references/run_effects.py target/debug/cytlusc
+          python3 -B tests/extern_scalar_references/run_guide.py target/debug/cytlusc
+
+      - name: External C struct reference ABI
+        shell: bash
+        run: python3 -B tests/extern_repr_c_references/run_abi.py target/debug/cytlusc
+
+      - name: External C struct reference runtime effects
+        shell: bash
+        run: |
+          export PATH="$PATH:/usr/lib/llvm-18/bin"
+          python3 -B tests/extern_repr_c_references/run_effects.py target/debug/cytlusc
+
+      - name: External C struct reference documentation
+        shell: bash
+        run: python3 -B tests/extern_repr_c_references/run_guide.py target/debug/cytlusc
+
+      - name: Mutable slice documentation and bounds
+        shell: bash
+        run: |
+          python3 -B tests/mutable_array_slices/docs.py target/debug/cytlusc target/test-logs/mutable-slice-docs
+          python3 -B tests/mutable_array_slices/boundary.py target/debug/cytlusc target/test-logs/mutable-slice-bounds
+
+      - name: Generic-types runner contract tests
+        shell: pwsh
+        run: ./tests/generic_types/test_matrix.ps1
+
+      - name: Generic-types generated C matrix
+        shell: pwsh
+        run: ./tests/generic_types/run_matrix.ps1
+
+      - name: Generic-functions runner contract tests
+        shell: pwsh
+        run: ./tests/generic_functions/test_matrix.ps1
+
+      - name: Generic-functions generated C matrix
+        shell: pwsh
+        run: ./tests/generic_functions/run_matrix.ps1
+
+      - name: Option and Result generated C matrix
+        shell: pwsh
+        run: ./tests/standard_option_result/run_matrix.ps1
+
+      - name: Checked addition generated C matrix
+        shell: pwsh
+        run: ./tests/checked_addition/run_matrix.ps1
+
+      - name: Checked subtraction and negation generated C matrix
+        shell: pwsh
+        run: ./tests/checked_subtraction_negation/run_matrix.ps1
+
+      - name: Checked multiplication generated C matrix
+        shell: pwsh
+        run: ./tests/checked_multiplication/run_matrix.ps1
+
+      - name: Checked division generated C matrix
+        shell: pwsh
+        run: ./tests/checked_division/run_matrix.ps1
+
+      - name: Checked remainder generated C matrix
+        shell: pwsh
+        run: ./tests/checked_remainder/run_matrix.ps1
+
+      - name: Checked shifts generated C matrix
+        run: python3 -B tests/checked_shifts/run_matrix.py --compiler target/debug/cytlusc --logs target/test-logs/checked-shifts --check-negative-controls
+
+      - name: Generic-types documentation contract tests
+        shell: bash
+        run: |
+          python3 -B tests/generic_types/test_docs.py
+          python3 -B -O tests/generic_types/test_docs.py
+
+      - name: Generic-types executable documentation
+        shell: bash
+        run: |
+          python3 -B tests/generic_types/docs.py
+
+      - name: Generic-functions executable documentation
+        shell: bash
+        run: python3 -B tests/generic_types/docs.py --generic-functions
+
+      - name: Nonescaping closures generated C matrix
+        shell: bash
+        run: python3 -B tests/nonescaping_closures/runtime.py --output target/test-logs/nonescaping-closures/runtime
+
+      - name: Compile-time functions generated C matrix
+        shell: pwsh
+        run: ./tests/compile_time_functions/run_matrix.ps1
+
+      - name: Constant bitwise and shift generated C matrix
+        shell: bash
+        run: python3 -B tests/const_bitwise_shifts/run_matrix.py target/debug/cytlusc
+
+      - name: Tagged-unions runner contract tests
+        shell: pwsh
+        run: ./tests/tagged_unions/test_matrix.ps1
+
+      - name: Tagged-unions generated C matrix
+        shell: pwsh
+        run: ./tests/tagged_unions/run_matrix.ps1
+
+      - name: Tagged-unions executable documentation
+        shell: bash
+        run: |
+          python3 tests/tagged_unions/docs.py
+          python3 -O tests/tagged_unions/docs.py
+          python3 -OO tests/tagged_unions/docs.py
+
+      - name: Test output contract tests
+        shell: pwsh
+        run: ./tests/test_output_contract.ps1
+
+      - name: Matrix log path contracts
+        shell: pwsh
+        run: ./tests/test_matrix_log_paths.ps1
+
+      - name: Evaluation-order matrix contract tests
+        shell: pwsh
+        run: ./tests/evaluation_order/test_matrix.ps1
+
+      - name: Evaluation-order harness matrix
+        shell: pwsh
+        run: ./tests/evaluation_order/run_matrix.ps1 -Standards c99,c11,c17,c23
+
+      - name: Snapshot tests
+        shell: pwsh
+        run: ./tests/snapshot/run_snapshot.ps1
+
+      - name: Parentheses harness matrix
+        shell: pwsh
+        run: ./tests/parentheses/run_parentheses.ps1
+
+      # 生成から実行までを run_arith.ps1 自身が行う。生成 step を分けると、
+      # 順序と成果物の受け渡しが CI 設定側に漏れる。
+      - name: Arithmetic harness tests
+        shell: pwsh
+        run: ./tests/arith/run_arith.ps1 -Std c11,c23
+
+      # 符号付きオーバーフローの未定義動作は最適化器が「オーバーフローしない」前提で
+      # 分岐を消したときにこそ表面化するため、-O0 と -O2 の両方を通す。
+      - name: E2E tests (gcc, -O0)
+        shell: pwsh
+        run: |
+          foreach ($std in @('c99', 'c11', 'c17', 'c23')) {
+            ./tests/e2e/run_e2e.ps1 -Compiler gcc -Opt O0 -Std $std
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: E2E tests (gcc, -O2)
+        shell: pwsh
+        run: |
+          foreach ($std in @('c99', 'c11', 'c17', 'c23')) {
+            ./tests/e2e/run_e2e.ps1 -Compiler gcc -Opt O2 -Std $std
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: E2E tests (clang, -O0)
+        shell: pwsh
+        run: |
+          foreach ($std in @('c99', 'c11', 'c17', 'c23')) {
+            ./tests/e2e/run_e2e.ps1 -Compiler clang -Opt O0 -Std $std
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: E2E tests (clang, -O2)
+        shell: pwsh
+        run: |
+          foreach ($std in @('c99', 'c11', 'c17', 'c23')) {
+            ./tests/e2e/run_e2e.ps1 -Compiler clang -Opt O2 -Std $std
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: C interop acceptance
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_interop/run_acceptance.ps1 -Compiler gcc,clang -Std c99,c11,c17,c23 -Opt O0,O2
+
+      - name: C scalar types
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_scalar_types/run_boundary.ps1 -Compiler gcc,clang -Std c99,c11,c17,c23 -Opt O0,O2
+
+      - name: C float boundary runner contract tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_float_boundary/test_runner.ps1
+
+      - name: C float boundary
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_float_boundary/run_boundary.ps1 -Compiler gcc,clang -Std c99,c11,c17,c23 -Opt O0,O2
+
+      - name: Upload C float boundary failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c-float-boundary-failure-logs
+          path: target/test-logs/c-float-boundary/**
+
+      - name: C buffers and strings runner contract tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_buffers_and_strings/test_runner.ps1
+
+      - name: C buffers and strings
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_buffers_and_strings/run_boundary.ps1 -Compiler gcc,clang -Std c99,c11,c17,c23 -Opt O0,O2
+
+      - name: Upload C buffers and strings failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c-buffers-and-strings-failure-logs
+          path: target/test-logs/c-buffers-and-strings/**
+
+      - name: C callbacks runner contract tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_callbacks/test_runner.ps1
+
+      - name: C callbacks
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_callbacks/run_runtime.ps1 -Compiler gcc,clang -Std c99,c11,c17,c23 -Opt O0,O2 -Profile hosted,freestanding
+
+      - name: Upload C callbacks failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c-callbacks-failure-logs
+          path: target/test-logs/c-callbacks/**
+
+      - name: Module matrix contract tests
+        shell: pwsh
+        run: ./tests/modules/test_matrix.ps1
+
+      # 複数ファイルのprogramと1ファイルの同等programを16構成で比べる。大小文字を区別する
+      # ファイルシステムでの読み込みと、Linuxのgcc/clangでのbuild・実行をここで確かめる。
+      - name: Module matrix
+        shell: pwsh
+        run: ./tests/modules/run_matrix.ps1
+
+      # 到達できない関数にだけ検査があるとき、freestanding出力がhandlerなしでlinkできること。
+      - name: Reachability freestanding lane
+        shell: pwsh
+        run: ./tests/reachability/run_freestanding.ps1
+
+      - name: Pack and verify test evidence
+        id: evidence
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p target/test-evidence
+          python3 tools/test_evidence.py pack target/test-logs target/test-evidence/test-logs.tar.gz --revision "$GITHUB_SHA" | tee target/test-evidence/verification.json
+
+      - name: Upload verified test evidence
+        if: always() && steps.evidence.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs
+          path: target/test-evidence/
+          compression-level: 0
+          if-no-files-found: error
+
+      # Packing failure must preserve the original evidence and fail the job.
+      - name: Upload test logs
+        if: always() && steps.evidence.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs
+          path: target/test-logs/
+          if-no-files-found: warn
+          include-hidden-files: true
+
+      - name: Require verified evidence archive
+        if: always() && steps.evidence.outcome == 'failure'
+        run: exit 1

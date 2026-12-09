@@ -1,0 +1,18 @@
+// expect: 0
+struct Box { value: f32 }
+fn divide(a: f32, b: f32) -> f32 { return a / b; }
+fn recursive(n: i32) -> f32 {
+    if n == 0 { return 16.0; }
+    return recursive(n - 1) / 2.0;
+}
+fn main() -> i32 {
+    let xs: [f32; 1] = [divide(8.0, 2.0) / 2.0];
+    let box: Box = Box { value: 8.0 / 2.0 };
+    if box.value / xs[0] != 2.0 { return 1; }
+    if recursive(3) != 2.0 { return 2; }
+    if false && divide(1.0, 0.0) > 0.0 { return 3; }
+    while false && divide(1.0, -0.0) > 0.0 { return 4; }
+    let x: f64 = (16.0f64 / 2.0) / (8.0 / 2.0);
+    if x != 2.0 { return 5; }
+    return 0;
+}

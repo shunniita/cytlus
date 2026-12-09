@@ -1,0 +1,13 @@
+// expect: trap
+// テスト: 呼び出しを挟んだ i32 -> u8。負の値は符号なしへ変換できない
+//
+// 範囲検査が働かなければ変換は成功し、この関数は 0 で終わる。
+fn negate(v: i32) -> i32 {
+    return 0 - v;
+}
+
+fn main() -> i32 {
+    let n: i32 = negate(1);
+    let small: u8 = n as u8;
+    return 0;
+}

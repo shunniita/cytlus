@@ -1,0 +1,2 @@
+#[repr(C)] pub struct Point { x: i32, ready: bool, y: i16 }
+#[repr(C)] pub struct Segment { kind: u8, start: Point, end: Point, tail: i32 }

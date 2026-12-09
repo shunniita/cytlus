@@ -1,0 +1,46 @@
+{
+  "feature_name": "bundled-byte-search",
+  "created_at": "2026-11-29T16:17:52+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "9ad41a4bfba0daf353f45aa5635d504f39b465c9f7ae06fa0fd8d88ea73678f9",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "cf45b829ccafc2bdee75c185cb66c55a1c8840ab812bb728c744f2bd21bef939",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "b98360d466676ec99a7e434fd0a57c49cd80359bac0259aa03fafc505b4b421e",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true
+}

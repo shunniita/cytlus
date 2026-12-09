@@ -1,0 +1,8 @@
+struct Point { field: i32 }
+
+const VALUE: i32 = Point { field: 1 }.field();
+struct Table { values: [i32; Point { field: 2 }.field()] }
+
+const fn measure() -> i32 { return Point { field: 3 }.field(missing); }
+
+fn main() -> i32 { return 0; }

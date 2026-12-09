@@ -1,0 +1,94 @@
+{
+  "feature_name": "match-guards",
+  "created_at": "2026-11-26T00:33:43+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "1bd3d1c5b2de58a4812e2e6d81ecf4400e8f9127aa16c0acf1c0249a1c4e6de3",
+      "authorization_basis": "利用者の継続指示と仮承認の指示に基づく要件案の仮承認。正式承認は後日。",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "a879fae9480fc32646928f83391f718e205fb575de6dd5e684289f1c629b2839",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "authorization_basis": "工程進行の委任に基づく仮承認。構文・型・所有と検証対応はCodexが独立レビューし、C出力はGeminiの追加レビューを反映した。",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "92ba0c013f201dad10a351c87d0eeed50d7863feaf2b8a8a858582a452af29bd",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "ready_for_implementation": true,
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2.1",
+      "2.2",
+      "3.1",
+      "3.2",
+      "4",
+      "5",
+      "6"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "8e80551b9684ab8a31dfa4f96c728c84a89b5a38dc493b4a499050a9c5b046c8"
+      },
+      "4": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "e261db301b124813ab991855c8e8a4fb2e8a2d772b89555ce543dfec2620f8b4"
+      },
+      "5": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "1602ae9f070a8ed7b72f344e615a2f60d0fce910e1cb2a10c2578f71acd3a12f"
+      },
+      "6": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "f4c59f48634e5ec92c7b9059f2cadf8b33371ad86832e2b4367a6d9f0d618dde"
+      },
+      "2.1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "c75d717bce8cb3936c23f5b4267f6f120defc4f4bf5d6cdad880e788ab307c16"
+      },
+      "2.2": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "150e09a91d1f3ae251701aac5ecd166ebb629d19ce7e61afae3d17b00c58476f"
+      },
+      "3.1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "e4aeb0af8fc89d49c7b6b786d3eca313f69c8a894534aef779de2821ea88eab5"
+      },
+      "3.2": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "ae07fbf4f670741b043b5cd1102a1864efbd8e24639a7f576bba602129484be8"
+      }
+    },
+    "feature_go": true,
+    "feature_go_scope": "Windows x64 ローカル技術検証",
+    "human_reviewed": false,
+    "verification_record": "validation.md"
+  }
+}

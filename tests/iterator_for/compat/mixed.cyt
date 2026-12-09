@@ -1,0 +1,22 @@
+import std;
+
+struct Pair { first: i32, second: i32 }
+struct Cursor { done: bool }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<Pair> {
+        if cursor.done { return std.Option::<Pair>::None(); }
+        cursor.done = true;
+        return std.Option::<Pair>::Some(Pair { first: 20, second: 19 });
+    }
+}
+
+fn main() -> i32 {
+    let mut total = 0;
+    let items: [i32; 2] = [1, 2];
+    for _ in items { total += _; }
+    for i in 0..1 { total += i; }
+    let mut cursor = Cursor { done: false };
+    for Pair { first: a, second: b } in cursor { total += a + b; }
+    return total;
+}

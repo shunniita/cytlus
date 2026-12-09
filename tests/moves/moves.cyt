@@ -1,0 +1,191 @@
+import library;
+
+extern "C" fn record(v: i32);
+extern "C" fn c_stop();
+
+#[move] struct Handle { n: i32 }
+struct Wrapped { handle: Handle, tag: i32 }
+struct Copy { n: i32 }
+#[move] struct Empty {}
+
+fn mark(v: i32) -> i32 { record(v); return v; }
+fn make(v: i32) -> Handle { return Handle { n: mark(v) }; }
+fn consume(h: Handle) -> i32 { record(100 + h.n); return h.n; }
+fn read(h: &Handle) -> i32 { record(200 + h.n); return h.n; }
+fn increment(n: &mut i32) { n = n + 1; }
+fn bump(h: &mut Handle) { record(300 + h.n); increment(&mut h.n); }
+fn identity(h: Handle) -> Handle { record(50); return h; }
+fn total(a: i32, b: i32) -> i32 { return a + b; }
+fn wrapped_total(w: Wrapped) -> i32 {
+    record(w.tag);
+    record(100 + w.handle.n);
+    return w.tag + w.handle.n;
+}
+fn relay(h: Handle, depth: i32) -> Handle {
+    record(400 + depth);
+    if (depth > 0) { return relay(h, depth - 1); }
+    return h;
+}
+fn positive(h: Handle) -> bool { return consume(h) > 0; }
+fn step(i: &mut i32, v: i32) -> Handle {
+    record(800 + i);
+    i = i + 1;
+    return make(v + i);
+}
+
+#[export] fn transfer_chain(v: i32) -> i32 {
+    let x = make(v);
+    let mut y = identity(x);
+    let z = y;
+    y = make(v + 1);
+    y = y;
+    return total(consume(z), consume(y));
+}
+
+#[export] fn construction_order(v: i32) -> i32 {
+    let w = Wrapped { tag: mark(v + 10), handle: make(v) };
+    return wrapped_total(w);
+}
+
+#[export] fn ordered_arguments(v: i32) -> i32 {
+    let x = make(v);
+    return total(read(&x), consume(x));
+}
+
+#[export] fn borrow_fields(v: i32) -> i32 {
+    let mut w = Wrapped { handle: make(v), tag: 10 };
+    bump(&mut w.handle);
+    let saved = read(&w.handle);
+    w.tag = saved + 10;
+    return wrapped_total(w);
+}
+
+#[export] fn recursive_move(v: i32) -> i32 {
+    return consume(relay(make(v), 3));
+}
+
+#[export] fn module_move(v: i32) -> i32 {
+    let mut packet = library.make_packet(v);
+    library.bump_packet(&mut packet);
+    let saved = library.read_packet(&packet);
+    return total(saved, library.consume_packet(packet));
+}
+
+#[export] fn branch_reinitialize(v: i32) -> i32 {
+    let mut x = make(5);
+    if (v > 0) { consume(x); } else { read(&x); }
+    x = make(6);
+    return consume(x);
+}
+
+#[export] fn branch_return(v: i32) -> i32 {
+    let x = make(v);
+    if (v > 0) { return consume(x); }
+    return total(read(&x), consume(x));
+}
+
+#[export] fn short_and(v: i32) -> i32 {
+    if (v > 0 && positive(make(v))) { record(600); return 1; }
+    return 0;
+}
+
+#[export] fn short_or(v: i32) -> i32 {
+    if (v > 0 || positive(make(v))) { record(601); return 1; }
+    return 0;
+}
+
+#[export] fn while_reinitialize(v: i32) -> i32 {
+    let mut x = make(1);
+    let mut i = 0;
+    while (i < v) {
+        consume(x);
+        x = make(i + 2);
+        i = i + 1;
+    }
+    return consume(x);
+}
+
+#[export] fn for_defer_discard(v: i32) -> i32 {
+    for (let mut i = 0; i < 2; step(&mut i, v)) {
+        let x = make(v + i);
+        defer consume(x);
+        record(700 + i);
+    }
+    return v;
+}
+
+#[export] fn defer_return(v: i32) -> i32 {
+    let x = make(v);
+    defer consume(x);
+    defer record(900);
+    return mark(v + 10);
+}
+
+#[export] fn defer_reassign(v: i32) -> i32 {
+    let mut x = make(v);
+    defer consume(x);
+    x = make(v + 1);
+    return read(&x);
+}
+
+#[export] fn defer_reinitialize(v: i32) -> i32 {
+    let mut x = make(v);
+    if (v >= 0) {
+        defer x = make(v + 1);
+        consume(x);
+    }
+    return consume(x);
+}
+
+#[export] fn defer_shadow(v: i32) -> i32 {
+    let x = make(v);
+    defer {
+        let x = make(v + 1);
+        consume(x);
+    }
+    return consume(x);
+}
+
+#[export] fn discard_values(v: i32) -> i32 {
+    make(v);
+    let mut x = make(v + 1);
+    x = make(v + 2);
+    (x);
+    if (v >= 0) {
+        let retained = make(v + 3);
+        record(retained.n);
+    }
+    defer make(v + 4);
+    return mark(v + 5);
+    Handle { n: 99 };
+}
+
+#[export] fn empty_move(v: i32) -> i32 {
+    let x = Empty {};
+    let y = x;
+    y;
+    record(v);
+    return v;
+}
+
+#[export] fn copy_control(v: i32) -> i32 {
+    let mut x = Copy { n: v };
+    let y = x;
+    x.n = v + 1;
+    record(y.n);
+    record(x.n);
+    return x.n + y.n;
+}
+
+#[export] fn trap_skips_defer(v: i32) -> i32 {
+    let x = make(v);
+    defer consume(x);
+    return 10 / v;
+}
+
+#[export] fn stop_skips_defer(v: i32) -> i32 {
+    let x = make(v);
+    defer consume(x);
+    c_stop();
+    return v;
+}

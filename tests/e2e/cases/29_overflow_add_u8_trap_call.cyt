@@ -1,0 +1,12 @@
+// expect: trap
+// テスト: u8 の加算オーバーフローが呼び出し先で起きる場合
+fn overflow_add_u8() -> u8 {
+    let a: u8 = 200;
+    let b: u8 = 100;
+    return a + b;
+}
+
+fn main() -> i32 {
+    let r: u8 = overflow_add_u8();
+    return 0;
+}

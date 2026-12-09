@@ -1,0 +1,22 @@
+// expect: trap
+// The outer destination index must be fixed before the inner destination index is evaluated.
+fn boom() -> i32 {
+    let maximum: i32 = 2147483647;
+    return maximum + 1;
+}
+
+fn spin() -> i32 {
+    while (true) {
+    }
+    return 0;
+}
+
+fn main() -> i32 {
+    let mut cube: [[[i32; 2]; 2]; 2] = [
+        [[1, 2], [3, 4]],
+        [[5, 6], [7, 8]]
+    ];
+    let row: [i32; 2] = [9, 10];
+    cube[boom()][spin()] = row;
+    return 0;
+}

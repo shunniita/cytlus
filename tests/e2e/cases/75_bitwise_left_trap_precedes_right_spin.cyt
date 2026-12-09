@@ -1,0 +1,18 @@
+// expect: trap
+// The left operand must stop before the right operand enters its infinite loop.
+fn boom() -> i32 {
+    let value: i32 = 1i32;
+    let count: i32 = -1i32;
+    return value << count;
+}
+
+fn spin() -> i32 {
+    while (true) {
+    }
+    return 0;
+}
+
+fn main() -> i32 {
+    let result: i32 = boom() & spin();
+    return 0;
+}

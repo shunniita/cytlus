@@ -1,0 +1,21 @@
+// expect: 0
+import bytes;
+import std;
+
+fn first(data: &[u8], needle: u8) -> i64 {
+    return match(bytes.find(&data, needle)) {
+        std.Option::Some(index) => index,
+        std.Option::None() => -1
+    };
+}
+
+fn main() -> i32 {
+    let data: [u8; 5] = [0, 255, 7, 255, 128];
+    if first(&data, 0) != 0 { return 1; }
+    if first(&data, 255) != 1 { return 2; }
+    if first(&data, 128) != 4 { return 3; }
+    if first(&data, 42) != -1 { return 4; }
+    let single: [u8; 1] = [42];
+    if first(&single, 42) != 0 { return 5; }
+    return 0;
+}

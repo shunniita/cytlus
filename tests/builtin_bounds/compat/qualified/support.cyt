@@ -1,0 +1,2 @@
+pub trait Copy { fn score(x: Self) -> i32; }
+trait Eq {}

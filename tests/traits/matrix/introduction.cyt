@@ -1,0 +1,22 @@
+trait Score {
+    fn score(value: Self) -> i32;
+}
+
+struct Point { x: i32, y: i32 }
+
+impl Score for Point {
+    fn score(value: Point) -> i32 { return value.x + value.y; }
+}
+
+impl Score for i32 {
+    fn score(value: i32) -> i32 { return value * 2; }
+}
+
+fn total<T: Score>(a: T, b: T) -> i32 {
+    return Score::<T>::score(a) + Score::<T>::score(b);
+}
+
+fn main() -> i32 {
+    let p = total::<Point>(Point { x: 10, y: 7 }, Point { x: 2, y: 3 });
+    return p + total::<i32>(8, 2);
+}

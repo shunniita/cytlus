@@ -1,0 +1,10 @@
+// expect: 0
+#[export]
+pub fn cytlus_lib_add(a: i32, b: i32) -> i32 {
+    return a + b;
+}
+
+#[export]
+pub fn cytlus_root_compute(x: i32) -> i32 {
+    return cytlus_lib_add(x, 42);
+}

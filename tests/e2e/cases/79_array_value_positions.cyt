@@ -1,0 +1,93 @@
+// expect: 79
+// 配列値をliteral、struct field、呼出し結果、行、struct要素へコピーする。
+struct Box {
+    values: [i32; 2],
+    grid: [[i32; 2]; 2],
+}
+
+struct Cell {
+    payload: [i32; 2],
+    marker: i32,
+}
+
+fn make() -> Box {
+    return Box {
+        values: [7, 8],
+        grid: [[1, 2], [3, 4]],
+    };
+}
+
+fn index() -> i32 {
+    return 1;
+}
+
+fn main() -> i32 {
+    let mut ys: [i32; 2] = [10, 20];
+    let mut repeated: [[i32; 2]; 2] = [ys, ys];
+    repeated[0][0] = 11;
+    ys[1] = 21;
+    repeated[1][1] = 22;
+    if (repeated[0][0] != 11 || repeated[0][1] != 20 || repeated[1][0] != 10 || repeated[1][1] != 22) {
+        return 11;
+    }
+    if (ys[0] != 10 || ys[1] != 21) {
+        return 12;
+    }
+
+    let mut boxed = Box {
+        values: ys,
+        grid: [[1, 2], [3, 4]],
+    };
+    boxed.values[0] = 12;
+    ys[0] = 13;
+    if (boxed.values[0] != 12 || boxed.values[1] != 21 || ys[0] != 13) {
+        return 13;
+    }
+
+    let mut from_call = make().values;
+    let mut from_grid_call = make().grid[index()];
+    from_call[0] = 31;
+    from_grid_call[1] = 41;
+    if (from_call[0] != 31 || from_call[1] != 8 || from_grid_call[0] != 3 || from_grid_call[1] != 41) {
+        return 14;
+    }
+
+    let mut matrix: [[i32; 2]; 2] = [[50, 60], [70, 80]];
+    let mut row = matrix[0];
+    row[0] = 51;
+    matrix[0][1] = 61;
+    if (row[0] != 51 || row[1] != 60 || matrix[0][0] != 50 || matrix[0][1] != 61) {
+        return 15;
+    }
+
+    let mut whole_source = Box {
+        values: [90, 91],
+        grid: [[1, 2], [3, 4]],
+    };
+    let mut whole_copy = whole_source;
+    whole_source.values[0] = 92;
+    whole_copy.grid[1][0] = 33;
+    if (whole_copy.values[0] != 90 || whole_copy.values[1] != 91 || whole_source.values[0] != 92) {
+        return 18;
+    }
+    if (whole_source.grid[1][0] != 3 || whole_source.grid[1][1] != 4 || whole_copy.grid[1][0] != 33) {
+        return 19;
+    }
+
+    let mut cells: [Cell; 2] = [
+        Cell { payload: [1, 2], marker: 3 },
+        Cell { payload: [4, 5], marker: 6 }
+    ];
+    let mut copied_cells = cells;
+    copied_cells[0].payload[0] = 9;
+    copied_cells[0].marker = 11;
+    cells[1].payload[1] = 10;
+    if (cells[0].payload[0] != 1 || cells[0].marker != 3 || copied_cells[1].payload[1] != 5) {
+        return 16;
+    }
+    if (copied_cells[0].payload[0] != 9 || copied_cells[0].marker != 11 || cells[1].payload[1] != 10) {
+        return 17;
+    }
+
+    return 79;
+}

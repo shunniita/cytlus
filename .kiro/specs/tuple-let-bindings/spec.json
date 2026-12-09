@@ -1,0 +1,74 @@
+{
+  "feature_name": "tuple-let-bindings",
+  "created_at": "2026-11-24T12:16:43+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "bc29ed4da87eca8c57e08ec3f99f16362bd6e737cc512c433762999ce3d4e495",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_verdict": "PASS",
+      "artifact_path": "design.md",
+      "artifact_sha256": "96ae5ad3306b57d7643b09106755a03de0245e0140758fdc727afa6ded33145a",
+      "review_mode": "independent",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "66bc13fa3c81c1c3861ebb2545e1620152bf0be409b6c1d98424f0dd5a2bf7b3",
+      "review_mode": "independent",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "authorization_basis": "利用者は要件版 bc29ed4d を仮承認し、設計・タスクのレビュー合格後の仮承認、実装・検証を委任した。正式承認は後日。",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "ecb3b7fec089db264edefd9b62dd4695ff631672c2648b14510fb0fbe682599f"
+      },
+      "2": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "f5198a15208e21a80971776befc9ef355fe0f1091ba9c4e370541bb33c7d6bc2"
+      },
+      "3": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "eb20fe31456eae645c1c622b567ae5fe14423d8b36dca851341d61292190c553"
+      },
+      "4": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "c8f99d1ec87c59ae7ddba03849e2c2fb83c725f691a7f934f11aeaecbf2b6267"
+      }
+    },
+    "feature_go": true,
+    "human_reviewed": false,
+    "feature_go_scope": "ローカル技術検証",
+    "verification_record": "verification/task-4.md"
+  }
+}

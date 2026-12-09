@@ -1,0 +1,47 @@
+{
+  "feature_name": "result-errdefer",
+  "created_at": "2026-11-28T03:22:08+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "2026-11-28 利用者の「基本的に仮承認で後回しにすること」に従い、担当者が独立レビュー GO の版を仮承認",
+      "review_mode": "independent-subagent",
+      "review_verdict": "GO",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "004bdd5f2bb54f3f78930c5c7ae180d2b931f8c29270df057b17d926f3cbcc88",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "2026-11-28 利用者の「基本的に仮承認で後回しにすること」に従い、担当者が独立レビュー GO の版を仮承認",
+      "review_mode": "independent-subagent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "6e07c28e6176ab6a610384ed24924aaf274986d3ef6d37ef210ec77c2fd62713",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "2026-11-28 利用者の仮承認方針に従い、独立審査 PASS のタスクを担当者が仮承認",
+      "review_mode": "independent-subagent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "3c3ef6e4d049eee97876b8211cf614656e4d669493baf5b0860493feabb5cd4d",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "ready_for_implementation": true
+}

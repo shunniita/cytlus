@@ -1,0 +1,99 @@
+extern "C" fn ab_begin();
+extern "C" fn ab_end();
+
+fn add_i8(a: i8, b: i8) -> i8 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn add_i16(a: i16, b: i16) -> i16 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn add_i32(a: i32, b: i32) -> i32 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn add_i64(a: i64, b: i64) -> i64 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn add_u8(a: u8, b: u8) -> u8 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn add_u16(a: u16, b: u16) -> u16 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn add_u32(a: u32, b: u32) -> u32 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn add_u64(a: u64, b: u64) -> u64 {
+    let left = a;
+    let right = b;
+    return left + right;
+}
+
+fn divide(a: i32, b: i32) -> i32 {
+    let left = a;
+    let right = b;
+    return left / right;
+}
+
+fn divide_assign(a: i32, b: i32) -> i32 {
+    let mut value = a;
+    let old = value;
+    let rhs = b;
+    value = old / rhs;
+    return value;
+}
+
+fn remainder(a: i32, b: i32) -> i32 {
+    let left = a;
+    let right = b;
+    return left % right;
+}
+
+fn remainder_assign(a: i32, b: i32) -> i32 {
+    let mut value = a;
+    let old = value;
+    let rhs = b;
+    value = old % rhs;
+    return value;
+}
+
+#[export]
+fn ab_run(mode: i32) -> i32 {
+    ab_begin();
+    if mode == 0 { add_i8(127, 1); }
+    if mode == 1 { add_i16(32767, 1); }
+    if mode == 2 { add_i32(2147483647, 1); }
+    if mode == 3 { add_i64(9223372036854775807, 1); }
+    if mode == 4 { add_u8(255, 1); }
+    if mode == 5 { add_u16(65535, 1); }
+    if mode == 6 { add_u32(4294967295, 1); }
+    if mode == 7 { add_u64(18446744073709551615, 1); }
+    if mode == 8 { divide(12, 1 - 1); }
+    if mode == 9 { remainder(12, 1 - 1); }
+    if mode == 10 { divide_assign(12, 1 - 1); }
+    if mode == 11 { remainder_assign(12, 1 - 1); }
+    if mode == 12 { divide(-2147483648, -1); }
+    if mode == 13 { remainder(-2147483648, -1); }
+    ab_end();
+    return 99;
+}

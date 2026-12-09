@@ -1,0 +1,77 @@
+# Implementation Plan
+
+- [x] 1. 境界で受け付ける
+- [x] 1.1 外部C関数と公開関数の引数・戻り値で `f32`・`f64` を受け付ける
+  - C境界の型の検査で浮動小数点数の型を受け付け、拒否の文言を「fixed-width integers, C integer types, f32, f64, bool or `#[repr(C)]` structs (Unit is allowed only as a return type)」にする
+  - 浮動小数点数の拒否を確かめていた既存のテスト（`tests/extern_c_functions.rs`・`tests/c_export_functions.rs`）を、受け付けを確かめるものと新しい文言に直す
+  - `tests/c_float_boundary.rs` を新設し、hosted・freestandingの両方で次を確かめる
+    - 外部C関数と `#[export]` 関数の引数と戻り値の `f32`・`f64` が通り、生成Cの宣言が `f32`・`f64` の綴りで出る
+    - 外部C関数の引数の `&f64` が拒否される
+    - 宣言と幅の違う値（`f32` の引数に `f64` の値）を渡す呼び出しが拒否される
+    - `long double` に当たる名前が型として解決されない
+  - 完了時: 上のテストと既存の `cargo test` が全て通る
+  - _Requirements: 1.1, 1.2, 1.5, 3.1, 3.2, 3.3_
+- [x] 1.2 `#[repr(C)]` structのmemberで `f32`・`f64` を受け付ける
+  - memberの型の検査で浮動小数点数の型を受け付け、拒否の文言を「fixed-width integers, f32, f64, bool or `#[repr(C)]` structs」にする。Cの整数型は拒否のまま
+  - 浮動小数点数の拒否を確かめていた既存のテスト（`tests/repr_c_structs.rs`）を直し、受け付けと生成のテストは `tests/c_float_boundary.rs` に足す
+  - 完了時: `f32`・`f64` のmemberを持つ `#[repr(C)]` structが、宣言の順のmemberで生成され、外部C関数の値と参照の引数、公開関数の値の引数と戻り値に使えるテストが通る。`c_int` のmemberは拒否され、既存の `cargo test` が全て通る
+  - _Requirements: 2.1, 2.3, 3.2_
+- [x] 1.3 合格シナリオ `double_scale` を必須にする
+  - 1.1で `double_scale` が通るようになると、保留のままでは合格条件のランナーが `pending-passed` として失敗を数える。そのため、この時点で切り替える
+  - `tests/c_interop/completed-specs.txt` に `c-float-boundary` を加え、`docs/C_INTEROP_ACCEPTANCE.md` の状態の表で `double_scale` を必須にする。同じ変更で行う
+  - 完了時: `run_acceptance.ps1` で、gcc・clang・MSVCの全レーンで `double_scale` が必須として成功し、合格条件の自己テストが通る
+  - _Requirements: 5.1, 5.2_
+
+- [x] 2. 形式の検査
+- [x] 2.1 生成Cで使った浮動小数点数の幅を記録する
+  - 型の綴りを書く処理を、幅を記録するコード生成器のメソッドにし、テスト以外の呼び出し（`codegen.rs`・`closures.rs`・`tagged_unions.rs`・`propagation.rs`）を全て置き換える。記録しない純粋な補助はテストのために残す
+  - リテラル、演算の補助関数、式の一時変数の宣言でも幅を記録する
+  - この段階では生成Cの出力を変えない
+  - 完了時: `f32` だけ、`f64` だけ、両方、どちらも無しのプログラムで、記録された幅が使った幅と一致する単体テストが通り、全てのsnapshotが変わらない
+  - _Requirements: 4.3_
+- [x] 2.2 使った幅ごとに `<float.h>` と形式の検査を出力する
+  - 本体の生成と文字列の補助関数の差し替えの後に、preludeの直後へ `#include <float.h>` と、使った幅ごとの `#if`/`#error` を差し込む。`#error` の文言は型の名前と `docs/LANGUAGE_SPEC.md#c-float-format` を含むASCIIにする
+  - 浮動小数点数を使うsnapshotの期待値を更新する
+  - 完了時: `tests/c_float_boundary.rs` で、4通りのプログラムについて `<float.h>` と検査のブロックの有無が幅ごとに一致し、hostedとfreestandingで同じになる。`<limits.h>` の固定名の守りと同時に出るプログラムでは、検査が守りの `#else` の内側に入り、生成Cがgccでコンパイルできる。浮動小数点数を使わないsnapshotは変わらず、`cargo test` が全て通る。浮動小数点の認定の段（Windowsの `float`・`float-release`・`msvc-float`）が単独の実行で成功し、`run_acceptance.ps1` で `double_scale` が成功する
+  - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6_
+- [x] 2.3 記録の漏れを照合テストで確かめる
+  - 生成Cの字句から、前処理の行、注記、文字列リテラル、preludeの型の別名の行を除き、各幅の綴りとリテラルの有無を数える照合を書く
+  - `tests/e2e/cases` の全ケースと、浮動小数点数を次の位置だけで使う専用のケースに適用する: リテラルだけ、enumのpayload、タプル、配列、スライス、クロージャー、外部C関数の宣言だけ、式の一時変数
+  - 完了時: 全てのケースで、数えた有無と検査のブロックの有無が幅ごとに一致するテストが通る。記録点を1つ外すと失敗することを一時的な変更で確かめ、元に戻す
+  - _Requirements: 4.3_
+
+- [x] 3. 実行テスト
+- [x] 3.1 往復のケースとC側を作り、1つのレーンで確かめる
+  - C側の `vendor.c` に、特別な値の表（正負のゼロ、正負の無限大、最小と最大の非正規化数、最小と最大の正規化数、ふつうの有限値、NaN）と、ビット列を照合する受け口、両プロファイルのdriverの `main` を置く
+  - ケースは `main` を持たない。`#[export]` 関数が引数を外部C関数へそのまま渡して戻り値を返すもの、`{ f32, f64, i8 }` の `#[repr(C)]` structを値と参照で受け渡すものを置く
+  - ランナー `run_boundary.ps1` の骨組みを作り、gcc c11 O0 の1レーンでhostedとfreestandingを回す。処理系の起動には `tests/test_support` の既存の補助を使い、logを `target/test-logs/c-float-boundary/` に残す
+  - 完了時: そのレーンの両プロファイルで全ケースが成功する。照合を1つ壊すとそのケースが失敗することを一時的な変更で確かめ、元に戻す
+  - _Requirements: 1.3, 1.4, 2.2, 6.2_
+- [x] 3.2 全レーンへ広げ、ランナーの自己テストを作る
+  - レーンを、gcc・clang × c99・c11・c17・c23 × O0・O2と、MSVCのc11 × O0・O2に広げる。MSVCの引数には既存の補助（`Get-MsvcC11Arguments`）を使う
+  - ランナーの自己テスト `test_runner.ps1` で、判定と集計を確かめる
+  - 完了時: Windowsで全レーン・両プロファイルが成功し、自己テストが通る
+  - _Requirements: 6.1, 6.2_
+- [x] 3.3 形式の検査で止まる場合を確かめる
+  - `bad_float_format.h` は、先に `<float.h>` を取り込み、対象のマクロを `#undef` してから違える値を定義する。生成Cの後からの `#include <float.h>` はインクルードガードで無効になる。`float` だけ・`double` だけ・両方を違える3通りをマクロで選べるようにし、gcc・clangは `-include`、MSVCは `/FI` で強制的に取り込む
+  - 違えた型を使うプログラムはコンパイルが失敗し、型の名前と文書の場所を含む `#error` の文言が標準出力か標準エラーに出ること、違えていない型だけを使うプログラムと浮動小数点数を使わないプログラムは通ることを、ランナーで確かめる
+  - 完了時: gcc・clang・MSVCのそれぞれで、違えた値が検査に届いて止まる場合と通る場合の判定が期待どおりになり、自己テストに止まる場合の判定の検査が加わって通る
+  - _Requirements: 4.4, 6.3_
+- [x] 3.4 標準検証とCIに組み込む
+  - `run_compact.ps1` に `c-float-boundary`・`msvc-c-float-boundary` の段を加え、段の名前と件数の契約のテスト（`tests/test_output_contract.ps1`）を同じ変更で更新する
+  - CIでは、c-scalar-types と同じUbuntuの構成とWindowsのMSVCでランナーを実行し、失敗時にlogを残す。ランナーの自己テストも実行する
+  - 完了時: Windowsで新しい2段と契約のテストが通り、WSLのUbuntuでgcc・clangの段が成功する。`ci.yml` のUbuntuとWindowsのjobに、段と自己テストが入っている（CIでの結果はPRで確かめる）
+  - _Requirements: 6.4_
+
+- [x] 4. 文書と全体の検証
+- [x] 4.1 言語仕様の文書を書く
+  - 外部C関数の型の対応表と `#[export]` の型の一覧に `f32`・`f64` を加え、浮動小数点数を未対応と書いた箇所を直す。参照引数の拒否は残す
+  - freestandingの出力のヘッダーの記述を、`<stddef.h>`・`<limits.h>`・`<float.h>` を使う場合に取り込むことを含めて直す
+  - 固定のアンカー `c-float-format` を持つ形式の検査の節を加え、検査の内容、止まったときの対処（例: AVR向けgccの `-mdouble=64`）、範囲外の項目（`long double`、浮動小数点数への参照、NaNのビット列）を書く
+  - 完了時: `python3 tests/run_docs.py` と `tests/*/docs.py` の文書検査が全て通り、`#error` の文言の文書の場所がこの節を指す
+  - _Requirements: 7.1, 7.2, 7.3_
+- [x] 4.2 機能全体を検証する
+  - Windowsで `tests/run_compact.ps1` を単独で回し、全段が成功することを確かめる
+  - WSLのUbuntuで同じ検証を回す
+  - 完了時: 両環境の結果と、変更した関数の複雑度（cccc）の変化を `verification.md` に記録している
+  - _Requirements: 6.4_

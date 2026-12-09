@@ -1,0 +1,6 @@
+
+import std;
+pub fn score(n: i64) -> i32 {
+    let quotient: std.Option<i64> = checked_div(n, -2);
+    return match(quotient) { std.Option::Some(_) => 42, std.Option::None() => 0 };
+}

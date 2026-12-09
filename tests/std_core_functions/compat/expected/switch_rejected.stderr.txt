@@ -1,0 +1,12 @@
+error: cannot assign to immutable variable `value`
+ --> tests/std_core_functions/compat/switch_rejected.cyt:5:5
+  |
+5 |     value += 1;
+  |     ^^^^^
+
+error: `+` does not accept `bool`
+ --> tests/std_core_functions/compat/switch_rejected.cyt:5:5
+  |
+5 |     value += 1;
+  |     ^^^^^
+

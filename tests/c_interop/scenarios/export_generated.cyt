@@ -1,0 +1,16 @@
+// requires: export-headers
+// exit: 0
+// link: export
+// header: generated
+
+extern "C" fn cia_apply_transform(value: i32) -> i32;
+
+#[export] fn cytlus_transform(value: i32) -> i32 {
+    return value * 3 - 2;
+}
+
+fn main() -> i32 {
+    if cia_apply_transform(7) != 20 { return 1; }
+    if cia_apply_transform(-4) != -13 { return 2; }
+    return 0;
+}

@@ -1,0 +1,39 @@
+import shapes;
+import std;
+
+extern "C" fn record(n: i32);
+extern "C" fn read_pair(a: shapes.Point, b: shapes.Point);
+extern "C" fn read_segment(segment: shapes.Segment);
+extern "C" fn nudge(point: shapes.Point);
+extern "C" fn adjust(first: i32, point: shapes.Point, last: i32, anchor: shapes.Point);
+extern "C" fn read_index() -> i32;
+extern "C" fn set_index(index: i32);
+
+fn selected(mode: i32) -> std.Option<i32> {
+    if mode == 2 { return std.Option::<i32>::None(); }
+    if mode == 3 { return std.Option::<i32>::Some(2); }
+    return std.Option::<i32>::Some(read_index());
+}
+
+fn last_value(mode: i32) -> std.Option<i32> {
+    set_index(2);
+    if mode == 4 { return std.Option::<i32>::None(); }
+    return std.Option::<i32>::Some(5);
+}
+
+fn compute(mode: i32) -> std.Option<i32> {
+    let a = shapes.Point { x: 31, ready: true, y: -12 };
+    let b = shapes.Point { x: 7, ready: false, y: 22 };
+    let segment = shapes.Segment { kind: 3, start: a, end: b, tail: -9 };
+    let points: [shapes.Point; 2] = [a, b];
+    record(mode);
+    read_pair(a, b);
+    read_segment(segment);
+    nudge(b);
+    adjust(2, points[selected(mode)?], last_value(mode)?, a);
+    return std.Option::<i32>::Some(mode);
+}
+
+#[export] fn run_case(mode: i32) -> i32 {
+    return match(compute(mode)) { std.Option::Some(n) => n, std.Option::None() => -1 };
+}

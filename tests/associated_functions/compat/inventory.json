@@ -1,0 +1,297 @@
+{
+  "entries": {
+    "tests/associated_functions/compat/legacy/paths.cyt": [],
+    "tests/associated_functions/compat/legacy/imported/main.cyt": [
+      "tests/associated_functions/compat/legacy/imported/support.cyt"
+    ],
+    "tests/associated_functions/compat/legacy/unimported/main.cyt": [
+      "tests/associated_functions/compat/legacy/unimported/support.cyt"
+    ],
+    "tests/associated_functions/compat/legacy/indirect/main.cyt": [
+      "tests/associated_functions/compat/legacy/indirect/bridge.cyt",
+      "tests/associated_functions/compat/legacy/indirect/support.cyt"
+    ],
+    "tests/associated_functions/compat/legacy/type_arguments.cyt": [],
+    "tests/associated_functions/compat/legacy/self_forms.cyt": [],
+    "tests/associated_functions/compat/legacy/self_without_call.cyt": [],
+    "tests/associated_functions/compat/legacy/self_as_type_name.cyt": [],
+    "tests/associated_functions/compat/legacy/self_unmatched_recovery.cyt": [],
+    "tests/associated_functions/compat/legacy/rejected_type.cyt": [],
+    "tests/associated_functions/compat/exceptions/receiver.cyt": [],
+    "tests/associated_functions/compat/exceptions/arity.cyt": [],
+    "tests/associated_functions/compat/exceptions/argument.cyt": [],
+    "tests/associated_functions/compat/exceptions/private/main.cyt": [
+      "tests/associated_functions/compat/exceptions/private/support.cyt"
+    ],
+    "tests/associated_functions/compat/exceptions/declaration.cyt": [],
+    "tests/associated_functions/compat/exceptions/collision.cyt": [],
+    "tests/associated_functions/compat/exceptions/self_recovery.cyt": []
+  },
+  "files": {
+    "tests/associated_functions/compat/legacy/paths.cyt": [
+      "551c151e2d9d3bfa6ee24703722410170cea6dfe99225c032f7c8f7eaee05aea",
+      "ec648974792de5dfba5fc6278d2a281562426dea1fecd49d433795cf36fe6ea6"
+    ],
+    "tests/associated_functions/compat/legacy/imported/main.cyt": [
+      "aca6a06d41a697c004a15d25e6d154c8363fcbd695b5bb8161f586f8b1eee6cd",
+      "addbadd02f6150ca00a74564babd4dcad0d6436ba54da28131359753167d7d83"
+    ],
+    "tests/associated_functions/compat/legacy/imported/support.cyt": [
+      "d1f0fd2fdf71a1a6beabe86e91541452cafc8d48df895fad36993ebe818ff257",
+      "50cea11f9e7a6063d7bbff52b224045d9bea670d07e9b08bfd870c387710a859"
+    ],
+    "tests/associated_functions/compat/legacy/unimported/main.cyt": [
+      "2c633fec080e7e5e5310a2e25dc44b3052e9ad49eaf3c42823741eeaa0f18f17",
+      "0cd235ec37c0dabd513272660bf41eda4a8250f2743404609cee7379f3d53d4b"
+    ],
+    "tests/associated_functions/compat/legacy/unimported/support.cyt": [
+      "5d10b105848f1987d81c45701f3681314d486cdcfb974047bcd0e0db2d8fa0e0",
+      "2ab310ecd776b14995daaf3752a698686546afe1e541945564e410839e0812ef"
+    ],
+    "tests/associated_functions/compat/legacy/indirect/main.cyt": [
+      "1a32bcbb4fac4fa6db21c55068f768ca58b84b8f72f1855ea350d838cf4ef2ec",
+      "bbfef60a7519518f7baa9f046d302a1b9285996f22e3fed8e69ae31d336d77dd"
+    ],
+    "tests/associated_functions/compat/legacy/indirect/bridge.cyt": [
+      "aaf2dc84b4727523e623b1cf3349df2118ae50984286e3a565f5d9ccc12b4b95",
+      "b5bb69691652e9f8ea33f81e948f01734c079ba5945c420912a30a45614cdd71"
+    ],
+    "tests/associated_functions/compat/legacy/indirect/support.cyt": [
+      "5d10b105848f1987d81c45701f3681314d486cdcfb974047bcd0e0db2d8fa0e0",
+      "2ab310ecd776b14995daaf3752a698686546afe1e541945564e410839e0812ef"
+    ],
+    "tests/associated_functions/compat/legacy/type_arguments.cyt": [
+      "e505b3e4aebede67ac2d2e290f59fdd009e3253d148dae3a86ab3f37aa97a895",
+      "a6ead285968d96c6c0501a0ba285b6b7e00cea148a64372cb707026bb2e9bfa5"
+    ],
+    "tests/associated_functions/compat/legacy/self_forms.cyt": [
+      "47f97e2bfd4692bfaa6d992d33e29ff898a6f1f5d7d614b98b83e82d25a09b36",
+      "fd3f41efb2599632752b8e9272001d036af9ce5e4ddb91349d55b0801e310df8"
+    ],
+    "tests/associated_functions/compat/legacy/self_without_call.cyt": [
+      "7f5a45effa84983a0fdd56125ff4228775b87458fb5530140298da3b67cc8255",
+      "e41d01183d4e8da5f0071dc206f31806de3b5b7a3afcb40cf42eadab73d0b075"
+    ],
+    "tests/associated_functions/compat/legacy/self_as_type_name.cyt": [
+      "1f66d4bc2e5b61d341514b51012bd1ae2d880bcf5641ee26f011df88c51005f3",
+      "9c55696a4ff8b302b71257204c7bfd19837a1fb1ac73468bf208d4fe64f95b48"
+    ],
+    "tests/associated_functions/compat/legacy/self_unmatched_recovery.cyt": [
+      "eeb59ccc29f200693f54d746404279fc20efb55b392b09ea958f7e9694beab83",
+      "b2a7e30e4a17fb5f829f46b45681bc2105d44db1df2669472ffb249d54a27f5a"
+    ],
+    "tests/associated_functions/compat/legacy/rejected_type.cyt": [
+      "8f141cffc7aa788b9a57bd40674be47124a1b02e0e1a62f93604e483ec0cf03b",
+      "b17710c20d8adf21b212a8b3b687d456a55fe3fec0bfd1074c7bf0ad215c4842"
+    ],
+    "tests/associated_functions/compat/exceptions/receiver.cyt": [
+      "ad2c47dfe07b0f351c15c8dee1d8bd0c53f3308ca77b657115feb9987e9b1b23",
+      "724d66893b3583c56cea9f122dbab2aae6ce4835914168ce8488f485a2a81263"
+    ],
+    "tests/associated_functions/compat/exceptions/arity.cyt": [
+      "659d2d57fcdbc9c3d6d118fdda259b1ade625c66f4dfef94b3b8fe15b5bff9f3",
+      "1785cf08774e8f6a6884ae2351f2556205dd2d452f150c3262a75507df6eccb9"
+    ],
+    "tests/associated_functions/compat/exceptions/argument.cyt": [
+      "0fde1df5a1413cbabf22b263d16ae831388e3ee2e53408f095b018db03488b0d",
+      "ee34b9a6df06845dbffded9ae966fe7c815cfef2e5f6b0a2b541eb78afcd4007"
+    ],
+    "tests/associated_functions/compat/exceptions/private/main.cyt": [
+      "5ea1aa14c9d31520acc42646912d2593222cd282462029787c95ddb3fa96df22",
+      "79f171943908cbecc94fb718b918c142324682f2f2871db65c0350f65027f87e"
+    ],
+    "tests/associated_functions/compat/exceptions/private/support.cyt": [
+      "2d99ddf605373d45fe7a367509eb0c34956b906e7a01e08784f05a99474e648b",
+      "60f941261e986061a0f1bd7fc85010e90a56ab65ab9788f232fdbba11fbedc76"
+    ],
+    "tests/associated_functions/compat/exceptions/declaration.cyt": [
+      "4024a63972ba700a21926a48df764e88157c3c78659b9457ece6414043484841",
+      "b912896c93c8cfd2de5d59e06e16135eb68c34c20eb4cc14841f0c90ef10ce1e"
+    ],
+    "tests/associated_functions/compat/exceptions/collision.cyt": [
+      "efaa74a7ed77e83f9f0277829afe541d9635e4b94f3eee38117b515005bf1431",
+      "0f9e52114aa41fd19bd089f058c9a9fed9860d0774b0c4922e40ab01f4fdbe96"
+    ],
+    "tests/associated_functions/compat/exceptions/self_recovery.cyt": [
+      "48ad1e50c31af52af13911951414dcf222c1569b2f7ad499329dd60a96f7ffee",
+      "e307605a49698cacb0731a9e9d3559b5dbf30598ee030c0932ca5ead827fd58d"
+    ]
+  },
+  "exceptions": {
+    "tests/associated_functions/compat/exceptions/receiver.cyt": {
+      "reason": "2.1/5.3 explicit receiver matches a type impl function",
+      "profiles": {
+        "hosted": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Point` is a struct, not an enum\n --> tests/associated_functions/compat/exceptions/receiver.cyt:3:52\n  |\n3 | fn main() -> i32 { let p = Point { x: 42 }; return Point::read(&p); }\n  |                                                    ^^^^^\n\nerror: references are only allowed as call arguments\n --> tests/associated_functions/compat/exceptions/receiver.cyt:3:64\n  |\n3 | fn main() -> i32 { let p = Point { x: 42 }; return Point::read(&p); }\n  |                                                                ^\n\n"
+          },
+          "current": {
+            "exit_code": 0,
+            "generated_c_sha256": "f413fe5a5e3e41c822b6d353d1d3040c2b38b0a904368c166e3705566a35d8c2"
+          }
+        },
+        "freestanding": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Point` is a struct, not an enum\n --> tests/associated_functions/compat/exceptions/receiver.cyt:3:52\n  |\n3 | fn main() -> i32 { let p = Point { x: 42 }; return Point::read(&p); }\n  |                                                    ^^^^^\n\nerror: references are only allowed as call arguments\n --> tests/associated_functions/compat/exceptions/receiver.cyt:3:64\n  |\n3 | fn main() -> i32 { let p = Point { x: 42 }; return Point::read(&p); }\n  |                                                                ^\n\n"
+          },
+          "current": {
+            "exit_code": 0,
+            "generated_c_sha256": "3343e92e1cc13b0c17992cc99dfd74b13c97850e029952948ef34c6715192cf8"
+          }
+        }
+      }
+    },
+    "tests/associated_functions/compat/exceptions/arity.cyt": {
+      "reason": "2.1/2.5/5.3 matching function has a different argument count",
+      "profiles": {
+        "hosted": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Point` is a struct, not an enum\n --> tests/associated_functions/compat/exceptions/arity.cyt:3:13\n  |\n3 | fn main() { Point::read(); }\n  |             ^^^^^\n\n"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: `read` takes 2 argument(s) but 0 were supplied\n --> tests/associated_functions/compat/exceptions/arity.cyt:3:20\n  |\n3 | fn main() { Point::read(); }\n  |                    ^^^^\n\n"
+          }
+        },
+        "freestanding": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Point` is a struct, not an enum\n --> tests/associated_functions/compat/exceptions/arity.cyt:3:13\n  |\n3 | fn main() { Point::read(); }\n  |             ^^^^^\n\n"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: `read` takes 2 argument(s) but 0 were supplied\n --> tests/associated_functions/compat/exceptions/arity.cyt:3:20\n  |\n3 | fn main() { Point::read(); }\n  |                    ^^^^\n\n"
+          }
+        }
+      }
+    },
+    "tests/associated_functions/compat/exceptions/argument.cyt": {
+      "reason": "2.1/2.5/5.3 independent argument error survives lookup",
+      "profiles": {
+        "hosted": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Point` is a struct, not an enum\n --> tests/associated_functions/compat/exceptions/argument.cyt:3:13\n  |\n3 | fn main() { Point::read(missing); }\n  |             ^^^^^\n\nerror: undefined variable `missing`\n --> tests/associated_functions/compat/exceptions/argument.cyt:3:25\n  |\n3 | fn main() { Point::read(missing); }\n  |                         ^^^^^^^\n\n"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: `read` takes 2 argument(s) but 1 were supplied\n --> tests/associated_functions/compat/exceptions/argument.cyt:3:20\n  |\n3 | fn main() { Point::read(missing); }\n  |                    ^^^^\n\nerror: undefined variable `missing`\n --> tests/associated_functions/compat/exceptions/argument.cyt:3:25\n  |\n3 | fn main() { Point::read(missing); }\n  |                         ^^^^^^^\n\n"
+          }
+        },
+        "freestanding": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Point` is a struct, not an enum\n --> tests/associated_functions/compat/exceptions/argument.cyt:3:13\n  |\n3 | fn main() { Point::read(missing); }\n  |             ^^^^^\n\nerror: undefined variable `missing`\n --> tests/associated_functions/compat/exceptions/argument.cyt:3:25\n  |\n3 | fn main() { Point::read(missing); }\n  |                         ^^^^^^^\n\n"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: `read` takes 2 argument(s) but 1 were supplied\n --> tests/associated_functions/compat/exceptions/argument.cyt:3:20\n  |\n3 | fn main() { Point::read(missing); }\n  |                    ^^^^\n\nerror: undefined variable `missing`\n --> tests/associated_functions/compat/exceptions/argument.cyt:3:25\n  |\n3 | fn main() { Point::read(missing); }\n  |                         ^^^^^^^\n\n"
+          }
+        }
+      }
+    },
+    "tests/associated_functions/compat/exceptions/private/main.cyt": {
+      "reason": "2.2/2.3/5.3 private matching function and independent argument error",
+      "profiles": {
+        "hosted": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Point` is a struct, not an enum\n --> tests/associated_functions/compat/exceptions/private/main.cyt:2:13\n  |\n2 | fn main() { support.Point::read(missing); }\n  |             ^^^^^^^^^^^^^\n\nerror: undefined variable `missing`\n --> tests/associated_functions/compat/exceptions/private/main.cyt:2:33\n  |\n2 | fn main() { support.Point::read(missing); }\n  |                                 ^^^^^^^\n\n"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: function `read` is not public in module `support`\n --> tests/associated_functions/compat/exceptions/private/main.cyt:2:28\n  |\n2 | fn main() { support.Point::read(missing); }\n  |                            ^^^^\n\nerror: undefined variable `missing`\n --> tests/associated_functions/compat/exceptions/private/main.cyt:2:33\n  |\n2 | fn main() { support.Point::read(missing); }\n  |                                 ^^^^^^^\n\n"
+          }
+        },
+        "freestanding": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Point` is a struct, not an enum\n --> tests/associated_functions/compat/exceptions/private/main.cyt:2:13\n  |\n2 | fn main() { support.Point::read(missing); }\n  |             ^^^^^^^^^^^^^\n\nerror: undefined variable `missing`\n --> tests/associated_functions/compat/exceptions/private/main.cyt:2:33\n  |\n2 | fn main() { support.Point::read(missing); }\n  |                                 ^^^^^^^\n\n"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: function `read` is not public in module `support`\n --> tests/associated_functions/compat/exceptions/private/main.cyt:2:28\n  |\n2 | fn main() { support.Point::read(missing); }\n  |                            ^^^^\n\nerror: undefined variable `missing`\n --> tests/associated_functions/compat/exceptions/private/main.cyt:2:33\n  |\n2 | fn main() { support.Point::read(missing); }\n  |                                 ^^^^^^^\n\n"
+          }
+        }
+      }
+    },
+    "tests/associated_functions/compat/exceptions/declaration.cyt": {
+      "reason": "1.1/5.4 receiverless function declarations",
+      "profiles": {
+        "hosted": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: type function requires a first parameter of type `Self`, `&Self`, or `&mut Self`\n --> tests/associated_functions/compat/exceptions/declaration.cyt:3:8\n  |\n3 |     fn empty() {}\n  |        ^^^^^\n\nerror: type function requires a first parameter of type `Self`, `&Self`, or `&mut Self`\n --> tests/associated_functions/compat/exceptions/declaration.cyt:4:8\n  |\n4 |     fn with_argument(x: i32) -> i32 { return x; }\n  |        ^^^^^^^^^^^^^\n\n"
+          },
+          "current": {
+            "exit_code": 0,
+            "generated_c_sha256": "e955359c51cf6b998c7ce53b810336f3d9c51cd073a44ac1cce03100a1273700"
+          }
+        },
+        "freestanding": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: type function requires a first parameter of type `Self`, `&Self`, or `&mut Self`\n --> tests/associated_functions/compat/exceptions/declaration.cyt:3:8\n  |\n3 |     fn empty() {}\n  |        ^^^^^\n\nerror: type function requires a first parameter of type `Self`, `&Self`, or `&mut Self`\n --> tests/associated_functions/compat/exceptions/declaration.cyt:4:8\n  |\n4 |     fn with_argument(x: i32) -> i32 { return x; }\n  |        ^^^^^^^^^^^^^\n\n"
+          },
+          "current": {
+            "exit_code": 0,
+            "generated_c_sha256": "cde463d0a510aec009eb5d4e7891d2705d4b2e4932a2e34b2936ad17e5173f5c"
+          }
+        }
+      }
+    },
+    "tests/associated_functions/compat/exceptions/collision.cyt": {
+      "reason": "3.1 receiver function has the name of an enum variant",
+      "profiles": {
+        "hosted": {
+          "start": {
+            "exit_code": 0,
+            "generated_c_sha256": "41d8f3c3748e87d4a27a96b3927463d2b6e13a53fa05ab80e567c592cd08f9da"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: type function `V` conflicts with variant of enum `E`\n --> tests/associated_functions/compat/exceptions/collision.cyt:1:26\n  |\n1 | enum E { V } impl E { fn V(e: Self) {} }\n  |                          ^\n\n"
+          }
+        },
+        "freestanding": {
+          "start": {
+            "exit_code": 0,
+            "generated_c_sha256": "2f57ef4c482f8dd34e1e70d3241616cf4099cd98e3bdbcba244128cb0f38095b"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: type function `V` conflicts with variant of enum `E`\n --> tests/associated_functions/compat/exceptions/collision.cyt:1:26\n  |\n1 | enum E { V } impl E { fn V(e: Self) {} }\n  |                          ^\n\n"
+          }
+        }
+      }
+    },
+    "tests/associated_functions/compat/exceptions/self_recovery.cyt": {
+      "reason": "2.4/5.3 matched Self diagnostic before independent syntax error",
+      "profiles": {
+        "hosted": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Self` can only be used as a type here\n --> tests/associated_functions/compat/exceptions/self_recovery.cyt:2:33\n  |\n2 | impl Point { fn read(p: Self) { Self::read(p); let = ; } }\n  |                                 ^^^^\n\nerror: expected a variable name after `let`, found `=`\n --> tests/associated_functions/compat/exceptions/self_recovery.cyt:2:52\n  |\n2 | impl Point { fn read(p: Self) { Self::read(p); let = ; } }\n  |                                                    ^\n\n"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: expected a variable name after `let`, found `=`\n --> tests/associated_functions/compat/exceptions/self_recovery.cyt:2:52\n  |\n2 | impl Point { fn read(p: Self) { Self::read(p); let = ; } }\n  |                                                    ^\n\n"
+          }
+        },
+        "freestanding": {
+          "start": {
+            "exit_code": 1,
+            "stderr": "error: `Self` can only be used as a type here\n --> tests/associated_functions/compat/exceptions/self_recovery.cyt:2:33\n  |\n2 | impl Point { fn read(p: Self) { Self::read(p); let = ; } }\n  |                                 ^^^^\n\nerror: expected a variable name after `let`, found `=`\n --> tests/associated_functions/compat/exceptions/self_recovery.cyt:2:52\n  |\n2 | impl Point { fn read(p: Self) { Self::read(p); let = ; } }\n  |                                                    ^\n\n"
+          },
+          "current": {
+            "exit_code": 1,
+            "stderr": "error: expected a variable name after `let`, found `=`\n --> tests/associated_functions/compat/exceptions/self_recovery.cyt:2:52\n  |\n2 | impl Point { fn read(p: Self) { Self::read(p); let = ; } }\n  |                                                    ^\n\n"
+          }
+        }
+      }
+    }
+  }
+}

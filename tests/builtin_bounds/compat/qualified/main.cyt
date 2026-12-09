@@ -1,0 +1,7 @@
+import support;
+
+struct Item { value: i32 }
+impl support.Copy for Item { fn score(x: Self) -> i32 { return x.value; } }
+fn score<T: support.Copy>(x: T) -> i32 { return support.Copy::<T>::score(x); }
+
+fn main() -> i32 { return score::<Item>(Item { value: 42 }); }

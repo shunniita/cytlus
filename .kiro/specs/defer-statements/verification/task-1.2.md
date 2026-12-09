@@ -1,0 +1,7 @@
+# Task 1.2 deferした処理の生成を接続するの完了検証
+
+- STATUS: VERIFIED
+- CLAIM: `CodeGenerator`にblockごとの`DeferFrame`を持たせ、`Statement::Defer`はdeferした処理を出力先を差し替えてindent 0で1回だけ描画し、その行を現在のframeへ積む。blockの終わりで現在のframeの行を逆順に貼る（最後の文が`return`のblockでは、その`return`が貼り終えているので貼らない）。`return`は、どこかのframeに行があれば`{ T cytlus_return = <AssignmentValueの値>; <内側のframeから外側へ、各frameは逆順>; return cytlus_return; }`を出す。`cnames.rs`が関数ごとに`cytlus_return`系の名前を割り当てる。deferを含まない入力の生成Cは変わらない。
+- EVIDENCE: RED 新規12件が失敗（既存11件は成功、`target/defer-task12/red.log`）。`cargo test` 1,248件成功（`target/defer-task12/test.log`。gccで`-std=c11 -Wall -Wextra -Werror`のcompileと実行をするtestを含む: `return`の後の到達しないdefer、`return [1, 2];`、`return x + 1;`、戻り値・逆順・反復の実行）、fmt・clippy exit 0、`tests/snapshot/run_snapshot.ps1` 120件成功。cccc: `generate_statement` 11/12、新規の`emit_block_body` 2/3・`render_defer` 1/3・`generate_return` 1/2・`emit_defers` 0/1。
+- NOTES（担当agent）: 実装はCodex（`--fresh --write`）。Codexの実装はblockの終わりへ常に貼っていたため、常にreturnする関数の末尾に到達しないdeferの呼び出しが残った。担当agentが「最後の文が`return`のblockでは貼らない」へ変え、それを期待していたtest 2件（末尾の`record(1);`、`record2(`の件数3→2と`one()`の6→4）を直した。最後の文がdeferのblock（`return 0; defer …`）は従来どおり終わりに貼られ、そのtempは使われる。designの「blockの終わりへは常に貼る」との差は、常にreturnするblockのうち最後の文が`return`のものだけで、生成Cの読みやすさのため。
+- REVIEW: Gemini（`review-mw87acoh-c209d42e`）のコードレビューは、誤ったCや実行順の欠陥なしとした。軽微な指摘1件（値のない`return;`の分岐がdeferを貼らない。いまの構文では到達しない）を受け、その分岐でもdeferを貼るよう直した（`cargo test` 1,248件成功、fmt・clippy exit 0）。

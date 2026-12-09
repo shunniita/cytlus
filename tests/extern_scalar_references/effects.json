@@ -1,0 +1,31 @@
+[
+  {
+    "mode": 0,
+    "name": "indexed-write",
+    "stdout": "10 20 30 40 31 14 43 => 14\n"
+  },
+  {
+    "mode": 1,
+    "name": "pointer-equality",
+    "stdout": "80 80 => 7\n"
+  },
+  {
+    "mode": 2,
+    "name": "none-in-index",
+    "stdout": "10 20 => -1\n"
+  },
+  {
+    "mode": 3,
+    "name": "bounds-stop",
+    "stdout": "10 20 ",
+    "exit": {
+      "hosted": 43,
+      "freestanding": 42
+    }
+  },
+  {
+    "mode": 4,
+    "name": "none-after-address",
+    "stdout": "10 20 30 => -1\n"
+  }
+]

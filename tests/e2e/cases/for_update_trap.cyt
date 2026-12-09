@@ -1,0 +1,6 @@
+// expect: trap
+fn zero() -> i32 { return 0; }
+fn main() -> i32 {
+    for (let mut n = 0; n < 2; n = 1 / zero()) {}
+    return 0;
+}

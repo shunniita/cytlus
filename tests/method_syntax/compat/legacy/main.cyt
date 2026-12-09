@@ -1,0 +1,16 @@
+import support;
+
+struct Point { field: i32 }
+
+trait Score { fn score(point: &Self) -> i32; }
+impl Score for Point {
+    fn score(point: &Self) -> i32 { return point.field; }
+}
+
+fn twice(value: i32) -> i32 { return value + value; }
+
+fn main() -> i32 {
+    let p = Point { field: 10 };
+    let pair = (p.field, support.offset());
+    return twice(pair.0) + pair.1 + Score::<Point>::score(&p);
+}

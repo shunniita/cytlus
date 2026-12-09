@@ -1,0 +1,7 @@
+// expect: 7
+extern "C" fn c_exit_seven();
+extern "C" fn c_after();
+#[export] fn export_exit() {
+    c_exit_seven();
+    c_after();
+}

@@ -1,0 +1,24 @@
+// exit: 0
+
+extern "C" fn vendor_char_min() -> c_char;
+extern "C" fn vendor_char_max() -> c_char;
+extern "C" fn vendor_char_is_min(value: c_char) -> i32;
+extern "C" fn vendor_char_is_max(value: c_char) -> i32;
+
+#[export]
+fn cst_run() -> i32 {
+    // i16 and c_int hold every c_char value regardless of char signedness.
+    if vendor_char_is_min((vendor_char_min() as i16) as c_char) != 1 { return 1; }
+    if vendor_char_is_max((vendor_char_max() as i16) as c_char) != 1 { return 2; }
+    if vendor_char_is_min((vendor_char_min() as c_int) as c_char) != 1 { return 3; }
+    if vendor_char_is_max((vendor_char_max() as c_int) as c_char) != 1 { return 4; }
+
+    let zero: u8 = 0;
+    let ascii: i8 = 65;
+    let ascii_max: i8 = 127;
+    if (zero as c_char) as i32 != 0 { return 5; }
+    if (ascii as c_char) as u8 != 65 { return 6; }
+    if ((ascii_max as c_char) as c_int) as i32 != 127 { return 7; }
+
+    return 0;
+}

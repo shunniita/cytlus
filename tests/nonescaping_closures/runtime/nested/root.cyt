@@ -1,0 +1,1 @@
+fn use_value(cb:fn(i32)->i32,x:i32)->i32{return cb(x);} fn recur<T>(k:i32)->i32 {let cut=k; let outer=fn(n:i32)->i32 {let g=fn(v:i32)->i32{return cut+n+v;};return use_value(g,n);};return use_value(outer,k);} fn main()->i32{return recur::<bool>(1)+recur::<i32>(2);}

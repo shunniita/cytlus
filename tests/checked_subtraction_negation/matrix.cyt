@@ -1,0 +1,327 @@
+import std;
+
+extern "C" fn record(value: i32);
+
+#[export] fn sub_i8_matches(a: i8, b: i8, want: i8, fits: bool) -> bool {
+    return match(checked_sub(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn sub_i16_matches(a: i16, b: i16, want: i16, fits: bool) -> bool {
+    return match(checked_sub(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn sub_i32_matches(a: i32, b: i32, want: i32, fits: bool) -> bool {
+    return match(checked_sub(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn sub_i64_matches(a: i64, b: i64, want: i64, fits: bool) -> bool {
+    return match(checked_sub(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+#[export] fn sub_u8_matches(a: u8, b: u8, want: u8, fits: bool) -> bool {
+    return match(checked_sub(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn sub_u16_matches(a: u16, b: u16, want: u16, fits: bool) -> bool {
+    return match(checked_sub(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn sub_u32_matches(a: u32, b: u32, want: u32, fits: bool) -> bool {
+    return match(checked_sub(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn sub_u64_matches(a: u64, b: u64, want: u64, fits: bool) -> bool {
+    return match(checked_sub(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+#[export] fn negate_i8_matches(a: i8, want: i8, fits: bool) -> bool {
+    return match(checked_neg(a)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn negate_i16_matches(a: i16, want: i16, fits: bool) -> bool {
+    return match(checked_neg(a)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn negate_i32_matches(a: i32, want: i32, fits: bool) -> bool {
+    return match(checked_neg(a)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn negate_i64_matches(a: i64, want: i64, fits: bool) -> bool {
+    return match(checked_neg(a)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn sub_i8_boundaries() -> i32 {
+    if sub_i8_matches(9, 5, 4, true)
+       && sub_i8_matches(2, 8, -6, true)
+       && sub_i8_matches(0, 1, -1, true)
+       && sub_i8_matches(-128, 0, -128, true)
+       && sub_i8_matches(127, 0, 127, true)
+       && sub_i8_matches(-128, -128, 0, true)
+       && sub_i8_matches(127, 127, 0, true)
+       && sub_i8_matches(127, -1, 0, false)
+       && sub_i8_matches(-128, 1, 0, false)
+       && sub_i8_matches(0, -128, 0, false)
+       && sub_i8_matches(0, 127, -127, true)
+       && sub_i8_matches(-127, 1, -128, true)
+       && sub_i8_matches(126, -1, 127, true) { return 1; }
+    return 0;
+}
+
+fn sub_i16_boundaries() -> i32 {
+    if sub_i16_matches(9, 5, 4, true)
+       && sub_i16_matches(2, 8, -6, true)
+       && sub_i16_matches(0, 1, -1, true)
+       && sub_i16_matches(-32768, 0, -32768, true)
+       && sub_i16_matches(32767, 0, 32767, true)
+       && sub_i16_matches(-32768, -32768, 0, true)
+       && sub_i16_matches(32767, 32767, 0, true)
+       && sub_i16_matches(32767, -1, 0, false)
+       && sub_i16_matches(-32768, 1, 0, false)
+       && sub_i16_matches(0, -32768, 0, false)
+       && sub_i16_matches(0, 32767, -32767, true)
+       && sub_i16_matches(-32767, 1, -32768, true)
+       && sub_i16_matches(32766, -1, 32767, true) { return 1; }
+    return 0;
+}
+
+fn sub_i32_boundaries() -> i32 {
+    if sub_i32_matches(9, 5, 4, true)
+       && sub_i32_matches(2, 8, -6, true)
+       && sub_i32_matches(0, 1, -1, true)
+       && sub_i32_matches(-2147483648, 0, -2147483648, true)
+       && sub_i32_matches(2147483647, 0, 2147483647, true)
+       && sub_i32_matches(-2147483648, -2147483648, 0, true)
+       && sub_i32_matches(2147483647, 2147483647, 0, true)
+       && sub_i32_matches(2147483647, -1, 0, false)
+       && sub_i32_matches(-2147483648, 1, 0, false)
+       && sub_i32_matches(0, -2147483648, 0, false)
+       && sub_i32_matches(0, 2147483647, -2147483647, true)
+       && sub_i32_matches(-2147483647, 1, -2147483648, true)
+       && sub_i32_matches(2147483646, -1, 2147483647, true) { return 1; }
+    return 0;
+}
+
+fn sub_i64_boundaries() -> i32 {
+    if sub_i64_matches(9, 5, 4, true)
+       && sub_i64_matches(2, 8, -6, true)
+       && sub_i64_matches(0, 1, -1, true)
+       && sub_i64_matches(-9223372036854775808, 0, -9223372036854775808, true)
+       && sub_i64_matches(9223372036854775807, 0, 9223372036854775807, true)
+       && sub_i64_matches(-9223372036854775808, -9223372036854775808, 0, true)
+       && sub_i64_matches(9223372036854775807, 9223372036854775807, 0, true)
+       && sub_i64_matches(9223372036854775807, -1, 0, false)
+       && sub_i64_matches(-9223372036854775808, 1, 0, false)
+       && sub_i64_matches(0, -9223372036854775808, 0, false)
+       && sub_i64_matches(0, 9223372036854775807, -9223372036854775807, true)
+       && sub_i64_matches(-9223372036854775807, 1, -9223372036854775808, true)
+       && sub_i64_matches(9223372036854775806, -1, 9223372036854775807, true) { return 1; }
+    return 0;
+}
+
+fn sub_u8_boundaries() -> i32 {
+    if sub_u8_matches(9, 5, 4, true)
+       && sub_u8_matches(0, 0, 0, true)
+       && sub_u8_matches(0, 1, 0, false)
+       && sub_u8_matches(1, 0, 1, true)
+       && sub_u8_matches(0, 255, 0, false)
+       && sub_u8_matches(255, 255, 0, true)
+       && sub_u8_matches(255, 0, 255, true)
+       && sub_u8_matches(255, 254, 1, true) { return 1; }
+    return 0;
+}
+
+fn sub_u16_boundaries() -> i32 {
+    if sub_u16_matches(9, 5, 4, true)
+       && sub_u16_matches(0, 0, 0, true)
+       && sub_u16_matches(0, 1, 0, false)
+       && sub_u16_matches(1, 0, 1, true)
+       && sub_u16_matches(0, 65535, 0, false)
+       && sub_u16_matches(65535, 65535, 0, true)
+       && sub_u16_matches(65535, 0, 65535, true)
+       && sub_u16_matches(65535, 65534, 1, true) { return 1; }
+    return 0;
+}
+
+fn sub_u32_boundaries() -> i32 {
+    if sub_u32_matches(9, 5, 4, true)
+       && sub_u32_matches(0, 0, 0, true)
+       && sub_u32_matches(0, 1, 0, false)
+       && sub_u32_matches(1, 0, 1, true)
+       && sub_u32_matches(0, 4294967295, 0, false)
+       && sub_u32_matches(4294967295, 4294967295, 0, true)
+       && sub_u32_matches(4294967295, 0, 4294967295, true)
+       && sub_u32_matches(4294967295, 4294967294, 1, true) { return 1; }
+    return 0;
+}
+
+fn sub_u64_boundaries() -> i32 {
+    if sub_u64_matches(9, 5, 4, true)
+       && sub_u64_matches(0, 0, 0, true)
+       && sub_u64_matches(0, 1, 0, false)
+       && sub_u64_matches(1, 0, 1, true)
+       && sub_u64_matches(0, 18446744073709551615, 0, false)
+       && sub_u64_matches(18446744073709551615, 18446744073709551615, 0, true)
+       && sub_u64_matches(18446744073709551615, 0, 18446744073709551615, true)
+       && sub_u64_matches(18446744073709551615, 18446744073709551614, 1, true) { return 1; }
+    return 0;
+}
+
+fn negate_i8_boundaries() -> i32 {
+    if negate_i8_matches(-128, 0, false)
+       && negate_i8_matches(-127, 127, true)
+       && negate_i8_matches(127, -127, true)
+       && negate_i8_matches(0, 0, true)
+       && negate_i8_matches(-1, 1, true)
+       && negate_i8_matches(1, -1, true) { return 1; }
+    return 0;
+}
+
+fn negate_i16_boundaries() -> i32 {
+    if negate_i16_matches(-32768, 0, false)
+       && negate_i16_matches(-32767, 32767, true)
+       && negate_i16_matches(32767, -32767, true)
+       && negate_i16_matches(0, 0, true)
+       && negate_i16_matches(-1, 1, true)
+       && negate_i16_matches(1, -1, true) { return 1; }
+    return 0;
+}
+
+fn negate_i32_boundaries() -> i32 {
+    if negate_i32_matches(-2147483648, 0, false)
+       && negate_i32_matches(-2147483647, 2147483647, true)
+       && negate_i32_matches(2147483647, -2147483647, true)
+       && negate_i32_matches(0, 0, true)
+       && negate_i32_matches(-1, 1, true)
+       && negate_i32_matches(1, -1, true) { return 1; }
+    return 0;
+}
+
+fn negate_i64_boundaries() -> i32 {
+    if negate_i64_matches(-9223372036854775808, 0, false)
+       && negate_i64_matches(-9223372036854775807, 9223372036854775807, true)
+       && negate_i64_matches(9223372036854775807, -9223372036854775807, true)
+       && negate_i64_matches(0, 0, true)
+       && negate_i64_matches(-1, 1, true)
+       && negate_i64_matches(1, -1, true) { return 1; }
+    return 0;
+}
+
+fn tap(label: i32, value: i32) -> i32 { record(label); return value; }
+fn divide(denominator: i32) -> i32 { return 1 / denominator; }
+
+fn subtraction_order() -> i32 {
+    return match(checked_sub(tap(11, 50), tap(12, 8))) {
+        std.Option::Some(value) => value, std.Option::None() => -1
+    };
+}
+
+fn subtraction_discarded() -> i32 {
+    checked_sub(tap(21, -2147483648), tap(22, 1));
+    return 7;
+}
+
+fn subtraction_left_stops() -> i32 {
+    checked_sub(divide(tap(31, 0)), tap(32, 1));
+    return -1;
+}
+
+fn subtraction_right_stops() -> i32 {
+    checked_sub(tap(41, 1), divide(tap(42, 0)));
+    return -1;
+}
+
+fn negation_once() -> i32 {
+    return match(checked_neg(tap(51, -42))) {
+        std.Option::Some(value) => value, std.Option::None() => -1
+    };
+}
+
+fn negation_discarded() -> i32 {
+    checked_neg(tap(61, -2147483648));
+    return 7;
+}
+
+fn negation_stops() -> i32 {
+    checked_neg(divide(tap(71, 0)));
+    return -1;
+}
+
+fn deferred_negation() -> i32 {
+    defer checked_neg(tap(82, 42));
+    return tap(81, 8);
+}
+
+fn coexist() -> i32 {
+    let added = checked_add(-42, 1);
+    let difference = match(added) {
+        std.Option::Some(value) => checked_sub(value, 1),
+        std.Option::None() => std.Option::<i32>::None()
+    };
+    return match(difference) {
+        std.Option::Some(value) => match(checked_neg(value)) {
+            std.Option::Some(result) => result, std.Option::None() => -1
+        },
+        std.Option::None() => -1
+    };
+}
+
+#[export] fn sub_boundary_cases(code: i32) -> i32 {
+    if code == 0 { return sub_i8_boundaries(); }
+    if code == 1 { return sub_i16_boundaries(); }
+    if code == 2 { return sub_i32_boundaries(); }
+    if code == 3 { return sub_i64_boundaries(); }
+    if code == 4 { return sub_u8_boundaries(); }
+    if code == 5 { return sub_u16_boundaries(); }
+    if code == 6 { return sub_u32_boundaries(); }
+    if code == 7 { return sub_u64_boundaries(); }
+    if code == 8 { return negate_i8_boundaries(); }
+    if code == 9 { return negate_i16_boundaries(); }
+    if code == 10 { return negate_i32_boundaries(); }
+    if code == 11 { return negate_i64_boundaries(); }
+    if code == 12 { return subtraction_order(); }
+    if code == 13 { return subtraction_discarded(); }
+    if code == 14 { return subtraction_left_stops(); }
+    if code == 15 { return subtraction_right_stops(); }
+    if code == 16 { return negation_once(); }
+    if code == 17 { return negation_discarded(); }
+    if code == 18 { return negation_stops(); }
+    if code == 19 { return deferred_negation(); }
+    if code == 23 { return coexist(); }
+    return -1;
+}

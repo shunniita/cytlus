@@ -1,0 +1,5 @@
+fn apply(xs: &mut [i32; 2], other: &i32) { xs[0] += other; }
+fn check() {
+    let mut xs: [i32; 2] = [3, 7];
+    apply(&mut xs, &xs[1]);
+}

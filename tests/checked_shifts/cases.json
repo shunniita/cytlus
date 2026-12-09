@@ -1,0 +1,271 @@
+{
+  "inputs": {
+    "matrix": {"entry": "matrix.cyt", "support_files": ["support.cyt"], "link_driver": "driver.c"},
+    "standalone": {"entry": "standalone.cyt", "support_files": ["support.cyt"]}
+  },
+  "fixed_values": {
+    "i8": [
+      {"id": "zero", "a": "0", "b": "0", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "max_at_zero", "a": "127", "b": "0", "shl": {"tag": "some", "value": "127"}, "shr": {"tag": "some", "value": "127"}},
+      {"id": "max_at_one", "a": "127", "b": "1", "shl": {"tag": "some", "value": "-2"}, "shr": {"tag": "some", "value": "63"}},
+      {"id": "max_at_last", "a": "127", "b": "7", "shl": {"tag": "some", "value": "-128"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "one_at_last", "a": "1", "b": "7", "shl": {"tag": "some", "value": "-128"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "alternating_bits", "a": "85", "b": "1", "shl": {"tag": "some", "value": "-86"}, "shr": {"tag": "some", "value": "42"}},
+      {"id": "alternating_high_bit", "a": "-86", "b": "1", "shl": {"tag": "some", "value": "84"}, "shr": {"tag": "some", "value": "-43"}},
+      {"id": "width", "a": "1", "b": "8", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "max_amount", "a": "1", "b": "127", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "min_at_zero", "a": "-128", "b": "0", "shl": {"tag": "some", "value": "-128"}, "shr": {"tag": "some", "value": "-128"}},
+      {"id": "min_at_last", "a": "-128", "b": "7", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "-1"}},
+      {"id": "negative_wrap", "a": "-7", "b": "7", "shl": {"tag": "some", "value": "-128"}, "shr": {"tag": "some", "value": "-1"}},
+      {"id": "negative_odd", "a": "-5", "b": "1", "shl": {"tag": "some", "value": "-10"}, "shr": {"tag": "some", "value": "-3"}},
+      {"id": "negative_amount", "a": "-5", "b": "-1", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "min_amount", "a": "1", "b": "-128", "shl": {"tag": "none"}, "shr": {"tag": "none"}}
+    ],
+    "i16": [
+      {"id": "zero", "a": "0", "b": "0", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "max_at_zero", "a": "32767", "b": "0", "shl": {"tag": "some", "value": "32767"}, "shr": {"tag": "some", "value": "32767"}},
+      {"id": "max_at_one", "a": "32767", "b": "1", "shl": {"tag": "some", "value": "-2"}, "shr": {"tag": "some", "value": "16383"}},
+      {"id": "max_at_last", "a": "32767", "b": "15", "shl": {"tag": "some", "value": "-32768"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "one_at_last", "a": "1", "b": "15", "shl": {"tag": "some", "value": "-32768"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "alternating_bits", "a": "21845", "b": "1", "shl": {"tag": "some", "value": "-21846"}, "shr": {"tag": "some", "value": "10922"}},
+      {"id": "alternating_high_bit", "a": "-21846", "b": "1", "shl": {"tag": "some", "value": "21844"}, "shr": {"tag": "some", "value": "-10923"}},
+      {"id": "width", "a": "1", "b": "16", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "max_amount", "a": "1", "b": "32767", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "min_at_zero", "a": "-32768", "b": "0", "shl": {"tag": "some", "value": "-32768"}, "shr": {"tag": "some", "value": "-32768"}},
+      {"id": "min_at_last", "a": "-32768", "b": "15", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "-1"}},
+      {"id": "negative_wrap", "a": "-7", "b": "15", "shl": {"tag": "some", "value": "-32768"}, "shr": {"tag": "some", "value": "-1"}},
+      {"id": "negative_odd", "a": "-5", "b": "1", "shl": {"tag": "some", "value": "-10"}, "shr": {"tag": "some", "value": "-3"}},
+      {"id": "negative_amount", "a": "-5", "b": "-1", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "min_amount", "a": "1", "b": "-32768", "shl": {"tag": "none"}, "shr": {"tag": "none"}}
+    ],
+    "i32": [
+      {"id": "zero", "a": "0", "b": "0", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "max_at_zero", "a": "2147483647", "b": "0", "shl": {"tag": "some", "value": "2147483647"}, "shr": {"tag": "some", "value": "2147483647"}},
+      {"id": "max_at_one", "a": "2147483647", "b": "1", "shl": {"tag": "some", "value": "-2"}, "shr": {"tag": "some", "value": "1073741823"}},
+      {"id": "max_at_last", "a": "2147483647", "b": "31", "shl": {"tag": "some", "value": "-2147483648"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "one_at_last", "a": "1", "b": "31", "shl": {"tag": "some", "value": "-2147483648"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "alternating_bits", "a": "1431655765", "b": "1", "shl": {"tag": "some", "value": "-1431655766"}, "shr": {"tag": "some", "value": "715827882"}},
+      {"id": "alternating_high_bit", "a": "-1431655766", "b": "1", "shl": {"tag": "some", "value": "1431655764"}, "shr": {"tag": "some", "value": "-715827883"}},
+      {"id": "width", "a": "1", "b": "32", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "max_amount", "a": "1", "b": "2147483647", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "min_at_zero", "a": "-2147483648", "b": "0", "shl": {"tag": "some", "value": "-2147483648"}, "shr": {"tag": "some", "value": "-2147483648"}},
+      {"id": "min_at_last", "a": "-2147483648", "b": "31", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "-1"}},
+      {"id": "negative_wrap", "a": "-7", "b": "31", "shl": {"tag": "some", "value": "-2147483648"}, "shr": {"tag": "some", "value": "-1"}},
+      {"id": "negative_odd", "a": "-5", "b": "1", "shl": {"tag": "some", "value": "-10"}, "shr": {"tag": "some", "value": "-3"}},
+      {"id": "negative_amount", "a": "-5", "b": "-1", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "min_amount", "a": "1", "b": "-2147483648", "shl": {"tag": "none"}, "shr": {"tag": "none"}}
+    ],
+    "i64": [
+      {"id": "zero", "a": "0", "b": "0", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "max_at_zero", "a": "9223372036854775807", "b": "0", "shl": {"tag": "some", "value": "9223372036854775807"}, "shr": {"tag": "some", "value": "9223372036854775807"}},
+      {"id": "max_at_one", "a": "9223372036854775807", "b": "1", "shl": {"tag": "some", "value": "-2"}, "shr": {"tag": "some", "value": "4611686018427387903"}},
+      {"id": "max_at_last", "a": "9223372036854775807", "b": "63", "shl": {"tag": "some", "value": "-9223372036854775808"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "one_at_last", "a": "1", "b": "63", "shl": {"tag": "some", "value": "-9223372036854775808"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "alternating_bits", "a": "6148914691236517205", "b": "1", "shl": {"tag": "some", "value": "-6148914691236517206"}, "shr": {"tag": "some", "value": "3074457345618258602"}},
+      {"id": "alternating_high_bit", "a": "-6148914691236517206", "b": "1", "shl": {"tag": "some", "value": "6148914691236517204"}, "shr": {"tag": "some", "value": "-3074457345618258603"}},
+      {"id": "width", "a": "1", "b": "64", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "max_amount", "a": "1", "b": "9223372036854775807", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "min_at_zero", "a": "-9223372036854775808", "b": "0", "shl": {"tag": "some", "value": "-9223372036854775808"}, "shr": {"tag": "some", "value": "-9223372036854775808"}},
+      {"id": "min_at_last", "a": "-9223372036854775808", "b": "63", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "-1"}},
+      {"id": "negative_wrap", "a": "-7", "b": "63", "shl": {"tag": "some", "value": "-9223372036854775808"}, "shr": {"tag": "some", "value": "-1"}},
+      {"id": "negative_odd", "a": "-5", "b": "1", "shl": {"tag": "some", "value": "-10"}, "shr": {"tag": "some", "value": "-3"}},
+      {"id": "negative_amount", "a": "-5", "b": "-1", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "min_amount", "a": "1", "b": "-9223372036854775808", "shl": {"tag": "none"}, "shr": {"tag": "none"}}
+    ],
+    "u8": [
+      {"id": "zero", "a": "0", "b": "0", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "max_at_zero", "a": "255", "b": "0", "shl": {"tag": "some", "value": "255"}, "shr": {"tag": "some", "value": "255"}},
+      {"id": "max_at_one", "a": "255", "b": "1", "shl": {"tag": "some", "value": "254"}, "shr": {"tag": "some", "value": "127"}},
+      {"id": "max_at_last", "a": "255", "b": "7", "shl": {"tag": "some", "value": "128"}, "shr": {"tag": "some", "value": "1"}},
+      {"id": "one_at_last", "a": "1", "b": "7", "shl": {"tag": "some", "value": "128"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "alternating_bits", "a": "85", "b": "1", "shl": {"tag": "some", "value": "170"}, "shr": {"tag": "some", "value": "42"}},
+      {"id": "alternating_high_bit", "a": "170", "b": "1", "shl": {"tag": "some", "value": "84"}, "shr": {"tag": "some", "value": "85"}},
+      {"id": "width", "a": "1", "b": "8", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "max_amount", "a": "1", "b": "255", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "top_bit_at_last", "a": "128", "b": "7", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "1"}}
+    ],
+    "u16": [
+      {"id": "zero", "a": "0", "b": "0", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "max_at_zero", "a": "65535", "b": "0", "shl": {"tag": "some", "value": "65535"}, "shr": {"tag": "some", "value": "65535"}},
+      {"id": "max_at_one", "a": "65535", "b": "1", "shl": {"tag": "some", "value": "65534"}, "shr": {"tag": "some", "value": "32767"}},
+      {"id": "max_at_last", "a": "65535", "b": "15", "shl": {"tag": "some", "value": "32768"}, "shr": {"tag": "some", "value": "1"}},
+      {"id": "one_at_last", "a": "1", "b": "15", "shl": {"tag": "some", "value": "32768"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "alternating_bits", "a": "21845", "b": "1", "shl": {"tag": "some", "value": "43690"}, "shr": {"tag": "some", "value": "10922"}},
+      {"id": "alternating_high_bit", "a": "43690", "b": "1", "shl": {"tag": "some", "value": "21844"}, "shr": {"tag": "some", "value": "21845"}},
+      {"id": "width", "a": "1", "b": "16", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "max_amount", "a": "1", "b": "65535", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "top_bit_at_last", "a": "32768", "b": "15", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "1"}}
+    ],
+    "u32": [
+      {"id": "zero", "a": "0", "b": "0", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "max_at_zero", "a": "4294967295", "b": "0", "shl": {"tag": "some", "value": "4294967295"}, "shr": {"tag": "some", "value": "4294967295"}},
+      {"id": "max_at_one", "a": "4294967295", "b": "1", "shl": {"tag": "some", "value": "4294967294"}, "shr": {"tag": "some", "value": "2147483647"}},
+      {"id": "max_at_last", "a": "4294967295", "b": "31", "shl": {"tag": "some", "value": "2147483648"}, "shr": {"tag": "some", "value": "1"}},
+      {"id": "one_at_last", "a": "1", "b": "31", "shl": {"tag": "some", "value": "2147483648"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "alternating_bits", "a": "1431655765", "b": "1", "shl": {"tag": "some", "value": "2863311530"}, "shr": {"tag": "some", "value": "715827882"}},
+      {"id": "alternating_high_bit", "a": "2863311530", "b": "1", "shl": {"tag": "some", "value": "1431655764"}, "shr": {"tag": "some", "value": "1431655765"}},
+      {"id": "width", "a": "1", "b": "32", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "max_amount", "a": "1", "b": "4294967295", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "top_bit_at_last", "a": "2147483648", "b": "31", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "1"}}
+    ],
+    "u64": [
+      {"id": "zero", "a": "0", "b": "0", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "max_at_zero", "a": "18446744073709551615", "b": "0", "shl": {"tag": "some", "value": "18446744073709551615"}, "shr": {"tag": "some", "value": "18446744073709551615"}},
+      {"id": "max_at_one", "a": "18446744073709551615", "b": "1", "shl": {"tag": "some", "value": "18446744073709551614"}, "shr": {"tag": "some", "value": "9223372036854775807"}},
+      {"id": "max_at_last", "a": "18446744073709551615", "b": "63", "shl": {"tag": "some", "value": "9223372036854775808"}, "shr": {"tag": "some", "value": "1"}},
+      {"id": "one_at_last", "a": "1", "b": "63", "shl": {"tag": "some", "value": "9223372036854775808"}, "shr": {"tag": "some", "value": "0"}},
+      {"id": "alternating_bits", "a": "6148914691236517205", "b": "1", "shl": {"tag": "some", "value": "12297829382473034410"}, "shr": {"tag": "some", "value": "3074457345618258602"}},
+      {"id": "alternating_high_bit", "a": "12297829382473034410", "b": "1", "shl": {"tag": "some", "value": "6148914691236517204"}, "shr": {"tag": "some", "value": "6148914691236517205"}},
+      {"id": "width", "a": "1", "b": "64", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "max_amount", "a": "1", "b": "18446744073709551615", "shl": {"tag": "none"}, "shr": {"tag": "none"}},
+      {"id": "top_bit_at_last", "a": "9223372036854775808", "b": "63", "shl": {"tag": "some", "value": "0"}, "shr": {"tag": "some", "value": "1"}}
+    ]
+  },
+  "runs": [
+    {"id": "out_of_range_literal", "input": "matrix", "args": ["invalid-literal"], "expected_exit": 0, "expected_stdout_lines": ["none"]},
+    {"id": "out_of_range_constant_expression", "input": "matrix", "args": ["invalid-constant"], "expected_exit": 0, "expected_stdout_lines": ["none"]},
+    {"id": "all_8bit_pairs", "input": "matrix", "args": ["exhaustive"], "expected_exit": 0, "expected_stdout_lines": ["i8: 131072", "u8: 131072"]},
+    {"id": "coexist", "input": "matrix", "args": ["coexist", "2"], "expected_exit": 0, "expected_stdout_lines": ["ok"]},
+    {"id": "none_then_bare_shift_trap", "input": "matrix", "args": ["coexist", "32"], "expected_exit": {"hosted": 43, "freestanding": 42}, "expected_stdout_lines": ["none", "trap"]},
+    {"id": "standalone", "input": "standalone", "args": [], "expected_exit": 42, "expected_stdout_lines": []},
+    {"id": "shl_discard_some", "input": "matrix", "args": ["discard", "shl", "1"], "expected_exit": 0, "expected_stdout_lines": ["1", "2", "9", "6", "8", "ok"]},
+    {"id": "shl_discard_none", "input": "matrix", "args": ["discard", "shl", "32"], "expected_exit": 0, "expected_stdout_lines": ["1", "2", "9", "6", "8", "ok"]},
+    {"id": "shl_trap_first", "input": "matrix", "args": ["trap-first", "shl", "2147483647"], "expected_exit": {"hosted": 43, "freestanding": 42}, "expected_stdout_lines": ["1", "trap"]},
+    {"id": "shl_option_first", "input": "matrix", "args": ["option-first", "shl", "0"], "expected_exit": 0, "expected_stdout_lines": ["1", "6", "8", "none"]},
+    {"id": "shl_result_first", "input": "matrix", "args": ["result-first", "shl", "0"], "expected_exit": 0, "expected_stdout_lines": ["1", "6", "7", "8", "err"]},
+    {"id": "shl_trap_second", "input": "matrix", "args": ["trap-second", "shl", "2147483647"], "expected_exit": {"hosted": 43, "freestanding": 42}, "expected_stdout_lines": ["1", "2", "trap"]},
+    {"id": "shl_option_second", "input": "matrix", "args": ["option-second", "shl", "0"], "expected_exit": 0, "expected_stdout_lines": ["1", "2", "6", "8", "none"]},
+    {"id": "shl_result_second", "input": "matrix", "args": ["result-second", "shl", "0"], "expected_exit": 0, "expected_stdout_lines": ["1", "2", "6", "7", "8", "err"]},
+    {"id": "shr_discard_some", "input": "matrix", "args": ["discard", "shr", "1"], "expected_exit": 0, "expected_stdout_lines": ["1", "2", "9", "6", "8", "ok"]},
+    {"id": "shr_discard_none", "input": "matrix", "args": ["discard", "shr", "32"], "expected_exit": 0, "expected_stdout_lines": ["1", "2", "9", "6", "8", "ok"]},
+    {"id": "shr_trap_first", "input": "matrix", "args": ["trap-first", "shr", "2147483647"], "expected_exit": {"hosted": 43, "freestanding": 42}, "expected_stdout_lines": ["1", "trap"]},
+    {"id": "shr_option_first", "input": "matrix", "args": ["option-first", "shr", "0"], "expected_exit": 0, "expected_stdout_lines": ["1", "6", "8", "none"]},
+    {"id": "shr_result_first", "input": "matrix", "args": ["result-first", "shr", "0"], "expected_exit": 0, "expected_stdout_lines": ["1", "6", "7", "8", "err"]},
+    {"id": "shr_trap_second", "input": "matrix", "args": ["trap-second", "shr", "2147483647"], "expected_exit": {"hosted": 43, "freestanding": 42}, "expected_stdout_lines": ["1", "2", "trap"]},
+    {"id": "shr_option_second", "input": "matrix", "args": ["option-second", "shr", "0"], "expected_exit": 0, "expected_stdout_lines": ["1", "2", "6", "8", "none"]},
+    {"id": "shr_result_second", "input": "matrix", "args": ["result-second", "shr", "0"], "expected_exit": 0, "expected_stdout_lines": ["1", "2", "6", "7", "8", "err"]}
+  ],
+  "diagnostics": [
+    {"id": "reserved",
+      "files": {"main.cyt": "fn {op}() {}\nfn sample() { {op}::<i32>(true); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 4, "highlight": "{op}", "message": "`{op}` is reserved for an explicit overflow operation and cannot be used as a function name"}
+      ]},
+    {"id": "explicit",
+      "files": {"main.cyt": "fn sample() { {op}::<i32>(true); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 28, "highlight": "<i32>", "message": "built-in operations do not accept explicit type arguments"}
+      ]},
+    {"id": "explicit_and_missing",
+      "files": {"main.cyt": "fn sample() { {op}::<i32>(missing); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 28, "highlight": "<i32>", "message": "built-in operations do not accept explicit type arguments"},
+        {"file": "main.cyt", "line": 1, "column": 34, "highlight": "missing", "message": "undefined variable `missing`"}
+      ]},
+    {"id": "no_import",
+      "files": {"main.cyt": "fn sample() { {op}(true); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 15, "highlight": "{op}", "message": "`{op}` takes 2 argument(s) but 1 were supplied"}
+      ]},
+    {"id": "indirect_import",
+      "files": {"main.cyt": "import helper;\nfn sample() { {op}(true); }\n", "helper.cyt": "import std;\npub fn sample() {}\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 15, "highlight": "{op}", "message": "`{op}` takes 2 argument(s) but 1 were supplied"}
+      ]},
+    {"id": "local_std",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(true); }\n", "std.cyt": "pub enum Option<T> { None, Some(T) }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 8, "highlight": "std", "message": "module name `std` is reserved and cannot be defined by local file `std.cyt`"}
+      ]},
+    {"id": "zero_args",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 15, "highlight": "{op}", "message": "`{op}` takes 2 argument(s) but 0 were supplied"}
+      ]},
+    {"id": "one_arg",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(true); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 15, "highlight": "{op}", "message": "`{op}` takes 2 argument(s) but 1 were supplied"}
+      ]},
+    {"id": "three_args",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(true, 2, 3); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 15, "highlight": "{op}", "message": "`{op}` takes 2 argument(s) but 3 were supplied"}
+      ]},
+    {"id": "qualified_no_import",
+      "files": {"main.cyt": "fn sample() { std.{op}(1, 2); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 19, "highlight": "{op}", "message": "undefined function `{op}`"}
+      ]},
+    {"id": "qualified_imported",
+      "files": {"main.cyt": "import std;\nfn sample() { std.{op}(1, 2); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 19, "highlight": "{op}", "message": "undefined function `{op}`"}
+      ]},
+    {"id": "value_reference",
+      "files": {"main.cyt": "import std;\nfn sample() { let value = {op}; }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 27, "highlight": "{op}", "message": "undefined variable `{op}`"}
+      ]},
+    {"id": "const_initializer",
+      "files": {"main.cyt": "const N: i32 = {op}(true);\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 16, "highlight": "{op}", "message": "undefined const function `{op}`"}
+      ]},
+    {"id": "const_function",
+      "files": {"main.cyt": "import std;\nconst fn sample() -> i32 { return {op}(true); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 35, "highlight": "{op}", "message": "undefined const function `{op}`"}
+      ]},
+    {"id": "const_function_no_import",
+      "files": {"main.cyt": "const fn sample() -> i32 { return {op}(true); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 35, "highlight": "{op}", "message": "undefined const function `{op}`"}
+      ]},
+    {"id": "array_length",
+      "files": {"main.cyt": "struct Sample { elements: [u8; {op}(true)] }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 32, "highlight": "{op}", "message": "undefined const function `{op}`"}
+      ]},
+    {"id": "const_explicit",
+      "files": {"main.cyt": "const N: i32 = {op}::<i32>(1, 2);\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 1, "column": 29, "highlight": "<i32>", "message": "constant expressions do not support type arguments"}
+      ]},
+    {"id": "bool",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(true, 2); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 27, "highlight": "true", "message": "`{op}` does not accept `bool`"}
+      ]},
+    {"id": "f32",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(1, 2.0f32); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 30, "highlight": "2.0f32", "message": "`{op}` does not accept `f32`"}
+      ]},
+    {"id": "f64",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(1, 2.0); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 30, "highlight": "2.0", "message": "`{op}` does not accept `f64`"}
+      ]},
+    {"id": "mismatched_type",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(1i32, 2u8); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 33, "highlight": "2u8", "message": "expected `i32`, found `u8`"}
+      ]},
+    {"id": "above_type_range",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(1u8, 256); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 32, "highlight": "256", "message": "`256` does not fit in `u8`"}
+      ]},
+    {"id": "below_type_range",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(1i8, -129); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 32, "highlight": "-129", "message": "`-129` does not fit in `i8`"}
+      ]},
+    {"id": "unsigned_negation",
+      "files": {"main.cyt": "import std;\nfn sample() { {op}(7u8, -1); }\n"},
+      "expected": [
+        {"file": "main.cyt", "line": 2, "column": 33, "highlight": "1", "message": "unary `-` does not accept `u8`"}
+      ]}
+  ]
+}

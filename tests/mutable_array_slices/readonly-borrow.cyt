@@ -1,0 +1,2 @@
+fn correct(sample: &mut i32) { sample += 3; }
+fn change(xs: &[i32]) { correct(&mut xs[0]); }

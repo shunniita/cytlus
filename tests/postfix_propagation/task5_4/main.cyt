@@ -1,0 +1,40 @@
+import std;
+import transport;
+extern "C" fn record(n:i32);
+enum Mark { Here(i32), Away }
+fn mark(mode:i32)->std.Result<Mark,i32> {
+    record(1);
+    if mode==1 { return std.Result::<Mark,i32>::Err(101); }
+    if mode==2 { return std.Result::<Mark,i32>::Ok(Mark::Away()); }
+    return std.Result::<Mark,i32>::Ok(Mark::Here(7));
+}
+fn read(n:i32,mode:i32)->std.Result<i32,i32> {
+    record(n);
+    if mode==n { return std.Result::<i32,i32>::Err(100+n); }
+    return std.Result::<i32,i32>::Ok(n);
+}
+fn flow(mode:i32)->std.Result<i32,i32> {
+    defer record(90);
+    errdefer record(80);
+    let Mark::Here(n)=transport.relay::<Mark,i32>(mark(mode))? else {
+        record(2);
+        return std.Result::<i32,i32>::Ok(20);
+    };
+    let run=fn()->std.Result<i32,i32> {
+        defer record(60);
+        errdefer record(61);
+        let x=transport.relay::<i32,i32>(read(3,mode))?;
+        if transport.relay::<i32,i32>(read(4,mode))?>0 { read(5,mode)?; }
+        for (let mut i=read(6,mode)?;i<0;i=i+1) { record(99); }
+        return std.Result::<i32,i32>::Ok(read(7,mode)?+x);
+    };
+    let out=run()?;
+    record(9);
+    return std.Result::<i32,i32>::Ok(out+n);
+}
+#[export] fn run_case(mode:i32)->i32 {
+    match(flow(mode)) {
+        std.Result::Ok(value)=>{return value;},
+        std.Result::Err(error)=>{return -error;}
+    }
+}

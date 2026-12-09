@@ -1,0 +1,27 @@
+fn abort() { }
+fn exit() { }
+fn stop_left32(a: f32) -> f32 { return a; }
+fn stop_right32(b: f32) -> f32 { return b; }
+fn stop_boom32(a: f32, b: f32) -> f32 { return a / b; }
+fn stop_spin32(b: f32) -> f32 { while true { } return b; }
+fn stop_ok32(a: f32, b: f32) -> f32 { let r: f32 = stop_left32(a) / stop_right32(b); return r; }
+fn stop_lefttrap32(a: f32, b: f32) -> f32 { let r: f32 = stop_boom32(a,b) / stop_spin32(b); return r; }
+fn stop_righttrap32(a: f32, b: f32) -> f32 { let r: f32 = stop_left32(a) / stop_boom32(a,b); return r; }
+fn stop_short32(a: f32, b: f32) -> bool { return true || stop_ok32(a,b) > 0.0f32; }
+fn stop_loop32(a: f32, b: f32) -> f32 { let mut n: i32 = 0; while n < 3 && stop_ok32(a,b) > 0.0f32 { n = n + 1; } return a; }
+fn stop_plus32(a: f32) -> f32 { return stop_left32(a) / stop_right32(0.0f32); }
+fn stop_minus32(a: f32) -> f32 { return stop_left32(a) / stop_right32(-0.0f32); }
+fn stop_rounded32(a: f32) -> f32 { return stop_left32(a) / stop_right32(0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001f32); }
+
+fn stop_left64(a: f64) -> f64 { return a; }
+fn stop_right64(b: f64) -> f64 { return b; }
+fn stop_boom64(a: f64, b: f64) -> f64 { return a / b; }
+fn stop_spin64(b: f64) -> f64 { while true { } return b; }
+fn stop_ok64(a: f64, b: f64) -> f64 { let r: f64 = stop_left64(a) / stop_right64(b); return r; }
+fn stop_lefttrap64(a: f64, b: f64) -> f64 { let r: f64 = stop_boom64(a,b) / stop_spin64(b); return r; }
+fn stop_righttrap64(a: f64, b: f64) -> f64 { let r: f64 = stop_left64(a) / stop_boom64(a,b); return r; }
+fn stop_short64(a: f64, b: f64) -> bool { return true || stop_ok64(a,b) > 0.0f64; }
+fn stop_loop64(a: f64, b: f64) -> f64 { let mut n: i32 = 0; while n < 3 && stop_ok64(a,b) > 0.0f64 { n = n + 1; } return a; }
+fn stop_plus64(a: f64) -> f64 { return stop_left64(a) / stop_right64(0.0f64); }
+fn stop_minus64(a: f64) -> f64 { return stop_left64(a) / stop_right64(-0.0f64); }
+fn stop_rounded64(a: f64) -> f64 { return stop_left64(a) / stop_right64(0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001f64); }

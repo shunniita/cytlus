@@ -1,0 +1,2 @@
+#[repr(C)] struct Box<T> { value: T }
+fn main() {}

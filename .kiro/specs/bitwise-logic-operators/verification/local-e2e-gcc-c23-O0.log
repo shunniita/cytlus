@@ -1,0 +1,11 @@
+=== Cyan E2E テスト ===
+コンパイラ: gcc (-std=c23, -O0)
+
+  PASS  74_bitwise_operators (exit=0)
+  PASS  75_bitwise_left_trap_precedes_right_spin (trap, exit=-1073740791)
+  PASS  76_bitwise_nested_left_trap_precedes_right_spin (trap, exit=-1073740791)
+  PASS  77_bitwise_zero_and_right_trap (trap, exit=-1073740791)
+
+=== 結果 ===
+合計: 4  PASS: 4  FAIL: 0  SKIP: 0
+全テストパス！

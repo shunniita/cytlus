@@ -1,0 +1,42 @@
+{
+  "feature_name": "msvc-verification",
+  "created_at": "2026-12-04T15:40:00+09:00",
+  "updated_at": "2026-12-04T21:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "05346dd3dc65b2859f97c753f4616f6584c924872e70ed8c9d819fb3426d172c",
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "user_decision": "2026-12-04 利用者が対話で要件（e2e のみ、警告0件、run_compact と CI）を承認。",
+      "revision": "2026-12-04 実装中に、生成 C の pragma が凍結した基準を壊すと分かり、利用者の判断で C4101 をランナー側で外す方式へ改訂。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "0bfecf6a988bcce288658f02805f5842dcb3881d44da5e9a5df7881b4375396b",
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "user_decision": "2026-12-04 利用者が対話で設計（C4101 は MSVC だけ pragma で無効化、MSVC なしの環境は not-run）を承認。",
+      "revision": "2026-12-04 実装中に、生成 C の pragma が凍結した基準を壊すと分かり、利用者の判断で C4101 をランナー側で外す方式へ改訂。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "61881cb200256a237966272c144d853c03ee4184067e1e90aca5910bf4a98e6c",
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "inline",
+      "review_verdict": "PASS",
+      "user_decision": "2026-12-04 利用者が対話でタスク計画を承認。",
+      "revision": "2026-12-04 実装中に、生成 C の pragma が凍結した基準を壊すと分かり、利用者の判断で C4101 をランナー側で外す方式へ改訂。"
+    }
+  },
+  "ready_for_implementation": true
+}

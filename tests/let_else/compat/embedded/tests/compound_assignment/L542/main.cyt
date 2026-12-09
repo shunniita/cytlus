@@ -1,0 +1,7 @@
+
+fn main() -> i32 {
+    let mut x: i32 = 10;
+    let mut zero: i32 = 0;
+    x /= zero;
+    return 0;
+}

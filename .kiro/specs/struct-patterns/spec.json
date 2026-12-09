@@ -1,0 +1,97 @@
+{
+  "feature_name": "struct-patterns",
+  "created_at": "2026-11-26",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "586742d3ef4faf2d8867dd58736a1d468ccfd1b81f00940e740a82db807c91eb",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "authorization_basis": "Provisional approval under the deferred match feature delegation and the instruction to continue.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "f7e8a0a51a9fb581c0eca5c94c9f62ef0eb9f8d8ad32a2a9ed3a24c848b65f85",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "00b8e011279433a73cfec4e54e999158b54fa6010fd1eb8c9a99fa0552aca896",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "evidence": "research.md",
+        "task_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "2": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/struct-patterns/task-2/commands.md",
+        "task_diff_sha256": "2e5deb3017f58d170ad3a3437bf1fc94518a0724a8d0767f1784a2d61d8b0589"
+      },
+      "3": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/struct-patterns/task-3/commands.md",
+        "task_diff_sha256": "488881d97f87081da246af47596e4e7e25dddd5e2f40cc2333820757129febe2"
+      },
+      "4": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/struct-patterns/task-4/commands.md",
+        "task_diff_sha256": "92217d49a6b07d082134e2cf03c764056014d26d828bb94416e08e3ff09f95fa"
+      },
+      "5": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/struct-patterns/task-5/commands.md",
+        "task_diff_sha256": "909ffdbf0e48ed4e523ee90d6ade2f97bb4e384c5666c41e59538b674a576284"
+      },
+      "6": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/struct-patterns/task-6/commands.md",
+        "task_diff_sha256": "f9bcb804e3a50ad04d8e867c23b05c69991f28f1fda950922f3502a48d6041bd"
+      },
+      "7": {
+        "verdict": "APPROVED",
+        "evidence": "validation.md",
+        "task_diff_sha256": "a80d0b6ba43504c8c62c10b418d49aad2589c80014fc32b7cce7c69289620db6"
+      }
+    },
+    "feature_go": true,
+    "feature_go_scope": "Windows x64 local technical verification",
+    "human_reviewed": false,
+    "verification_record": "validation.md"
+  }
+}

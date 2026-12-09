@@ -1,0 +1,18 @@
+enum Read { Ok(i32, str), Err(i32), End }
+fn next(value: i32) -> i32 { return value + 1; }
+fn unwrap(result: Read) -> i32 {
+    return match (result) {
+        Read::Ok(value, label) => next(value) + (label.len as i32),
+        Read::Err(code) => code,
+        Read::End() => 0,
+    };
+}
+fn main() -> i32 {
+    let value: i32 = 7;
+    let success: i32 = match (Read::Ok(40, "ok")) {
+        Read::Ok(value, label) => next(value) + (label.len as i32),
+        Read::Err(code) => code,
+        Read::End() => 0,
+    };
+    return success + unwrap(Read::Err(3)) + unwrap(Read::End()) + value;
+}

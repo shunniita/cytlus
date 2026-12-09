@@ -1,0 +1,14 @@
+// expect: trap
+// テスト: i32 の加算オーバーフローが呼び出し先で起きる場合
+//
+// 直接演算だけでは、検査に失敗した関数が呼び出し元へ復帰しないことを確認できない。
+fn overflow_add() -> i32 {
+    let a: i32 = 2147483647;
+    let b: i32 = 1;
+    return a + b;
+}
+
+fn main() -> i32 {
+    let r: i32 = overflow_add();
+    return 0;
+}

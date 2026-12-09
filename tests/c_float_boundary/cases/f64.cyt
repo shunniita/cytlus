@@ -1,0 +1,2 @@
+#[export]
+fn format_f64(value: f64) -> f64 { return value; }

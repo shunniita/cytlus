@@ -1,0 +1,62 @@
+{
+  "snapshot": {
+    "exit": 29,
+    "stdout": ""
+  },
+  "delayed": {
+    "exit": 93,
+    "stdout": ""
+  },
+  "empty_unit": {
+    "exit": 44,
+    "stdout": ""
+  },
+  "aggregate": {
+    "exit": 108,
+    "stdout": ""
+  },
+  "nested": {
+    "exit": 9,
+    "stdout": ""
+  },
+  "recursive": {
+    "exit": 110,
+    "stdout": ""
+  },
+  "order": {
+    "exit": 0,
+    "stdout": "0: 1 2 3 4 5 8 => 13\n1: 1 2 3 4 5 8 => 20\n2: 6 11 8 => 31\n3: 8 => 77\n"
+  },
+  "match": {
+    "exit": 0,
+    "stdout": "0: 1 2 3 4 => 22\n1: 1 2 5 6 => 33\n2: 1 7 => 91\n3: 1 7 => 91\n"
+  },
+  "forward": {
+    "exit": 0,
+    "stdout": "0: 1 3 => 17\n1: 2 4 => 39\n2: 2 4 1 3 => 89\n3: 1 3 2 4 => 165\n"
+  },
+  "guard_statement": {
+    "exit": 79,
+    "stdout": ""
+  },
+  "unit_defer": {
+    "exit": 123,
+    "stdout": ""
+  },
+  "recursive_frames": {
+    "exit": 21,
+    "stdout": ""
+  },
+  "helper_names": {
+    "exit": 39,
+    "stdout": ""
+  },
+  "retained_children": {
+    "exit": 35,
+    "stdout": "4 7 "
+  },
+  "parameter_shadow": {
+    "exit": 38,
+    "stdout": ""
+  }
+}

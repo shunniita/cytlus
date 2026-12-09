@@ -1,0 +1,27 @@
+import std;
+extern "C" fn rec(n: i32);
+extern "C" fn stop_now();
+fn read_at(i: i32) -> i32 { let a: [i32; 1] = [6]; return a[i]; }
+fn decide(mode: i32) -> std.Result<i32, i32> {
+    rec(10);
+    if mode == 2 { rec(read_at(mode)); }
+    if mode == 4 { stop_now(); }
+    if mode == 0 { return std.Result::<i32, i32>::Ok(11); }
+    return std.Result::<i32, i32>::Err(13);
+}
+fn on_failure(mode: i32) {
+    rec(41);
+    if mode == 3 { rec(read_at(mode)); }
+    if mode == 5 { stop_now(); }
+    rec(42);
+}
+fn test(mode: i32) -> std.Result<i32, i32> {
+    errdefer rec(70);
+    defer rec(60);
+    errdefer on_failure(mode);
+    defer rec(30);
+    return decide(mode);
+}
+#[export] fn check_mode(mode: i32) -> i32 {
+    return match(test(mode)) { std.Result::Ok(v) => v, std.Result::Err(e) => -e };
+}

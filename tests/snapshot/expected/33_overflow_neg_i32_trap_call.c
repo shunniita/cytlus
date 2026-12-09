@@ -1,0 +1,51 @@
+#include <stdint.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <limits.h>
+
+// Basic Type Definitions
+typedef int8_t i8;
+typedef int16_t i16;
+typedef int32_t i32;
+typedef int64_t i64;
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef uint64_t u64;
+typedef float f32;
+typedef double f64;
+
+// Runtime
+static void cytlus_trap(void) { abort(); }
+
+// Arithmetic Helpers
+static inline i32 cytlus_checked_neg_i32(i32 value) {
+    if (value == INT32_MIN) { cytlus_trap(); }
+    return (i32)(-value);
+}
+
+// Function Prototypes
+i32 negate(i32 m);
+static i32 cytlus_entry_body(void);
+
+i32 negate(i32 m) {
+    return cytlus_checked_neg_i32(m);
+}
+
+static i32 cytlus_entry_body(void) {
+    const i32 m = (INT32_MIN);
+    const i32 r = negate(m);
+    return 0;
+}
+
+int main(void) {
+    i32 cytlus_entry_result = cytlus_entry_body();
+#if INT_MIN > INT32_MIN
+    if (cytlus_entry_result < INT_MIN) { return EXIT_FAILURE; }
+#endif
+#if INT_MAX < INT32_MAX
+    if (cytlus_entry_result > INT_MAX) { return EXIT_FAILURE; }
+#endif
+    return (int)cytlus_entry_result;
+}

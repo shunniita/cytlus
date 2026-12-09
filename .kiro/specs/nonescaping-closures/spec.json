@@ -1,0 +1,47 @@
+{
+  "feature_name": "nonescaping-closures",
+  "created_at": "2026-11-28T06:07:00+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "PASS",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "f07a6f739a276abea4e4f2511991115bab69491e7ca3f82cf0e83028149d3fa3",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "782b3b15f101fdca344ededd6b9b357a4e0c6e6051bab2175443e9739d32065f",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "01b5d6b68499975c3723330e77f00a55618b9d5102f4e268b6a4188094075866",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked"
+}

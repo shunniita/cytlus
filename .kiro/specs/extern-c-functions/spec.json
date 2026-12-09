@@ -1,0 +1,164 @@
+{
+  "feature_name": "extern-c-functions",
+  "created_at": "2026-10-31T18:07:47Z",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "PASS after one repair; independent native requirements review",
+      "review_record": "verification/requirements.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "8e0141d82b3d1117a6fad6337bd831b2647acb4e9587f9e384f1e70f77840f6d",
+      "scope_decided_by": "agent provisional decisions under the user delegation on 2026-11-01",
+      "reviewed_artifact_sha256": "8e0141d82b3d1117a6fad6337bd831b2647acb4e9587f9e384f1e70f77840f6d",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: ん、両方とも承認で",
+        "approved_on": "2026-11-03",
+        "scope": "両機能の要件を平易に説明した後の正式な要件承認。構文・型範囲・固定名の制限・対象外機能・C側の責任、およびexportのmainと未指定関数の扱いを含む。設計・タスク・実装結果・merge・releaseの承認は含まない。",
+        "artifact_path": "requirements.md",
+        "artifact_sha256": "8e0141d82b3d1117a6fad6337bd831b2647acb4e9587f9e384f1e70f77840f6d",
+        "review_note": "説明に基づく承認であり、要件文書全文の逐語レビューを確認したものではない。既存の記録方式に従いhuman_reviewed=falseを保持する。"
+      },
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "inline gate and independent native plan review PASS",
+      "artifact_path": "design.md",
+      "artifact_sha256": "4c647d245aedec07366c2ea2377f4d1e77932f9058486e5d509768a583cd67eb",
+      "review_record": "verification/plan.md",
+      "reviewed_artifact_sha256": "060153c92bafaac80e3d5d0b7d36d0a19353a2a2a8f3746d00133a18b7e25eb3",
+      "post_review_changes": "Task 1.1: existing token/Program construction description aligned; task completion recorded. No requirement/public-contract change.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "PASS; independent native task-graph sanity review",
+      "review_mode": "independent",
+      "review_record": "verification/plan.md",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "ee2d84107a78fdbd49ea353bfff73c0604c0302d74a297813463a79134c7c562",
+      "reviewed_artifact_sha256": "7afcfe2d879229fa68fca46cd304a1c631d8d4061eb4b54e60d3b7cfb920dd9c",
+      "post_review_changes": "Source-plan descriptions aligned in Task1.1; all completion checkboxes and independent integration review recorded. Original reviewed scope/hash retained; human approval remains deferred.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "starting_commit": "fd58dbbb78cfdabef82c36c3d65c8afdf2fd35ab",
+    "per_phase_human_approval": "deferred",
+    "merge": "not authorized",
+    "release": "not authorized"
+  },
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "2.1",
+      "2.2"
+    ],
+    "verification_records": [
+      "verification/task-1.1.md",
+      "verification/task-1.2.md",
+      "verification/task-2.1.md",
+      "verification/task-2.2.md",
+      "verification/task-1.2-auxiliary-review.md",
+      "verification/integration-review.md"
+    ],
+    "human_approval": "deferred",
+    "review_modes": {
+      "1.1": "independent native reviewer",
+      "1.2": "controller inline fallback: host agent thread limit; not independent",
+      "2.1": "controller manual/inline fallback: host agent thread limit; not independent",
+      "2.2": "independent native Codex CLI fresh-context integration review; controller completion and feature gate"
+    },
+    "pending_tasks": [],
+    "final_integration_review": "Task1.2/2.1 initial controller fallback preserved as history; independent native integration APPROVED at 93fb6d0"
+  },
+  "validation": {
+    "decision": "GO",
+    "testing_outcome": "PASS",
+    "tested_commit": "93875c69d2d939b95e7fde07cdeb5b111e0b2573",
+    "report": "implementation-validation.md",
+    "task_record": "verification/task-2.2.md",
+    "cyanc_sha256": "2a667cccfc20fe290eab255e329fd19d139c23a3b198ea3bc0ac5b0c66af1a55",
+    "standard_suite": "14 stages exit 0; complete matching Task1.2 evidence reused",
+    "external_lanes": 16,
+    "external_executions": 112,
+    "evaluation_order_lanes": 16,
+    "evaluation_order_observations": 2208,
+    "feature_go": true,
+    "human_reviewed": false,
+    "pending_check": null,
+    "post_test_changes": "Documentation, delegation/completion records and metadata only; compiler, fixtures, tests and configuration unchanged",
+    "nonreturn_probe": {
+      "lanes": 16,
+      "original_live_timeouts": 16,
+      "observed_controls": 16,
+      "command_records": 68,
+      "record": "target/extern-c-task22/nonreturn-probe/record.json"
+    },
+    "coverage_bindings": "target/extern-c-task22/coverage-bindings.json",
+    "current_local_links_checked": 88,
+    "auxiliary_review": {
+      "task": "1.2",
+      "provider": "Google Antigravity",
+      "model": "gemini-3.8-flash-medium",
+      "job_id": "review-mvx3t2wk-8c637a54",
+      "decision": "approve",
+      "finding_count": 0,
+      "record": "verification/task-1.2-auxiliary-review.md",
+      "result_sha256": "767da19105ae4a5356c308b1076ed544b2a7dee80ec6a88f670b8e4f0ae1ba1a",
+      "transport_authorization": "Explicit user reply on 2026-11-01 for Task1.2 data and related specs/evidence only",
+      "native_integration_gate": "APPROVED: independent native Codex CLI review at 93fb6d0"
+    },
+    "validated_at": "2026-11-01T01:01:44.018659+00:00",
+    "task_review_mode": "independent native reviewers, including final fresh-context Codex CLI integration review",
+    "feature_gate": "controller integration and evidence verification under kiro-validate-impl and kiro-verify-completion",
+    "independent_review": {
+      "decision": "APPROVED",
+      "record": "verification/integration-review.md",
+      "reviewed_head": "93fb6d0de6fe8bcfb367284eab7a9b9ff93dcaca",
+      "baseline": "130f243733e7de8ded4f821db80706389ce01879",
+      "configured_model": "gpt-6.1-sol",
+      "configured_reasoning_effort": "high",
+      "runtime_model_effort_independently_confirmed": false,
+      "cli_version": "0.164.0-alpha.11.1",
+      "exit_code": 0,
+      "sandbox": "read-only",
+      "independent_fresh_context": true,
+      "raw_result_sha256": "20a776f47e7a326adda0f3795f80801e9a4930e0c5243ee2ed8cc0dea6cdad72",
+      "run_record": "target/extern-c-feature-review/cli-run.json",
+      "graph_limitation": "MCP index/coverage denied; source read fallback used",
+      "transport_authorization": "Explicit user approval on 2026-11-01 for feature unpublished diff and related specs/verification logs to OpenAI"
+    }
+  },
+  "publication": {
+    "branch": "feat/extern-c-functions",
+    "pushed_head": "fa42a8ec6c203480057cd0bec7bf8e16421f28c3",
+    "record": "verification/publication-20261101.md",
+    "ci_run_id": 41259680470,
+    "ci_url": "https://github.com/shunniita/newlang_to_C/actions/runs/41259680470",
+    "ci_head": "fa42a8ec6c203480057cd0bec7bf8e16421f28c3",
+    "ci_conclusion": "success",
+    "pull_request": 41,
+    "merge": "merged to main via PR #41 (chore/rename-cytlus) at 378fdec39abb497cdae995c90f9c4988a40fff14 on 2026-11-03T04:19:36Z",
+    "release": "not performed"
+  }
+}

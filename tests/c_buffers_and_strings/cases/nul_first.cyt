@@ -1,0 +1,6 @@
+extern "C" fn cbs_mark(value: i32) -> i32;
+extern "C" fn cbs_watch_text(first: i32, text: str, last: i32) -> i32;
+
+#[export] fn cbs_run() -> i32 {
+    return cbs_watch_text(cbs_mark(1), "\0", cbs_mark(2));
+}

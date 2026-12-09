@@ -1,0 +1,96 @@
+{
+  "feature_name": "string-literals",
+  "created_at": "2026-10-28T15:56:04Z",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "scope_decided_by": "user answers on 2026-10-29 JST (immutable literal type, UTF-8 guarantee, no output, no character literals)",
+      "review_gate": "PASS (inline); independent plan review PASS on second round",
+      "artifact_sha256": "c1cfc484b721e60261b732a051ab44a79022ec4124a4a44a8196d3e6e6c9ecab",
+      "artifact_commit": "b45ee6e",
+      "artifact_path": "requirements.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: おｋ，マージした、あと承認する",
+        "approved_on": "2026-10-29",
+        "scope": "工程進行の追認。成果物の逐語レビューではなく、主な判断4点（不変、s.lenとs[i]、範囲外の停止、strの予約）の説明を見たうえでの承認"
+      },
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "independent plan review: NEEDS_FIXES, then PASS",
+      "reviewed_artifact_sha256": "020c9aacdb03ac1747d76220bed67e4a14f8bba5dd9ddcb6f41b49aca6a61d9e",
+      "reviewed_commit": "b45ee6e",
+      "artifact_sha256": "9559169526a6b161ff35e47b1d583a8ceb45c8e0e3067e8312b71362757529b7",
+      "artifact_commit": "7eb3ca8",
+      "artifact_note": "7eb3ca8 only aligns the text with the reviewed implementation",
+      "artifact_path": "design.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: おｋ，マージした、あと承認する",
+        "approved_on": "2026-10-29",
+        "scope": "工程進行の追認。成果物の逐語レビューではなく、主な判断4点（不変、s.lenとs[i]、範囲外の停止、strの予約）の説明を見たうえでの承認"
+      },
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "independent plan review: NEEDS_FIXES, then PASS",
+      "review_mode": "independent native reviewer",
+      "review_record": "verification/tasks.md",
+      "reviewed_artifact_sha256": "0a5025673f7f8432d9111e5483058a46fec6baabd2ace745762a9e6b0e72d9fc",
+      "reviewed_commit": "b45ee6e",
+      "artifact_sha256": "64037c13ccbc8aa42d91cfe0482aa249d1a7f7742cfab316a3c95f7beca42428",
+      "artifact_commit": "b998dfb",
+      "artifact_note": "b998dfb only adds the completed checkboxes and Implementation Notes",
+      "artifact_path": "tasks.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: おｋ，マージした、あと承認する",
+        "approved_on": "2026-10-29",
+        "scope": "工程進行の追認。成果物の逐語レビューではなく、主な判断4点（不変、s.lenとs[i]、範囲外の停止、strの予約）の説明を見たうえでの承認"
+      },
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "per_phase_human_approval": "deferred",
+    "merge": "not authorized",
+    "release": "not authorized"
+  },
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-10-28T17:25:22Z",
+    "tested_commit": "7eb3ca8bd8bcac1fa9764594d4cc269e9a563fb3",
+    "report": "implementation-validation.md",
+    "task_record": "verification/tasks.md",
+    "cyanc_sha256": "f128b2fac896f00847ce0216e4ed2f5ee991b4c25edc0b07dc2db978021b8333",
+    "post_test_changes": "documentation and metadata only",
+    "standard_suite": "14 stages exit 0 in one run",
+    "string_e2e_observations": 80,
+    "evaluation_order_slots": 16,
+    "evaluation_order_observations": 2208,
+    "task_review_mode": "independent native reviewers",
+    "feature_gate": "controller integration and evidence verification",
+    "human_reviewed": false,
+    "note": "Local feature GO under delegated progression, approved by the user on 2026-10-29 (not a verbatim review). PR #39 (for-statements) merged as 8416200. On 2026-11-01, branch 3b66bab and open PR #40 were confirmed published with successful exact-head CI; merge and release approval remain pending."
+  }
+}

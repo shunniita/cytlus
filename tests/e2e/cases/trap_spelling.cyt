@@ -1,0 +1,10 @@
+// expect: 42
+fn cytlus_trap_handler() -> str {
+    return "void cytlus_trap_handler(void);";
+}
+
+fn main() -> i32 {
+    let spelling = cytlus_trap_handler();
+    if spelling.len == 31 { return 42; }
+    return 1;
+}

@@ -1,0 +1,690 @@
+{
+  "task": "5.2",
+  "run": {
+    "conclusion": "success",
+    "createdAt": "2026-09-18T14:02:37Z",
+    "headSha": "2874bfdf61b5a8f1b2fe122136c14a9fc5a7180d",
+    "jobs": [
+      {
+        "completedAt": "2026-09-18T14:06:56Z",
+        "conclusion": "success",
+        "databaseId": 105628068977,
+        "name": "test",
+        "startedAt": "2026-09-18T14:02:40Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-09-18T14:02:43Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-09-18T14:02:41Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:02:44Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "startedAt": "2026-09-18T14:02:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:02:45Z",
+            "conclusion": "success",
+            "name": "Run dtolnay/rust-toolchain@stable",
+            "number": 3,
+            "startedAt": "2026-09-18T14:02:44Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:02:45Z",
+            "conclusion": "success",
+            "name": "Select C compilers",
+            "number": 4,
+            "startedAt": "2026-09-18T14:02:45Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:02:49Z",
+            "conclusion": "success",
+            "name": "Toolchain versions",
+            "number": 5,
+            "startedAt": "2026-09-18T14:02:45Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:02:51Z",
+            "conclusion": "success",
+            "name": "Require C23 compilers",
+            "number": 6,
+            "startedAt": "2026-09-18T14:02:49Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:03:05Z",
+            "conclusion": "success",
+            "name": "Build",
+            "number": 7,
+            "startedAt": "2026-09-18T14:02:51Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:03:06Z",
+            "conclusion": "success",
+            "name": "Format check",
+            "number": 8,
+            "startedAt": "2026-09-18T14:03:05Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:03:09Z",
+            "conclusion": "success",
+            "name": "Clippy",
+            "number": 9,
+            "startedAt": "2026-09-18T14:03:06Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:03:16Z",
+            "conclusion": "success",
+            "name": "Rust tests",
+            "number": 10,
+            "startedAt": "2026-09-18T14:03:09Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:03:32Z",
+            "conclusion": "success",
+            "name": "Test output contract tests",
+            "number": 11,
+            "startedAt": "2026-09-18T14:03:16Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:03:33Z",
+            "conclusion": "success",
+            "name": "Snapshot tests",
+            "number": 12,
+            "startedAt": "2026-09-18T14:03:32Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:03:42Z",
+            "conclusion": "success",
+            "name": "Arithmetic harness tests",
+            "number": 13,
+            "startedAt": "2026-09-18T14:03:33Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:04:06Z",
+            "conclusion": "success",
+            "name": "E2E tests (gcc, -O0)",
+            "number": 14,
+            "startedAt": "2026-09-18T14:03:42Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:04:41Z",
+            "conclusion": "success",
+            "name": "E2E tests (gcc, -O2)",
+            "number": 15,
+            "startedAt": "2026-09-18T14:04:06Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:05:32Z",
+            "conclusion": "success",
+            "name": "E2E tests (clang, -O0)",
+            "number": 16,
+            "startedAt": "2026-09-18T14:04:41Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:06:40Z",
+            "conclusion": "success",
+            "name": "E2E tests (clang, -O2)",
+            "number": 17,
+            "startedAt": "2026-09-18T14:05:32Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:06:43Z",
+            "conclusion": "success",
+            "name": "C standard name-safety matrix",
+            "number": 18,
+            "startedAt": "2026-09-18T14:06:40Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:06:52Z",
+            "conclusion": "success",
+            "name": "Upload test logs",
+            "number": 19,
+            "startedAt": "2026-09-18T14:06:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:06:53Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 38,
+            "startedAt": "2026-09-18T14:06:52Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-09-18T14:06:53Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 39,
+            "startedAt": "2026-09-18T14:06:53Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/shunniita/newlang_to_C/actions/runs/35353798581/job/105628068977"
+      }
+    ],
+    "status": "completed",
+    "updatedAt": "2026-09-18T14:06:57Z",
+    "url": "https://github.com/shunniita/newlang_to_C/actions/runs/35353798581"
+  },
+  "environment": {
+    "os": "Ubuntu 24.04.5",
+    "gcc": "14.2.0",
+    "clang": "18.1.3",
+    "rustc": "1.98.1"
+  },
+  "harness_command": "./tests/arith/run_arith.ps1 -Std c11,c23",
+  "lanes": [
+    {
+      "compiler": "gcc",
+      "standard": "c11",
+      "optimization": "O0",
+      "e2e_command": "./tests/e2e/run_e2e.ps1 -Compiler gcc -Opt O0 -Std c11",
+      "e2e_passed": 73,
+      "e2e_shift_exit_codes": {
+        "65_shift_left_values": 0,
+        "66_shift_right_values": 0,
+        "67_shift_u8_width_trap_direct": 134,
+        "68_shift_u8_width_trap_call": 134,
+        "69_shift_negative_count_trap_direct": 134,
+        "70_shift_negative_count_trap_call": 134,
+        "71_shift_left_trap_precedes_right_spin": 134,
+        "72_shift_nested_left_trap_precedes_right_spin": 134,
+        "73_shift_trap_entry_not_replaceable": 134
+      },
+      "harness_passed": 220,
+      "failed": 0,
+      "skipped": 0,
+      "runner_exit_code": 0,
+      "harness_row_exit_code": 0,
+      "exit_code_evidence": "E2E個別値はjobログ。runner/ハーネス0は失敗時非0終了のrunnerとCI成功・1760/1760から導出。個別exit-codeファイルの取得を意味しない。"
+    },
+    {
+      "compiler": "gcc",
+      "standard": "c11",
+      "optimization": "O2",
+      "e2e_command": "./tests/e2e/run_e2e.ps1 -Compiler gcc -Opt O2 -Std c11",
+      "e2e_passed": 73,
+      "e2e_shift_exit_codes": {
+        "65_shift_left_values": 0,
+        "66_shift_right_values": 0,
+        "67_shift_u8_width_trap_direct": 134,
+        "68_shift_u8_width_trap_call": 134,
+        "69_shift_negative_count_trap_direct": 134,
+        "70_shift_negative_count_trap_call": 134,
+        "71_shift_left_trap_precedes_right_spin": 134,
+        "72_shift_nested_left_trap_precedes_right_spin": 134,
+        "73_shift_trap_entry_not_replaceable": 134
+      },
+      "harness_passed": 220,
+      "failed": 0,
+      "skipped": 0,
+      "runner_exit_code": 0,
+      "harness_row_exit_code": 0,
+      "exit_code_evidence": "E2E個別値はjobログ。runner/ハーネス0は失敗時非0終了のrunnerとCI成功・1760/1760から導出。個別exit-codeファイルの取得を意味しない。"
+    },
+    {
+      "compiler": "gcc",
+      "standard": "c23",
+      "optimization": "O0",
+      "e2e_command": "./tests/e2e/run_e2e.ps1 -Compiler gcc -Opt O0 -Std c23",
+      "e2e_passed": 73,
+      "e2e_shift_exit_codes": {
+        "65_shift_left_values": 0,
+        "66_shift_right_values": 0,
+        "67_shift_u8_width_trap_direct": 134,
+        "68_shift_u8_width_trap_call": 134,
+        "69_shift_negative_count_trap_direct": 134,
+        "70_shift_negative_count_trap_call": 134,
+        "71_shift_left_trap_precedes_right_spin": 134,
+        "72_shift_nested_left_trap_precedes_right_spin": 134,
+        "73_shift_trap_entry_not_replaceable": 134
+      },
+      "harness_passed": 220,
+      "failed": 0,
+      "skipped": 0,
+      "runner_exit_code": 0,
+      "harness_row_exit_code": 0,
+      "exit_code_evidence": "E2E個別値はjobログ。runner/ハーネス0は失敗時非0終了のrunnerとCI成功・1760/1760から導出。個別exit-codeファイルの取得を意味しない。"
+    },
+    {
+      "compiler": "gcc",
+      "standard": "c23",
+      "optimization": "O2",
+      "e2e_command": "./tests/e2e/run_e2e.ps1 -Compiler gcc -Opt O2 -Std c23",
+      "e2e_passed": 73,
+      "e2e_shift_exit_codes": {
+        "65_shift_left_values": 0,
+        "66_shift_right_values": 0,
+        "67_shift_u8_width_trap_direct": 134,
+        "68_shift_u8_width_trap_call": 134,
+        "69_shift_negative_count_trap_direct": 134,
+        "70_shift_negative_count_trap_call": 134,
+        "71_shift_left_trap_precedes_right_spin": 134,
+        "72_shift_nested_left_trap_precedes_right_spin": 134,
+        "73_shift_trap_entry_not_replaceable": 134
+      },
+      "harness_passed": 220,
+      "failed": 0,
+      "skipped": 0,
+      "runner_exit_code": 0,
+      "harness_row_exit_code": 0,
+      "exit_code_evidence": "E2E個別値はjobログ。runner/ハーネス0は失敗時非0終了のrunnerとCI成功・1760/1760から導出。個別exit-codeファイルの取得を意味しない。"
+    },
+    {
+      "compiler": "clang",
+      "standard": "c11",
+      "optimization": "O0",
+      "e2e_command": "./tests/e2e/run_e2e.ps1 -Compiler clang -Opt O0 -Std c11",
+      "e2e_passed": 73,
+      "e2e_shift_exit_codes": {
+        "65_shift_left_values": 0,
+        "66_shift_right_values": 0,
+        "67_shift_u8_width_trap_direct": 134,
+        "68_shift_u8_width_trap_call": 134,
+        "69_shift_negative_count_trap_direct": 134,
+        "70_shift_negative_count_trap_call": 134,
+        "71_shift_left_trap_precedes_right_spin": 134,
+        "72_shift_nested_left_trap_precedes_right_spin": 134,
+        "73_shift_trap_entry_not_replaceable": 134
+      },
+      "harness_passed": 220,
+      "failed": 0,
+      "skipped": 0,
+      "runner_exit_code": 0,
+      "harness_row_exit_code": 0,
+      "exit_code_evidence": "E2E個別値はjobログ。runner/ハーネス0は失敗時非0終了のrunnerとCI成功・1760/1760から導出。個別exit-codeファイルの取得を意味しない。"
+    },
+    {
+      "compiler": "clang",
+      "standard": "c11",
+      "optimization": "O2",
+      "e2e_command": "./tests/e2e/run_e2e.ps1 -Compiler clang -Opt O2 -Std c11",
+      "e2e_passed": 73,
+      "e2e_shift_exit_codes": {
+        "65_shift_left_values": 0,
+        "66_shift_right_values": 0,
+        "67_shift_u8_width_trap_direct": 134,
+        "68_shift_u8_width_trap_call": 134,
+        "69_shift_negative_count_trap_direct": 134,
+        "70_shift_negative_count_trap_call": 134,
+        "71_shift_left_trap_precedes_right_spin": 134,
+        "72_shift_nested_left_trap_precedes_right_spin": 134,
+        "73_shift_trap_entry_not_replaceable": 134
+      },
+      "harness_passed": 220,
+      "failed": 0,
+      "skipped": 0,
+      "runner_exit_code": 0,
+      "harness_row_exit_code": 0,
+      "exit_code_evidence": "E2E個別値はjobログ。runner/ハーネス0は失敗時非0終了のrunnerとCI成功・1760/1760から導出。個別exit-codeファイルの取得を意味しない。"
+    },
+    {
+      "compiler": "clang",
+      "standard": "c23",
+      "optimization": "O0",
+      "e2e_command": "./tests/e2e/run_e2e.ps1 -Compiler clang -Opt O0 -Std c23",
+      "e2e_passed": 73,
+      "e2e_shift_exit_codes": {
+        "65_shift_left_values": 0,
+        "66_shift_right_values": 0,
+        "67_shift_u8_width_trap_direct": 134,
+        "68_shift_u8_width_trap_call": 134,
+        "69_shift_negative_count_trap_direct": 134,
+        "70_shift_negative_count_trap_call": 134,
+        "71_shift_left_trap_precedes_right_spin": 134,
+        "72_shift_nested_left_trap_precedes_right_spin": 134,
+        "73_shift_trap_entry_not_replaceable": 134
+      },
+      "harness_passed": 220,
+      "failed": 0,
+      "skipped": 0,
+      "runner_exit_code": 0,
+      "harness_row_exit_code": 0,
+      "exit_code_evidence": "E2E個別値はjobログ。runner/ハーネス0は失敗時非0終了のrunnerとCI成功・1760/1760から導出。個別exit-codeファイルの取得を意味しない。"
+    },
+    {
+      "compiler": "clang",
+      "standard": "c23",
+      "optimization": "O2",
+      "e2e_command": "./tests/e2e/run_e2e.ps1 -Compiler clang -Opt O2 -Std c23",
+      "e2e_passed": 73,
+      "e2e_shift_exit_codes": {
+        "65_shift_left_values": 0,
+        "66_shift_right_values": 0,
+        "67_shift_u8_width_trap_direct": 134,
+        "68_shift_u8_width_trap_call": 134,
+        "69_shift_negative_count_trap_direct": 134,
+        "70_shift_negative_count_trap_call": 134,
+        "71_shift_left_trap_precedes_right_spin": 134,
+        "72_shift_nested_left_trap_precedes_right_spin": 134,
+        "73_shift_trap_entry_not_replaceable": 134
+      },
+      "harness_passed": 220,
+      "failed": 0,
+      "skipped": 0,
+      "runner_exit_code": 0,
+      "harness_row_exit_code": 0,
+      "exit_code_evidence": "E2E個別値はjobログ。runner/ハーネス0は失敗時非0終了のrunnerとCI成功・1760/1760から導出。個別exit-codeファイルの取得を意味しない。"
+    }
+  ],
+  "ci_job_log": {
+    "path": "ci-35353798581.txt",
+    "sha256": "3266832619cbe70c6a4609d7e645c0358e1e9f719099120089caaea66d6e4e60"
+  },
+  "artifact": {
+    "id": 10549999742,
+    "node_id": "MDg6QXJ0aWZhY3QxMDU0OTk5OTc0Mg==",
+    "name": "test-logs",
+    "size_in_bytes": 2056344,
+    "url": "https://api.github.com/repos/shunniita/newlang_to_C/actions/artifacts/10549999742",
+    "archive_download_url": "https://api.github.com/repos/shunniita/newlang_to_C/actions/artifacts/10549999742/zip",
+    "expired": false,
+    "digest": "sha256:f147244e4c8e6d035e9a597b3fefdea49838e8ac4a01e61a7c90efb01eca287f",
+    "created_at": "2026-09-18T14:06:52Z",
+    "updated_at": "2026-09-18T14:06:52Z",
+    "expires_at": "2026-12-17T14:02:37Z",
+    "workflow_run": {
+      "id": 35353798581,
+      "repository_id": 1136668684,
+      "head_repository_id": 1136668684,
+      "head_branch": "docs/approve-shift-tasks",
+      "head_sha": "2874bfdf61b5a8f1b2fe122136c14a9fc5a7180d"
+    }
+  },
+  "downloaded_logs": {
+    "directory": "target/integer-shift-implementation/task-5.2-evidence/test-logs",
+    "files": 7288,
+    "inventory_sha256": "006c0ada14fd7ad7d0f552ce6bf5aaa99981a692b6caa60ae46c7b73a12c6fcf",
+    "inventory_path": "target/integer-shift-implementation/task-5.2-evidence/artifact-files-sha256.tsv"
+  },
+  "tested_scope": {
+    "git_ls_tree_command": "git ls-tree -r 2874bfd -- src tests .github Cargo.toml Cargo.lock",
+    "sha256": "0aa7029b1af962d3492308a16df5cd8696a33980800a80b6a4d7703bb7eab6b3"
+  },
+  "regression": {
+    "schema_version": 1,
+    "task": "5.1",
+    "recorded_at_utc": "2026-09-17T22:04:17.2885482Z",
+    "tested_commit": "e67c006432d4492abc18f5ab6f325295d7f04405",
+    "standard_validation": {
+      "command": "pwsh -NoProfile -File tests/run_compact.ps1",
+      "exit_code": 0,
+      "log_directory": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674",
+      "steps": [
+        {
+          "name": "rust",
+          "passed": 631,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "name": "snapshot",
+          "total": 73,
+          "passed": 73,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "arith",
+          "total": 880,
+          "passed": 880,
+          "failed": 0,
+          "skipped": 0,
+          "note": "220 rows x GCC/Clang x O0/O2, local C11"
+        },
+        {
+          "name": "gcc-e2e",
+          "total": 73,
+          "passed": 73,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "clang-e2e",
+          "total": 73,
+          "passed": 73,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "gcc-e2e-o2",
+          "total": 73,
+          "passed": 73,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "clang-e2e-o2",
+          "total": 73,
+          "passed": 73,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "gcc-e2e-c23",
+          "total": 1,
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "clang-e2e-c23",
+          "total": 1,
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "contract",
+          "total": 1,
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "float",
+          "total": 18,
+          "passed": 18,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "name": "float-release",
+          "total": 43,
+          "passed": 43,
+          "failed": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    "additional_checks": [
+      {
+        "command": "cargo build --all-targets",
+        "exit_code": 0
+      },
+      {
+        "command": "cargo fmt --check",
+        "exit_code": 0
+      },
+      {
+        "command": "cargo clippy --all-targets --all-features -- -D warnings",
+        "exit_code": 0
+      },
+      {
+        "command": "git diff --check",
+        "exit_code": 0
+      }
+    ],
+    "baseline_regression": {
+      "baseline_commit": "e978b1aa94844e7a29622e53e3de9eeddbe724dc",
+      "old_cyan_inputs": 64,
+      "old_cyan_inputs_byte_identical": true,
+      "old_expected_c_snapshots": 64,
+      "old_expected_c_snapshots_byte_identical": true,
+      "old_checked_helper_bodies_preserved": 44,
+      "old_harness_rows_preserved": 136,
+      "arithmetic_expansion": "44 to 60 helper bodies; 136 to 220 logical rows",
+      "removed_test_lines_classification": [
+        "44-to-60 count/name/comments",
+        "5-to-7 binary-operator requirement/comments"
+      ],
+      "removed_existing_input_assertion_or_harness_row": false,
+      "reconstructed_baseline_harness": "target/integer-shift-implementation/task-5.1-evidence/baseline-e978-src/target/arith_harness.c",
+      "current_harness": "target/arith_harness.c",
+      "exact_old_helper_bodies_missing_or_changed": 0,
+      "semantic_old_rows_missing_or_changed": 0
+    },
+    "ci_selection": {
+      "workflow": ".github/workflows/ci.yml",
+      "e2e": "all fixtures for C11 and C23 under GCC/Clang x O0/O2; includes 65-73 value and trap fixtures",
+      "arithmetic": "all 60 helpers for C11 and C23 under GCC/Clang x O0/O2",
+      "branch_ci_required_by_task_5_2": true
+    }
+  },
+  "local_full_step_logs": [
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/arith.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/arith.stdout.log",
+      "sha256": "385e012713a975da7f472d6a771dd8a976f99e6bff8427c30508a202b4041b13",
+      "content": "=== Cyan 算術 harness テスト ===\r\n\r\nPASS  コンパイル: gcc-c11-O0\r\nPASS  コンパイル: gcc-c11-O2\r\nPASS  コンパイル: clang-c11-O0\r\nPASS  コンパイル: clang-c11-O2\r\n\r\n行数: 220\r\n\r\n\r\n=== 結果 ===\r\n合計: 880  PASS: 880  FAIL: 0  SKIP: 0\r\n全行パス！\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/clang-e2e-c23.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/clang-e2e-c23.stdout.log",
+      "sha256": "b8017365865f61d30217937099c252d4bdb6c8c3b42603b2b60919e45a7138db",
+      "content": "=== Cyan E2E テスト ===\r\nコンパイラ: clang (-std=c23, -O0)\r\n\r\n  PASS  25_remapped_externals (exit=45)\r\n\r\n=== 結果 ===\r\n合計: 1  PASS: 1  FAIL: 0  SKIP: 0\r\n全テストパス！\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/clang-e2e-o2.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/clang-e2e-o2.stdout.log",
+      "sha256": "fdfe52c20328e41491b1119e9a320f5e7a11af73dbc499cabd8108e27f5e6912",
+      "content": "=== Cyan E2E テスト ===\r\nコンパイラ: clang (-std=c11, -O2)\r\n\r\n  PASS  01_basic_add (exit=5)\r\n  PASS  02_arithmetic (exit=7)\r\n  PASS  03_variables (exit=42)\r\n  PASS  04_functions (exit=15)\r\n  PASS  05_recursion (exit=120)\r\n  PASS  06_if_else (exit=1)\r\n  PASS  07_while_loop (exit=55)\r\n  PASS  08_struct (exit=25)\r\n  PASS  09_struct_assign (exit=7)\r\n  PASS  10_array (exit=60)\r\n  PASS  11_array_assign (exit=100)\r\n  PASS  12_loop_array (exit=10)\r\n  PASS  13_edge_zero (exit=0)\r\n  PASS  14_fibonacci (exit=8)\r\n  PASS  15_logical_ops (exit=15)\r\n  PASS  16_else_if (exit=23)\r\n  PASS  17_forward_call (exit=30)\r\n  PASS  18_bool (exit=3)\r\n  PASS  19_numeric_fidelity (exit=31)\r\n  PASS  20_cast (exit=31)\r\n  PASS  21_cast_helper_name (exit=7)\r\n  PASS  22_cast_trap_direct (trap, exit=-1073740791)\r\n  PASS  23_cast_trap_call (trap, exit=-1073740791)\r\n  PASS  24_name_migration (exit=13)\r\n  PASS  25_remapped_externals (exit=45)\r\n  PASS  26_overflow_add_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  27_overflow_add_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  28_overflow_add_u8_trap_direct (trap, exit=-1073740791)\r\n  PASS  29_overflow_add_u8_trap_call (trap, exit=-1073740791)\r\n  PASS  30_overflow_sub_u32_trap_direct (trap, exit=-1073740791)\r\n  PASS  31_overflow_sub_u32_trap_call (trap, exit=-1073740791)\r\n  PASS  32_overflow_neg_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  33_overflow_neg_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  34_zero_div_trap_direct (trap, exit=-1073740791)\r\n  PASS  35_zero_div_trap_call (trap, exit=-1073740791)\r\n  PASS  36_zero_rem_trap_direct (trap, exit=-1073740791)\r\n  PASS  37_zero_rem_trap_call (trap, exit=-1073740791)\r\n  PASS  38_min_div_neg1_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  39_min_div_neg1_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  40_min_rem_neg1_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  41_min_rem_neg1_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  42_min_div_neg1_i8_trap_direct (trap, exit=-1073740791)\r\n  PASS  43_min_div_neg1_i8_trap_call (trap, exit=-1073740791)\r\n  PASS  44_min_rem_neg1_i8_trap_direct (trap, exit=-1073740791)\r\n  PASS  45_min_rem_neg1_i8_trap_call (trap, exit=-1073740791)\r\n  PASS  46_min_div_neg1_i64_trap_direct (trap, exit=-1073740791)\r\n  PASS  47_min_div_neg1_i64_trap_call (trap, exit=-1073740791)\r\n  PASS  48_min_rem_neg1_i64_trap_direct (trap, exit=-1073740791)\r\n  PASS  49_min_rem_neg1_i64_trap_call (trap, exit=-1073740791)\r\n  PASS  50_trap_entry_not_replaceable (trap, exit=-1073740791)\r\n  PASS  51_nested_temps_result (exit=26)\r\n  PASS  52_overflow_mul_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  53_overflow_mul_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  54_widening_cast_no_unused_trap (exit=42)\r\n  PASS  55_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  56_i64_minimum_literal (exit=56)\r\n  PASS  57_float_literals (exit=0)\r\n  PASS  58_float_arithmetic (exit=0)\r\n  PASS  59_float_division (exit=0)\r\n  PASS  60_float_positive_zero_trap (trap, exit=-1073740791)\r\n  PASS  61_float_negative_zero_trap (trap, exit=-1073740791)\r\n  PASS  62_float_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  63_expression_parentheses (exit=0)\r\n  PASS  64_unit_prelude (exit=0)\r\n  PASS  65_shift_left_values (exit=0)\r\n  PASS  66_shift_right_values (exit=0)\r\n  PASS  67_shift_u8_width_trap_direct (trap, exit=-1073740791)\r\n  PASS  68_shift_u8_width_trap_call (trap, exit=-1073740791)\r\n  PASS  69_shift_negative_count_trap_direct (trap, exit=-1073740791)\r\n  PASS  70_shift_negative_count_trap_call (trap, exit=-1073740791)\r\n  PASS  71_shift_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  72_shift_nested_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  73_shift_trap_entry_not_replaceable (trap, exit=-1073740791)\r\n\r\n=== 結果 ===\r\n合計: 73  PASS: 73  FAIL: 0  SKIP: 0\r\n全テストパス！\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/clang-e2e.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/clang-e2e.stdout.log",
+      "sha256": "5f954a93b7e452ba54bd84db5f7565b1436cd98cfcba3fb23c7235f3838aefdc",
+      "content": "=== Cyan E2E テスト ===\r\nコンパイラ: clang (-std=c11, -O0)\r\n\r\n  PASS  01_basic_add (exit=5)\r\n  PASS  02_arithmetic (exit=7)\r\n  PASS  03_variables (exit=42)\r\n  PASS  04_functions (exit=15)\r\n  PASS  05_recursion (exit=120)\r\n  PASS  06_if_else (exit=1)\r\n  PASS  07_while_loop (exit=55)\r\n  PASS  08_struct (exit=25)\r\n  PASS  09_struct_assign (exit=7)\r\n  PASS  10_array (exit=60)\r\n  PASS  11_array_assign (exit=100)\r\n  PASS  12_loop_array (exit=10)\r\n  PASS  13_edge_zero (exit=0)\r\n  PASS  14_fibonacci (exit=8)\r\n  PASS  15_logical_ops (exit=15)\r\n  PASS  16_else_if (exit=23)\r\n  PASS  17_forward_call (exit=30)\r\n  PASS  18_bool (exit=3)\r\n  PASS  19_numeric_fidelity (exit=31)\r\n  PASS  20_cast (exit=31)\r\n  PASS  21_cast_helper_name (exit=7)\r\n  PASS  22_cast_trap_direct (trap, exit=-1073740791)\r\n  PASS  23_cast_trap_call (trap, exit=-1073740791)\r\n  PASS  24_name_migration (exit=13)\r\n  PASS  25_remapped_externals (exit=45)\r\n  PASS  26_overflow_add_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  27_overflow_add_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  28_overflow_add_u8_trap_direct (trap, exit=-1073740791)\r\n  PASS  29_overflow_add_u8_trap_call (trap, exit=-1073740791)\r\n  PASS  30_overflow_sub_u32_trap_direct (trap, exit=-1073740791)\r\n  PASS  31_overflow_sub_u32_trap_call (trap, exit=-1073740791)\r\n  PASS  32_overflow_neg_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  33_overflow_neg_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  34_zero_div_trap_direct (trap, exit=-1073740791)\r\n  PASS  35_zero_div_trap_call (trap, exit=-1073740791)\r\n  PASS  36_zero_rem_trap_direct (trap, exit=-1073740791)\r\n  PASS  37_zero_rem_trap_call (trap, exit=-1073740791)\r\n  PASS  38_min_div_neg1_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  39_min_div_neg1_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  40_min_rem_neg1_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  41_min_rem_neg1_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  42_min_div_neg1_i8_trap_direct (trap, exit=-1073740791)\r\n  PASS  43_min_div_neg1_i8_trap_call (trap, exit=-1073740791)\r\n  PASS  44_min_rem_neg1_i8_trap_direct (trap, exit=-1073740791)\r\n  PASS  45_min_rem_neg1_i8_trap_call (trap, exit=-1073740791)\r\n  PASS  46_min_div_neg1_i64_trap_direct (trap, exit=-1073740791)\r\n  PASS  47_min_div_neg1_i64_trap_call (trap, exit=-1073740791)\r\n  PASS  48_min_rem_neg1_i64_trap_direct (trap, exit=-1073740791)\r\n  PASS  49_min_rem_neg1_i64_trap_call (trap, exit=-1073740791)\r\n  PASS  50_trap_entry_not_replaceable (trap, exit=-1073740791)\r\n  PASS  51_nested_temps_result (exit=26)\r\n  PASS  52_overflow_mul_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  53_overflow_mul_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  54_widening_cast_no_unused_trap (exit=42)\r\n  PASS  55_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  56_i64_minimum_literal (exit=56)\r\n  PASS  57_float_literals (exit=0)\r\n  PASS  58_float_arithmetic (exit=0)\r\n  PASS  59_float_division (exit=0)\r\n  PASS  60_float_positive_zero_trap (trap, exit=-1073740791)\r\n  PASS  61_float_negative_zero_trap (trap, exit=-1073740791)\r\n  PASS  62_float_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  63_expression_parentheses (exit=0)\r\n  PASS  64_unit_prelude (exit=0)\r\n  PASS  65_shift_left_values (exit=0)\r\n  PASS  66_shift_right_values (exit=0)\r\n  PASS  67_shift_u8_width_trap_direct (trap, exit=-1073740791)\r\n  PASS  68_shift_u8_width_trap_call (trap, exit=-1073740791)\r\n  PASS  69_shift_negative_count_trap_direct (trap, exit=-1073740791)\r\n  PASS  70_shift_negative_count_trap_call (trap, exit=-1073740791)\r\n  PASS  71_shift_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  72_shift_nested_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  73_shift_trap_entry_not_replaceable (trap, exit=-1073740791)\r\n\r\n=== 結果 ===\r\n合計: 73  PASS: 73  FAIL: 0  SKIP: 0\r\n全テストパス！\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/contract.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/contract.stdout.log",
+      "sha256": "ab863caa0a2b02c320c6182301f382f5c2ccdc06fc6b11619127ebf7a4ca8aff",
+      "content": "PASS: CapturedCommand success/failure output contract (All)\r\n合計: 1  PASS: 1  FAIL: 0  SKIP: 0\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/float-release.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/float-release.stdout.log",
+      "sha256": "551c4006559862c3bc4c0567c1c3c016ae687d8df9d46d7c12ee4d37350104f2",
+      "content": "PASS complete candidate available\r\nPASS full candidate inventory\r\nPASS actual isolated release positive (stdout/stderr preserved in logs)\r\nPASS field missing rejected: compiler missing version\r\nPASS reason missing rejected: result missing reason\r\nPASS boolean schema rejected: unknown schema\r\nPASS failed measurement rejected: exit mismatch literals.c-build\r\nPASS support failure disguised as expected nonzero/qualified rejected: support measurement must expect normal zero exit numeric.c-build\r\nPASS timeout rejected: process boundary incomplete\r\nPASS empty evidence rejected: empty/incomplete evidence\r\nPASS old source rejected: old or changed Cyan source identity\r\nPASS weakened numeric oracle rejected: changed fixed oracle numeric.T5-contract-32\r\nPASS weakened stop exit rejected: exit mismatch stop.production-left-nested-32\r\nPASS calibration identity rejected: calibration identity mismatch\r\nPASS external artifact path rejected: required input not inventoried inputs/repo/Cargo.lock\r\nPASS observed stream differs from log rejected: stream log mismatch literals.c-build\r\nPASS raw constant supplementary observation absent rejected: missing measurement numeric.calibration-T5-constant-32\r\nPASS partial JSON rejected\r\nPASS actual artifact/log tamper numeric/numeric.c rejected\r\nPASS actual artifact/log tamper numeric/format.stdout.log rejected\r\nPASS file and inventory missing literals/literals.c rejected: incomplete fixed generatedC inventory\r\nPASS file and inventory missing numeric/numeric.c rejected: incomplete fixed generatedC inventory\r\nPASS file and inventory missing parentheses/parentheses.c rejected: incomplete fixed generatedC inventory\r\nPASS file and inventory missing stop/stop-hosted.c rejected: incomplete fixed generatedC inventory\r\nPASS file and inventory missing stop/stop-original.c rejected: incomplete fixed generatedC inventory\r\nPASS file and inventory missing stop/stop-production.c rejected: incomplete fixed generatedC inventory\r\nPASS file and inventory missing stop/stop-test.c rejected: incomplete fixed generatedC inventory\r\nPASS file and inventory missing unit.c rejected: incomplete fixed generatedC inventory\r\nPASS file and inventory missing inputs/repo/tests/float/stop_harness.c rejected: artifact absent inputs/repo/tests/float/stop_harness.c\r\nPASS file and inventory missing inputs/repo/tests/float/stop_oracles.csv rejected: artifact absent inputs/repo/tests/float/stop_oracles.csv\r\nPASS file and inventory missing qualification.c rejected: required input not inventoried qualification.c\r\nPASS file and inventory missing stop/stop-production.exe rejected: portable executable not inventoried\r\nPASS existing executable omitted from inventory rejected: portable executable not inventoried\r\nPASS compile header input absent (joined=False) with consistent arguments and configuration hash rejected: compile input/output not inventoried missing.h\r\nPASS compile header input absent (joined=True) with consistent arguments and configuration hash rejected: unsupported embedded record path in compile argument\r\nPASS calibration file and inventories missing numeric/numeric.c rejected: incomplete fixed generatedC inventory\r\nPASS calibration file and inventories missing numeric/numeric-without-result-volatile.c rejected: incomplete fixed generatedC inventory\r\nPASS 15 configurations rejected\r\nPASS same configuration duplicate rejected\r\nPASS actual empty release NOT_READY\r\nPASS actual current Cyan CLI source-to-C\r\nPASS actual CLI->gcc executable normal\r\nPASS actual CLI->clang executable normal\r\nrelease boundary candidate=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852 logs=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\release-tests-20260917T215842447Z-31944\r\n合計: 43 PASS: 43 FAIL: 0 SKIP: 0\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/float.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/float.stdout.log",
+      "sha256": "3f52f4d7ee6314560582271d7ee81497c7b961cc11d924be9acb5f8d5d8abaaf",
+      "content": "unverified matrix-gcc-c99-O0 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-gcc-c99-O0\\record.json\r\nunverified matrix-gcc-c99-O2 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-gcc-c99-O2\\record.json\r\nunverified matrix-gcc-c11-O0 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-gcc-c11-O0\\record.json\r\nunverified matrix-gcc-c11-O2 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-gcc-c11-O2\\record.json\r\nunverified matrix-gcc-c17-O0 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-gcc-c17-O0\\record.json\r\nunverified matrix-gcc-c17-O2 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-gcc-c17-O2\\record.json\r\nunverified matrix-gcc-c23-O0 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-gcc-c23-O0\\record.json\r\nunverified matrix-gcc-c23-O2 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-gcc-c23-O2\\record.json\r\nunverified matrix-clang-c99-O0 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-clang-c99-O0\\record.json\r\nunverified matrix-clang-c99-O2 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-clang-c99-O2\\record.json\r\nunverified matrix-clang-c11-O0 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-clang-c11-O0\\record.json\r\nunverified matrix-clang-c11-O2 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-clang-c11-O2\\record.json\r\nunverified matrix-clang-c17-O0 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-clang-c17-O0\\record.json\r\nunverified matrix-clang-c17-O2 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-clang-c17-O2\\record.json\r\nunverified matrix-clang-c23-O0 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-clang-c23-O0\\record.json\r\nunverified matrix-clang-c23-O2 measurements=493 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\matrix-clang-c23-O2\\record.json\r\nqualified calibration-gcc-c11-O2 measurements=363 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\calibration-gcc-c11-O2\\record.json\r\nqualified calibration-clang-c11-O2 measurements=363 record=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\\calibration-clang-c11-O2\\record.json\r\nqualified float candidate cells=16 calibrations=2 logs=C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\test-logs\\float\\candidate-20260917T215233081Z-1852\r\n合計: 18 PASS: 18 FAIL: 0 SKIP: 0\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/gcc-e2e-c23.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/gcc-e2e-c23.stdout.log",
+      "sha256": "75167de9f93289d2070b9657f8c3e6bdc4a14bc16083d9267d27b58d6e272f32",
+      "content": "=== Cyan E2E テスト ===\r\nコンパイラ: gcc (-std=c23, -O0)\r\n\r\n  PASS  25_remapped_externals (exit=45)\r\n\r\n=== 結果 ===\r\n合計: 1  PASS: 1  FAIL: 0  SKIP: 0\r\n全テストパス！\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/gcc-e2e-o2.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/gcc-e2e-o2.stdout.log",
+      "sha256": "c699349c9222ce0b80699204a4d95fd926de06adeb6878998ddaf00f3af58939",
+      "content": "=== Cyan E2E テスト ===\r\nコンパイラ: gcc (-std=c11, -O2)\r\n\r\n  PASS  01_basic_add (exit=5)\r\n  PASS  02_arithmetic (exit=7)\r\n  PASS  03_variables (exit=42)\r\n  PASS  04_functions (exit=15)\r\n  PASS  05_recursion (exit=120)\r\n  PASS  06_if_else (exit=1)\r\n  PASS  07_while_loop (exit=55)\r\n  PASS  08_struct (exit=25)\r\n  PASS  09_struct_assign (exit=7)\r\n  PASS  10_array (exit=60)\r\n  PASS  11_array_assign (exit=100)\r\n  PASS  12_loop_array (exit=10)\r\n  PASS  13_edge_zero (exit=0)\r\n  PASS  14_fibonacci (exit=8)\r\n  PASS  15_logical_ops (exit=15)\r\n  PASS  16_else_if (exit=23)\r\n  PASS  17_forward_call (exit=30)\r\n  PASS  18_bool (exit=3)\r\n  PASS  19_numeric_fidelity (exit=31)\r\n  PASS  20_cast (exit=31)\r\n  PASS  21_cast_helper_name (exit=7)\r\n  PASS  22_cast_trap_direct (trap, exit=-1073740791)\r\n  PASS  23_cast_trap_call (trap, exit=-1073740791)\r\n  PASS  24_name_migration (exit=13)\r\n  PASS  25_remapped_externals (exit=45)\r\n  PASS  26_overflow_add_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  27_overflow_add_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  28_overflow_add_u8_trap_direct (trap, exit=-1073740791)\r\n  PASS  29_overflow_add_u8_trap_call (trap, exit=-1073740791)\r\n  PASS  30_overflow_sub_u32_trap_direct (trap, exit=-1073740791)\r\n  PASS  31_overflow_sub_u32_trap_call (trap, exit=-1073740791)\r\n  PASS  32_overflow_neg_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  33_overflow_neg_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  34_zero_div_trap_direct (trap, exit=-1073740791)\r\n  PASS  35_zero_div_trap_call (trap, exit=-1073740791)\r\n  PASS  36_zero_rem_trap_direct (trap, exit=-1073740791)\r\n  PASS  37_zero_rem_trap_call (trap, exit=-1073740791)\r\n  PASS  38_min_div_neg1_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  39_min_div_neg1_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  40_min_rem_neg1_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  41_min_rem_neg1_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  42_min_div_neg1_i8_trap_direct (trap, exit=-1073740791)\r\n  PASS  43_min_div_neg1_i8_trap_call (trap, exit=-1073740791)\r\n  PASS  44_min_rem_neg1_i8_trap_direct (trap, exit=-1073740791)\r\n  PASS  45_min_rem_neg1_i8_trap_call (trap, exit=-1073740791)\r\n  PASS  46_min_div_neg1_i64_trap_direct (trap, exit=-1073740791)\r\n  PASS  47_min_div_neg1_i64_trap_call (trap, exit=-1073740791)\r\n  PASS  48_min_rem_neg1_i64_trap_direct (trap, exit=-1073740791)\r\n  PASS  49_min_rem_neg1_i64_trap_call (trap, exit=-1073740791)\r\n  PASS  50_trap_entry_not_replaceable (trap, exit=-1073740791)\r\n  PASS  51_nested_temps_result (exit=26)\r\n  PASS  52_overflow_mul_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  53_overflow_mul_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  54_widening_cast_no_unused_trap (exit=42)\r\n  PASS  55_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  56_i64_minimum_literal (exit=56)\r\n  PASS  57_float_literals (exit=0)\r\n  PASS  58_float_arithmetic (exit=0)\r\n  PASS  59_float_division (exit=0)\r\n  PASS  60_float_positive_zero_trap (trap, exit=-1073740791)\r\n  PASS  61_float_negative_zero_trap (trap, exit=-1073740791)\r\n  PASS  62_float_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  63_expression_parentheses (exit=0)\r\n  PASS  64_unit_prelude (exit=0)\r\n  PASS  65_shift_left_values (exit=0)\r\n  PASS  66_shift_right_values (exit=0)\r\n  PASS  67_shift_u8_width_trap_direct (trap, exit=-1073740791)\r\n  PASS  68_shift_u8_width_trap_call (trap, exit=-1073740791)\r\n  PASS  69_shift_negative_count_trap_direct (trap, exit=-1073740791)\r\n  PASS  70_shift_negative_count_trap_call (trap, exit=-1073740791)\r\n  PASS  71_shift_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  72_shift_nested_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  73_shift_trap_entry_not_replaceable (trap, exit=-1073740791)\r\n\r\n=== 結果 ===\r\n合計: 73  PASS: 73  FAIL: 0  SKIP: 0\r\n全テストパス！\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/gcc-e2e.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/gcc-e2e.stdout.log",
+      "sha256": "36e5e364a6f6da869dfe609e08c6ce75e34d3a6403bcb426729fcf094b9ba5b4",
+      "content": "=== Cyan E2E テスト ===\r\nコンパイラ: gcc (-std=c11, -O0)\r\n\r\n  PASS  01_basic_add (exit=5)\r\n  PASS  02_arithmetic (exit=7)\r\n  PASS  03_variables (exit=42)\r\n  PASS  04_functions (exit=15)\r\n  PASS  05_recursion (exit=120)\r\n  PASS  06_if_else (exit=1)\r\n  PASS  07_while_loop (exit=55)\r\n  PASS  08_struct (exit=25)\r\n  PASS  09_struct_assign (exit=7)\r\n  PASS  10_array (exit=60)\r\n  PASS  11_array_assign (exit=100)\r\n  PASS  12_loop_array (exit=10)\r\n  PASS  13_edge_zero (exit=0)\r\n  PASS  14_fibonacci (exit=8)\r\n  PASS  15_logical_ops (exit=15)\r\n  PASS  16_else_if (exit=23)\r\n  PASS  17_forward_call (exit=30)\r\n  PASS  18_bool (exit=3)\r\n  PASS  19_numeric_fidelity (exit=31)\r\n  PASS  20_cast (exit=31)\r\n  PASS  21_cast_helper_name (exit=7)\r\n  PASS  22_cast_trap_direct (trap, exit=-1073740791)\r\n  PASS  23_cast_trap_call (trap, exit=-1073740791)\r\n  PASS  24_name_migration (exit=13)\r\n  PASS  25_remapped_externals (exit=45)\r\n  PASS  26_overflow_add_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  27_overflow_add_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  28_overflow_add_u8_trap_direct (trap, exit=-1073740791)\r\n  PASS  29_overflow_add_u8_trap_call (trap, exit=-1073740791)\r\n  PASS  30_overflow_sub_u32_trap_direct (trap, exit=-1073740791)\r\n  PASS  31_overflow_sub_u32_trap_call (trap, exit=-1073740791)\r\n  PASS  32_overflow_neg_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  33_overflow_neg_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  34_zero_div_trap_direct (trap, exit=-1073740791)\r\n  PASS  35_zero_div_trap_call (trap, exit=-1073740791)\r\n  PASS  36_zero_rem_trap_direct (trap, exit=-1073740791)\r\n  PASS  37_zero_rem_trap_call (trap, exit=-1073740791)\r\n  PASS  38_min_div_neg1_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  39_min_div_neg1_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  40_min_rem_neg1_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  41_min_rem_neg1_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  42_min_div_neg1_i8_trap_direct (trap, exit=-1073740791)\r\n  PASS  43_min_div_neg1_i8_trap_call (trap, exit=-1073740791)\r\n  PASS  44_min_rem_neg1_i8_trap_direct (trap, exit=-1073740791)\r\n  PASS  45_min_rem_neg1_i8_trap_call (trap, exit=-1073740791)\r\n  PASS  46_min_div_neg1_i64_trap_direct (trap, exit=-1073740791)\r\n  PASS  47_min_div_neg1_i64_trap_call (trap, exit=-1073740791)\r\n  PASS  48_min_rem_neg1_i64_trap_direct (trap, exit=-1073740791)\r\n  PASS  49_min_rem_neg1_i64_trap_call (trap, exit=-1073740791)\r\n  PASS  50_trap_entry_not_replaceable (trap, exit=-1073740791)\r\n  PASS  51_nested_temps_result (exit=26)\r\n  PASS  52_overflow_mul_i32_trap_direct (trap, exit=-1073740791)\r\n  PASS  53_overflow_mul_i32_trap_call (trap, exit=-1073740791)\r\n  PASS  54_widening_cast_no_unused_trap (exit=42)\r\n  PASS  55_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  56_i64_minimum_literal (exit=56)\r\n  PASS  57_float_literals (exit=0)\r\n  PASS  58_float_arithmetic (exit=0)\r\n  PASS  59_float_division (exit=0)\r\n  PASS  60_float_positive_zero_trap (trap, exit=-1073740791)\r\n  PASS  61_float_negative_zero_trap (trap, exit=-1073740791)\r\n  PASS  62_float_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  63_expression_parentheses (exit=0)\r\n  PASS  64_unit_prelude (exit=0)\r\n  PASS  65_shift_left_values (exit=0)\r\n  PASS  66_shift_right_values (exit=0)\r\n  PASS  67_shift_u8_width_trap_direct (trap, exit=-1073740791)\r\n  PASS  68_shift_u8_width_trap_call (trap, exit=-1073740791)\r\n  PASS  69_shift_negative_count_trap_direct (trap, exit=-1073740791)\r\n  PASS  70_shift_negative_count_trap_call (trap, exit=-1073740791)\r\n  PASS  71_shift_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  72_shift_nested_left_trap_precedes_right_spin (trap, exit=-1073740791)\r\n  PASS  73_shift_trap_entry_not_replaceable (trap, exit=-1073740791)\r\n\r\n=== 結果 ===\r\n合計: 73  PASS: 73  FAIL: 0  SKIP: 0\r\n全テストパス！\r\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/rust.stderr.log",
+      "sha256": "5fc50696720ded4511648078d2f91f4f4b425682b6c8f2288861b52ab7ac5062",
+      "content": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s\n     Running unittests src\\lib.rs (target\\debug\\deps\\cyan-ed4aea1f9b6c9e29.exe)\n     Running unittests src\\main.rs (target\\debug\\deps\\cyanc-e504fc1df0e62ca8.exe)\n     Running tests\\arithmetic_checks.rs (target\\debug\\deps\\arithmetic_checks-5f5b9d240a6c591f.exe)\n     Running tests\\c_names.rs (target\\debug\\deps\\c_names-65cad97af3a09b5a.exe)\n     Running tests\\cli.rs (target\\debug\\deps\\cli-7c196f219b6c0d7d.exe)\n     Running tests\\compile.rs (target\\debug\\deps\\compile-87274afe713bd735.exe)\n     Running tests\\diagnostics.rs (target\\debug\\deps\\diagnostics-0cb17f7b6c1eeb2c.exe)\n     Running tests\\type_diagnostics.rs (target\\debug\\deps\\type_diagnostics-5514e9289f16980b.exe)\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/rust.stdout.log",
+      "sha256": "6482ac9f07f7b86354b852411f632254f6b903d2d557632badb5f6b0711517aa",
+      "content": "\nrunning 521 tests\ntest ast::span_tests::a_nested_expression_span_still_covers_its_operands ... ok\ntest ast::span_tests::a_parenthesized_expression_reports_the_span_of_its_inner_expression ... ok\ntest ast::span_tests::an_if_expression_span_covers_its_branches ... ok\ntest ast::span_tests::an_if_expression_without_else_ends_at_its_block ... ok\ntest ast::span_tests::an_expression_span_covers_the_whole_expression ... ok\ntest cnames::tests::a_generated_name_avoids_the_significant_prefix_of_a_long_source_name ... ok\ntest cnames::tests::a_long_generated_base_is_shortened_to_the_portable_internal_limit ... ok\ntest cnames::tests::allocated_name_is_safe_at_the_requested_position ... ok\ntest cnames::tests::allocation_rejects_a_base_without_the_generated_prefix - should panic ... ok\ntest cnames::tests::a_missing_remap_is_an_invariant_failure - should panic ... ok\ntest cnames::tests::equal_inputs_and_allocation_order_are_deterministic ... ok\ntest cnames::tests::allocation_skips_source_identifiers_and_its_own_results ... ok\ntest cnames::tests::file_scope_abs_is_remapped_but_block_scope_abs_is_not ... ok\ntest cnames::tests::distinct_remapped_bindings_do_not_merge_at_any_position ... ok\ntest cnames::tests::a_source_name_that_takes_a_remap_target_does_not_merge_with_it ... ok\ntest cnames::tests::arithmetic_helper_names_are_allocated_and_distinct_from_other_ranges ... ok\ntest cnames::tests::escalation_continues_until_the_generated_name_is_free ... ok\ntest cnames::tests::allocation_order_is_deterministic_across_runs ... ok\ntest cnames::tests::main_keeps_its_source_spelling ... ok\ntest cnames::tests::seed_occupies_every_prelude_source_and_alias ... ok\ntest cnames::tests::introduced_names_do_not_collide_with_renames_or_cast_helpers ... ok\ntest cnames::tests::shift_helper_names_use_the_approved_operation_slugs ... ok\ntest cnames::tests::structs_take_a_contested_generated_name_before_functions_do ... ok\ntest cnames::tests::temp_allocation_follows_source_position_not_record_order ... ok\ntest cnames::tests::temp_allocation_puts_the_outer_operation_first_in_a_left_associative_chain ... ok\ntest cnames::tests::temps_of_matches_the_names_reachable_by_site ... ok\ntest codegen::tests::a_checked_unary_operation_is_a_bare_helper_call_with_no_temp ... ok\ntest codegen::tests::a_checked_binary_operation_assigns_the_left_operand_to_a_temp_before_calling_the_helper ... ok\ntest codegen::tests::a_contained_struct_is_emitted_before_the_one_that_holds_it ... ok\ntest codegen::tests::a_conversion_becomes_a_helper_call ... ok\ntest codegen::tests::a_helper_avoids_the_prelude_names ... ok\ntest codegen::tests::a_narrowing_signed_conversion_checks_both_bounds ... ok\ntest codegen::tests::a_helper_is_emitted_once_per_conversion_pair ... ok\ntest codegen::tests::a_fully_specified_struct_literal_stays_the_same_compound_literal ... ok\ntest codegen::tests::a_file_scope_function_and_its_calls_share_one_remapped_name ... ok\ntest codegen::tests::a_narrowing_unsigned_conversion_checks_only_the_upper_bound ... ok\ntest codegen::tests::a_helper_takes_the_plain_name_when_nothing_collides ... ok\ntest codegen::tests::a_program_without_conversions_gains_no_helper ... ok\ntest codegen::tests::a_signed_addition_checks_both_directions_before_adding ... ok\ntest codegen::tests::a_signed_division_checks_zero_then_the_minimum_over_negative_one_case ... ok\ntest codegen::tests::a_signed_multiplication_bounds_the_product_before_multiplying ... ok\ntest codegen::tests::a_helper_is_renamed_when_a_source_identifier_takes_its_name ... ok\ntest codegen::tests::a_rename_keeps_going_until_the_name_is_free ... ok\ntest codegen::tests::a_signed_remainder_checks_the_same_two_cases_as_division ... ok\ntest codegen::tests::a_signed_subtraction_checks_both_directions_before_subtracting ... ok\ntest codegen::tests::a_helper_name_that_collides_with_a_user_function_is_renamed_in_both_places ... ok\ntest codegen::tests::a_signed_to_narrower_unsigned_conversion_checks_both_bounds ... ok\ntest codegen::tests::a_signed_to_wider_unsigned_conversion_checks_only_the_lower_bound ... ok\ntest codegen::tests::a_signed_unary_minus_checks_the_minimum_value ... ok\ntest codegen::tests::a_struct_type_is_written_with_its_declared_name ... ok\ntest codegen::tests::a_value_less_return_type_is_void_whether_written_or_omitted ... ok\ntest codegen::tests::a_widening_unsigned_conversion_checks_nothing ... ok\ntest codegen::tests::an_unsigned_remainder_checks_only_the_zero_case ... ok\ntest codegen::tests::a_widening_signed_conversion_checks_nothing ... ok\ntest codegen::tests::an_unsigned_addition_checks_only_the_upper_bound ... ok\ntest codegen::tests::an_unsigned_division_checks_only_the_zero_case ... ok\ntest codegen::tests::an_unsigned_multiplication_checks_the_quotient_before_multiplying ... ok\ntest codegen::tests::abort_appears_exactly_once_across_conversion_and_arithmetic_helpers ... ok\ntest codegen::tests::an_unsigned_subtraction_checks_the_borrow ... ok\ntest codegen::tests::an_array_length_written_in_hex_becomes_a_decimal_subscript ... ok\ntest codegen::tests::an_explicit_unit_return_type_generates_void_like_an_omitted_one ... ok\ntest codegen::tests::an_unsigned_unary_minus_plan_is_not_a_valid_combination - should panic ... ok\ntest codegen::tests::an_unsigned_to_signed_conversion_never_checks_a_lower_bound ... ok\ntest codegen::tests::an_unsigned_to_strictly_wider_signed_conversion_checks_nothing ... ok\ntest codegen::tests::an_unannotated_let_takes_its_type_from_semantic_analysis ... ok\ntest cnames::tests::many_temps_keep_portable_bounded_names ... ok\ntest codegen::tests::all_four_declaration_positions_come_from_resolved_types ... ok\ntest codegen::tests::every_comparison_uses_the_source_type_for_its_boundary ... ok\ntest codegen::tests::arithmetic_helpers_are_emitted_between_conversion_helpers_and_struct_definitions ... ok\ntest codegen::tests::direct_and_parenthesized_wide_u64_literals_emit_portable_constants ... ok\ntest codegen::tests::every_scalar_keeps_the_spelling_the_prelude_typedefs ... ok\ntest codegen::tests::each_operand_of_a_checked_binary_operation_appears_exactly_once_including_a_call ... ok\ntest codegen::tests::float_hex_emission_covers_normal_subnormal_and_zero_at_both_widths ... ok\ntest codegen::tests::every_struct_related_identifier_uses_its_position_mapping ... ok\ntest codegen::tests::float_division_orders_operands_and_guards_both_widths ... ok\ntest codegen::tests::float_literals_use_direct_rounding_and_typed_zero ... ok\ntest codegen::tests::legacy_literals_emit_the_same_decimal_value_as_before ... ok\ntest codegen::tests::nested_array_dimensions_run_from_the_outside_in ... ok\ntest codegen::tests::float_helper_names_avoid_source_collisions_and_unused_pairs ... ok\ntest codegen::tests::emit_arith_harness ... ok\ntest codegen::tests::no_arithmetic_banner_is_emitted_without_any_checked_operation ... ok\ntest codegen::tests::nested_signed_i64_minimum_emits_one_portable_c_constant ... ok\ntest codegen::tests::float_four_operations_emit_only_eight_used_helpers ... ok\ntest codegen::tests::nested_checked_operations_lower_inside_out_each_with_its_own_temp ... ok\ntest codegen::tests::parentheses_contexts_group_assignment_and_postfix_bases ... ok\ntest codegen::tests::omitted_return_type_generates_void_in_prototype_and_definition ... ok\ntest codegen::tests::float_division_remains_in_short_circuit_loop_and_initializers ... ok\ntest codegen::tests::no_helper_body_contains_a_bare_decimal_boundary ... ok\ntest codegen::tests::signed_left_shift_uses_u64_bits_and_reinterprets_only_in_range ... ok\ntest codegen::tests::parentheses_top_comparison_condition_has_one_syntax_pair ... ok\ntest codegen::tests::float_division_merges_temps_and_avoids_collisions ... ok\ntest codegen::tests::signed_right_shift_uses_only_nonnegative_shift_operands ... ok\ntest codegen::tests::signed_i64_minimum_emits_a_portable_c_constant ... ok\ntest codegen::tests::signed_shift_bodies_exclude_the_forbidden_operand_ranges ... ok\ntest codegen::tests::shift_harness_contains_every_design_row_for_every_width_and_sign ... ok\ntest codegen::tests::parentheses_preserve_existing_array_initializer_acceptance ... ok\ntest codegen::tests::parentheses_prefix_and_warning_rules_follow_actual_c_forms ... ok\ntest codegen::tests::float_helpers_preserve_each_used_operation_boundary ... ok\ntest codegen::tests::parentheses_lowered_comma_uses_the_destination_grammar ... ok\ntest codegen::tests::structs_with_no_containment_between_them_keep_their_source_order ... ok\ntest codegen::tests::the_helper_parameter_comes_from_the_registry ... ok\ntest codegen::tests::the_prelude_matches_the_single_source_of_truth ... ok\ntest codegen::tests::float_literals_preserve_resolved_bits_in_every_expression_position ... ok\ntest codegen::tests::the_operand_appears_exactly_once_in_the_generated_c ... ok\ntest codegen::tests::the_trap_entry_appears_before_a_cast_helper_and_calls_abort ... ok\ntest codegen::tests::the_syntax_tree_itself_is_not_reordered ... ok\ntest codegen::tests::float_add_uses_a_helper_and_comparison_logic_keep_raw_operators ... ok\ntest codegen::tests::there_are_exactly_60_valid_arithmetic_plans ... ok\ntest codegen::tests::the_trap_entry_is_absent_without_any_helper ... ok\ntest codegen::tests::the_trap_entry_appears_for_an_arithmetic_only_program ... ok\ntest codegen::tests::the_same_input_always_yields_the_same_table ... ok\ntest codegen::tests::unsigned_left_shift_uses_u64_bits_and_truncates_to_the_cyan_width ... ok\ntest codegen::tests::two_helpers_never_take_the_same_name ... ok\ntest codegen::tests::unsigned_right_shift_checks_the_cyan_width_before_shifting ... ok\ntest codegen::tests::float_constant_signed_zero_divisors_remain_accepted ... ok\ntest creserved::tests::every_prelude_header_has_at_least_one_rule ... ok\ntest creserved::tests::annex_k_named_subclauses_are_audited ... ok\ntest codegen::tests::unit_calls_and_fields_need_no_unit_typedef ... ok\ntest codegen::tests::widening_only_program_does_not_emit_an_unused_trap_entry ... ok\ntest creserved::tests::file_scope_only_rules_do_not_reach_the_other_positions ... ok\ntest creserved::tests::every_rule_matches_its_positive_and_misses_its_negative ... ok\ntest creserved::tests::annex_k_names_follow_their_kind_and_position ... ok\ntest creserved::tests::keywords_and_header_macros_are_rejected_at_every_position ... ok\ntest creserved::tests::header_derived_names_are_remapped_at_file_scope_only ... ok\ntest creserved::tests::external_linkage_rules_cover_every_expected_subclause ... ok\ntest creserved::tests::rejected_rules_win_over_remapped_rules_at_the_same_position ... ok\ntest creserved::tests::potentially_reserved_names_are_left_to_the_prefix_rules ... ok\ntest creserved::tests::macro_only_library_names_are_not_reserved_anywhere ... ok\ntest creserved::tests::future_direction_prefixes_stop_at_the_adjacent_name ... ok\ntest creserved::tests::runtime_dependencies_are_remapped_at_file_scope ... ok\ntest creserved::tests::prelude_typedefs_are_rejected_as_types_at_file_scope_only ... ok\ntest creserved::tests::unit_reservation_is_builtin_and_void_remains_a_keyword ... ok\ntest diagnostic::tests::caret_spans_the_whole_range ... ok\ntest creserved::tests::version_only_names_reach_the_position_their_edition_gives_them ... ok\ntest diagnostic::tests::column_counts_characters_not_bytes ... ok\ntest diagnostic::tests::crlf_delimits_source_lines_without_entering_the_projection ... ok\ntest diagnostic::tests::empty_span_keeps_a_minimum_caret_width ... ok\ntest diagnostic::tests::gutter_widens_for_multi_digit_line_numbers ... ok\ntest diagnostic::tests::lf_delimits_source_lines_without_entering_the_projection ... ok\ntest diagnostic::tests::renders_message_source_line_and_caret ... ok\ntest diagnostic::tests::resolves_span_at_end_of_input ... ok\ntest creserved::tests::external_linkage_names_are_remapped_at_file_scope_only ... ok\ntest diagnostic::tests::source_line_projection_escapes_controls_after_span ... ok\ntest diagnostic::tests::source_line_projection_escapes_controls_before_span ... ok\ntest diagnostic::tests::source_line_projection_escapes_controls_inside_span ... ok\ntest diagnostic::tests::source_line_projection_preserves_eof_adjacent_cr ... ok\ntest diagnostic::tests::source_line_projection_treats_content_cr_as_source ... ok\ntest creserved::tests::annex_k_prefix_handled_names_have_no_duplicate_exact_row ... ok\ntest diagnostic::tests::source_outside_span_is_clipped_without_panicking ... ok\ntest lexer::tests::a_decimal_integer_suffix_does_not_change_how_the_literal_is_classified ... ok\ntest lexer::tests::a_float_token_keeps_the_suffix_that_was_written ... ok\ntest lexer::tests::a_float_token_keeps_the_value_it_had_before_suffix_capture ... ok\ntest lexer::tests::a_prefixed_and_a_decimal_literal_agree_on_the_same_suffix ... ok\ntest lexer::tests::a_suffix_that_is_not_an_integer_suffix_is_still_rejected ... ok\ntest lexer::tests::bitwise_logic_characters_remain_unknown ... ok\ntest lexer::tests::decimal_exponents_and_finite_decimal_fractions_remain_floats ... ok\ntest lexer::tests::exponent_notation_is_still_a_float_when_no_suffix_hides_it ... ok\ntest lexer::tests::hex_e_digits_are_classified_as_integer_485 ... ok\ntest lexer::tests::integer_parse_failures_keep_the_complete_candidate_span_and_error_kind ... ok\ntest lexer::tests::integer_tokens_preserve_radix_value_and_u64_boundaries ... ok\ntest lexer::tests::shift_tokens_preserve_operator_boundaries_and_literals ... ok\ntest lexer::tests::test_comments_and_logic ... ok\ntest lexer::tests::test_literals ... ok\ntest lexer::tests::test_next_token ... ok\ntest lexer::tests::valid_radix_literals_preserve_their_integer_values ... ok\ntest numeric::tests::a_parsed_integer_literal_keeps_the_suffix_that_was_written ... ok\ntest numeric::tests::accepts_existing_underscore_and_integer_suffix_forms ... ok\ntest numeric::tests::isize_and_usize_are_read_as_suffixes_even_though_they_are_not_cyan_types ... ok\ntest numeric::tests::keeping_the_suffix_does_not_change_the_mathematical_value ... ok\ntest numeric::tests::keeps_hexadecimal_f_digits_out_of_suffix_parsing ... ok\ntest numeric::tests::malformed_tail_takes_precedence_over_overflow_in_every_radix ... ok\ntest numeric::tests::parses_each_radix_without_changing_the_mathematical_value ... ok\ntest numeric::tests::parses_u64_boundaries_in_every_radix_and_rejects_the_next_value ... ok\ntest numeric::tests::rejects_missing_digits_invalid_digits_mismatched_prefixes_and_tails ... ok\ntest numeric::tests::reports_the_shared_legacy_signed_boundary ... ok\ntest parser::tests::a_cast_binds_tighter_than_a_binary_operator ... ok\ntest parser::tests::a_cast_binds_tighter_than_an_assignment ... ok\ntest parser::tests::a_cast_spans_from_its_operand_to_its_target ... ok\ntest parser::tests::a_cast_target_uses_the_same_type_syntax_as_an_annotation ... ok\ntest parser::tests::a_unary_operator_binds_tighter_than_a_cast ... ok\ntest parser::tests::an_if_in_a_value_position_parses_as_a_cast_free_expression ... ok\ntest parser::tests::array_size_above_i64_max_is_one_full_span_diagnostic_and_no_program ... ok\ntest parser::tests::an_if_statement_still_parses_without_a_trailing_semicolon ... ok\ntest parser::tests::all_annotation_positions_accept_the_same_named_type_set ... ok\ntest parser::tests::array_size_preserves_i64_max_in_type_syntax ... ok\ntest parser::tests::as_is_reserved_and_cannot_be_a_declaration_name ... ok\ntest parser::tests::consecutive_casts_group_from_the_left ... ok\ntest parser::tests::does_not_stack_a_syntax_error_on_an_invalid_token ... ok\ntest parser::tests::integer_expression_preserves_the_token_magnitude_without_narrowing ... ok\ntest parser::tests::keeps_parsing_declarations_after_a_broken_one ... ok\ntest parser::tests::non_type_token_in_each_annotation_position_reports_one_diagnostic ... ok\ntest parser::tests::omitted_return_type_is_preserved_as_absence ... ok\ntest parser::tests::parse_infix_rejects_an_unhandled_current_token_at_its_span ... ok\ntest parser::tests::parameter_and_return_positions_accept_array_type_syntax ... ok\ntest parser::tests::recovers_and_reports_each_broken_declaration ... ok\ntest parser::tests::postfix_forms_bind_tighter_than_a_cast ... ok\ntest parser::tests::reports_exactly_one_diagnostic_for_a_single_syntax_error ... ok\ntest parser::tests::shift_precedence_is_between_comparison_and_sum_and_is_left_associative ... ok\ntest parser::tests::test_consecutive_block_statements ... ok\ntest parser::tests::test_else_if_chain ... ok\ntest parser::tests::test_function_parsing ... ok\ntest parser::tests::test_let_statements ... ok\ntest parser::tests::test_logical_operator_precedence ... ok\ntest parser::tests::test_operator_precedence ... ok\ntest parser::tests::transparent_parentheses_preserve_the_integer_root_and_source_span ... ok\ntest parser::tests::test_phase2_parsing ... ok\ntest parser::tests::type_syntax_entry_accepts_an_array_length_at_the_upper_bound ... ok\ntest parser::tests::type_syntax_entry_accepts_every_dimension_at_the_upper_bound ... ok\ntest parser::tests::type_syntax_entry_applies_the_upper_bound_to_the_inner_dimension ... ok\ntest parser::tests::type_syntax_entry_applies_the_upper_bound_to_the_outer_dimension ... ok\ntest parser::tests::type_syntax_entry_does_not_stack_a_diagnostic_on_a_lexically_invalid_token ... ok\ntest parser::tests::type_syntax_entry_reads_a_named_type_with_its_span ... ok\ntest parser::tests::type_syntax_entry_reads_nested_arrays_outside_in ... ok\ntest parser::tests::type_syntax_entry_rejects_an_array_length_just_above_the_upper_bound ... ok\ntest parser::tests::type_syntax_entry_reports_a_non_type_array_element_at_its_own_position ... ok\ntest parser::tests::type_syntax_entry_reports_a_non_type_token_at_its_own_position ... ok\ntest parser::tests::type_syntax_entry_requires_the_separator_and_the_closing_bracket ... ok\ntest parser::tests::type_syntax_entry_spans_the_whole_array_literal ... ok\ntest semantic::returns::tests::a_body_with_a_return_returns ... ok\ntest semantic::returns::tests::a_body_without_a_return_does_not ... ok\ntest semantic::returns::tests::a_return_after_a_branch_that_does_not_return_still_counts ... ok\ntest semantic::returns::tests::a_while_is_never_counted_as_a_returning_path ... ok\ntest semantic::returns::tests::an_else_if_chain_returns_when_every_branch_does ... ok\ntest semantic::returns::tests::an_if_returns_only_when_both_branches_do ... ok\ntest semantic::tests::a_binding_rejected_at_its_declaration_adds_no_diagnostic_when_referenced ... ok\ntest semantic::tests::a_binary_arithmetic_operation_on_a_resolved_integer_type_gets_a_plan ... ok\ntest semantic::tests::a_binding_stops_resolving_once_its_scope_is_left ... ok\ntest semantic::tests::a_binding_whose_initializer_failed_suppresses_derived_diagnostics ... ok\ntest semantic::tests::a_call_to_a_rejected_function_adds_no_derived_diagnostic ... ok\ntest semantic::tests::a_c_keyword_is_rejected_at_every_declaration_position ... ok\ntest semantic::tests::a_call_whose_argument_count_matches_is_not_rejected ... ok\ntest semantic::tests::a_call_with_the_wrong_argument_count_is_reported_at_the_call ... ok\ntest semantic::tests::a_call_written_before_the_definition_is_not_rejected ... ok\ntest semantic::tests::a_clean_program_yields_a_model_with_declarations_and_an_emission_order ... ok\ntest semantic::tests::a_complete_literal_of_a_struct_defined_later_is_not_rejected ... ok\ntest semantic::tests::a_condition_that_is_not_bool_is_rejected_at_the_condition ... ok\ntest semantic::tests::a_constant_division_by_zero_still_reports_exactly_one_diagnostic ... ok\ntest semantic::tests::a_constant_inside_the_target_range_is_accepted ... ok\ntest semantic::tests::a_constant_that_does_not_fit_the_target_is_rejected_at_the_whole_conversion ... ok\ntest semantic::tests::a_conversion_between_integer_types_is_accepted ... ok\ntest semantic::tests::a_cycle_does_not_stop_the_body_walk ... ok\ntest semantic::tests::a_declaration_cannot_take_the_type_of_a_function_that_returns_no_value ... ok\ntest semantic::tests::a_declaration_whose_initializer_failed_to_resolve_adds_no_type_diagnostic ... ok\ntest semantic::tests::a_declared_member_of_an_annotated_binding_is_accepted ... ok\ntest semantic::tests::a_duplicate_declaration_does_not_also_collect_the_c_name_reason ... ok\ntest semantic::tests::a_duplicate_field_does_not_also_collect_the_c_name_reason ... ok\ntest semantic::tests::a_duplicate_field_inside_a_rejected_struct_still_has_its_type_resolved ... ok\ntest semantic::tests::a_duplicate_function_does_not_borrow_the_other_definitions_signature ... ok\ntest semantic::tests::a_duplicate_struct_field_annotated_with_unit_is_still_rejected ... ok\ntest semantic::tests::a_duplicate_function_reports_its_own_body_error_against_its_own_types ... ok\ntest semantic::tests::a_duplicate_struct_field_still_has_its_type_resolved ... ok\ntest semantic::tests::a_forward_call_reaches_its_signature_through_the_function_name_index ... ok\ntest semantic::tests::a_function_named_unit_still_analyses_its_body ... ok\ntest semantic::tests::a_function_with_a_path_that_returns_no_value_is_rejected_at_its_name ... ok\ntest semantic::tests::a_conversion_whose_source_or_target_is_not_an_integer_is_unsupported ... ok\ntest semantic::tests::a_function_returning_on_every_path_is_accepted ... ok\ntest semantic::tests::a_function_with_an_omitted_return_type_is_keyed_by_its_name_to_unit ... ok\ntest semantic::tests::a_function_without_a_return_type_cannot_return_a_value ... ok\ntest semantic::tests::a_function_without_a_return_type_needs_no_returning_path ... ok\ntest semantic::tests::a_genuinely_undefined_name_is_still_reported ... ok\ntest semantic::tests::a_global_function_is_callable_when_no_local_shadows_it ... ok\ntest semantic::tests::a_header_macro_is_rejected_in_a_block_too ... ok\ntest semantic::tests::a_literal_leaving_a_declared_field_unspecified_names_what_is_missing ... ok\ntest semantic::tests::a_literal_of_a_rejected_struct_adds_no_derived_diagnostic ... ok\ntest semantic::tests::a_literal_naming_a_field_the_struct_does_not_declare_is_reported_at_that_field ... ok\ntest semantic::tests::a_literal_of_an_undefined_struct_is_reported_at_its_name ... ok\ntest semantic::tests::a_literal_specifying_the_same_field_twice_is_reported_at_the_repeat ... ok\ntest semantic::tests::a_local_annotation_naming_a_struct_resolves_even_when_defined_later ... ok\ntest semantic::tests::a_local_colliding_with_a_struct_name_is_rejected_at_its_declaration ... ok\ntest semantic::tests::a_local_named_unit_is_rejected_at_its_declaration ... ok\ntest semantic::tests::a_local_is_visible_to_later_statements_in_the_same_body ... ok\ntest semantic::tests::a_loop_is_not_counted_as_a_returning_path ... ok\ntest semantic::tests::a_member_access_on_a_value_that_is_not_a_struct_is_rejected ... ok\ntest semantic::tests::a_member_access_on_an_unresolved_name_adds_no_derived_diagnostic ... ok\ntest semantic::tests::a_name_referenced_inside_its_own_initializer_is_used_before_initialization ... ok\ntest semantic::tests::a_name_c_only_reserves_for_renaming_stays_accepted ... ok\ntest semantic::tests::a_name_the_earlier_spec_already_rejected_keeps_its_own_reason ... ok\ntest semantic::tests::a_negative_constant_conversion_does_not_become_a_unary_minus_error ... ok\ntest semantic::tests::a_nested_array_annotation_is_registered_with_each_dimension ... ok\ntest semantic::tests::a_parameter_and_a_function_level_local_share_one_scope ... ok\ntest semantic::tests::a_nested_member_access_follows_the_declared_field_type ... ok\ntest semantic::tests::a_nested_member_access_that_names_a_declared_field_is_accepted ... ok\ntest semantic::tests::a_parameter_resolves_inside_the_function_scope ... ok\ntest semantic::tests::a_parameter_reference_is_not_rejected ... ok\ntest semantic::tests::a_parameter_shadowing_a_function_is_not_callable ... ok\ntest semantic::tests::a_pending_literal_addition_gets_a_plan_at_the_annotated_type ... ok\ntest semantic::tests::a_pending_literal_addition_gets_a_plan_once_the_default_type_is_chosen ... ok\ntest semantic::tests::a_pending_merge_keeps_the_operations_of_both_branches ... ok\ntest semantic::tests::a_prelude_type_name_is_rejected_only_where_it_lands_at_file_scope ... ok\ntest semantic::tests::a_reference_before_any_declaration_of_that_name_is_undefined ... ok\ntest semantic::tests::a_program_without_conversions_lists_no_pairs ... ok\ntest semantic::tests::a_pending_shift_takes_the_comparison_operands_type_before_count_validation ... ok\ntest semantic::tests::a_reference_inside_a_nested_block_reaches_the_enclosing_scope ... ok\ntest semantic::tests::a_rejected_field_stays_in_the_schema_so_its_uses_are_not_reported_again ... ok\ntest semantic::tests::a_rejected_function_still_analyses_its_body_with_its_declared_parameter_types ... ok\ntest semantic::tests::a_rejected_parameter_is_registered_as_an_invalid_binding ... ok\ntest semantic::tests::a_rejected_parameter_name_is_reported_once_across_all_passes ... ok\ntest semantic::tests::a_returned_value_of_another_type_is_rejected_at_that_value ... ok\ntest semantic::tests::a_shift_count_diagnostic_suppresses_context_and_group_fallback_diagnostics ... ok\ntest semantic::tests::a_statement_position_expression_may_have_no_value ... ok\ntest semantic::tests::a_struct_defined_after_its_use_still_resolves ... ok\ntest semantic::tests::a_struct_field_is_rejected_only_by_what_c_reserves_in_the_member_name_space ... ok\ntest semantic::tests::a_valid_nested_array_keeps_its_element_type_and_each_length ... ok\ntest semantic::tests::an_annotated_array_literal_is_not_rejected_by_the_unannotated_rule ... ok\ntest semantic::tests::an_annotated_shift_uses_that_integer_type_for_the_count_and_plan ... ok\ntest semantic::tests::a_valid_local_annotation_is_accepted_in_every_supported_shape ... ok\ntest semantic::tests::an_annotation_reaches_the_literals_inside_the_initializer ... ok\ntest semantic::tests::an_array_element_of_another_type_is_rejected_at_that_element ... ok\ntest semantic::tests::an_array_literal_with_the_wrong_element_count_is_rejected_at_the_literal ... ok\ntest semantic::tests::an_assignment_inside_an_initializer_checks_both_sides ... ok\ntest semantic::tests::an_explicit_unit_return_and_an_omitted_one_resolve_alike ... ok\ntest semantic::tests::an_assignment_supplies_the_left_type_to_the_right_side ... ok\ntest semantic::tests::an_expression_yields_no_type_when_a_name_inside_it_failed_to_resolve ... ok\ntest semantic::tests::an_initializer_that_does_not_name_the_binding_leaves_it_undiagnosed ... ok\ntest semantic::tests::an_initializer_of_another_type_is_rejected_at_the_initializer ... ok\ntest semantic::tests::an_inner_declaration_shadows_an_outer_one_from_its_declaration_onward ... ok\ntest semantic::tests::an_invalid_local_annotation_does_not_add_a_second_diagnostic_when_referenced ... ok\ntest semantic::tests::an_overflowing_integer_constant_expression_is_still_accepted_at_compile_time ... ok\ntest semantic::tests::an_unannotated_array_literal_is_rejected_as_unsupported ... ok\ntest semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32 ... ok\ntest semantic::tests::an_unannotated_local_is_registered_with_the_inferred_type ... ok\ntest semantic::tests::an_unannotated_literal_of_an_undefined_struct_adds_no_second_diagnostic ... ok\ntest semantic::tests::an_unannotated_pending_addition_gets_a_plan_at_the_default_type ... ok\ntest semantic::tests::an_unannotated_struct_literal_takes_that_struct_type ... ok\ntest semantic::tests::an_undefined_function_is_reported_once_at_the_call ... ok\ntest semantic::tests::an_undefined_name_inside_a_larger_expression_adds_no_diagnostic_to_the_enclosing_form ... ok\ntest semantic::tests::an_undefined_variable_is_reported_once_at_its_reference ... ok\ntest semantic::tests::an_unknown_field_and_a_missing_one_are_reported_independently ... ok\ntest semantic::tests::an_unknown_member_is_found_through_an_unannotated_struct_literal_initializer ... ok\ntest semantic::tests::an_unknown_member_of_an_annotated_binding_is_reported_at_the_access ... ok\ntest semantic::tests::arguments_are_checked_even_when_the_callee_is_unknown ... ok\ntest semantic::tests::arguments_are_checked_when_an_initialized_local_shadows_the_callee ... ok\ntest semantic::tests::arguments_are_checked_when_the_callee_is_a_local_rejected_at_its_declaration ... ok\ntest semantic::tests::arguments_are_checked_when_the_callee_is_the_binding_being_initialized ... ok\ntest semantic::tests::calling_a_local_rejected_at_its_declaration_adds_no_derived_diagnostic ... ok\ntest semantic::tests::calling_a_name_inside_its_own_initializer_is_used_before_initialization ... ok\ntest semantic::tests::collects_all_later_globals_and_preserves_unresolved_type_syntax ... ok\ntest semantic::tests::calling_an_initialized_local_is_rejected_as_not_a_function ... ok\ntest semantic::tests::completing_a_binding_that_failed_during_initialization_does_not_validate_it ... ok\ntest semantic::tests::comparison_and_logical_operators_get_no_plan ... ok\ntest semantic::tests::an_unannotated_declaration_takes_the_type_of_its_initializer ... ok\ntest semantic::tests::duplicate_diagnostics_remain_independent_of_reserved_unit_on_all_collector_paths ... ok\ntest semantic::tests::duplicate_field_reports_the_second_name_span ... ok\ntest semantic::tests::duplicate_function_definition_reports_the_second_name_span ... ok\ntest semantic::tests::duplicate_function_diagnostic_is_not_suppressed_by_struct_name_collision ... ok\ntest semantic::tests::duplicate_globals_still_aggregate_nested_duplicates_and_keep_dense_tables ... ok\ntest semantic::tests::duplicate_parameter_diagnostic_is_not_suppressed_by_struct_name_collision ... ok\ntest semantic::tests::duplicate_parameter_reports_the_second_name_span ... ok\ntest semantic::tests::duplicate_struct_definition_reports_the_second_name_span ... ok\ntest semantic::tests::each_of_the_four_declaration_positions_is_reachable_from_its_name_span ... ok\ntest semantic::tests::each_checked_binary_operator_maps_to_its_own_op ... ok\ntest semantic::tests::every_primitive_name_maps_to_its_width_and_sign_in_all_four_positions ... ok\ntest semantic::tests::every_level_of_an_unannotated_nested_pending_expression_gets_its_own_plan ... ok\ntest semantic::tests::every_invalid_local_annotation_is_rejected_once_at_its_own_position ... ok\ntest semantic::tests::every_rejection_reports_once_at_its_own_position_in_all_four_positions ... ok\ntest semantic::tests::field_values_are_still_walked_when_the_struct_name_is_unknown ... ok\ntest semantic::tests::function_and_parameter_names_colliding_with_a_later_struct_are_rejected ... ok\ntest semantic::tests::independent_name_failures_do_not_gain_a_parent_type_diagnostic ... ok\ntest semantic::tests::independent_rejections_aggregate_without_misaligning_raw_tables ... ok\ntest semantic::tests::looking_up_an_unregistered_span_is_an_invariant_violation - should panic ... ok\ntest semantic::tests::known_shift_operands_preserve_type_and_literal_diagnostic_order ... ok\ntest semantic::tests::nested_array_parameter_and_return_type_get_one_unsupported_diagnostic_each ... ok\ntest semantic::tests::no_model_is_produced_when_any_pass_reported ... ok\ntest semantic::tests::passes_do_not_short_circuit_one_another ... ok\ntest semantic::tests::raw_struct_arrays_and_omitted_returns_are_preserved_without_resolution ... ok\ntest semantic::tests::redeclaring_in_the_same_inner_scope_is_reported_at_the_second_declaration ... ok\ntest semantic::tests::pending_shifts_keep_nested_plans_from_both_branches ... ok\ntest semantic::tests::reserved_unit_is_rejected_at_each_global_declaration_name_position ... ok\ntest semantic::tests::resolving_globals_produces_schemas_and_signatures_from_the_name_table_alone ... ok\ntest semantic::tests::shadowing_an_outer_name_is_not_a_redeclaration ... ok\ntest semantic::tests::runtime_counts_and_binary_right_operands_are_not_constant_folded ... ok\ntest semantic::tests::the_gate_carries_the_source_type_of_each_conversion ... ok\ntest semantic::tests::the_gate_lists_the_conversion_pairs_in_a_deterministic_order ... ok\ntest semantic::tests::the_highest_ranked_cause_is_the_only_diagnostic ... ok\ntest semantic::tests::the_model_carries_every_struct_exactly_once_in_its_emission_order ... ok\ntest semantic::tests::the_return_type_reaches_the_literals_inside_the_returned_value ... ok\ntest semantic::tests::the_unannotated_array_rejection_reaches_the_body_walk ... ok\ntest semantic::tests::type_positions_of_a_rejected_declaration_are_still_checked ... ok\ntest semantic::tests::type_positions_of_a_duplicate_declaration_are_still_checked ... ok\ntest semantic::tests::type_positions_of_a_rejected_struct_are_still_checked ... ok\ntest semantic::tests::unit_is_rejected_everywhere_except_the_return_position ... ok\ntest semantic::tests::unary_minus_on_a_signed_integer_gets_a_neg_plan ... ok\ntest semantic::typing::tests::a_call_takes_the_return_type_of_its_function ... ok\ntest semantic::typing::tests::a_call_to_an_undefined_function_is_reported_once ... ok\ntest semantic::typing::tests::a_comparison_of_two_unresolved_groups_falls_back_to_the_default_type ... ok\ntest semantic::typing::tests::a_constant_zero_divisor_is_rejected ... ok\ntest semantic::typing::tests::a_divisor_that_is_not_a_constant_expression_is_left_alone ... ok\ntest semantic::typing::tests::a_duplicate_field_is_reported_at_the_repeat ... ok\ntest semantic::tests::floating_point_arithmetic_gets_no_plan ... ok\ntest semantic::typing::tests::a_field_the_struct_does_not_declare_is_reported_with_the_missing_one ... ok\ntest semantic::typing::tests::a_float_literal_beyond_its_suffix_maximum_is_rejected ... ok\ntest semantic::typing::tests::a_float_suffix_names_the_type_of_its_literal ... ok\ntest semantic::typing::tests::a_group_of_unsuffixed_literals_stays_unresolved_until_a_type_arrives ... ok\ntest semantic::typing::tests::a_group_of_unsuffixed_literals_still_takes_the_expected_type ... ok\ntest semantic::typing::tests::a_huge_negative_exponent_never_exceeds ... ok\ntest semantic::typing::tests::a_known_type_stays_known_through_finalization ... ok\ntest semantic::typing::tests::a_literal_carrying_isize_or_usize_is_rejected ... ok\ntest semantic::typing::tests::a_member_of_a_non_struct_is_rejected_at_the_object ... ok\ntest semantic::typing::tests::a_member_of_a_struct_yields_the_field_type ... ok\ntest semantic::typing::tests::a_mismatch_is_reported_at_the_operator ... ok\ntest semantic::typing::tests::a_non_integer_index_is_rejected_at_the_index ... ok\ntest semantic::typing::tests::a_pending_float_against_an_integer_expectation_does_not_finalize ... ok\ntest semantic::typing::tests::a_non_literal_expression_is_not_a_constant_expression ... ok\ntest semantic::typing::tests::a_pending_float_beyond_the_target_maximum_does_not_finalize ... ok\ntest semantic::typing::tests::a_pending_float_takes_the_expected_float_type ... ok\ntest semantic::typing::tests::a_pending_integer_against_a_non_integer_expectation_does_not_finalize ... ok\ntest semantic::typing::tests::a_float_literal_has_no_integer_emission ... ok\ntest semantic::typing::tests::a_pending_integer_takes_the_expected_integer_type ... ok\ntest semantic::typing::tests::a_pending_integer_that_does_not_fit_the_expected_type_does_not_finalize ... ok\ntest semantic::typing::tests::a_pending_integer_without_an_expectation_defaults_to_i32 ... ok\ntest semantic::typing::tests::a_poisoned_result_stays_poisoned_and_records_nothing ... ok\ntest semantic::typing::tests::a_rejected_suffix_poisons_the_result_so_the_parent_stays_quiet ... ok\ntest semantic::typing::tests::a_statement_expectation_accepts_unit ... ok\ntest semantic::typing::tests::a_struct_literal_field_value_of_another_type_is_rejected_at_the_value ... ok\ntest semantic::typing::tests::a_struct_literal_supplies_each_declared_field_type_to_its_value ... ok\ntest semantic::typing::tests::a_struct_type_renders_as_its_declared_name ... ok\ntest semantic::typing::tests::a_suffix_conflicting_with_the_expected_type_yields_no_type_here ... ok\ntest semantic::typing::tests::a_suffix_on_either_side_types_the_whole_expression ... ok\ntest semantic::typing::tests::a_suffix_reaches_every_unsuffixed_literal_through_nesting ... ok\ntest semantic::typing::tests::a_pending_float_without_an_expectation_defaults_to_f64 ... ok\ntest semantic::typing::tests::a_suffixed_literal_names_its_own_type ... ok\ntest semantic::typing::tests::a_type_the_operator_refuses_is_not_propagated_to_the_other_side ... ok\ntest semantic::typing::tests::a_u64_literal_at_the_signed_maximum_keeps_the_plain_decimal ... ok\ntest semantic::typing::tests::a_unit_returning_call_cannot_stand_where_a_value_is_needed ... ok\ntest semantic::typing::tests::a_u64_literal_beyond_the_signed_range_is_recorded_as_a_portable_constant ... ok\ntest semantic::typing::tests::a_value_inside_the_range_of_its_type_is_representable ... ok\ntest semantic::typing::tests::a_literal_exactly_at_the_maximum_is_accepted ... ok\ntest semantic::typing::tests::a_literal_one_above_the_maximum_is_rejected ... ok\ntest semantic::typing::tests::a_unit_returning_call_is_allowed_as_a_statement ... ok\ntest semantic::typing::tests::a_value_outside_the_suffix_type_is_rejected ... ok\ntest semantic::typing::tests::a_zero_divisor_is_still_caught_inside_an_unresolved_group ... ok\ntest semantic::typing::tests::a_variable_divisor_is_left_alone ... ok\ntest semantic::typing::tests::a_zero_mantissa_never_exceeds_whatever_the_exponent_says ... ok\ntest semantic::typing::tests::an_argument_count_mismatch_is_reported_at_the_callee ... ok\ntest semantic::typing::tests::an_argument_of_another_type_is_rejected_at_that_argument ... ok\ntest semantic::typing::tests::an_array_type_renders_with_its_element_type_and_length ... ok\ntest semantic::typing::tests::an_expected_type_reaches_both_operands ... ok\ntest semantic::typing::tests::an_exponent_form_at_the_boundary_is_handled_like_the_expanded_form ... ok\ntest semantic::typing::tests::an_expression_that_is_not_a_numeric_literal_is_left_to_other_rules ... ok\ntest semantic::typing::tests::an_expression_with_a_binary_operator_is_not_a_constant_expression ... ok\ntest semantic::typing::tests::an_if_is_rejected_here_whatever_the_position_says ... ok\ntest semantic::typing::tests::an_if_where_a_value_is_needed_is_reported_as_unsupported ... ok\ntest semantic::typing::tests::an_integer_literal_and_its_negation_are_constant ... ok\ntest semantic::typing::tests::an_integer_literal_of_another_type_keeps_the_plain_decimal ... ok\ntest semantic::typing::tests::an_integer_suffix_names_the_type_of_its_literal ... ok\ntest semantic::typing::tests::an_unresolved_type_does_not_name_itself ... ok\ntest semantic::typing::tests::an_unknown_struct_name_is_reported_once ... ok\ntest semantic::typing::tests::an_unsuffixed_literal_stays_pending_until_the_context_decides ... ok\ntest semantic::typing::tests::an_unsuffixed_literal_takes_the_expected_integer_type ... ok\ntest semantic::typing::tests::an_unsuffixed_literal_under_a_minus_is_also_keyed_by_its_token ... ok\ntest semantic::typing::tests::an_unsuffixed_value_outside_an_annotated_type_names_that_type ... ok\ntest semantic::typing::tests::an_unsuffixed_value_too_wide_for_the_default_type_asks_for_an_annotation ... ok\ntest semantic::typing::tests::arithmetic_rejects_a_non_numeric_operand_at_that_operand ... ok\ntest semantic::typing::tests::comparisons_produce_bool ... ok\ntest semantic::typing::tests::an_integer_and_a_float_literal_do_not_unify ... ok\ntest semantic::typing::tests::equality_accepts_bool_but_ordering_does_not ... ok\ntest semantic::typing::tests::equality_rejects_struct_operands ... ok\ntest semantic::typing::tests::every_pending_literal_in_the_group_is_recorded_at_once ... ok\ntest semantic::typing::tests::independently_faulty_operands_do_not_add_a_parent_diagnostic ... ok\ntest semantic::typing::tests::indexing_a_non_array_is_rejected_at_the_object ... ok\ntest semantic::typing::tests::indexing_an_array_yields_the_element_type ... ok\ntest semantic::typing::tests::isize_and_usize_are_not_cyan_type_names ... ok\ntest semantic::typing::tests::leading_zeros_in_the_exponent_are_normalized_before_saturating ... ok\ntest semantic::typing::tests::logical_not_requires_bool ... ok\ntest semantic::typing::tests::a_remainder_of_two_unresolved_float_groups_is_still_rejected ... ok\ntest semantic::typing::tests::logical_operators_require_bool_on_both_sides ... ok\ntest semantic::typing::tests::merging_a_pending_with_a_known_type_is_refused_in_both_orders ... ok\ntest semantic::typing::tests::merging_pendings_of_different_kinds_is_refused_in_both_orders ... ok\ntest semantic::typing::tests::merging_two_pendings_of_the_same_kind_succeeds ... ok\ntest semantic::typing::tests::merging_with_a_poisoned_result_is_poisoned_in_both_orders ... ok\ntest semantic::typing::tests::parentheses_do_not_change_the_evaluated_value ... ok\ntest semantic::typing::tests::primitive_types_render_as_their_cyan_spelling ... ok\ntest semantic::typing::tests::suffixed_unsigned_zero_cannot_hide_under_unary_minus ... ok\ntest semantic::typing::tests::the_full_unsigned_range_and_its_negation_are_representable ... ok\ntest semantic::typing::tests::nested_unary_minus_cannot_hide_an_unsigned_integer_literal ... ok\ntest semantic::typing::tests::the_i64_minimum_is_recorded_as_its_portable_c_constant ... ok\ntest semantic::typing::tests::the_signed_minimum_is_accepted_with_and_without_a_suffix ... ok\ntest semantic::tests::non_integer_shifts_report_without_entering_float_arithmetic ... ok\ntest semantic::typing::tests::the_signed_minimum_is_representable_when_the_sign_is_part_of_the_constant ... ok\ntest semantic::typing::tests::the_table_is_keyed_by_the_literal_token_not_the_signed_expression ... ok\ntest semantic::typing::tests::two_suffixed_literals_of_different_types_are_rejected_once ... ok\ntest semantic::typing::tests::unary_minus_accepts_signed_and_float_but_not_unsigned ... ok\ntest semantic::typing::tests::without_an_expected_type_both_operands_take_the_default ... ok\ntest struct_graph::tests::build_keeps_unknown_fields_as_source_order_nodes ... ok\ntest struct_graph::tests::build_orders_contained_before_container_with_source_order_ties ... ok\ntest struct_graph::tests::build_returns_cycle_diagnostics_instead_of_a_partial_order ... ok\ntest semantic::typing::tests::separators_leading_zeros_and_suffixes_do_not_change_the_verdict ... ok\ntest struct_graph::tests::dependency_edges_run_from_contained_to_container ... ok\ntest semantic::typing::tests::the_generated_boundary_digits_match_the_exact_maximum ... ok\ntest struct_graph::tests::direct_value_cycle_reports_the_recursive_field_span ... ok\ntest struct_graph::tests::independent_cycles_each_report_a_diagnostic ... ok\ntest struct_graph::tests::indirect_value_cycle_reports_the_field_that_closes_the_cycle ... ok\ntest struct_graph::tests::nested_array_value_cycle_reports_the_recursive_field_span ... ok\ntest struct_graph::tests::unknown_field_adds_neither_an_edge_nor_a_diagnostic ... ok\ntest token::tests::integer_token_payload_carries_the_parsed_radix_and_magnitude ... ok\ntest token::tests::unknown_character_message_escapes_embedded_nul ... ok\ntest token::tests::unknown_character_message_escapes_other_control_characters ... ok\ntest token::tests::unknown_character_message_leaves_printable_characters_unescaped ... ok\ntest types::tests::array_length_syntax_represents_the_legacy_upper_bound ... ok\ntest types::tests::array_length_syntax_represents_zero ... ok\ntest types::tests::contains_unknown_reaches_through_array_elements ... ok\ntest semantic::typing::tests::remainder_accepts_integers_and_rejects_floats ... ok\ntest types::tests::integer_emission_lives_in_the_type_layer ... ok\ntest types::tests::integer_types_of_different_width_or_sign_are_not_equal ... ok\ntest types::tests::named_type_syntax_keeps_its_name_and_span ... ok\ntest types::tests::nested_array_syntax_keeps_each_dimension_and_the_whole_literal_span ... ok\ntest types::tests::nested_resolved_arrays_compare_by_element_type_and_length ... ok\ntest types::tests::resolved_types_classify_themselves_for_operator_rules ... ok\ntest types::tests::resolved_types_of_different_kinds_are_not_equal ... ok\ntest types::tests::struct_schema_looks_up_fields_by_name ... ok\ntest validated::tests::a_single_diagnostic_still_prevents_the_gate ... ok\ntest validated::tests::a_valid_program_yields_a_gate_carrying_the_analysis ... ok\ntest validated::tests::a_value_out_of_range_is_reported_exactly_once ... ok\ntest validated::tests::a_wide_literal_is_accepted_wherever_the_context_asks_for_u64 ... ok\ntest validated::tests::float_fidelity_missing_literal_panics - should panic ... ok\ntest validated::tests::independent_mistakes_are_reported_together_in_source_order ... ok\ntest validated::tests::the_gate_exposes_structs_in_the_order_semantic_analysis_decided ... ok\ntest validated::tests::float_fidelity_contexts_and_every_exact_site ... ok\ntest validated::tests::float_fidelity_direct_rounding_fixed_bits ... ok\ntest validated::tests::float_fidelity_all_pending_and_known_sites_are_retained ... ok\ntest validated::tests::float_fidelity_f64_midpoints_context_suffix_and_default ... ok\n\ntest result: ok. 521 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 12 tests\ntest a_constant_zero_divisor_produces_exactly_the_existing_diagnostic ... ok\ntest a_nested_planned_operation_lowers_inside_out_with_its_own_temp ... ok\ntest a_non_constant_right_operand_is_never_rejected_for_possibly_being_zero ... ok\ntest abort_is_called_exactly_once_even_when_a_user_function_is_named_abort ... ok\ntest a_planned_unary_minus_is_a_bare_helper_call_with_no_temp ... ok\ntest a_u8_only_shift_emits_required_types_and_helper_before_the_caller ... ok\ntest an_overflowing_integer_constant_expression_is_not_rejected_at_compile_time ... ok\ntest shift_free_input_does_not_emit_shift_helpers_or_names ... ok\ntest nested_shifts_lower_inside_out_with_a_distinct_temp_per_stage ... ok\ntest shift_call_operands_are_lowered_left_to_right_exactly_once ... ok\ntest every_planned_binary_operator_lowers_to_the_comma_form_with_a_single_use_temp ... ok\ntest float_add_uses_a_helper_and_comparison_keeps_its_operator ... ok\n\ntest result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n\nrunning 2 tests\ntest diagnostics_keep_source_spellings_when_the_program_contains_a_remapped_function ... ok\ntest no_identifier_reaches_the_generated_c_without_going_through_the_map ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 18 tests\ntest a_crlf_source_quotes_the_line_without_leaking_the_carriage_return ... ok\ntest non_identifier_in_parameter_name_position_writes_nothing_to_stdout_and_exits_nonzero ... ok\ntest a_rejected_name_is_diagnosed_at_every_declaration_position ... ok\ntest a_semantic_diagnostic_keeps_the_same_cli_contract_as_a_syntax_one ... ok\ntest adjacent_expression_without_semicolon_writes_nothing_to_stdout_and_exits_nonzero ... ok\ntest an_empty_source_produces_header_only_c_and_exits_zero ... ok\ntest an_earlier_specs_diagnostic_keeps_the_c_name_reason_off_the_same_name ... ok\ntest diagnostic_includes_the_source_file_path_with_line_and_column ... ok\ntest a_non_ascii_source_line_is_quoted_verbatim_with_a_character_based_column ... ok\ntest embedded_nul_writes_nothing_to_stdout_and_exits_nonzero ... ok\ntest invalid_digit_in_binary_literal_writes_nothing_to_stdout_and_exits_nonzero ... ok\ntest invalid_source_writes_nothing_to_stdout_and_exits_nonzero ... ok\ntest non_finite_float_literal_writes_nothing_to_stdout_and_exits_nonzero ... ok\ntest a_name_only_a_later_edition_reserves_still_blocks_code_generation ... ok\ntest unclosed_block_writes_nothing_to_stdout_and_exits_nonzero ... ok\ntest valid_source_writes_c_to_stdout_and_exits_zero ... ok\ntest raw_stderr_escapes_source_controls_without_changing_the_cli_contract ... ok\ntest a_missing_file_is_reported_without_a_panic ... ok\n\ntest result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s\n\n\nrunning 18 tests\ntest a_comment_only_source_is_valid ... ok\ntest a_global_and_a_body_diagnostic_are_both_reported_in_source_order ... ok\ntest a_source_without_declarations_is_valid ... ok\ntest an_unannotated_declaration_of_a_wide_value_asks_for_a_type_annotation ... ok\ntest array_parameter_and_return_type_are_rejected_before_codegen ... ok\ntest failure_source_name_matches_the_input_source_name_and_is_the_only_name_used_for_rendering ... ok\ntest compiles_a_function_to_c ... ok\ntest explicit_u64_max_generates_portable_full_width_c ... ok\ntest explicit_u64_lower_boundary_is_preserved_in_generated_c ... ok\ntest hex_e_digits_compile_to_decimal_485_without_diagnostics ... ok\ntest legacy_i64_max_value_is_preserved_in_generated_c ... ok\ntest reports_diagnostics_instead_of_generating_code ... ok\ntest unary_minus_on_an_unsigned_integer_literal_is_rejected_before_codegen ... ok\ntest parenthesized_explicit_u64_max_generates_portable_full_width_c ... ok\ntest representative_radix_literals_generate_their_decimal_values ... ok\ntest nested_array_fields_and_locals_generate_recursive_c_declarators ... ok\ntest existing_decimal_integer_and_finite_float_values_are_preserved ... ok\ntest legacy_i64_max_remains_valid_in_wide_integer_context_shapes ... ok\n\ntest result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 35 tests\ntest a_broken_declaration_does_not_stop_later_declarations ... ok\ntest a_syntax_error_adds_no_semantic_diagnostic ... ok\ntest a_syntax_error_adds_no_semantic_diagnostics ... ok\ntest a_semantic_mistake_alone_blocks_code_generation ... ok\ntest a_single_syntax_error_produces_a_single_diagnostic ... ok\ntest array_size_above_i64_max_is_one_full_span_diagnostic_and_suppresses_codegen ... ok\ntest a_wide_literal_is_rejected_where_the_context_cannot_hold_it ... ok\ntest diagnostics_are_ordered_by_source_position ... ok\ntest adjacent_expression_without_semicolon_is_reported ... ok\ntest an_unresolved_name_adds_no_diagnostic_where_it_is_later_used ... ok\ntest above_u64_max_is_one_full_span_diagnostic_and_suppresses_codegen ... ok\ntest calling_a_name_whose_declaration_already_failed_adds_no_diagnostic ... ok\ntest each_broken_declaration_is_reported_once ... ok\ntest each_occurrence_of_an_undefined_name_is_still_reported_once ... ok\ntest an_unknown_field_and_a_missing_field_are_reported_independently ... ok\ntest each_unsupported_wide_literal_is_reported_once_in_source_order ... ok\ntest embedded_nul_byte_is_reported_and_scanning_continues_past_it ... ok\ntest every_unknown_character_is_reported ... ok\ntest float_literal_with_dangling_exponent_marker_is_reported ... ok\ntest integer_literal_out_of_range_is_reported_and_never_substituted ... ok\ntest invalid_radix_digits_are_reported_as_one_full_span_malformed_literal ... ok\ntest no_progress_input_finishes_without_repeating_a_diagnostic_position ... ok\ntest a_wide_literal_is_accepted_wherever_the_context_asks_for_u64 ... ok\ntest non_finite_float_literal_is_reported ... ok\ntest non_identifier_in_parameter_name_position_is_reported ... ok\ntest numeric_and_semantic_diagnostics_are_both_reported_in_source_order ... ok\ntest parsing_continues_past_a_no_progress_point ... ok\ntest radix_prefixes_without_digits_are_reported_as_one_full_span_literal ... ok\ntest rendered_diagnostic_points_at_the_offending_source_line ... ok\ntest semantic_and_numeric_diagnostics_share_one_source_ordered_sequence ... ok\ntest synchronization_preserves_the_next_declarations_own_error ... ok\ntest unclosed_block_is_reported_and_does_not_synthesize_a_closing_brace ... ok\ntest unknown_character_is_reported_and_blocks_code_generation ... ok\ntest u64_max_is_accepted_where_the_next_integer_is_rejected ... ok\ntest unterminated_block_comment_is_reported ... ok\n\ntest result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 25 tests\ntest a_syntax_error_gains_no_type_diagnostic ... ok\ntest a_callee_that_was_already_diagnosed_does_not_gain_a_second_diagnostic ... ok\ntest a_name_that_failed_to_resolve_gains_no_type_diagnostic ... ok\ntest a_type_diagnostic_keeps_stdout_empty_and_exits_non_zero ... ok\ntest a_type_diagnostic_renders_as_five_lines ... ok\ntest an_if_used_as_a_statement_stays_accepted ... ok\ntest an_out_of_range_conversion_is_reported_at_the_whole_conversion ... ok\ntest an_unresolved_return_type_does_not_add_a_return_side_diagnostic ... ok\ntest an_unresolved_return_type_still_leaves_value_position_violations_visible ... ok\ntest independent_type_mistakes_all_appear_in_one_run_in_source_order ... ok\ntest independently_faulty_children_keep_their_causes_without_a_parent_mismatch ... ok\ntest an_if_written_where_a_value_is_needed_is_reported_as_unsupported ... ok\ntest boolean_shift_diagnostics_point_to_both_operands ... ok\ntest compound_shift_assignments_remain_syntax_errors ... ok\ntest a_unit_function_returning_a_value_reports_only_the_highest_ranked_cause ... ok\ntest a_value_that_is_not_a_function_cannot_be_called ... ok\ntest the_highest_ranked_cause_is_the_only_diagnostic ... ok\ntest aggregate_shift_operands_are_each_rejected_without_panicking ... ok\ntest bitwise_operators_remain_unknown_characters ... ok\ntest pending_shift_counts_default_to_i32_before_range_diagnosis ... ok\ntest pending_shift_counts_take_comparison_and_annotation_types ... ok\ntest shift_count_diagnostics_suppress_context_and_group_cascades ... ok\ntest accepted_shift_paths_do_not_extend_constant_folding ... ok\ntest float_shift_diagnostics_stay_at_the_operator_and_do_not_panic ... ok\ntest known_shift_failures_keep_the_highest_ranked_diagnostic ... ok\n\ntest result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s\n\n"
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/snapshot.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "path": "target/test-logs/20260917T214958931Z-6a800e9e02f448daaf1db755d862a674/snapshot.stdout.log",
+      "sha256": "3237d4f128db59ad43d546ca5742b130012e22aa70c6a1d4e35171f2d73a1424",
+      "content": "=== Cyan スナップショットテスト ===\r\nモード: テスト実行\r\n\r\n  PASS  01_basic_add\r\n  PASS  02_arithmetic\r\n  PASS  03_variables\r\n  PASS  04_functions\r\n  PASS  05_recursion\r\n  PASS  06_if_else\r\n  PASS  07_while_loop\r\n  PASS  08_struct\r\n  PASS  09_struct_assign\r\n  PASS  10_array\r\n  PASS  11_array_assign\r\n  PASS  12_loop_array\r\n  PASS  13_edge_zero\r\n  PASS  14_fibonacci\r\n  PASS  15_logical_ops\r\n  PASS  16_else_if\r\n  PASS  17_forward_call\r\n  PASS  18_bool\r\n  PASS  19_numeric_fidelity\r\n  PASS  20_cast\r\n  PASS  21_cast_helper_name\r\n  PASS  22_cast_trap_direct\r\n  PASS  23_cast_trap_call\r\n  PASS  24_name_migration\r\n  PASS  25_remapped_externals\r\n  PASS  26_overflow_add_i32_trap_direct\r\n  PASS  27_overflow_add_i32_trap_call\r\n  PASS  28_overflow_add_u8_trap_direct\r\n  PASS  29_overflow_add_u8_trap_call\r\n  PASS  30_overflow_sub_u32_trap_direct\r\n  PASS  31_overflow_sub_u32_trap_call\r\n  PASS  32_overflow_neg_i32_trap_direct\r\n  PASS  33_overflow_neg_i32_trap_call\r\n  PASS  34_zero_div_trap_direct\r\n  PASS  35_zero_div_trap_call\r\n  PASS  36_zero_rem_trap_direct\r\n  PASS  37_zero_rem_trap_call\r\n  PASS  38_min_div_neg1_i32_trap_direct\r\n  PASS  39_min_div_neg1_i32_trap_call\r\n  PASS  40_min_rem_neg1_i32_trap_direct\r\n  PASS  41_min_rem_neg1_i32_trap_call\r\n  PASS  42_min_div_neg1_i8_trap_direct\r\n  PASS  43_min_div_neg1_i8_trap_call\r\n  PASS  44_min_rem_neg1_i8_trap_direct\r\n  PASS  45_min_rem_neg1_i8_trap_call\r\n  PASS  46_min_div_neg1_i64_trap_direct\r\n  PASS  47_min_div_neg1_i64_trap_call\r\n  PASS  48_min_rem_neg1_i64_trap_direct\r\n  PASS  49_min_rem_neg1_i64_trap_call\r\n  PASS  50_trap_entry_not_replaceable\r\n  PASS  51_nested_temps_result\r\n  PASS  52_overflow_mul_i32_trap_direct\r\n  PASS  53_overflow_mul_i32_trap_call\r\n  PASS  54_widening_cast_no_unused_trap\r\n  PASS  55_left_trap_precedes_right_spin\r\n  PASS  56_i64_minimum_literal\r\n  PASS  57_float_literals\r\n  PASS  58_float_arithmetic\r\n  PASS  59_float_division\r\n  PASS  60_float_positive_zero_trap\r\n  PASS  61_float_negative_zero_trap\r\n  PASS  62_float_left_trap_precedes_right_spin\r\n  PASS  63_expression_parentheses\r\n  PASS  64_unit_prelude\r\n  PASS  65_shift_left_values\r\n  PASS  66_shift_right_values\r\n  PASS  67_shift_u8_width_trap_direct\r\n  PASS  68_shift_u8_width_trap_call\r\n  PASS  69_shift_negative_count_trap_direct\r\n  PASS  70_shift_negative_count_trap_call\r\n  PASS  71_shift_left_trap_precedes_right_spin\r\n  PASS  72_shift_nested_left_trap_precedes_right_spin\r\n  PASS  73_shift_trap_entry_not_replaceable\r\n\r\n=== 結果 ===\r\n合計: 73  PASS: 73  FAIL: 0  SKIP: 0\r\n全テストパス！\r\n"
+    }
+  ],
+  "history_limit": "元TDD順序は部分的に未証明。evidence-repair.mdの事後negative controlとして明示する。"
+}

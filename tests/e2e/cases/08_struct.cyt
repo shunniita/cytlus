@@ -1,0 +1,15 @@
+// expect: 25
+// テスト: 構造体の定義、初期化、メンバアクセス
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn distance_sq(p: Point) -> i32 {
+    return p.x * p.x + p.y * p.y;
+}
+
+fn main() -> i32 {
+    let p = Point { x: 3, y: 4 };
+    return distance_sq(p);
+}

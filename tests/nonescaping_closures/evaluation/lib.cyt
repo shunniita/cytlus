@@ -1,0 +1,9 @@
+pub struct Packet { cells: [i32;2] }
+pub enum Offset { Shift(i32), Zero }
+fn forward(cb:fn(Packet)->Packet,p:Packet)->Packet {return cb(p);}
+pub fn route(a:fn(Packet)->Packet,b:fn(Packet)->Packet,p:Packet,k:i32)->Packet {
+    if k==0 {return forward(a,p);}
+    if k==1 {return forward(b,p);}
+    if k==2 {return forward(a,forward(b,p));}
+    return forward(b,forward(a,p));
+}

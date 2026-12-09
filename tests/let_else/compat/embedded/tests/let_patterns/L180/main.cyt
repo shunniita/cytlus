@@ -1,0 +1,1 @@
+enum Wrapper { Value(i32) } fn main() { let w = Wrapper::Value(42); let Wrapper::Value(x) = w; }

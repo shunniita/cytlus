@@ -1,0 +1,14 @@
+trait Base { fn score(value: Self) -> i32; }
+trait Offset { fn score(value: Self) -> i32; }
+
+impl Base for i32 {
+    fn score(value: Self) -> i32 { return value * 2; }
+}
+
+impl Offset for i32 {
+    fn score(value: Self) -> i32 { return Base::<i32>::score(value) + 3; }
+}
+
+fn main() -> i32 {
+    return Offset::<i32>::score(9);
+}

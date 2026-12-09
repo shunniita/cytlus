@@ -1,0 +1,8 @@
+// expect: trap
+// 左停止を先に行わない退行は既存runnerの5秒timeoutで失敗する。
+fn boom() -> f32 { return 1.0f32 / 0.0f32; }
+fn spin() -> f32 { while true { } return 1.0; }
+fn main() -> i32 {
+    let x: f32 = boom() / spin();
+    return 0;
+}

@@ -1,0 +1,1 @@
+enum Opt { Some(i32), None } fn ok(items: [Opt; 2], i: i32) -> i32 { return match (&items[i]) { Opt::Some(n) => n, Opt::None() => 0 }; }

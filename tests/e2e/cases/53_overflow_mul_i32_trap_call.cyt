@@ -1,0 +1,12 @@
+// expect: trap
+// テスト: i32 の乗算オーバーフローが呼び出し先で起きる場合
+fn overflow_mul() -> i32 {
+    let a: i32 = 2147483647;
+    let b: i32 = 2;
+    return a * b;
+}
+
+fn main() -> i32 {
+    let r: i32 = overflow_mul();
+    return 0;
+}

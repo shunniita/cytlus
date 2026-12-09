@@ -1,0 +1,1 @@
+struct Box<T> { field: T } fn test(x: Box<_>) {}

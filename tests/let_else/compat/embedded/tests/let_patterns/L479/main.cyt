@@ -1,0 +1,1 @@
+fn main() -> i32 { let arr: [i32; 5] = [10, 20, 30, 40, 32]; let [first, .., last] = arr; return first + last; }

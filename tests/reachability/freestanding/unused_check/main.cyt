@@ -1,0 +1,6 @@
+import library;
+
+#[export]
+pub fn cytlus_entry() -> i32 {
+    return library.value();
+}

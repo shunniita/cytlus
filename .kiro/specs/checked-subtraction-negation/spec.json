@@ -1,0 +1,69 @@
+{
+  "feature_name": "checked-subtraction-negation",
+  "created_at": "2026-11-21T02:31:00+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "b4cd107bbfa177d67b4e86a00d3de74bb1af9b1c2f8392b8d6e79261baa7a28d",
+      "authorization_basis": "provisional progression after independent technical review under workflow delegation",
+      "reviewed_artifact_sha256": "b4cd107bbfa177d67b4e86a00d3de74bb1af9b1c2f8392b8d6e79261baa7a28d",
+      "review_record": "verification/requirements.md",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "db7919829320296929468df1b3982aa0666f2594f408642d4e10f6438058aee0",
+      "reviewed_artifact_sha256": "db7919829320296929468df1b3982aa0666f2594f408642d4e10f6438058aee0",
+      "authorization_basis": "provisional progression after independent technical review under workflow delegation",
+      "review_record": "verification/design.md",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "7be10768ed554c38810b2c577aab41e253dc2424123b42edd5c0fd1e0d031116",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed checkboxes normalized to unchecked",
+      "reviewed_artifact_sha256": "7be10768ed554c38810b2c577aab41e253dc2424123b42edd5c0fd1e0d031116",
+      "authorization_basis": "provisional progression after independent planning review under workflow delegation",
+      "review_mode": "independent",
+      "review_record": "verification/tasks.md",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+  "workflow_delegation": {
+    "record": "../tagged-unions/workflow-delegation.md",
+    "starting_commit": "bd24f7b365719a0a26853fd1235f03806d0b0a7d",
+    "per_phase_human_approval": "deferred"
+  },
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "2.1",
+      "2.2",
+      "3.1",
+      "3.2",
+      "3.3"
+    ],
+    "feature_go": true,
+    "human_reviewed": false,
+    "feature_go_scope": "local technical validation; formal human approval deferred",
+    "verification_record": "verification/task-3.3.md"
+  }
+}

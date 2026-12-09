@@ -1,0 +1,24 @@
+pub struct Packet { library_value: i32 }
+
+pub fn id<T>(value: T) -> T { return value; }
+pub fn phantom<T>() {}
+pub fn unused<T>() {}
+fn private<T>() {}
+pub fn large<T>() { phantom::<[T; 9223372036854775807]>(); }
+
+extern "C" fn kept_external(index: i32) -> i32;
+extern "C" fn discarded_external(index: i64);
+
+fn keep<T>(index: i32, value: &T) -> i32 { return index; }
+
+pub fn pick<T>(rows: [T; 1], index: i32) -> i32 {
+    let text = "retained";
+    return keep::<T>(kept_external(index), &rows[index]);
+}
+
+pub fn discarded<T>(arg: T, index: i64) -> i64 {
+    let text = "discarded";
+    let rows: [i32; 1] = [2];
+    discarded_external(index);
+    return index / (rows[index] as i64);
+}

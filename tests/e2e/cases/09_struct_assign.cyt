@@ -1,0 +1,13 @@
+// expect: 7
+// テスト: 構造体メンバへの代入
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn main() -> i32 {
+    let mut p = Point { x: 1, y: 2 };
+    p.x = 3;
+    p.y = 4;
+    return p.x + p.y;
+}

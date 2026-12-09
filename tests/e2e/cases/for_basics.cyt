@@ -1,0 +1,17 @@
+// expect: 0
+fn main() -> i32 {
+    let mut total = 0;
+    let i = 40;
+    for (let mut i = 0; i < 4; i = i + 1) {
+        let i = 3;
+        total = total + i;
+    }
+    if i != 40 || total != 12 { return 1; }
+    let mut initialized = 0;
+    for (initialized = 7; false; initialized = 99) { return 2; }
+    if initialized != 7 { return 3; }
+    let mut n = 0;
+    for (; n < 3; ) { n = n + 1; }
+    for (;; n = n + 1) { if n == 5 { return 0; } }
+    return 4;
+}

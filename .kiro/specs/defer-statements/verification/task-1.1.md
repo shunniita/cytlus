@@ -1,0 +1,7 @@
+# Task 1.1 予約語・構文・意味解析・診断を加える（生成は未接続）の完了検証
+
+- STATUS: VERIFIED
+- CLAIM: `TokenType::Defer`、`Statement::Defer { token, body: DeferBody }`、`parse_defer_statement`（block、文の`if`、`;`で終わる式文。`let`・`while`・`for`・`return`・`defer`・`;`・`}`・EOFは直後のtokenの位置に構文の診断）を加えた。意味解析はdeferした処理をdefer文の位置のscopeで解析し、中の各`return`・各`defer`の位置に1件ずつ診断し、中の`return`では`check_returned_value`を呼ばない。要件1.9は、defer文より前に宣言された束縛へ解決した識別子と、修飾されずに呼び出した関数の名前を、そのblockのframeへ記録し、以後の`let`がどのframeの名前と一致してもその名前の位置に1件の診断を出す。`returns.rs`・`EvaluationPlanner::statement`・`body_expressions`・`cnames.rs`の2つの収集がdeferした処理を走査する。codegenの`Statement::Defer`は何も出さない（1.2で接続する）。
+- EVIDENCE: RED 9件すべて失敗（`target/defer-task11/red.log`）。`cargo test` 1,234件成功（`target/defer-task11/test.log`）、fmt・clippy exit 0、`tests/snapshot/run_snapshot.ps1` 120件成功（deferを含まない入力の生成Cは不変）。cccc: `analyze_statements` 32/16→44/20（認知/循環）。deferの解析は`analyze_defer`（2/4）へ切り出し、残りの増加は`let`の照合とdeferの中の`return`の分岐。
+- REVIEW: Gemini（`review-mw86gvux-6f71f39c`）のコードレビューが4件を指摘し、担当agentが直した。(1) 先のdeferが参照した名前を後のdeferの中の`let`で宣言すると誤って拒否する → deferした処理の中では要件1.9の照合をしない（deferした処理はCで独立したblockになる）。(2) deferの中の`return [1, 2];`が`Expectation::Statement`で型付けされ「型注釈のない配列literal」の診断と重なる → 戻り値型を期待として渡す。(3) 修飾された呼び出し（`util.cleanup()`）を記録して後の局所変数`cleanup`を拒否する → 記録しない。(4) testの不足 → 3つのcaseと`else`のない`defer if`を足した。修正後に`cargo test` 1,236件成功、fmt・clippy exit 0（`target/defer-task11/test2.log`）。足したtestは修正と同時に書いたので、修正前の失敗は確かめていない。
+- NOTES（担当agent）: 実装はCodex（`--fresh --write`）。担当agentがdeferの分岐を`analyze_defer`へ切り出し、レビューの指摘を直した。

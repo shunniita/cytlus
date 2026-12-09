@@ -1,0 +1,49 @@
+import std;
+extern "C" fn tick(code: i32, value: i32) -> i32;
+extern "C" fn trace() -> i32;
+extern "C" fn reset();
+
+fn read(code: i32, fail: bool) -> std.Result<i32, i32> {
+    tick(code, 0);
+    if fail { return std.Result::<i32, i32>::Err(7); }
+    return std.Result::<i32, i32>::Ok(2147483647);
+}
+
+fn left(fail: bool) -> std.Result<i32, i32> {
+    return std.Result::<i32, i32>::Ok(saturating_add(read(1, fail)?, tick(2, 1)));
+}
+
+fn right(fail: bool) -> std.Result<i32, i32> {
+    return std.Result::<i32, i32>::Ok(saturating_sub(tick(1, -2147483648), read(2, fail)?));
+}
+
+fn main() -> i32 {
+    if saturating_sub(saturating_add(tick(1, 2147483647), tick(2, 1)), tick(3, -1)) != 2147483647 { return 1; }
+    if trace() != 123 { return 2; }
+    reset();
+    if false && saturating_add(tick(1, 1), tick(2, 2)) == 3 { return 3; }
+    if !(true || saturating_sub(tick(1, 1), tick(2, 2)) == -1) { return 4; }
+    if trace() != 0 { return 5; }
+    let n = saturating_add(if tick(1, 0) == 0 { tick(2, 2147483647) } else { tick(4, 0) }, tick(3, 1));
+    if n != 2147483647 || trace() != 123 { return 6; }
+    reset();
+    let a = match (left(true)) { std.Result::Ok(v) => v, std.Result::Err(e) => e };
+    if a != 7 || trace() != 1 { return 7; }
+    reset();
+    let b = match (right(true)) { std.Result::Ok(v) => v, std.Result::Err(e) => e };
+    if b != 7 || trace() != 12 { return 8; }
+    reset();
+    let c = match (left(false)) { std.Result::Ok(v) => v, std.Result::Err(e) => e };
+    if c != 2147483647 || trace() != 12 { return 9; }
+    reset();
+    let d = match (right(false)) { std.Result::Ok(v) => v, std.Result::Err(e) => e };
+    if d != -2147483648 || trace() != 12 { return 10; }
+    reset();
+    let f = fn(x: i8) -> i8 { return saturating_sub(x, -1); };
+    if f(127i8) != 127i8 { return 11; }
+    if saturating_sub(3u8, 7) != 0u8 { return 12; }
+    if saturating_add(250u8, 10) != 255u8 { return 13; }
+    if saturating_add(-125i8, -10) != -128i8 { return 14; }
+    if saturating_sub(124i8, -10) != 127i8 { return 15; }
+    return 0;
+}

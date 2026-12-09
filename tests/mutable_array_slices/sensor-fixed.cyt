@@ -1,0 +1,32 @@
+fn correct4(samples: &mut [i32; 4]) { for i in 0..count(&samples) { correct(&mut samples[i]); } }
+fn correct8(samples: &mut [i32; 8]) { for i in 0..count(&samples) { correct(&mut samples[i]); } }
+
+fn correct(sample: &mut i32) {
+    sample += 3;
+}
+
+fn count(samples: &[i32]) -> i64 { return samples.len; }
+
+fn equal(left: &[i32], right: &[i32]) -> bool {
+    if left.len != right.len { return false; }
+    for i in 0..left.len {
+        if left[i] != right[i] { return false; }
+    }
+    return true;
+}
+
+#[export] fn slice_docs_main() -> i32 {
+    let mut four: [i32; 4] = [-3, 0, 4, 7];
+    correct4(&mut four);
+    let expected_four: [i32; 4] = [0, 3, 7, 10];
+    if !equal(&four, &expected_four) { return 1; }
+
+    let eight: [i32; 8] = [8, 7, 6, 5, 4, 3, 2, 1];
+    let mut corrected = eight;
+    correct8(&mut corrected);
+    let expected_eight: [i32; 8] = [11, 10, 9, 8, 7, 6, 5, 4];
+    if !equal(&corrected, &expected_eight) { return 2; }
+    let original: [i32; 8] = [8, 7, 6, 5, 4, 3, 2, 1];
+    if !equal(&eight, &original) { return 3; }
+    return 0;
+}

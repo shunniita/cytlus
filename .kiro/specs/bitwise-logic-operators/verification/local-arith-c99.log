@@ -1,0 +1,13 @@
+=== Cyan 算術 harness テスト ===
+
+PASS  コンパイル: gcc-c99-O0
+PASS  コンパイル: gcc-c99-O2
+PASS  コンパイル: clang-c99-O0
+PASS  コンパイル: clang-c99-O2
+
+行数: 854
+
+
+=== 結果 ===
+合計: 3416  PASS: 3416  FAIL: 0  SKIP: 0
+全行パス！

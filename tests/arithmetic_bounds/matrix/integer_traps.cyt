@@ -1,0 +1,41 @@
+extern "C" fn ab_begin();
+extern "C" fn ab_end();
+
+fn add<T: Add>(a: T, b: T) -> T { return a + b; }
+
+fn divide<T: Div>(a: T, b: T) -> T { return a / b; }
+
+fn divide_assign<T: Div>(a: T, b: T) -> T {
+    let mut value = a;
+    value /= b;
+    return value;
+}
+
+fn remainder<T: Rem>(a: T, b: T) -> T { return a % b; }
+
+fn remainder_assign<T: Rem>(a: T, b: T) -> T {
+    let mut value = a;
+    value %= b;
+    return value;
+}
+
+#[export]
+fn ab_run(mode: i32) -> i32 {
+    ab_begin();
+    if mode == 0 { add::<i8>(127, 1); }
+    if mode == 1 { add::<i16>(32767, 1); }
+    if mode == 2 { add::<i32>(2147483647, 1); }
+    if mode == 3 { add::<i64>(9223372036854775807, 1); }
+    if mode == 4 { add::<u8>(255, 1); }
+    if mode == 5 { add::<u16>(65535, 1); }
+    if mode == 6 { add::<u32>(4294967295, 1); }
+    if mode == 7 { add::<u64>(18446744073709551615, 1); }
+    if mode == 8 { divide::<i32>(12, 1 - 1); }
+    if mode == 9 { remainder::<i32>(12, 1 - 1); }
+    if mode == 10 { divide_assign::<i32>(12, 1 - 1); }
+    if mode == 11 { remainder_assign::<i32>(12, 1 - 1); }
+    if mode == 12 { divide::<i32>(-2147483648, -1); }
+    if mode == 13 { remainder::<i32>(-2147483648, -1); }
+    ab_end();
+    return 99;
+}

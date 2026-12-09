@@ -1,0 +1,84 @@
+{
+  "feature_name": "explicit-wrapping-operations",
+  "created_at": "2026-10-04T16:57:34Z",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "user",
+      "approved_via": "Chat approval: validation.mdも含めて、承認と記録してください",
+      "approved_on": "2026-10-05",
+      "recorded_at": "2026-10-04T21:22:25Z",
+      "approved_artifact_sha256": "ba9828260d075028fe8efa6a5e804b6ea5871836e8cdab2fad22400af170a68f",
+      "artifact_path": "requirements.md",
+      "repository_commit": "b40c1ff",
+      "approval_scope": "requirements.md全体（Requirement 1〜7、受入基準43件）。requirements-review.mdの「承認前に確認が必要な判断」1〜5を含む。designとtasksの生成・承認は含まない。",
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "PASS",
+      "review_mode": "Codex（PR #34）とagy（Gemini）の独立レビュー",
+      "review_record": "design-review.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: じゃあ承認にしておいて",
+        "approved_on": "2026-10-28",
+        "scope": "design の工程進行の追認。成果物の逐語レビューではなく、承認対象の一覧と経緯の説明を見たうえでの承認"
+      },
+      "artifact_sha256": "aa32b0203fbcd3920b244983b455e45f8005fd6c7fcb537cba7e4cfeb251af42",
+      "artifact_commit": "25308a1",
+      "note": "approvedは委任に基づく工程進行の許可を表し、人間のレビューや承認を示さない",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "PASS（2026-10-12再開時の独立再確認）。過去2回目のNEEDS_FIXESはtasks-review.mdに履歴として保持",
+      "review_mode": "independent",
+      "review_record": "tasks-review.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: じゃあ承認にしておいて",
+        "approved_on": "2026-10-28",
+        "scope": "tasks の工程進行の追認。成果物の逐語レビューではなく、承認対象の一覧と経緯の説明を見たうえでの承認"
+      },
+      "artifact_sha256": "ded93ae42689cdd8af34d22eebba24d40e97dc15c3cafc6a41d976a54b3a925c",
+      "artifact_commit": "25308a1",
+      "note": "approvedは委任に基づく工程進行の許可を表し、人間のレビューや承認を示さない。2026-10-12の仮承認委任はverification/resumption-2026-10-12.mdを参照",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-10-11T17:04:02Z",
+    "validated_code_commit": "4448bb863a1410e0b74bb155e7fe10154fe91121",
+    "compact_tested_commit": "7921cf119bc24c110fc97c3b92a73e7a1e43c8c0",
+    "compact_run_id": "20261011T164453816Z-d25c9e236ed74dbbbe2f1944ce7388f4",
+    "report": "implementation-validation.md",
+    "verification_record": "verification/final-suite-2026-10-12.md",
+    "matrix_record": "verification/matrix-2026-10-12.md",
+    "review_mode": "independent native reviewer",
+    "human_reviewed": false,
+    "note": "全タスク完了とローカルfeature検証GO。検証対象版以降は記録のみでsrc・tests・Cargoは同一。仮承認は工程進行の委任であり、GitHub CI、人間承認、merge、releaseを示さない"
+  },
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "per_phase_human_approval": "deferred",
+    "publication": "draft PR allowed; no merge",
+    "external_ai_review": true
+  }
+}

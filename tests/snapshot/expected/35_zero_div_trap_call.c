@@ -1,0 +1,54 @@
+#include <stdint.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <limits.h>
+
+// Basic Type Definitions
+typedef int8_t i8;
+typedef int16_t i16;
+typedef int32_t i32;
+typedef int64_t i64;
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef uint64_t u64;
+typedef float f32;
+typedef double f64;
+
+// Runtime
+static void cytlus_trap(void) { abort(); }
+
+// Arithmetic Helpers
+static inline i32 cytlus_checked_div_i32(i32 lhs, i32 rhs) {
+    if (rhs == 0) { cytlus_trap(); }
+    if (lhs == INT32_MIN && rhs == -1) { cytlus_trap(); }
+    return (i32)(lhs / rhs);
+}
+
+// Function Prototypes
+i32 div_by(i32 n, i32 d);
+static i32 cytlus_entry_body(void);
+
+i32 div_by(i32 n, i32 d) {
+    i32 cytlus_temp0;
+
+    return cytlus_temp0 = n, cytlus_checked_div_i32(cytlus_temp0, d);
+}
+
+static i32 cytlus_entry_body(void) {
+    const i32 d = 0;
+    const i32 r = div_by(10, d);
+    return 0;
+}
+
+int main(void) {
+    i32 cytlus_entry_result = cytlus_entry_body();
+#if INT_MIN > INT32_MIN
+    if (cytlus_entry_result < INT_MIN) { return EXIT_FAILURE; }
+#endif
+#if INT_MAX < INT32_MAX
+    if (cytlus_entry_result > INT_MAX) { return EXIT_FAILURE; }
+#endif
+    return (int)cytlus_entry_result;
+}

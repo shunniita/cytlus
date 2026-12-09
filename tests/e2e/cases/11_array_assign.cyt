@@ -1,0 +1,7 @@
+// expect: 100
+// テスト: 配列要素への代入
+fn main() -> i32 {
+    let mut arr: [i32; 3] = [1, 2, 3];
+    arr[0] = 100;
+    return arr[0];
+}

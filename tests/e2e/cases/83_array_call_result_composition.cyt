@@ -1,0 +1,73 @@
+// expect: 83
+// Call-result slots must compose in assignments and arguments, remain lazy, and be local to each activation.
+struct Result {
+    value: i32,
+    index: i32,
+    values: [i32; 2],
+}
+
+fn make(value: i32) -> Result {
+    return Result {
+        value: value,
+        index: value,
+        values: [value, value + 1],
+    };
+}
+
+fn pair(left: i32, right: i32) -> i32 {
+    return left * 10 + right;
+}
+
+fn trap_result() -> Result {
+    let maximum: i32 = 2147483647;
+    let trapped: i32 = maximum + 1;
+    return Result { value: trapped, index: 0, values: [0, 0] };
+}
+
+fn recursive(value: i32) -> Result {
+    if (value == 0) {
+        return Result { value: 0, index: 1, values: [0, 0] };
+    }
+    return Result {
+        value: make(value).values[recursive(value - 1).index],
+        index: 1,
+        values: [value, value],
+    };
+}
+
+fn main() -> i32 {
+    let mut matrix: [[i32; 2]; 2] = [[0, 0], [0, 0]];
+    matrix[make(1).index] = make(20).values;
+    if (matrix[0][0] != 0 || matrix[0][1] != 0 || matrix[1][0] != 20 || matrix[1][1] != 21) {
+        return 1;
+    }
+
+    let composed: i32 = pair(make(10).values[make(1).index], make(2).value);
+    if (composed != 112) {
+        return 2;
+    }
+
+    if (false && trap_result().value > 0) {
+        return 3;
+    }
+    if (true || trap_result().value > 0) {
+    } else {
+        return 4;
+    }
+
+    let mut iteration: i32 = 0;
+    let mut total: i32 = 0;
+    while (iteration < 4 && make(iteration).value == iteration) {
+        total = total + make(iteration + 1).value;
+        iteration = iteration + 1;
+    }
+    if (iteration != 4 || total != 10) {
+        return 5;
+    }
+
+    if (recursive(3).value != 4) {
+        return 6;
+    }
+
+    return 83;
+}

@@ -1,0 +1,19 @@
+[
+  {"id":"values","files":{"main.cyt":"values"},"mode":"accepted","exit":42,"stdout":""},
+  {"id":"modules","files":{"main.cyt":"modules","support.cyt":"module_support"},"mode":"accepted","exit":19,"stdout":""},
+  {"id":"ownership","files":{"main.cyt":"ownership"},"mode":"accepted","exit":10,"stdout":"1\n2\n8\n","c_support":true},
+  {"id":"finite","files":{"main.cyt":"finite"},"mode":"accepted","exit":14,"stdout":""},
+  {"id":"identifiers","files":{"main.cyt":"identifiers"},"mode":"accepted","exit":4,"stdout":""},
+  {"id":"omitted","files":{"main.cyt":"omitted"},"mode":"rejected","diagnostics":[["main.cyt",2,25,"expected 1 type argument for `Maybe`, found 0"]]},
+  {"id":"mismatch","files":{"main.cyt":"mismatch"},"mode":"rejected","diagnostics":[["main.cyt",3,18,"expected `Box<bool>`, found `Box<i32>`"]]},
+  {"id":"pattern_arguments","files":{"main.cyt":"pattern_arguments"},"mode":"rejected","diagnostics":[["main.cyt",3,50,"expected a variant name after `::`, found `<`"]]},
+  {"id":"reused_move","files":{"main.cyt":"reused_move"},"mode":"rejected","diagnostics":[["main.cyt",6,12,"use of moved value"]]},
+  {"id":"growth","files":{"main.cyt":"growth"},"mode":"rejected","diagnostics":[["main.cyt",2,16,"unbounded generic type expansion for `Grow`"]]},
+  {"id":"abi","files":{"main.cyt":"abi"},"mode":"rejected","diagnostics":[["main.cyt",1,1,"generic structs cannot have `#[repr(C)]`"]]},
+  {"id":"inferred_argument","files":{"main.cyt":"inferred_argument"},"mode":"rejected","diagnostics":[["main.cyt",1,43,"undefined type name `_`"]]},
+  {"id":"default_argument","files":{"main.cyt":"default_argument"},"mode":"rejected","diagnostics":[["main.cyt",1,14,"expected `>` after the type arguments, found `=`"]]},
+  {"id":"trait","files":{"main.cyt":"trait"},"mode":"rejected","diagnostics":[["main.cyt",1,12,"traits cannot declare type parameters"]]},
+  {"id":"bound","files":{"main.cyt":"bound"},"mode":"rejected","diagnostics":[["main.cyt",1,13,"expected `>` after the type arguments, found `:`"]]},
+  {"id":"const_argument","files":{"main.cyt":"const_argument"},"mode":"rejected","diagnostics":[["main.cyt",1,20,"expected `>` after the type arguments, found `N`"]]},
+  {"id":"specialization","files":{"main.cyt":"specialization"},"mode":"rejected","diagnostics":[["main.cyt",1,33,"type impl requires a non-generic struct or enum declared in the same module"]]}
+]

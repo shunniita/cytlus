@@ -1,0 +1,7 @@
+
+import std;
+fn read(a: i8, b: i8) -> i32 {
+    let result: std.Option<i8> = checked_add(a, b);
+    return match(result) { std.Option::Some(n) => n as i32, std.Option::None() => 0 };
+}
+fn main() -> i32 { return read(42i8, 1i8) + read(127i8, 1i8) + read(-128i8, -1i8); }

@@ -1,0 +1,3 @@
+struct Point {}
+impl Point { fn f(p: Self) { Self::f; } }
+fn main() {}

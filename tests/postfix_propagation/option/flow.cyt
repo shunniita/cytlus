@@ -1,0 +1,42 @@
+import std;
+extern "C" fn record(value: i32);
+extern "C" fn stop_value() -> i32;
+
+fn read(step: i32, mode: i32) -> std.Option<i32> {
+    record(step);
+    if mode == step { return std.Option::<i32>::None(); }
+    return std.Option::<i32>::Some(step);
+}
+fn relay<T>(value: std.Option<T>) -> std.Option<T> {
+    defer record(50);
+    return std.Option::<T>::Some(value?);
+}
+fn nested(mode: i32) -> std.Option<std.Option<i32>> {
+    record(4);
+    if mode == 4 { return std.Option::<std.Option<i32>>::None(); }
+    return std.Option::<std.Option<i32>>::Some(read(5, mode));
+}
+fn add(x: i32, y: i32) -> i32 { return x + y; }
+
+fn total(mode: i32) -> std.Option<i32> {
+    defer record(90);
+    let part = fn() -> std.Option<i32> {
+        defer record(80);
+        return std.Option::<i32>::Some(relay::<i32>(read(1, mode))?);
+    };
+    let mut values: [i32; 2] = [7, 9];
+    defer record(values[0]);
+    values[0] = add(part()?, read(2, mode)?);
+    if mode != 3 && read(3, mode)? > 0 { record(30); }
+    let n = nested(mode)??;
+    if mode == 6 { read(stop_value(), mode)?; }
+    let mut i = 0;
+    while i < 2 && read(10 + i, mode)? > 0 { i = i + 1; }
+    return std.Option::<i32>::Some(values[0] + n);
+}
+#[export] fn run_case(mode: i32) -> i32 {
+    return match(total(mode)) {
+        std.Option::Some(n) => n,
+        std.Option::None() => -1
+    };
+}

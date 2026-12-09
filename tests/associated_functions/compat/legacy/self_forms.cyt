@@ -1,0 +1,12 @@
+struct Point {}
+impl Point {
+    fn f(p: Self) {}
+    fn forms(p: Self) {
+        Self::missing();
+        Self::<i32>::f(p);
+        Self::<i32>(p);
+        Self {};
+        match (p) { Self::V() => {} }
+    }
+}
+fn main() {}

@@ -1,0 +1,5 @@
+fn take<T: Copy>(value: bool) {}
+fn make<T: Ord>() -> bool { return true; }
+
+fn unused<T>() { take::<T>(make::<bool>()); }
+fn main() {}

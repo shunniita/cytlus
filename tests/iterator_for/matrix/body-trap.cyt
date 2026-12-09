@@ -1,0 +1,36 @@
+import std;
+
+extern "C" fn record(event: i32);
+
+struct Cursor { value: i32 }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<i32> {
+        record(78);
+        if cursor.value == 0 { return std.Option::<i32>::None(); }
+        cursor.value -= 1;
+        return std.Option::<i32>::Some(3);
+    }
+}
+
+fn bad() -> i32 {
+    record(66);
+    return 1;
+}
+
+fn scan() -> std.Result<i32, i32> {
+    defer record(79);
+    errdefer record(69);
+    let array: [i32; 1] = [4];
+    let mut cursor = Cursor { value: 1 };
+    for _ in cursor {
+        defer record(73);
+        record(array[bad()]);
+    }
+    return std.Result::<i32, i32>::Ok(0);
+}
+
+fn main() -> i32 {
+    scan();
+    return 1;
+}

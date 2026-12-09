@@ -1,0 +1,125 @@
+import std;
+extern "C" fn record(n:i32);
+fn value(n:i32,mode:i32)->std.Result<i32,i32> {
+    record(n);
+    if mode==n { return std.Result::<i32,i32>::Err(n+100); }
+    return std.Result::<i32,i32>::Ok(n);
+}
+fn flag(n:i32,yes:bool,mode:i32)->std.Result<bool,i32> {
+    value(n,mode)?;
+    return std.Result::<bool,i32>::Ok(yes);
+}
+fn short_circuit(mode:i32)->std.Result<i32,i32> {
+    defer record(90);
+    let a=flag(1,false,mode)? && flag(2,true,mode)?;
+    let b=flag(3,true,mode)? || flag(4,false,mode)?;
+    let c=flag(5,true,mode)? && flag(6,true,mode)?;
+    let d=flag(7,false,mode)? || flag(8,true,mode)?;
+    if a || !b || !c || !d { return std.Result::<i32,i32>::Ok(0); }
+    return std.Result::<i32,i32>::Ok(1);
+}
+fn branches(mode:i32)->std.Result<i32,i32> {
+    defer record(90);
+    if mode==9 { record(9); }
+    else if flag(1,false,mode)? { record(11); }
+    else if flag(2,true,mode)? { defer record(91); value(3,mode)?; }
+    else { value(4,mode)?; }
+    return std.Result::<i32,i32>::Ok(7);
+}
+fn expression_match(mode:i32)->std.Result<i32,i32> {
+    defer record(90);
+    let n=match(value(1,mode)?) {
+        0=>value(2,mode)?,
+        n if flag(n+2,false,mode)?=>value(4,mode)?,
+        n if flag(n+4,true,mode)?=>value(6,mode)?,
+        _=>value(7,mode)?
+    };
+    return std.Result::<i32,i32>::Ok(n);
+}
+fn statement_match(mode:i32)->std.Result<i32,i32> {
+    defer record(90);
+    let mut n=0;
+    match(value(1,mode)?) {
+        0=>{ value(2,mode)?; },
+        x if flag(x+2,false,mode)?=>{ value(4,mode)?; },
+        x if flag(x+4,true,mode)?=>{ defer record(91); n=value(6,mode)?; },
+        _=>{ value(7,mode)?; }
+    }
+    return std.Result::<i32,i32>::Ok(n);
+}
+fn whiles(mode:i32)->std.Result<i32,i32> {
+    defer record(90);
+    let mut i=0;
+    while flag(i+1,i<2,mode)? {
+        defer record(91);
+        i+=1;
+        if i==1 { continue; }
+        value(4,mode)?;
+    }
+    return std.Result::<i32,i32>::Ok(i);
+}
+fn classic(mode:i32)->std.Result<i32,i32> {
+    defer record(90);
+    let mut i=0;
+    for (;flag(i+1,i<2,mode)?;i+=value(4,mode)?/4) {
+        defer record(91);
+        if i==0 { continue; }
+        value(5,mode)?;
+    }
+    return std.Result::<i32,i32>::Ok(i);
+}
+fn ranges(mode:i32)->std.Result<i32,i32> {
+    defer record(90);
+    let mut total=0;
+    for n in value(1,mode)?..value(3,mode)? step value(2,mode)? {
+        defer record(91); total+=n; continue;
+    }
+    return std.Result::<i32,i32>::Ok(total);
+}
+fn rows(mode:i32)->std.Result<[i32;2],i32> {
+    value(1,mode)?;
+    return std.Result::<[i32;2],i32>::Ok([2,3]);
+}
+fn arrays(mode:i32)->std.Result<i32,i32> {
+    defer record(90);
+    let mut total=0;
+    for n in rows(mode)? { defer record(91); total+=value(n,mode)?; continue; }
+    return std.Result::<i32,i32>::Ok(total);
+}
+enum Choice { A(i32), B(i32) }
+fn enum_guard(mode:i32)->std.Result<i32,i32> {
+    let choice=Choice::B(7);
+    let n=match(choice) {
+        Choice::A(x) if flag(1,true,mode)?=>x,
+        Choice::A(x)=>x,
+        Choice::B(x) if flag(2,false,mode)?=>x,
+        Choice::B(x)=>x+value(3,mode)?
+    };
+    return std.Result::<i32,i32>::Ok(n);
+}
+fn unit_match(mode:i32)->std.Result<i32,i32> {
+    match(value(1,mode)?) { n if flag(n+1,false,mode)?=>record(4), _=>record(value(3,mode)?) };
+    return std.Result::<i32,i32>::Ok(7);
+}
+fn observed(mode:i32)->std.Result<i32,i32> {
+    let rows:[Choice;1]=[Choice::B(7)];
+    let n=match(&rows[value(0,mode)?]) {
+        Choice::A(x)=>x,
+        Choice::B(x) if flag(1,false,mode)?=>x,
+        Choice::B(x)=>x+value(2,mode)?
+    };
+    return std.Result::<i32,i32>::Ok(n);
+}
+#[export] fn run_case(mode:i32)->i32 {
+    if mode<10 { let r=short_circuit(mode); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<20 { let r=branches(mode-10); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<30 { let r=expression_match(mode-20); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<40 { let r=statement_match(mode-30); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<50 { let r=whiles(mode-40); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<60 { let r=classic(mode-50); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<70 { let r=ranges(mode-60); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<80 { let r=arrays(mode-70); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<90 { let r=enum_guard(mode-80); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<100 { let r=unit_match(mode-90); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    let r=observed(mode-100); return match(r){std.Result::Ok(n)=>n,std.Result::Err(e)=>-e};
+}

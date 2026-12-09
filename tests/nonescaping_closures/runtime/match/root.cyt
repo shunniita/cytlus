@@ -1,0 +1,17 @@
+extern "C" fn tap(tag:i32,value:i32)->i32;
+enum Packet { N(i32), Empty }
+fn subject(k:i32)->Packet {
+    let v=tap(1,k);
+    if v<2 {return Packet::N(v+2);}
+    return Packet::Empty();
+}
+fn test(cb:fn()->bool)->bool {return cb();}
+fn run(cb:fn()->i32)->i32 {return cb();}
+#[export] fn evaluate(k:i32)->i32 {
+   return match(subject(k)) {
+     Packet::N(n) if test(fn()->bool { return tap(2,n)==2; }) =>
+        run(fn()->i32 { return tap(3,n*10); })+tap(4,n),
+     Packet::N(n) => run(fn()->i32 { return tap(5,n*10); })+tap(6,n),
+     Packet::Empty() => run(fn()->i32 { return tap(7,91); })
+   };
+}

@@ -1,0 +1,48 @@
+// expect: 0
+#[repr(C)] struct Ints { a: i8, b: i16, c: i32, d: i64 }
+#[repr(C)] struct Uints { a: u8, b: u16, c: u32, d: u64 }
+#[repr(C)] struct Flags { x: bool, y: bool, z: bool }
+#[repr(C)] struct PadU8U64 { a: u8, b: u64 }
+#[repr(C)] struct PadBoolI32 { f: bool, v: i32 }
+#[repr(C)] struct Inner { a: u8, b: i32 }
+#[repr(C)] struct Outer { f: bool, inner: Inner, tail: i64 }
+#[repr(C)] struct Wide { a: i64, b: i64, c: i64 }
+
+#[export] fn make_ints(max: bool) -> Ints {
+    if max { return Ints { a: 127, b: 32767, c: 2147483647, d: 9223372036854775807 }; }
+    return Ints { a: -128, b: -32768, c: -2147483647 - 1, d: -9223372036854775807 - 1 };
+}
+#[export] fn check_ints(v: Ints, max: bool) -> bool {
+    if max { return v.a == 127 && v.b == 32767 && v.c == 2147483647 && v.d == 9223372036854775807; }
+    return v.a == -128 && v.b == -32768 && v.c == -2147483647 - 1 && v.d == -9223372036854775807 - 1;
+}
+
+#[export] fn make_uints(max: bool) -> Uints {
+    if max { return Uints { a: 255, b: 65535, c: 4294967295, d: 18446744073709551615 }; }
+    return Uints { a: 0, b: 0, c: 0, d: 0 };
+}
+#[export] fn check_uints(v: Uints, max: bool) -> bool {
+    if max { return v.a == 255 && v.b == 65535 && v.c == 4294967295 && v.d == 18446744073709551615; }
+    return v.a == 0 && v.b == 0 && v.c == 0 && v.d == 0;
+}
+
+#[export] fn make_flags() -> Flags { return Flags { x: true, y: false, z: true }; }
+#[export] fn check_flags(v: Flags) -> bool { return v.x && !v.y && v.z; }
+
+#[export] fn make_pad_u8_u64() -> PadU8U64 { return PadU8U64 { a: 255, b: 18446744073709551615 }; }
+#[export] fn check_pad_u8_u64(v: PadU8U64) -> bool { return v.a == 255 && v.b == 18446744073709551615; }
+
+#[export] fn make_pad_bool_i32() -> PadBoolI32 { return PadBoolI32 { f: true, v: -1234567 }; }
+#[export] fn check_pad_bool_i32(v: PadBoolI32) -> bool { return v.f && v.v == -1234567; }
+
+#[export] fn make_outer() -> Outer {
+    return Outer { f: true, inner: Inner { a: 200, b: -5 }, tail: -9000000000 };
+}
+#[export] fn check_outer(v: Outer) -> bool {
+    return v.f && v.inner.a == 200 && v.inner.b == -5 && v.tail == -9000000000;
+}
+
+#[export] fn make_wide() -> Wide { return Wide { a: -9223372036854775807 - 1, b: 1, c: 9223372036854775807 }; }
+#[export] fn check_wide(v: Wide) -> bool {
+    return v.a == -9223372036854775807 - 1 && v.b == 1 && v.c == 9223372036854775807;
+}

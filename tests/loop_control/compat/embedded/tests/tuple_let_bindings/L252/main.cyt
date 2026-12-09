@@ -1,0 +1,1 @@
+extern "C" fn selected() -> i32; fn read(index: i32) -> i32 { let rows: [i32; 2] = [1, 42]; let (value, ok) = (rows[index], true); if ok { return value; } return 0; } fn main() -> i32 { return read(selected()); }

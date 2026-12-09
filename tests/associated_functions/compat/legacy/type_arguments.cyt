@@ -1,0 +1,9 @@
+struct Point {}
+impl Point { fn read(p: &Self) {} }
+enum E<T> { V(T) }
+trait Read { fn read(p: Self); }
+fn main() {
+    Point::<i32>::read(Point {});
+    E::<i32>::V(42);
+    Read::read(42);
+}

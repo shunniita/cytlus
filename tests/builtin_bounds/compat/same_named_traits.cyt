@@ -1,0 +1,13 @@
+trait Copy { fn copy(x: Self) -> i32; }
+trait Eq { fn eq(x: Self) -> i32; }
+trait Ord { fn ord(x: Self) -> i32; }
+
+impl Copy for i32 { fn copy(x: Self) -> i32 { return x; } }
+impl Eq for i32 { fn eq(x: Self) -> i32 { return x; } }
+impl Ord for i32 { fn ord(x: Self) -> i32 { return x; } }
+
+fn total<T: Copy + Eq + Ord>(a: T, b: T, c: T) -> i32 {
+    return a.copy() + Eq::<T>::eq(b) + c.ord();
+}
+
+fn main() -> i32 { return total::<i32>(12, 13, 17); }

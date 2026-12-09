@@ -1,0 +1,1 @@
+extern "C" fn note(n:i32); extern "C" fn history()->i32; fn call(f:fn()->Unit){defer note(3);f();} fn main()->i32{let f=fn()->Unit{defer note(2);note(1);};call(f);return history();}

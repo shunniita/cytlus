@@ -1,0 +1,45 @@
+import std;
+
+struct Item { value: i32 }
+#[move] struct Owned { value: i32 }
+
+fn first<T>(a: T, b: T) -> T { return a; }
+fn id<T>(value: T) -> T { return value; }
+fn forward<T>(value: T) -> T { return id::<T>(value); }
+fn unused<T>(value: T) -> T { return value; }
+
+fn some<T>(value: T) -> std.Option<T> {
+    return std.Option::<T>::Some(value);
+}
+
+fn unwrap_or<T>(option: std.Option<T>, fallback: T) -> T {
+    return match (option) {
+        std.Option::Some(value) => value,
+        std.Option::None() => fallback
+    };
+}
+
+fn pair<T>(a: T, b: T) -> [T; 2] { return [a, b]; }
+fn pass_pair<T>(xs: [T; 2]) -> [T; 2] { return xs; }
+
+fn one() -> i32 { return first::<i32>(7, 99); }
+fn two() -> i32 { return first::<i32>(11, 99); }
+
+fn main() -> i32 {
+    if one() != 7 || two() != 11 { return 1; }
+    if !first::<bool>(true, false) { return 2; }
+    let item = forward::<Item>(Item { value: 13 });
+    let owned = first::<Owned>(Owned { value: 17 }, Owned { value: 99 });
+    if item.value != 13 || owned.value != 17 { return 3; }
+    if unwrap_or::<i32>(some::<i32>(19), 99) != 19 { return 4; }
+    let owned_option = unwrap_or::<Owned>(some::<Owned>(Owned { value: 23 }), Owned { value: 99 });
+    let fallback = unwrap_or::<Owned>(std.Option::<Owned>::None(), Owned { value: 29 });
+    if owned_option.value != 23 || fallback.value != 29 { return 5; }
+    let xs = pass_pair::<i32>(pair::<i32>(31, 37));
+    if xs[0] != 31 || xs[1] != 37 { return 6; }
+    let flags = pass_pair::<bool>(pair::<bool>(false, true));
+    if flags[0] || !flags[1] { return 9; }
+    if id::<[i32; 3]>([41, 43, 47])[2] != 47 { return 7; }
+    if id::<[[i32; 3]; 2]>([[1, 2, 3], [4, 5, 6]])[1][2] != 6 { return 8; }
+    return 0;
+}

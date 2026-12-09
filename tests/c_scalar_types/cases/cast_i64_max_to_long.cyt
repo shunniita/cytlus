@@ -1,0 +1,10 @@
+// exit: 0
+// trap-if: INT64_MAX > LONG_MAX
+
+#[export]
+fn cst_run() -> i32 {
+    let value: i64 = 9223372036854775807;
+    let narrowed: c_long = value as c_long;
+    if narrowed as i64 != value { return 1; }
+    return 0;
+}

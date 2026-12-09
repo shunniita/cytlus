@@ -1,0 +1,15 @@
+import std;
+
+fn apply((CHAR_BIT, delta): (i32, i32)) -> i32 {
+    let f = fn() -> i32 {
+        let std.Option::Some(MB_LEN_MAX) = std.Option::<i32>::Some(CHAR_BIT) else {
+            return 1;
+        };
+        let g = fn() -> i32 { return MB_LEN_MAX + delta; };
+        return g();
+    };
+    return f();
+}
+
+#[export] fn call_entry() -> i32 { return apply((9, 13)); }
+fn main() -> i32 { return call_entry() + 1; }

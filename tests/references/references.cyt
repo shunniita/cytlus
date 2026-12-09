@@ -1,0 +1,478 @@
+import library;
+
+extern "C" fn record(v: i32);
+
+struct Pair { first: i32, second: i32 }
+
+fn add(p: &mut i32, amount: i32) {
+    p = p + amount;
+}
+
+fn read(p: &i32) -> i32 {
+    record(p);
+    return p;
+}
+
+fn replace_pair(p: &mut Pair, v: i32) {
+    p = Pair { first: v, second: v + 1 };
+}
+
+fn replace_array(p: &mut [i32; 3], v: i32) {
+    p = [v, v + 1, v + 2];
+}
+
+#[export]
+pub fn scalar_update(v: i32) -> i32 {
+    let mut x = v;
+    add(&mut x, 5);
+    record(x);
+    return x;
+}
+
+#[export]
+pub fn pair_replace(v: i32) -> i32 {
+    let mut p = Pair { first: 91, second: 92 };
+    replace_pair(&mut p, v);
+    record(p.first);
+    record(p.second);
+    return p.first + p.second;
+}
+
+#[export]
+pub fn field_update(v: i32) -> i32 {
+    let mut p = Pair { first: v, second: 20 };
+    add(&mut p.first, 3);
+    record(p.first);
+    record(p.second);
+    return p.first + p.second;
+}
+
+#[export]
+pub fn array_replace(v: i32) -> i32 {
+    let mut a: [i32; 3] = [91, 92, 93];
+    replace_array(&mut a, v);
+    record(a[0]);
+    record(a[1]);
+    record(a[2]);
+    return a[0] + a[1] + a[2];
+}
+
+#[export]
+pub fn element_update(v: i32) -> i32 {
+    let mut a: [i32; 3] = [10, 20, 30];
+    add(&mut a[1], v);
+    record(a[0]);
+    record(a[1]);
+    record(a[2]);
+    return a[0] + a[1] + a[2];
+}
+
+#[export]
+pub fn read_current(v: i32) -> i32 {
+    let mut x = v;
+    read(&x);
+    x = v + 7;
+    return read(&x);
+}
+
+fn scalar_value(value: i32, p: &mut i32) -> i32 {
+    p = p + 10;
+    return value;
+}
+
+fn scalar_snapshot(p: &mut i32) -> i32 {
+    let local = p;
+    let argument = scalar_value(p, &mut p);
+    record(local);
+    record(argument);
+    defer { p = p + 100; record(p); }
+    return p;
+}
+
+#[export]
+pub fn scalar_copies(v: i32) -> i32 {
+    let mut x = v;
+    let saved = scalar_snapshot(&mut x);
+    record(saved);
+    x = x + 1000;
+    record(saved);
+    record(x);
+    return saved;
+}
+
+fn struct_value(value: Pair, p: &mut Pair) -> Pair {
+    p.first = p.first + 10;
+    return value;
+}
+
+fn struct_snapshot(p: &mut Pair) -> Pair {
+    let local = p;
+    let argument = struct_value(p, &mut p);
+    record(local.first);
+    record(local.second);
+    record(argument.first);
+    record(argument.second);
+    defer p = Pair { first: 70, second: 80 };
+    return p;
+}
+
+#[export]
+pub fn pair_copies(v: i32) -> i32 {
+    let mut p = Pair { first: v, second: v + 1 };
+    let saved = struct_snapshot(&mut p);
+    p.second = 90;
+    record(saved.first);
+    record(saved.second);
+    record(p.first);
+    record(p.second);
+    record(saved.first);
+    record(saved.second);
+    return saved.first + saved.second;
+}
+
+fn array_value(value: [i32; 3], p: &mut [i32; 3]) -> [i32; 3] {
+    p[0] = p[0] + 10;
+    return value;
+}
+
+fn array_snapshot(p: &mut [i32; 3]) -> [i32; 3] {
+    let local = p;
+    let argument = array_value(p, &mut p);
+    record(local[0]);
+    record(argument[0]);
+    defer p = [70, 80, 90];
+    return p;
+}
+
+#[export]
+pub fn array_copies(v: i32) -> i32 {
+    let mut a: [i32; 3] = [v, v + 1, v + 2];
+    let saved = array_snapshot(&mut a);
+    a[2] = 100;
+    record(saved[0]);
+    record(saved[1]);
+    record(saved[2]);
+    record(a[0]);
+    record(a[1]);
+    record(a[2]);
+    return saved[0] + saved[1] + saved[2];
+}
+
+fn index(v: i32) -> i32 {
+    record(10);
+    return v;
+}
+
+fn inner_index(v: i32) -> i32 {
+    record(11);
+    return v;
+}
+
+fn later() -> i32 {
+    record(20);
+    return 7;
+}
+
+fn store(p: &mut i32, value: i32) {
+    record(30);
+    p = value;
+}
+
+fn load(p: &i32, value: i32) -> i32 {
+    record(30);
+    return p + value;
+}
+
+#[export]
+pub fn ordered_mut(v: i32) -> i32 {
+    let mut a: [i32; 3] = [10, 20, 30];
+    store(&mut a[index(v)], later());
+    record(a[0]);
+    record(a[1]);
+    record(a[2]);
+    return a[0] + a[1] + a[2];
+}
+
+#[export]
+pub fn ordered_read(v: i32) -> i32 {
+    let a: [i32; 3] = [10, 20, 30];
+    return load(&a[index(v)], later());
+}
+
+#[export]
+pub fn nested_outer(v: i32) -> i32 {
+    let mut a: [[i32; 2]; 2] = [[10, 20], [30, 40]];
+    store(&mut a[index(v)][inner_index(1)], later());
+    record(a[1][1]);
+    return a[0][0] + a[0][1] + a[1][0] + a[1][1];
+}
+
+#[export]
+pub fn nested_inner(v: i32) -> i32 {
+    let mut a: [[i32; 2]; 2] = [[10, 20], [30, 40]];
+    store(&mut a[index(1)][inner_index(v)], later());
+    record(a[1][0]);
+    return a[0][0] + a[0][1] + a[1][0] + a[1][1];
+}
+
+fn array_read(p: &[i32; 3], i: i32) -> i32 {
+    record(30);
+    let value = p[index(i)];
+    record(40);
+    return value;
+}
+
+#[export]
+pub fn referent_read(v: i32) -> i32 {
+    let a: [i32; 3] = [10, 20, 30];
+    return array_read(&a, v);
+}
+
+fn array_write(p: &mut [i32; 3], i: i32) {
+    record(30);
+    p[index(i)] = 7;
+    record(40);
+}
+
+#[export]
+pub fn referent_write(v: i32) -> i32 {
+    let mut a: [i32; 3] = [10, 20, 30];
+    array_write(&mut a, v);
+    record(a[0]);
+    record(a[1]);
+    record(a[2]);
+    return a[0] + a[1] + a[2];
+}
+
+fn forward(p: &mut i32) -> i32 {
+    add(&mut p, 5);
+    return read(&p);
+}
+
+#[export]
+pub fn reborrow(v: i32) -> i32 {
+    let mut x = v;
+    let observed = forward(&mut x);
+    record(x);
+    return observed;
+}
+
+fn alternate(p: &mut i32, q: &mut i32, n: i32) {
+    record(p);
+    record(q);
+    if (n > 0) {
+        p = p + 1;
+        alternate(&mut q, &mut p, n - 1);
+    }
+    record(p);
+    record(q);
+}
+
+#[export]
+pub fn recursive_places(v: i32) -> i32 {
+    let mut a = 10;
+    let mut b = 20;
+    alternate(&mut a, &mut b, v);
+    record(a);
+    record(b);
+    return a * 100 + b;
+}
+
+fn deferred_call(p: &mut i32) -> i32 {
+    defer add(&mut p, 5);
+    p = p + 2;
+    return read(&p);
+}
+
+#[export]
+pub fn defer_call(v: i32) -> i32 {
+    let mut x = v;
+    let saved = deferred_call(&mut x);
+    record(x);
+    return saved;
+}
+
+fn deferred_assign(p: &mut i32) -> i32 {
+    defer { p = p + 9; record(p); }
+    p = p + 1;
+    return read(&p);
+}
+
+#[export]
+pub fn defer_assign(v: i32) -> i32 {
+    let mut x = v;
+    let saved = deferred_assign(&mut x);
+    record(x);
+    return saved;
+}
+
+fn deferred_element(p: &mut [i32; 3], next: i32) -> i32 {
+    let mut i = 0;
+    defer store(&mut p[index(i)], later());
+    i = next;
+    return read(&p[0]);
+}
+
+#[export]
+pub fn defer_index(v: i32) -> i32 {
+    let mut a: [i32; 3] = [1, 2, 3];
+    let saved = deferred_element(&mut a, v);
+    record(a[0]);
+    record(a[1]);
+    record(a[2]);
+    return saved;
+}
+
+#[export]
+pub fn module_call(v: i32) -> i32 {
+    let mut x = v;
+    library.increment(&mut x, 6);
+    let observed = library.read(&x);
+    record(x);
+    record(observed);
+    return observed;
+}
+
+fn unsigned_index(v: i32) -> u8 {
+    record(10);
+    return v as u8;
+}
+
+#[export]
+pub fn unsigned_place(v: i32) -> i32 {
+    let a: [i32; 3] = [10, 20, 30];
+    return load(&a[unsigned_index(v)], later());
+}
+
+fn unsigned_read(p: &[i32; 3], v: i32) -> i32 {
+    record(30);
+    let value = p[unsigned_index(v)];
+    record(40);
+    return value;
+}
+
+#[export]
+pub fn unsigned_referent(v: i32) -> i32 {
+    let a: [i32; 3] = [10, 20, 30];
+    return unsigned_read(&a, v);
+}
+
+fn wide_update(p: &mut [i32; 300], i: u8) -> i32 {
+    store(&mut p[i], later());
+    return p[i];
+}
+
+#[export]
+pub fn wide_referent(v: i32) -> i32 {
+    let mut a: [i32; 300] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    ];
+    let value = wide_update(&mut a, unsigned_index(v));
+    record(a[v as u8]);
+    record(a[299]);
+    return value;
+}
+
+fn touch(p: &mut i32) -> bool {
+    record(30);
+    p = 7;
+    return true;
+}
+
+#[export]
+pub fn short_and(v: i32) -> i32 {
+    let mut a: [i32; 3] = [10, 20, 30];
+    if v != 0 && touch(&mut a[index(v)]) { record(40); }
+    return a[1];
+}
+
+#[export]
+pub fn short_or(v: i32) -> i32 {
+    let mut a: [i32; 3] = [10, 20, 30];
+    if v == 0 || touch(&mut a[index(v)]) { record(40); }
+    return a[1];
+}
+
+fn replace_text(p: &mut str, value: &str) -> str {
+    let old = p;
+    p = value;
+    record(p.len as i32);
+    record(p[0] as i32);
+    return old;
+}
+
+#[export]
+pub fn text_replace(v: i32) -> i32 {
+    let mut text = "old";
+    let replacement = "hello";
+    let saved = replace_text(&mut text, &replacement);
+    record(saved.len as i32);
+    record(saved[0] as i32);
+    if text != replacement { return -1; }
+    return text.len as i32 + v;
+}
+
+#[export]
+pub fn value_parameter_read(v: i32) -> i32 {
+    return read(&v);
+}
+
+fn distinct_fields(first: &mut i32, second: &i32) {
+    first = second + 1;
+}
+
+#[export]
+pub fn distinct_field_call(v: i32) -> i32 {
+    let mut p = Pair { first: 0, second: v };
+    distinct_fields(&mut p.first, &p.second);
+    record(p.first);
+    record(p.second);
+    return p.first;
+}
+
+fn shared_pair(first: &i32, second: &i32) -> i32 {
+    record(first);
+    record(second);
+    return first + second;
+}
+
+#[export]
+pub fn shared_overlap(v: i32) -> i32 {
+    return shared_pair(&v, &v);
+}
+
+#[export]
+pub fn module_order(v: i32) -> i32 {
+    let mut a: [i32; 3] = [10, 20, 30];
+    library.ordered_increment(&mut a[index(v)], later());
+    return library.ordered_read(&a[1]);
+}

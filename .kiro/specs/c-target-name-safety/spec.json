@@ -1,0 +1,58 @@
+{
+  "feature_name": "c-target-name-safety",
+  "created_at": "2026-09-01T00:00:00Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "revised_at": "2026-09-06T00:00:00Z",
+      "revision_note": "Out of scope へ、対応規格の和集合に無い名前を扱わない帰結を明記。無条件 include の prelude と ISO 限定の manifest が組むと、POSIX や処理系拡張が同じヘッダへ持ち込む名前（`mkstemp` など）をファイルスコープに書いたプログラムは C コンパイラが拒否する。Requirement 1.3 が実行環境の libc からの読み取りを禁じているため、集合を実装依存にしないことを優先した受け入れ済みの限界である。現行版を再承認済み。",
+      "approved_by": "shunniita",
+      "approved_at": "2026-09-04T14:37:11Z",
+      "approved_via": "Chat approval: …というわけで、ここだけ直したら承認にしちゃっていいよp",
+      "reapproved_at": "2026-09-06T00:00:00Z",
+      "reapproved_via": "Chat approval: あとは再承認です。特に何か無ければ4,1に進んでください",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "revised_at": "2026-09-08T00:00:00Z",
+      "revision_note": "task 4 敵対的レビュー後の修正に加え、checked-integer-arithmetic 統合レビューの後追い修正を反映。NameRegistry の生成名は 63 文字以内の数値添字とし、63 文字を超えるソース名は有意接頭辞も占有して生成名との衝突を防ぐ。現行版を再承認済み。",
+      "approved_by": "shunniita",
+      "approved_at": "2026-09-04T14:37:11Z",
+      "approved_via": "Chat approval: …というわけで、ここだけ直したら承認にしちゃっていいよp",
+      "reapproved_at": "2026-09-08T00:00:00Z",
+      "reapproved_via": "Chat direction after integrated review: 諸々踏まえて、修正よろしく",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "revised_at": "2026-09-08T00:00:00Z",
+      "revision_note": "既存 task 3.1 / 4.1 / 4.2 の修正に加え、63 文字以内の数値添字、長いソース名の有意接頭辞占有、70 個の一時変数を用いる境界回帰を後追いで追加した。現行版を再承認済み。",
+      "approved_by": "shunniita",
+      "approved_at": "2026-09-04T14:37:11Z",
+      "approved_via": "Chat approval: …というわけで、ここだけ直したら承認にしちゃっていいよp",
+      "reapproved_at": "2026-09-08T00:00:00Z",
+      "reapproved_via": "Chat direction after integrated review: 諸々踏まえて、修正よろしく",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    }
+  },
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-09-08T00:00:00Z",
+    "validated_commit": "733b40a",
+    "note": "全 23 タスク完了後、checked-integer-arithmetic 統合レビューで判明した生成一時変数の長大化を後追い修正。生成名は 63 文字以内の数値添字となり、63 文字を超えるソース名の有意接頭辞も NameRegistry が占有する。70 個の一時変数と接頭辞衝突の回帰テストを追加した。依存する checked-integer-arithmetic を含む run_compact 10 レーンは rust 570 / snapshot 55 / arith 544 / gcc・clang E2E -O0・-O2 各 55 / C23 各 1 / contract 1 が全て exit 0。C99 / C11 / C17 / C23 の対象レーン、cargo build、fmt、clippy も成功し、独立レビューは APPROVED。"
+  },
+  "ready_for_implementation": true
+}

@@ -1,0 +1,29 @@
+// expect: 37
+#[export]
+fn mod_clash_func() -> i32 {
+    return 100;
+}
+
+#[repr(C)]
+struct ModClashData {
+    tag: i32,
+}
+
+fn make_clash(t: i32) -> ModClashData {
+    return ModClashData { tag: t };
+}
+
+struct ClashData {
+    tag: i32,
+}
+
+fn clash_func() -> i32 {
+    return 10;
+}
+
+fn main() -> i32 {
+    let local_data = ClashData { tag: 7 };
+    let mod_data = make_clash(20);
+    let val = clash_func() + mod_clash_func() + local_data.tag + mod_data.tag;
+    return val - 100;
+}

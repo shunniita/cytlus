@@ -1,0 +1,1 @@
+struct Item { n: i32 } fn main() -> i32 { let rows: [i32; 2] = [10, 20]; let item = Item { n: 12 }; let (a, b) = (rows, item); return a[0] + a[1] + b.n; }

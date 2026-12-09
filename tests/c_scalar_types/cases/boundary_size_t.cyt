@@ -1,0 +1,49 @@
+// exit: 0
+
+extern "C" fn vendor_size_t_min() -> size_t;
+extern "C" fn vendor_size_t_max() -> size_t;
+extern "C" fn vendor_size_t_is_min(value: size_t) -> i32;
+extern "C" fn vendor_size_t_is_max(value: size_t) -> i32;
+extern "C" fn vendor_size_t_read(ptr: &size_t) -> size_t;
+extern "C" fn vendor_size_t_write_min(out: &mut size_t);
+extern "C" fn vendor_size_t_write_max(out: &mut size_t);
+extern "C" fn vendor_size_t_keep(out: &mut size_t);
+extern "C" fn vendor_size_t_call_export() -> i32;
+
+#[export]
+fn cst_export_size_t(value: size_t) -> size_t {
+    return value;
+}
+
+#[export]
+fn cst_run() -> i32 {
+    let min_val: size_t = vendor_size_t_min();
+    let max_val: size_t = vendor_size_t_max();
+
+    if vendor_size_t_is_min(min_val) != 1 { return 1; }
+    if vendor_size_t_is_max(max_val) != 1 { return 2; }
+    if vendor_size_t_is_min(max_val) != 0 { return 3; }
+    if vendor_size_t_is_max(min_val) != 0 { return 4; }
+
+    if vendor_size_t_call_export() != 1 { return 5; }
+
+    let read_min: size_t = vendor_size_t_read(&min_val);
+    let read_max: size_t = vendor_size_t_read(&max_val);
+    if vendor_size_t_is_min(read_min) != 1 { return 6; }
+    if vendor_size_t_is_max(read_max) != 1 { return 7; }
+
+    let mut slot: size_t = max_val;
+    vendor_size_t_write_min(&mut slot);
+    if vendor_size_t_is_min(slot) != 1 { return 8; }
+
+    vendor_size_t_keep(&mut slot);
+    if vendor_size_t_is_min(slot) != 1 { return 9; }
+
+    vendor_size_t_write_max(&mut slot);
+    if vendor_size_t_is_max(slot) != 1 { return 10; }
+
+    vendor_size_t_keep(&mut slot);
+    if vendor_size_t_is_max(slot) != 1 { return 11; }
+
+    return 0;
+}

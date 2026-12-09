@@ -1,0 +1,73 @@
+{
+  "feature_name": "tuple-values",
+  "created_at": "2026-11-24T07:39:23.3304492+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "f6b36265e630ac39536d8c1a3a57de0a145814d7df65e5b53d694ce20e059178",
+      "review_verdict": "APPROVED",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "ee67b2d523c77980b53e5893f03e11b172b5771189bea04a7e11a7f35995b036",
+      "review_verdict": "APPROVED",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "5bcbb7f1ed748b745ded17988705fec1f7d0f6b7671a0225e5f28072639a870c",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "authorization_basis": "2026-11-24 利用者「実装・検証まで任せる。正式承認は後で行う」。タプル初版についてレビュー合格後に各版を仮承認する。",
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "0244dab1ae844831c809993f17e65e20c5b5ea9e687421c56742f4c010bd7c45"
+      },
+      "2": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "4fb3dd90b5e46dcfd077b6e2638e7db60c084dc77434055af1298935e0e3e33a"
+      },
+      "3": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "fa204ff09aa889ffa6c5181ec28b7e78fcf36d2bb552590727e17c29c8be5ba2"
+      },
+      "4": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "e1404f4f2e98eaf373935a6bd6f7c8d6196c6b84e68860ddbaa99af15b609d58"
+      }
+    },
+    "feature_go": true,
+    "human_reviewed": false,
+    "feature_go_scope": "ローカル技術検証",
+    "review_mode": "independent",
+    "verification_record": "verification/task-4.md"
+  }
+}

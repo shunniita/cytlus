@@ -1,0 +1,6 @@
+struct Point {}
+impl Point {
+    fn empty() {}
+    fn with_argument(x: i32) -> i32 { return x; }
+}
+fn main() {}

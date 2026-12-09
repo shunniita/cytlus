@@ -1,0 +1,1 @@
+enum Flag { On, Off } #[move] struct Handle { n: i32 } fn eat(h: Handle) -> i32 { return h.n; } fn f(flag: Flag, outer: Handle) -> i32 { match (flag) { Flag::On() => { return eat(outer); }, Flag::Off() => {} } return eat(outer); }

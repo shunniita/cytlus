@@ -1,0 +1,16 @@
+fn add<T: Add>(a: T, b: T) -> T { return a + b; }
+fn sub<T: Sub>(a: T, b: T) -> T { return a - b; }
+fn mul<T: Mul>(a: T, b: T) -> T { return a * b; }
+fn div<T: Div>(a: T, b: T) -> T { return a / b; }
+fn negate<T: Neg>(value: T) -> T { return -value; }
+
+fn ab_add32(a: f32, b: f32) -> f32 { return add::<f32>(a, b); }
+fn ab_sub32(a: f32, b: f32) -> f32 { return sub::<f32>(a, b); }
+fn ab_mul32(a: f32, b: f32) -> f32 { return mul::<f32>(a, b); }
+fn ab_div32(a: f32, b: f32) -> f32 { return div::<f32>(a, b); }
+fn ab_negate32(value: f32) -> f32 { return negate::<f32>(value); }
+fn ab_add64(a: f64, b: f64) -> f64 { return add::<f64>(a, b); }
+fn ab_sub64(a: f64, b: f64) -> f64 { return sub::<f64>(a, b); }
+fn ab_mul64(a: f64, b: f64) -> f64 { return mul::<f64>(a, b); }
+fn ab_div64(a: f64, b: f64) -> f64 { return div::<f64>(a, b); }
+fn ab_negate64(value: f64) -> f64 { return negate::<f64>(value); }

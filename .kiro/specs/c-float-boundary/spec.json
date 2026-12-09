@@ -1,0 +1,57 @@
+{
+  "feature_name": "c-float-boundary",
+  "created_at": "2026-12-07T17:38:51+09:00",
+  "updated_at": "2026-12-09T20:58:43+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "213e2c7431bb375e4eadb73bb29d0d4dd5defc18267eb4249f86d6c375bda29d",
+      "approved_at": "2026-12-07"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "53b540c002b9bb51134e665109e443e19e3e4e1580902aaa09aa444c1f24f4d0",
+      "approved_at": "2026-12-07"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "user_decision": "2026-12-09 利用者がv0.1.0の承認資料に記載した範囲を正式承認。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "4eb0c608152e97673ec1d6aee6ef6aa5a4b1855fb8bd60532c96600d0a1b3ec2",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content at the reviewed commit",
+      "artifact_commit": "05863e8d15fdab343a6d2307b7a5a6a96ba46213",
+      "approved_at": "2026-12-09"
+    }
+  },
+  "ready_for_implementation": true,
+  "approval_history": [
+    {
+      "phase": "tasks",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "PASS"
+    }
+  ]
+}

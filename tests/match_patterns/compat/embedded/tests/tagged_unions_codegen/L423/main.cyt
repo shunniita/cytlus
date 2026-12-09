@@ -1,0 +1,48 @@
+
+enum Boxed { Val(i32), Empty }
+enum Flag { On, Off }
+
+struct Acc {
+    total: i32,
+}
+
+fn noop() {}
+
+fn add_to(acc: &mut Acc, delta: i32) {
+    acc.total = acc.total + delta;
+}
+
+fn main() -> i32 {
+    let b: Boxed = Boxed::Val(99);
+    let expr_res: i32 = match (b) {
+        Boxed::Val(unused_expr) => 10,
+        Boxed::Empty() => 0,
+    };
+    let mut sum: i32 = 0;
+    match (Boxed::Val(42)) {
+        Boxed::Val(unused_stmt) => {
+            sum = sum + 5;
+        },
+        Boxed::Empty() => {},
+    }
+    let outer: Flag = Flag::On();
+    let inner: Flag = Flag::Off();
+    // Nested Unit Expression::Match mixing void call and assignment expression
+    match (outer) {
+        Flag::On() => match (inner) {
+            Flag::On() => noop(),
+            Flag::Off() => sum = sum + 7,
+        },
+        Flag::Off() => sum = sum + 100,
+    };
+    // Unit Expression::Match in `for` update mixing void call, assignment, and unused bindings
+    let mut acc: Acc = Acc { total: 0 };
+    for (let mut i: i32 = 0; i < 2; match (Boxed::Val(i)) {
+        Boxed::Val(unused_upd) => sum = sum + 1,
+        Boxed::Empty() => add_to(&mut acc, 10),
+    }) {
+        i = i + 1;
+    }
+    // sum = 5 + 7 + 2 = 14, expr_res = 10, acc.total = 0 -> 24
+    return expr_res + sum + acc.total;
+}

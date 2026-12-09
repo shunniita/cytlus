@@ -1,0 +1,3 @@
+// ? stays inside this comment.
+/* ? stays inside this block comment. */
+#[export] fn probe() -> i32 { let message = "?"; return 1; }

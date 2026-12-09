@@ -1,0 +1,31 @@
+# Task 3.3 利用手順を文書化するの完了検証
+
+- STATUS: VERIFIED
+- CLAIM:
+  - `docs/LANGUAGE_SPEC.md` に「## モジュール」節を追加し、以下を記述：
+    - `import name;` はファイルの先頭（他の宣言より前）に記述。
+    - 同一ディレクトリ探索、完全ファイル名一致（`<name>.cyt`）。
+    - `pub fn` / `pub struct` による公開、および属性併用時の順序規則（属性が `pub` の前、例: `#[export] pub fn`, `#[repr(C)] pub struct`）。
+    - 修飾参照 `name.item`（関数呼び出し、型注釈、構造体リテラル）。
+    - 2ファイルによる具体例（`geometry.cyt` と `main.cyt`）およびコンパイル・実行コマンド。
+    - Requirement 5.2 の各規則（循環インポート禁止と相互再帰関数の同一モジュール集約、再エクスポート禁止、`main`関数はrootファイルのみ、モジュール名のシャドウイング禁止、同一シグネチャの `extern "C"` の統合、`#[export]` / `#[repr(C)]` 固定名のプログラム全体での一意性、`import`なし単一ファイルの互換性保持、`import` は予約語）。
+    - Requirement 5.3 の対象外事項（デッドコード削除 / 到達可能性解析（DCE）、分割コンパイル、ネストディレクトリ / パッケージ / 検索パス、`use` / エイリアス / 再エクスポート）。
+  - ドキュメント記載の例を実際に `target/mod-task33/` 配下で実行し、トランスパイル・Cコンパイル・実行の全ステップが終了コード 0 で完了することを検証し、`target/mod-task33/run.log` に記録。
+  - `README.md` および `README.ja.md` の機能一覧表にモジュール（状態: implemented; local validation pending; formal approval pending / 実装済み；ローカル検証中；正式承認は保留）を追加し、短い利用説明テキストを追記。
+  - `.kiro/steering/product.md`（Phase 3 next steps: module system implemented in module-imports; reachability remains）、`tech.md`（モジュールに関する箇条書き1件）、`roadmap.md`（Phase 3 の module-imports エントリ: 委任下でタスク1.1–3.3完了、3.4検証待ち、承認/マージ/リリース未認可）を同期。
+  - `tasks.md` のタスク 3.3 を完了（`[x]`）に更新。
+- EVIDENCE:
+  - 実実行ログ: `target/mod-task33/run.log`
+    - Step 1: `target/debug/cytlusc.exe target/mod-task33/main.cyt > target/mod-task33/main.generated.c` -> exit code: 0
+    - Step 2: `gcc -std=c11 target/mod-task33/main.generated.c -o target/mod-task33/main.exe` -> exit code: 0
+    - Step 3: `target/mod-task33/main.exe` -> exit code: 0
+  - 対象ファイル変更差分:
+    - `docs/LANGUAGE_SPEC.md`
+    - `README.md`
+    - `README.ja.md`
+    - `.kiro/steering/product.md`
+    - `.kiro/steering/tech.md`
+    - `.kiro/steering/roadmap.md`
+    - `.kiro/specs/module-imports/tasks.md`
+- NOTES:
+  - モジュールのC出力は単一のtranslation unitにまとめられ、到達可能性解析（未使用コードの除去）はPhase 3後続の別仕様として取り扱うことが明記されている。

@@ -1,0 +1,10 @@
+// expect: 23
+import library;
+
+extern "C" fn record(value: i32);
+
+fn main() -> i32 {
+    let value = library.value();
+    record(value);
+    return value;
+}

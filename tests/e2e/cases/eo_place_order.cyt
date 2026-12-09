@@ -1,0 +1,84 @@
+// expect: 0
+struct PlacePair { a: i32, b: i32 }
+struct PlaceCell { values: [i32; 2] }
+struct PlaceBox { cells: [PlaceCell; 2], grid: [[i32; 2]; 2] }
+fn pl_first() -> i32 { return 0; }
+fn pl_second() -> i32 { return 1; }
+fn pl_value() -> i32 { return 7; }
+fn pl_choose(a: i32, b: i32) -> i32 { return a; }
+fn pl_pair() -> PlacePair { return PlacePair { a: 6, b: 7 }; }
+fn pl_make(a: i32, b: i32) -> PlaceBox {
+    return PlaceBox { cells: [PlaceCell { values: [2, 3] }, PlaceCell { values: [4, 5] }], grid: [[0, 1], [1, 0]] };
+}
+fn pl_scalar() -> i32 {
+    let mut target: [i32; 2] = [2, 3];
+    target[pl_first()] = pl_value();
+    return target[0];
+}
+fn pl_grid() -> i32 {
+    let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    target[pl_first()][pl_second()] = pl_value();
+    return target[0][1];
+}
+fn pl_mixed() -> i32 {
+    let mut target = pl_make(0, 1);
+    target.cells[pl_first()].values[pl_second()] = pl_value();
+    return target.cells[0].values[1];
+}
+fn pl_struct() -> i32 {
+    let mut target: [PlacePair; 2] = [PlacePair { a: 2, b: 3 }, PlacePair { a: 4, b: 5 }];
+    target[pl_first()] = pl_pair();
+    let copy = target[0];
+    target[0].a = 9;
+    return copy.a;
+}
+fn pl_struct_swap() -> i32 {
+    let mut target: [PlacePair; 1] = [PlacePair { a: 2, b: 3 }];
+    target[pl_first()] = PlacePair { b: pl_choose(target[0].a, pl_value()), a: pl_choose(target[0].b, pl_value()) };
+    return target[0].a * 10 + target[0].b;
+}
+fn pl_array_swap() -> i32 {
+    let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    target[pl_first()] = [pl_choose(target[0][1], pl_value()), pl_choose(target[0][0], pl_value())];
+    target[pl_second()] = target[0];
+    target[pl_first()] = target[0];
+    return target[1][0] * 10 + target[1][1];
+}
+fn pl_nested() -> i32 {
+    let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    target[pl_make(pl_first(), pl_second()).grid[pl_first()][pl_second()]][
+        PlaceCell { values: [pl_first(), pl_second()] }.values[pl_second()]]
+        = pl_choose(pl_value(), pl_second());
+    return target[1][1];
+}
+fn pl_array_nested() -> i32 {
+    let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    target[pl_make(pl_first(), pl_second()).grid[pl_first()][pl_second()]] =
+        [pl_value(), pl_choose(pl_first(), pl_second())];
+    return target[1][0];
+}
+fn pl_stable() -> i32 {
+    let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    target[0][1] = pl_value();
+    target[pl_first()][0] = 8;
+    target[pl_first()][pl_second()] = 9;
+    return target[0][0] + target[0][1];
+}
+fn pl_boom() -> i32 { let maximum: i32 = 2147483647; return maximum + 1; }
+fn pl_spin() -> i32 { while true {} return 0; }
+fn pl_trap() -> i32 { let mut target: [i32; 2] = [2, 3]; target[pl_boom()] = pl_spin(); return 0; }
+fn pl_outer_trap() -> i32 { let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]]; target[pl_boom()][pl_spin()] = pl_value(); return 0; }
+fn pl_rhs_trap() -> i32 { let mut target: [i32; 2] = [2, 3]; target[pl_first()] = pl_boom(); return 0; }
+fn pl_spin_first() -> i32 { let mut target: [i32; 2] = [2, 3]; target[pl_spin()] = pl_boom(); return 0; }
+fn main() -> i32 {
+    if pl_scalar() != 7 { return 1; }
+    if pl_grid() != 7 { return 2; }
+    if pl_mixed() != 7 { return 3; }
+    if pl_struct() != 6 { return 4; }
+    if pl_struct_swap() != 32 { return 5; }
+    if pl_array_swap() != 32 { return 6; }
+    if pl_nested() != 7 { return 7; }
+    if pl_array_nested() != 7 { return 8; }
+    if pl_stable() != 17 { return 9; }
+    return 0;
+}

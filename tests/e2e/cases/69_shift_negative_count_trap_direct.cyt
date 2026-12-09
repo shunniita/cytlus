@@ -1,0 +1,8 @@
+// expect: trap
+// A negative signed shift count must stop before the following return.
+fn main() -> i32 {
+    let value: i32 = -8i32;
+    let count: i32 = -1i32;
+    let result: i32 = value >> count;
+    return 0;
+}

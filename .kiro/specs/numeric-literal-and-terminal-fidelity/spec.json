@@ -1,0 +1,46 @@
+{
+  "feature_name": "numeric-literal-and-terminal-fidelity",
+  "created_at": "2026-08-16T00:22:27Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "shunniita",
+      "approved_at": "2026-08-16T02:48:49Z",
+      "approved_via": "Chat approval: おｋ，承認、進めて",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "shunniita",
+      "approved_at": "2026-08-16T16:23:04Z",
+      "approved_via": "Chat approval of revised design: おｋ、承認",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "shunniita",
+      "approved_at": "2026-08-16T16:33:22Z",
+      "approved_via": "Chat approval: タスクも承認します",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-08-19T22:48:46Z",
+    "validated_commit": "04b16f8",
+    "note": "受入基準20項目を実バイナリの出力で確認。u64は下限0、i64::MAX直上、u64::MAX、u64::MAX+1を押さえ、u64::MAXは10進・16進・8進・2進の4基数で同値に到達することを確認（値域の全数検査ではない）。ミューテーション5件を注入し検出テストを記録。必須4command (Rust 106件、snapshot 19件、gcc／clang E2E各19件) がSKIP 0・exit 0で完走。再現手順と検出テスト名はvalidation-2026-08-20.mdに記録。"
+  },
+  "ready_for_implementation": true
+}

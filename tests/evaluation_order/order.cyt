@@ -1,0 +1,350 @@
+// Fixed evaluation-order fixture. Only generated function entries are instrumented.
+// The first four cases retain the original statement-sequenced baseline controls.
+fn order_left() -> i32 { return 20; }
+fn order_right() -> i32 { return 22; }
+fn order_finish(a: i32, b: i32) -> i32 { return a + b; }
+fn order_boom() -> i32 {
+    let maximum: i32 = 2147483647;
+    return maximum + 1;
+}
+fn order_spin() -> i32 { while true {} return 0; }
+
+fn order_success() -> i32 {
+    let left: i32 = order_left();
+    let right: i32 = order_right();
+    return order_finish(left, right);
+}
+fn order_trap_first() -> i32 {
+    let left: i32 = order_boom();
+    let right: i32 = order_spin();
+    return order_finish(left, right);
+}
+fn order_spin_first() -> i32 {
+    let left: i32 = order_spin();
+    let right: i32 = order_boom();
+    return order_finish(left, right);
+}
+fn order_right_trap() -> i32 {
+    let left: i32 = order_left();
+    let right: i32 = order_boom();
+    return order_finish(left, right);
+}
+
+// value: representative cases shared with the uninstrumented E2E fixtures.
+struct ValueBox { value: i32, array: [i32; 2] }
+fn eo_left() -> i32 { return 2; }
+fn eo_right() -> i32 { return 3; }
+fn eo_float_left() -> f32 { return 2.0; }
+fn eo_float_right() -> f32 { return 3.0; }
+fn eo_double_left() -> f64 { return 2.0; }
+fn eo_double_right() -> f64 { return 3.0; }
+fn eo_box() -> ValueBox { return ValueBox { value: 7, array: [4, 5] }; }
+fn eo_array() -> [i32; 2] { return [6, 7]; }
+fn eo_three(a: i32, b: i32, c: i32) -> i32 { return a + b + c; }
+fn eo_mix(a: i32, b: ValueBox, c: [i32; 2]) -> i32 { return a + b.value + c[0]; }
+fn eo_build(a: i32, b: i32) -> ValueBox { return ValueBox { value: a, array: [a, b] }; }
+fn eo_arrays(a: [i32; 2], b: [i32; 2]) -> i32 { return a[0] + b[1]; }
+fn eo_identity(a: i32) -> i32 { return a; }
+fn eo_comparisons() -> i32 {
+    if eo_left() < eo_right() {} else { return 1; }
+    if eo_left() <= eo_right() {} else { return 2; }
+    if eo_left() > eo_right() { return 3; }
+    if eo_left() >= eo_right() { return 4; }
+    if eo_left() == eo_right() { return 5; }
+    if eo_left() != eo_right() {} else { return 6; }
+    return 0;
+}
+fn eo_floats() -> i32 {
+    if eo_float_left() + eo_float_right() != 5.0 { return 1; }
+    if eo_float_left() - eo_float_right() != -1.0 { return 2; }
+    if eo_float_left() * eo_float_right() != 6.0 { return 3; }
+    if eo_double_left() + eo_double_right() != 5.0 { return 4; }
+    if eo_double_left() - eo_double_right() != -1.0 { return 5; }
+    if eo_double_left() * eo_double_right() != 6.0 { return 6; }
+    return 0;
+}
+fn eo_arguments() -> i32 {
+    let value = eo_three(eo_left(), eo_three(eo_right(), eo_left(), eo_right()), eo_left());
+    if value != 12 { return 1; }
+    if eo_mix(eo_left(), eo_box(), eo_array()) != 15 { return 2; }
+    if eo_arrays(eo_build(eo_left(), eo_right()).array, eo_array()) != 9 { return 3; }
+    eo_three(eo_left(), eo_right(), 1);
+    return eo_identity(eo_left());
+}
+
+// aggregate: representative cases shared with the uninstrumented E2E fixtures.
+struct AggregatePair { a: i32, b: i32 }
+struct AggregateBox { pair: AggregatePair, rows: [[i32; 2]; 2], values: [i32; 2] }
+fn ag_first() -> i32 { return 2; }
+fn ag_second() -> i32 { return 3; }
+fn ag_index() -> i32 { return 0; }
+fn ag_identity(value: i32) -> i32 { return value; }
+fn ag_array() -> [i32; 2] { return [5, 7]; }
+fn ag_take(pair: AggregatePair, values: [i32; 2]) -> i32 { return pair.b + values[1]; }
+fn ag_return() -> AggregatePair { return AggregatePair { b: ag_first(), a: ag_second() }; }
+fn ag_reverse() -> i32 {
+    let pair = AggregatePair { b: ag_first(), a: ag_second() };
+    if pair.b != 2 { return 1; }
+    if pair.a != 3 { return 2; }
+    return 0;
+}
+fn ag_nested() -> i32 {
+    let box = AggregateBox {
+        values: ag_array(),
+        rows: [[ag_first(), ag_second()], [ag_second(), ag_first()]],
+        pair: AggregatePair { b: ag_first(), a: ag_second() }
+    };
+    if box.values[1] != 7 { return 1; }
+    if box.rows[0][1] != 3 { return 2; }
+    if box.rows[1][1] != 2 { return 3; }
+    if box.pair.a != 3 { return 4; }
+    return 0;
+}
+fn ag_arguments() -> i32 {
+    return ag_take(AggregatePair { b: ag_first(), a: ag_second() }, [ag_second(), ag_first()]);
+}
+fn ag_copy() -> i32 {
+    let mut pair = AggregatePair { a: 2, b: 3 };
+    pair = AggregatePair { b: ag_identity(pair.a), a: ag_identity(pair.b) };
+    if pair.a != 3 { return 1; }
+    if pair.b != 2 { return 2; }
+    let mut array: [i32; 2] = [2, 3];
+    array = [ag_identity(array[1]), ag_identity(array[0])];
+    if array[0] != 3 { return 3; }
+    if array[1] != 2 { return 4; }
+    return 0;
+}
+fn ag_scalar_projection() -> i32 {
+    return AggregatePair { b: ag_first(), a: ag_second() }.b;
+}
+fn ag_array_projection() -> i32 {
+    return AggregateBox {
+        values: [ag_first(), ag_second()],
+        pair: AggregatePair { b: ag_second(), a: ag_first() },
+        rows: [[1, 2], [3, 4]]
+    }.values[ag_index()];
+}
+fn ag_boom() -> i32 { let maximum: i32 = 2147483647; return maximum + 1; }
+fn ag_spin() -> i32 { while true {} return 0; }
+fn ag_trap_struct() -> i32 { return AggregatePair { b: ag_boom(), a: ag_spin() }.b; }
+fn ag_trap_array() -> i32 { let array: [i32; 2] = [ag_boom(), ag_spin()]; return array[0]; }
+
+// read: representative cases shared with the uninstrumented E2E fixtures.
+struct ReadCell { values: [i32; 2] }
+struct ReadBox { cells: [ReadCell; 2], grid: [[i32; 2]; 2], scalar: i32 }
+fn rd_first() -> i32 { return 0; }
+fn rd_second() -> i32 { return 1; }
+fn rd_value() -> i32 { return 7; }
+fn rd_choose(a: i32, b: i32) -> i32 { return a; }
+fn rd_make(a: i32, b: i32) -> ReadBox {
+    return ReadBox { cells: [ReadCell { values: [2, 3] }, ReadCell { values: [4, 5] }], grid: [[0, 1], [2, 3]], scalar: b };
+}
+fn rd_binding() -> i32 {
+    let grid: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    return grid[rd_first()][rd_second()];
+}
+fn rd_mixed() -> i32 {
+    let box = rd_make(0, 1);
+    return box.cells[rd_first()].values[rd_second()];
+}
+fn rd_call() -> i32 { return rd_make(rd_first(), rd_second()).cells[rd_first()].values[rd_second()]; }
+fn rd_literal() -> i32 {
+    return ReadBox { scalar: rd_value(), grid: [[rd_first(), rd_second()], [2, 3]],
+        cells: [ReadCell { values: [2, 3] }, ReadCell { values: [4, 5] }] }.cells[rd_first()].values[rd_second()];
+}
+fn rd_nested() -> i32 {
+    return rd_make(rd_first(), rd_second()).grid[
+        rd_make(rd_first(), rd_second()).grid[rd_first()][rd_second()]][
+        rd_choose(rd_first(), rd_second())];
+}
+fn rd_boom() -> i32 { let maximum: i32 = 2147483647; return maximum + 1; }
+fn rd_spin() -> i32 { while true {} return 0; }
+fn rd_trap() -> i32 { let grid: [[i32; 2]; 2] = [[0, 1], [2, 3]]; return grid[rd_boom()][rd_spin()]; }
+fn rd_call_trap() -> i32 { return rd_make(0, 1).grid[rd_boom()][rd_spin()]; }
+
+// place: representative cases shared with the uninstrumented E2E fixtures.
+struct PlacePair { a: i32, b: i32 }
+struct PlaceCell { values: [i32; 2] }
+struct PlaceBox { cells: [PlaceCell; 2], grid: [[i32; 2]; 2] }
+fn pl_first() -> i32 { return 0; }
+fn pl_second() -> i32 { return 1; }
+fn pl_value() -> i32 { return 7; }
+fn pl_choose(a: i32, b: i32) -> i32 { return a; }
+fn pl_pair() -> PlacePair { return PlacePair { a: 6, b: 7 }; }
+fn pl_make(a: i32, b: i32) -> PlaceBox {
+    return PlaceBox { cells: [PlaceCell { values: [2, 3] }, PlaceCell { values: [4, 5] }], grid: [[0, 1], [1, 0]] };
+}
+fn pl_scalar() -> i32 {
+    let mut target: [i32; 2] = [2, 3];
+    target[pl_first()] = pl_value();
+    return target[0];
+}
+fn pl_grid() -> i32 {
+    let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    target[pl_first()][pl_second()] = pl_value();
+    return target[0][1];
+}
+fn pl_mixed() -> i32 {
+    let mut target = pl_make(0, 1);
+    target.cells[pl_first()].values[pl_second()] = pl_value();
+    return target.cells[0].values[1];
+}
+fn pl_struct() -> i32 {
+    let mut target: [PlacePair; 2] = [PlacePair { a: 2, b: 3 }, PlacePair { a: 4, b: 5 }];
+    target[pl_first()] = pl_pair();
+    let copy = target[0];
+    target[0].a = 9;
+    return copy.a;
+}
+fn pl_struct_swap() -> i32 {
+    let mut target: [PlacePair; 1] = [PlacePair { a: 2, b: 3 }];
+    target[pl_first()] = PlacePair { b: pl_choose(target[0].a, pl_value()), a: pl_choose(target[0].b, pl_value()) };
+    return target[0].a * 10 + target[0].b;
+}
+fn pl_array_swap() -> i32 {
+    let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    target[pl_first()] = [pl_choose(target[0][1], pl_value()), pl_choose(target[0][0], pl_value())];
+    target[pl_second()] = target[0];
+    target[pl_first()] = target[0];
+    return target[1][0] * 10 + target[1][1];
+}
+fn pl_nested() -> i32 {
+    let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    target[pl_make(pl_first(), pl_second()).grid[pl_first()][pl_second()]][
+        PlaceCell { values: [pl_first(), pl_second()] }.values[pl_second()]]
+        = pl_choose(pl_value(), pl_second());
+    return target[1][1];
+}
+fn pl_boom() -> i32 { let maximum: i32 = 2147483647; return maximum + 1; }
+fn pl_spin() -> i32 { while true {} return 0; }
+fn pl_trap() -> i32 { let mut target: [i32; 2] = [2, 3]; target[pl_boom()] = pl_spin(); return 0; }
+fn pl_outer_trap() -> i32 { let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]]; target[pl_boom()][pl_spin()] = pl_value(); return 0; }
+fn pl_rhs_trap() -> i32 { let mut target: [i32; 2] = [2, 3]; target[pl_first()] = pl_boom(); return 0; }
+
+// control: representative cases shared with the uninstrumented E2E fixtures.
+
+fn cf_left() -> i32 { return 1; }
+fn cf_right() -> i32 { return 2; }
+fn cf_yes() -> bool { return true; }
+fn cf_no() -> bool { return false; }
+fn cf_pair(a: i32, b: i32) -> i32 { return a * 10 + b; }
+fn cf_less(a: i32, b: i32) -> bool { return a < b; }
+fn cf_index(n: i32) -> i32 { return n; }
+fn cf_limit() -> i32 { return 3; }
+fn cf_step(n: i32) -> i32 { return n + 1; }
+fn cf_after() -> i32 { return 9; }
+fn cf_boom() -> bool { let max: i32 = 2147483647; return max + 1 == 0; }
+fn cf_spin(flag: bool) -> bool { while (flag) {} return false; }
+fn cf_dynamic(flag: bool) -> i32 { while (flag) {} return cf_after(); }
+fn cf_toggle(flag: bool) -> i32 {
+    let mut active = flag;
+    let mut n = 0;
+    while (active) { n = cf_step(n); active = false; }
+    return n;
+}
+fn cf_finite() -> i32 {
+    let mut n = 0;
+    while cf_less(cf_index(n), cf_limit()) { n = cf_step(n); }
+    return n;
+}
+fn cf_nested_loops() -> i32 {
+    let mut outer = 0;
+    let mut total = 0;
+    while cf_less(cf_index(outer), cf_right()) {
+        let mut inner = 0;
+        while cf_less(cf_index(inner), cf_right()) {
+            total = cf_step(total);
+            inner = inner + 1;
+        }
+        outer = outer + 1;
+    }
+    return total;
+}
+fn cf_short_and() -> bool { return cf_no() && cf_less(cf_left(), cf_right()); }
+fn cf_short_or() -> bool { return cf_yes() || cf_less(cf_left(), cf_right()); }
+fn cf_short_nested() -> bool { return cf_yes() && (cf_no() || cf_left() < cf_right()); }
+fn cf_short_traps() -> bool { return (cf_no() && cf_boom()) || (cf_yes() || cf_boom()); }
+fn cf_branch(which: i32) -> i32 {
+    if cf_left() == which { return cf_after(); }
+    else if cf_less(cf_left(), cf_right()) { return cf_pair(cf_left(), cf_right()); }
+    else { if cf_boom() { return 0; } }
+    return 0;
+}
+fn cf_else() -> i32 {
+    if cf_no() && cf_less(cf_left(), cf_right()) { return cf_after(); }
+    else if cf_no() { return cf_after(); }
+    else { return cf_pair(cf_left(), cf_right()); }
+}
+fn cf_recursive(n: i32) -> i32 {
+    if n == 0 { return cf_left(); }
+    return cf_pair(cf_index(n), cf_recursive(n - 1));
+}
+fn cf_loop_trap() -> i32 { while cf_boom() && cf_spin(true) { return cf_after(); } return cf_after(); }
+fn cf_loop_spin() -> i32 { while cf_spin(true) && cf_boom() { return cf_after(); } return cf_after(); }
+fn cf_loop_short() -> i32 { while cf_no() && cf_less(cf_left(), cf_right()) { return cf_after(); } return 4; }
+
+// Distinguish two stopping operands and call-body suppression in one full expression.
+fn order_other_boom() -> i32 { let maximum: i32 = 2147483647; return maximum + 1; }
+fn order_binary_trap() -> bool { return order_boom() < order_spin(); }
+fn order_two_traps() -> bool { return order_boom() < order_other_boom(); }
+fn order_call_trap() -> i32 { return order_finish(order_boom(), order_spin()); }
+fn order_call_spin() -> i32 { return order_finish(order_spin(), order_boom()); }
+
+fn order_slots() -> i32 { return eo_three(eo_left(), eo_three(eo_right(), eo_left(), eo_right()), eo_left()); }
+
+fn cf_for_sequence() -> i32 {
+    let mut total = 0;
+    for (let mut i = cf_index(0); cf_less(cf_index(i), cf_right()); i = cf_step(i)) {
+        total = cf_pair(total, cf_left());
+    }
+    return total;
+}
+fn cf_for_false() -> i32 {
+    for (cf_left(); cf_no() && cf_yes(); cf_after()) { return cf_after(); }
+    return 4;
+}
+fn cf_for_return() -> i32 {
+    for (cf_left(); cf_yes(); cf_after()) { return cf_right(); }
+    return 0;
+}
+fn cf_for_update_trap() -> i32 {
+    for (cf_left(); cf_yes(); cf_boom()) { cf_right(); }
+    return cf_after();
+}
+fn cf_for_condition_trap() -> i32 {
+    for (cf_left(); cf_boom() && cf_spin(true); cf_after()) { cf_right(); }
+    return cf_after();
+}
+fn cf_for_condition_spin() -> i32 {
+    for (cf_left(); cf_spin(true) && cf_boom(); cf_after()) { cf_right(); }
+    return cf_after();
+}
+
+fn st_text(n: i32) -> str {
+    if n == 1 { return "one"; }
+    return "two";
+}
+fn st_flag(flag: bool) -> str { return "x"; }
+fn st_slot(flag: bool) -> i32 { return 0; }
+fn st_compare() -> i32 {
+    if st_text(cf_left()) == st_text(cf_right()) { return 1; }
+    return 0;
+}
+fn st_index() -> i32 { return st_text(cf_left())[cf_index(2)] as i32; }
+fn st_index_trap() -> i32 { return st_text(cf_left())[cf_index(3)] as i32; }
+fn st_root_spin() -> i32 { return st_flag(cf_spin(true))[st_slot(cf_boom())] as i32; }
+fn st_compare_trap() -> i32 {
+    if st_flag(cf_boom()) == st_flag(cf_spin(true)) { return 1; }
+    return 0;
+}
+struct StBox { name: str }
+fn st_box(n: i32) -> StBox { return StBox { name: st_text(n) }; }
+fn st_field_index() -> i32 { return st_box(cf_left()).name[cf_index(0)] as i32; }
+fn st_length() -> i32 { return (st_text(cf_left()).len + (cf_index(2) as i64)) as i32; }
+fn st_byte(flag: bool) -> u8 { return 0; }
+fn st_index_stop() -> i32 {
+    let at: i64 = 5;
+    cf_left();
+    if "ab"[at] == st_byte(cf_spin(true)) { return 1; }
+    return 0;
+}

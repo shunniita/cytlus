@@ -1,0 +1,7 @@
+#[move] struct Owned { value: i32 }
+struct Box<T> { value: T }
+fn main() -> i32 {
+    let value = Box::<Owned> { value: Owned { value: 3 } };
+    let moved = value;
+    return value.value.value;
+}

@@ -1,0 +1,16 @@
+trait Take { fn take(value: Self) -> i32; }
+
+#[move]
+struct Parcel { value: i32 }
+
+impl Take for Parcel {
+    fn take(value: Self) -> i32 { return value.value; }
+}
+
+fn take<T: Take>(value: T) -> i32 {
+    return Take::<T>::take(value);
+}
+
+fn main() -> i32 {
+    return take::<Parcel>(Parcel { value: 17 });
+}

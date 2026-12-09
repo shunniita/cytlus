@@ -1,0 +1,1 @@
+#[move] struct Handle { n: i32 } enum Two { Left(Handle), Right(Handle) } fn eat(h: Handle) -> i32 { return h.n; } fn f(t: Two, outer: Handle) -> i32 { match (t) { Two::Left(h) => { eat(h); }, Two::Right(h) => { eat(h); } } return eat(outer); }

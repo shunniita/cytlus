@@ -1,0 +1,220 @@
+import library;
+extern "C" fn record(value: i32);
+extern "C" fn tu_stop();
+
+enum Flag { On, Off }
+enum Pair { Both(i32, i32), Left(i32), Right(i32), Empty }
+enum Nested { Wrap(Pair), Empty }
+enum ArrayBox { Data([i32; 2]), Empty }
+enum Extra { Many(f64, bool, str), Empty }
+struct Plain { value: i32 }
+#[move] struct Token { code: i32 }
+enum Delivery { Item(Token), Number(i32) }
+
+fn hit(label: i32, value: i32) -> i32 { record(label); return value; }
+fn choose(v: i32) -> Flag {
+    if (v == 0) { return Flag::On(); }
+    return Flag::Off();
+}
+fn subject(v: i32) -> Pair {
+    record(30);
+    if (v == 0) { return Pair::Left(7); }
+    return Pair::Right(9);
+}
+fn divide(z: i32) -> i32 { return 10 / z; }
+fn forever() -> i32 { while (true) {} return 0; }
+fn index(v: i32) -> i64 { record(40); return v as i64; }
+
+fn construct(v: i32) -> i32 {
+    return match (Pair::Both(hit(10 + v, 10 + v), hit(20 + v, 20 + v))) {
+        Pair::Both(a, b) => a * 100 + b,
+        _ => 0,
+    };
+}
+fn nested(v: i32) -> i32 {
+    return match (Nested::Wrap(Pair::Both(hit(1 + v, 1 + v), hit(3 + v, 3 + v)))) {
+        Nested::Wrap(p) => match (p) { Pair::Both(a, b) => a * 10 + b, _ => 0 },
+        Nested::Empty() => 0,
+    };
+}
+fn selected(v: i32) -> i32 {
+    return match (subject(v)) {
+        Pair::Left(x) => hit(31, x + 1),
+        Pair::Right(x) => hit(32, x + 2),
+        Pair::Both(_, _) => divide(0),
+        Pair::Empty() => forever(),
+    };
+}
+fn array_copy(v: i32) -> i32 {
+    let mut original: [i32; 2] = [v + 2, v + 5];
+    let held: ArrayBox = ArrayBox::Data(original);
+    original[0] = 99;
+    return match (held) { ArrayBox::Data(a) => a[0] * 10 + a[1], ArrayBox::Empty() => 0 };
+}
+fn array_on() -> [i32; 2] { return [4, 6]; }
+fn array_off() -> [i32; 2] { return [8, 9]; }
+fn projection(v: i32) -> i32 {
+    let f: Flag = choose(v);
+    let element: i32 = match (f) { Flag::On() => array_on(), Flag::Off() => array_off() }[v as i64];
+    let field: i32 = match (f) { Flag::On() => Plain { value: 2 }, Flag::Off() => Plain { value: 3 } }.value;
+    let length: i32 = match (f) { Flag::On() => "hi", Flag::Off() => "four" }.len as i32;
+    return element + field + length;
+}
+fn enum_result(v: i32) -> i32 {
+    let result: Pair = match (choose(v)) { Flag::On() => Pair::Left(10), Flag::Off() => Pair::Right(20) };
+    return match (result) { Pair::Left(x) => x, Pair::Right(x) => x, _ => 0 };
+}
+fn shadow(v: i32) -> i32 {
+    let x: i32 = 100;
+    let result: i32 = match (Pair::Left(v + 1)) {
+        Pair::Left(x) => x + match (Pair::Right(2)) { Pair::Right(x) => x, _ => 0 },
+        _ => 0,
+    };
+    return result + x;
+}
+fn observed_update(v: i32) -> i32 {
+    let mut e: Pair = Pair::Both(v + 1, v + 2);
+    let mut result: i32 = 0;
+    match (&e) {
+        Pair::Both(x, y) => {
+            e = Pair::Empty();
+            record(x); record(y);
+            result = x * 10 + y;
+        },
+        _ => {},
+    }
+    return result + match (e) { Pair::Empty() => 100, _ => 0 };
+}
+fn observed_index(v: i32) -> i32 {
+    let items: [Pair; 2] = [Pair::Both(1, 2), Pair::Both(3, 4)];
+    return match (&items[index(v)]) { Pair::Both(x, y) => x * 10 + y, _ => 0 };
+}
+fn inspect(d: &Delivery) -> i32 {
+    return match (d) { Delivery::Item(_) => 1, Delivery::Number(n) => n };
+}
+fn extract(d: Delivery) -> i32 {
+    return match (d) { Delivery::Item(t) => t.code, Delivery::Number(n) => n };
+}
+fn reference_observe(v: i32) -> i32 {
+    let d: Delivery = match (choose(v)) { Flag::On() => Delivery::Item(Token { code: 42 }), Flag::Off() => Delivery::Number(7) };
+    let before: i32 = inspect(&d);
+    return before * 100 + extract(d);
+}
+fn move_result(v: i32) -> i32 {
+    let d: Delivery = match (choose(v)) { Flag::On() => Delivery::Item(Token { code: 11 }), Flag::Off() => Delivery::Item(Token { code: 22 }) };
+    let value: i32 = extract(d);
+    record(value);
+    return value;
+}
+fn move_loop(v: i32) -> i32 {
+    let mut d: Delivery = Delivery::Number(0);
+    let mut i: i32 = 0;
+    let mut sum: i32 = 0;
+    while (i < 3) {
+        d = Delivery::Item(Token { code: i + v });
+        match (d) {
+            Delivery::Item(t) => { defer record(t.code + 80); record(t.code); sum = sum + t.code; },
+            Delivery::Number(n) => { sum = sum + n; },
+        }
+        i = i + 1;
+    }
+    return sum;
+}
+fn boolean_hit() -> bool { record(60); return true; }
+fn short_circuit(v: i32) -> i32 {
+    let mut result: i32 = 0;
+    if (v == 0 && match (subject(v)) { Pair::Left(_) => boolean_hit(), _ => false }) { result = 1; }
+    if (true || match (subject(v)) { _ => boolean_hit() }) {}
+    return result;
+}
+fn conditions(v: i32) -> i32 {
+    let mut i: i32 = 0;
+    while match (Pair::Left(i)) { Pair::Left(x) => x < 2 + v, _ => false } {
+        record(i); i = i + 1;
+    }
+    for (let mut j: i32 = 0; match (Pair::Left(j)) { Pair::Left(x) => x < 1, _ => false }; j = j + 1) { record(70); }
+    return i;
+}
+fn defers(v: i32) -> i32 {
+    defer record(90);
+    match (Pair::Left(v + 1)) {
+        Pair::Left(x) => { defer record(80); defer record(81); return hit(79, x); },
+        _ => { defer record(999); return 0; },
+    }
+}
+fn deferred_update(v: i32) -> i32 {
+    let mut e: Pair = Pair::Left(1);
+    defer match (&e) { Pair::Left(x) => record(x), Pair::Right(x) => record(x + 10), _ => record(999) };
+    e = Pair::Right(v + 3);
+    record(82);
+    return 7;
+}
+fn deferred_move(v: i32) -> i32 {
+    let mut d: Delivery = Delivery::Number(1);
+    defer match (d) { Delivery::Item(t) => record(t.code), Delivery::Number(n) => record(n) };
+    defer match (&d) { Delivery::Item(_) => record(v + 4), Delivery::Number(n) => record(n) };
+    d = Delivery::Item(Token { code: v + 4 });
+    return hit(83, 9);
+}
+fn recursive_module(v: i32) -> i32 { return library.recurse(v + 2); }
+fn trapping(v: i32) -> i32 {
+    defer record(999);
+    if (v == 0) {
+        let p: Pair = Pair::Both(hit(100, 1), divide(v));
+        record(101);
+        return match (p) { Pair::Both(x, y) => x + y, _ => 0 };
+    }
+    return match (Pair::Left(v)) { Pair::Left(x) => hit(102, x) / (x - 1), _ => 0 };
+}
+fn stop_value() -> i32 { tu_stop(); return 0; }
+fn stopping(v: i32) -> i32 {
+    defer record(999);
+    if (v == 0) {
+        match (Pair::Left(v)) { Pair::Left(_) => { record(110); tu_stop(); record(111); }, _ => {} }
+        return 0;
+    }
+    return match (Pair::Both(hit(112, 1), stop_value())) { Pair::Both(x, y) => x + y, _ => 0 };
+}
+fn observed_bounds(v: i32) -> i32 {
+    defer record(88);
+    let items: [Pair; 2] = [Pair::Both(1, 2), Pair::Both(3, 4)];
+    return match (&items[index(v + 1)]) { Pair::Both(x, y) => x * 10 + y, _ => 0 };
+}
+fn scalar_payloads(v: i32) -> i32 {
+    let mut number: f64 = 1.5;
+    if (v == 1) { number = 2.5; }
+    let e: Extra = Extra::Many(number, true, "hey");
+    match (e) {
+        Extra::Many(n, enabled, text) => {
+            if (enabled && n * 2.0 == 3.0) { return 3 + (text.len as i32); }
+            if (enabled && n * 2.0 == 5.0) { return 5 + (text.len as i32); }
+            return 0;
+        },
+        Extra::Empty() => { return 0; },
+    }
+}
+
+#[export] fn tu_run(code: i32) -> i32 {
+    if (code < 2) { return construct(code); }
+    if (code < 4) { return nested(code - 2); }
+    if (code < 6) { return selected(code - 4); }
+    if (code < 8) { return array_copy(code - 6); }
+    if (code < 10) { return projection(code - 8); }
+    if (code < 12) { return enum_result(code - 10); }
+    if (code < 14) { return shadow(code - 12); }
+    if (code < 16) { return observed_update(code - 14); }
+    if (code < 18) { return observed_index(code - 16); }
+    if (code < 20) { return reference_observe(code - 18); }
+    if (code < 22) { return move_result(code - 20); }
+    if (code < 24) { return move_loop(code - 22); }
+    if (code < 26) { return short_circuit(code - 24); }
+    if (code < 28) { return conditions(code - 26); }
+    if (code < 30) { return defers(code - 28); }
+    if (code < 32) { return deferred_update(code - 30); }
+    if (code < 34) { return deferred_move(code - 32); }
+    if (code < 36) { return recursive_module(code - 34); }
+    if (code < 38) { return trapping(code - 36); }
+    if (code < 40) { return stopping(code - 38); }
+    if (code < 42) { return observed_bounds(code - 40); }
+    return scalar_payloads(code - 42);
+}

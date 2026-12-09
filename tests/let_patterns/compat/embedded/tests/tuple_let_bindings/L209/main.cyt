@@ -1,0 +1,1 @@
+fn main() -> i32 { let (a, b) = (1, true); if b { let (a, b) = (42, true); if b { return a; } } return a; }

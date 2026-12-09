@@ -1,0 +1,45 @@
+extern "C" fn ab_begin();
+extern "C" fn ab_end();
+
+fn divide_f32(a: f32, b: f32) -> f32 {
+    let left = a;
+    let right = b;
+    return left / right;
+}
+
+fn divide_assign_f32(a: f32, b: f32) -> f32 {
+    let mut value = a;
+    let old = value;
+    let rhs = b;
+    value = old / rhs;
+    return value;
+}
+
+fn divide_f64(a: f64, b: f64) -> f64 {
+    let left = a;
+    let right = b;
+    return left / right;
+}
+
+fn divide_assign_f64(a: f64, b: f64) -> f64 {
+    let mut value = a;
+    let old = value;
+    let rhs = b;
+    value = old / rhs;
+    return value;
+}
+
+#[export]
+fn ab_run(mode: i32) -> i32 {
+    ab_begin();
+    if mode == 0 { divide_f32(1.0, 0.0); }
+    if mode == 1 { divide_f32(1.0, -0.0); }
+    if mode == 2 { divide_assign_f32(1.0, 0.0); }
+    if mode == 3 { divide_assign_f32(1.0, -0.0); }
+    if mode == 4 { divide_f64(1.0, 0.0); }
+    if mode == 5 { divide_f64(1.0, -0.0); }
+    if mode == 6 { divide_assign_f64(1.0, 0.0); }
+    if mode == 7 { divide_assign_f64(1.0, -0.0); }
+    ab_end();
+    return 99;
+}

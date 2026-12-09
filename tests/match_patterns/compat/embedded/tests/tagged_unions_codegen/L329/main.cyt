@@ -1,0 +1,53 @@
+
+enum Step { Next(i32), Stop }
+
+struct Log {
+    code: i32,
+}
+
+fn trace(log: &mut Log, v: i32) {
+    log.code = log.code * 10 + v;
+}
+
+fn run_loop(log: &mut Log) -> i32 {
+    let x: i32 = 100;
+    let mut i: i32 = 0;
+    while (i < 3) {
+        defer trace(&mut log, 9);
+        let mut step: Step = Step::Stop();
+        if (i == 0) {
+            step = Step::Next(1);
+        }
+        if (i == 0) {
+            match (step) {
+                Step::Next(x) => {
+                    defer trace(&mut log, 2);
+                    trace(&mut log, x);
+                },
+                Step::Stop() => {},
+            }
+        } else {
+            defer match (step) {
+                Step::Next(_) => trace(&mut log, 8),
+                Step::Stop() => trace(&mut log, 7),
+            };
+            trace(&mut log, 5);
+            if (i == 1) {
+                return x;
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+fn main() -> i32 {
+    let mut log: Log = Log { code: 0 };
+    let ret: i32 = run_loop(&mut log);
+    // Iteration 0: x=1, arm defer=2, loop defer=9 -> 129
+    // Iteration 1: trace(5), return exits defers in LIFO: defer match(7), loop defer(9) -> 129579
+    if (ret != 100 || log.code != 129579) {
+        return 1;
+    }
+    return 0;
+}

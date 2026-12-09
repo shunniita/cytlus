@@ -1,0 +1,29 @@
+import b;
+
+struct Dead { dead_value: i32 }
+struct PhantomArgument { phantom_value: i32 }
+
+pub fn forward<T>(value: T) -> T {
+    let packet = b.id::<b.Packet>(b.Packet { library_value: 23 });
+    observe_packet(packet.library_value);
+    return b.id::<T>(value);
+}
+
+extern "C" fn observe_packet(value: i32);
+
+pub fn shared() -> i32 {
+    b.phantom::<PhantomArgument>();
+    return b.id::<i32>(9);
+}
+
+#[export]
+fn from_export(index: i32) -> i32 {
+    return b.pick::<i32>([11], index);
+}
+
+fn unreachable() {
+    let dead = Dead { dead_value: 0 };
+    b.id::<Dead>(dead);
+    b.pick::<Dead>([dead], 0);
+    b.discarded::<i32>(0, 0);
+}

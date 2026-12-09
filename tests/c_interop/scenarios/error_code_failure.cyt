@@ -1,0 +1,13 @@
+// requires: c-scalar-types
+// exit: 0
+
+extern "C" fn cia_divide(numerator: c_int, denominator: c_int, quotient: &mut c_int) -> c_int;
+
+fn main() -> i32 {
+    let mut quotient = 91 as c_int;
+    if cia_divide(9 as c_int, 0 as c_int, &mut quotient) as i32 != 1 { return 1; }
+    if quotient as i32 != 91 { return 2; }
+    if cia_divide((-2147483647 - 1) as c_int, -1 as c_int, &mut quotient) as i32 != 2 { return 3; }
+    if quotient as i32 != 91 { return 4; }
+    return 0;
+}

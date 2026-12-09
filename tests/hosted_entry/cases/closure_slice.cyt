@@ -1,0 +1,15 @@
+import relay;
+
+fn cytlus_entry_body() -> i32 { return 1; }
+
+#[export] fn call_entry() -> i32 {
+    let mut values: [i32; 2] = [4, 7];
+    let f = fn(CHAR_BIT: i32) -> i32 {
+        let cytlus_entry_result = 1;
+        return values[0] + CHAR_BIT + cytlus_entry_result;
+    };
+    values[0] = 100;
+    return relay.run(f, &values);
+}
+
+fn main() -> i32 { return call_entry() + cytlus_entry_body(); }

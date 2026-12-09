@@ -1,0 +1,10 @@
+// expect: 0
+fn fail() -> i32 { let maximum: i32 = 2147483647; return maximum + 1; }
+fn early() -> i32 {
+    for (;; fail()) { return 7; }
+    return 9;
+}
+fn main() -> i32 {
+    if early() != 7 { return 1; }
+    return 0;
+}

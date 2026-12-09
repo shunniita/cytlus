@@ -1,0 +1,17 @@
+[
+  {
+    "mode": 0,
+    "name": "alternative",
+    "stdout": "0 4 90 => 5\n"
+  },
+  {
+    "mode": 1,
+    "name": "bound-value",
+    "stdout": "1 7 30 90 => 9\n"
+  },
+  {
+    "mode": 3,
+    "name": "bound-none",
+    "stdout": "3 7 30 90 => -1\n"
+  }
+]

@@ -1,0 +1,107 @@
+// expect: 0
+struct ReadCell { values: [i32; 2] }
+struct ReadBox { cells: [ReadCell; 2], grid: [[i32; 2]; 2], scalar: i32 }
+fn rd_first() -> i32 { return 0; }
+fn rd_second() -> i32 { return 1; }
+fn rd_value() -> i32 { return 7; }
+fn rd_choose(a: i32, b: i32) -> i32 { return a; }
+fn rd_make(a: i32, b: i32) -> ReadBox {
+    return ReadBox { cells: [ReadCell { values: [2, 3] }, ReadCell { values: [4, 5] }], grid: [[0, 1], [2, 3]], scalar: b };
+}
+fn rd_binding() -> i32 {
+    let grid: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    return grid[rd_first()][rd_second()];
+}
+fn rd_mixed() -> i32 {
+    let box = rd_make(0, 1);
+    return box.cells[rd_first()].values[rd_second()];
+}
+fn rd_call() -> i32 { return rd_make(rd_first(), rd_second()).cells[rd_first()].values[rd_second()]; }
+fn rd_member() -> i32 { return rd_make(rd_first(), rd_second()).scalar; }
+fn rd_literal() -> i32 {
+    return ReadBox { scalar: rd_value(), grid: [[rd_first(), rd_second()], [2, 3]],
+        cells: [ReadCell { values: [2, 3] }, ReadCell { values: [4, 5] }] }.cells[rd_first()].values[rd_second()];
+}
+fn rd_literal_member() -> i32 {
+    return ReadCell { values: [rd_first(), rd_second()] }.values[1];
+}
+fn rd_nested() -> i32 {
+    return rd_make(rd_first(), rd_second()).grid[
+        rd_make(rd_first(), rd_second()).grid[rd_first()][rd_second()]][
+        rd_choose(rd_first(), rd_second())];
+}
+fn rd_index_literal() -> i32 {
+    return rd_make(0, 1).grid[ReadCell { values: [rd_first(), rd_second()] }.values[rd_first()]][rd_second()];
+}
+fn rd_tail_nested() -> i32 {
+    let grid: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    return grid[rd_first()][rd_make(rd_first(), rd_second()).grid[rd_first()][rd_second()]];
+}
+fn rd_ordered_member() -> i32 {
+    return ReadBox { scalar: rd_value(), grid: [[rd_first(), rd_second()], [2, 3]],
+        cells: [ReadCell { values: [2, 3] }, ReadCell { values: [4, 5] }] }.scalar;
+}
+fn rd_short_and(flag: bool) -> bool {
+    let grid: [[i32; 2]; 2] = [[0, 1], [2, 3]];
+    return flag && grid[rd_boom()][rd_spin()] == 0;
+}
+fn rd_short_or(flag: bool) -> bool {
+    let grid: [[i32; 2]; 2] = [[0, 1], [2, 3]];
+    return flag || grid[rd_boom()][rd_spin()] == 0;
+}
+fn rd_array_return() -> [i32; 2] { return rd_make(rd_first(), rd_second()).grid[rd_first()]; }
+fn rd_contexts(flag: bool) -> i32 {
+    let grid: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    let value = grid[rd_first()][rd_second()];
+    grid[rd_first()][rd_second()];
+    if flag && grid[rd_first()][rd_second()] == rd_value() { return 9; }
+    if flag || grid[rd_first()][rd_second()] < rd_value() { return value + grid[rd_first()][rd_second()]; }
+    return 10;
+}
+fn rd_numeric() -> i32 {
+    let grid: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    return (grid[rd_first()][rd_second()] << 1) | grid[rd_first()][rd_second()];
+}
+fn rd_float() -> f64 {
+    let grid: [[f64; 2]; 2] = [[2.0, 3.0], [4.0, 5.0]];
+    return grid[rd_first()][rd_second()] / grid[rd_second()][rd_first()];
+}
+fn rd_assignment_index() -> i32 {
+    let grid: [[i32; 2]; 2] = [[0, 1], [1, 0]];
+    let mut target: [[i32; 2]; 2] = [[2, 3], [4, 5]];
+    target[grid[rd_first()][rd_second()]] = [6, 7];
+    return target[1][0];
+}
+fn rd_scalar_assignment_index() -> i32 {
+    let grid: [[i32; 2]; 2] = [[0, 1], [1, 0]];
+    let mut target: [i32; 2] = [2, 3];
+    target[grid[rd_first()][rd_second()]] = 6;
+    return target[1];
+}
+fn rd_boom() -> i32 { let maximum: i32 = 2147483647; return maximum + 1; }
+fn rd_spin() -> i32 { while true {} return 0; }
+fn rd_trap() -> i32 { let grid: [[i32; 2]; 2] = [[0, 1], [2, 3]]; return grid[rd_boom()][rd_spin()]; }
+fn rd_call_trap() -> i32 { return rd_make(0, 1).grid[rd_boom()][rd_spin()]; }
+fn rd_spin_first() -> i32 { let grid: [[i32; 2]; 2] = [[0, 1], [2, 3]]; return grid[rd_spin()][rd_boom()]; }
+fn main() -> i32 {
+    if rd_binding() != 3 { return 1; }
+    if rd_mixed() != 3 { return 2; }
+    if rd_call() != 3 { return 3; }
+    if rd_member() != 1 { return 4; }
+    if rd_literal() != 3 { return 5; }
+    if rd_literal_member() != 1 { return 6; }
+    if rd_nested() != 2 { return 7; }
+    if rd_index_literal() != 1 { return 8; }
+    if rd_array_return()[1] != 1 { return 9; }
+    if rd_contexts(false) != 6 { return 10; }
+    if rd_contexts(true) != 6 { return 11; }
+    if rd_numeric() != 7 { return 12; }
+    if rd_float() != 0.75 { return 13; }
+    if rd_assignment_index() != 6 { return 14; }
+    if rd_scalar_assignment_index() != 6 { return 15; }
+    if rd_tail_nested() != 3 { return 16; }
+    if rd_ordered_member() != 7 { return 17; }
+    if rd_short_and(false) { return 18; }
+    if !rd_short_or(true) { return 19; }
+    return 0;
+}

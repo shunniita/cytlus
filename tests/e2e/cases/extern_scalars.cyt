@@ -1,0 +1,28 @@
+// expect: 0
+fn main() -> i32 {
+    if c_i8(-128) != -128 || c_i8(127) != 127 { return 1; }
+    if c_i16(-32768) != -32768 || c_i16(32767) != 32767 { return 2; }
+    if c_i32(-2147483648) != -2147483648 || c_i32(2147483647) != 2147483647 { return 3; }
+    if c_i64(-9223372036854775808) != -9223372036854775808 || c_i64(9223372036854775807) != 9223372036854775807 { return 4; }
+    if c_u8(0) != 0 || c_u8(255) != 255 { return 5; }
+    if c_u16(0) != 0 || c_u16(65535) != 65535 { return 6; }
+    if c_u32(0) != 0 || c_u32(4294967295) != 4294967295 { return 7; }
+    if c_u64(0) != 0 || c_u64(18446744073709551615) != 18446744073709551615 { return 8; }
+    if c_flip(true) || !c_flip(false) { return 9; }
+    c_ping();
+    c_pong();
+    if c_ticks() != 2 { return 10; }
+    return 0;
+}
+extern "C" fn c_i8(value: i8) -> i8;
+extern "C" fn c_i16(value: i16) -> i16;
+extern "C" fn c_i32(value: i32) -> i32;
+extern "C" fn c_i64(value: i64) -> i64;
+extern "C" fn c_u8(value: u8) -> u8;
+extern "C" fn c_u16(value: u16) -> u16;
+extern "C" fn c_u32(value: u32) -> u32;
+extern "C" fn c_u64(value: u64) -> u64;
+extern "C" fn c_flip(value: bool) -> bool;
+extern "C" fn c_ping();
+extern "C" fn c_pong() -> Unit;
+extern "C" fn c_ticks() -> i32;

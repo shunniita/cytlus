@@ -1,0 +1,4 @@
+pub enum Answer { Yes(i32), No }
+pub fn evaluate(answer: Answer) -> i32 {
+    return match (answer) { Answer::Yes(value) => value + 1, Answer::No() => 0 };
+}

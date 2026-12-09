@@ -1,0 +1,25 @@
+import std;
+
+fn find_in(data: &[u8], start: i64, end: i64, needle: u8) -> std.Option<i64> {
+    for i in start..end {
+        if data[i] == needle { return std.Option::<i64>::Some(i - start); }
+    }
+    return std.Option::<i64>::None();
+}
+
+fn check(data: &[u8], start: i64, end: i64, expected: i64) -> bool {
+    let found: i64 = match(find_in(&data, start, end, 10)) {
+        std.Option::Some(i) => i,
+        std.Option::None() => -1
+    };
+    return found == expected;
+}
+
+fn main() -> i32 {
+    let buffer: [u8; 5] = [10, 65, 10, 66, 10];
+    if !check(&buffer, 1, 4, 1) { return 1; }
+    if !check(&buffer, 1, 2, -1) { return 2; }
+    if !check(&buffer, 5, 5, -1) { return 3; }
+    if !check(&buffer, 0, 5, 0) { return 4; }
+    return 0;
+}

@@ -1,0 +1,10 @@
+[
+  {"mode":0,"name":"success","stdout":"1 70 3 70 4 70 5 6 7 60 9 90 => 17\n"},
+  {"mode":1,"name":"let-else-propagates","stdout":"1 71 70 80 90 => -101\n"},
+  {"mode":2,"name":"let-else-alternative","stdout":"1 70 2 90 => 20\n"},
+  {"mode":3,"name":"closure-let-propagates","stdout":"1 70 3 71 70 61 60 80 90 => -103\n"},
+  {"mode":4,"name":"condition-propagates","stdout":"1 70 3 70 4 71 70 61 60 80 90 => -104\n"},
+  {"mode":5,"name":"discard-propagates","stdout":"1 70 3 70 4 70 5 61 60 80 90 => -105\n"},
+  {"mode":6,"name":"for-initializer-propagates","stdout":"1 70 3 70 4 70 5 6 61 60 80 90 => -106\n"},
+  {"mode":7,"name":"return-propagates","stdout":"1 70 3 70 4 70 5 6 7 61 60 80 90 => -107\n"}
+]

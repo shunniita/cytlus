@@ -1,0 +1,137 @@
+import support;
+extern "C" fn record(value: i32);
+extern "C" fn tu_stop();
+
+#[move] struct Token { number: i32 }
+enum Contents { Sealed(Token, i32), Open(Token, i32) }
+enum Delivery { Item(Contents), Missing }
+
+fn hit(label: i32, value: i32) -> i32 {
+    record(label);
+    return value;
+}
+
+fn nested(packet: support.Packet) -> i32 {
+    return match (packet) {
+        support.Packet::Data(support.Reading::Code(7 | 8, true)) => hit(10, 17),
+        support.Packet::Data(support.Reading::Code(value, false)) => hit(11, value + 20),
+        support.Packet::Data(support.Reading::Alias(value, _)) => hit(12, value + 30),
+        support.Packet::Other(_) => hit(13, 47),
+        _ => hit(14, 0),
+    };
+}
+
+fn or_binding(first: i32, second: i32) -> i32 {
+    return match ((hit(20, first), hit(21, second), hit(22, 9))) {
+        (0, chosen, _) | (_, 1, chosen) => hit(23, chosen),
+        (_, _, 9) => hit(24, 90),
+        _ => hit(25, 0),
+    };
+}
+
+fn byte_pattern(value: u8) -> i32 {
+    return match (value) {
+        0 => 30,
+        0xffu8 => 31,
+        _ => 32,
+    };
+}
+
+fn wide_patterns(signed_value: i64, unsigned_value: u64) -> i32 {
+    return match ((signed_value, unsigned_value)) {
+        (-9223372036854775808, 18446744073709551615u64) => 40,
+        (-9223372036854775808, _) => 41,
+        (_, 18446744073709551615u64) => 42,
+        _ => 43,
+    };
+}
+
+fn delivery(sealed: bool) -> Delivery {
+    if (sealed) {
+        return Delivery::Item(Contents::Sealed(Token { number: 43 }, 7));
+    }
+    return Delivery::Item(Contents::Open(Token { number: 59 }, 7));
+}
+
+fn consume(item: Delivery) -> i32 {
+    return match (item) {
+        Delivery::Item(Contents::Sealed(token, _) | Contents::Open(token, _)) => token.number,
+        Delivery::Missing() => 0,
+    };
+}
+
+fn observed_move(sealed: bool) -> i32 {
+    let item: Delivery = delivery(sealed);
+    let score: i32 = match (&item) {
+        Delivery::Item(Contents::Sealed(_, 7)) => hit(50, 1),
+        Delivery::Item(Contents::Open(_, value)) => hit(51, value),
+        _ => hit(52, 0),
+    };
+    let number: i32 = consume(item);
+    record(number);
+    return score * 100 + number;
+}
+
+fn deferred_statement(enabled: bool) -> i32 {
+    defer match (enabled) { true => record(65), false => record(66) };
+    match (enabled) {
+        true => { defer record(62); return hit(61, 6); },
+        false => { defer record(64); return hit(63, 7); },
+    }
+}
+
+fn observed_bounds(index: i32) -> i32 {
+    let items: [support.Packet; 2] = [
+        support.Packet::Other(support.Reading::Code(7, true)),
+        support.Packet::Data(support.Reading::Code(8, true))
+    ];
+    defer record(73);
+    return match (&items[hit(70, index) as i64]) {
+        support.Packet::Data(support.Reading::Code(7 | 8, true)) => hit(71, 18),
+        _ => hit(72, -1),
+    };
+}
+
+fn subject_division(divisor: i32) -> i32 {
+    return match ((hit(80, 1), 12 / hit(81, divisor), hit(82, 3))) {
+        (1, quotient, 3) => hit(83, quotient),
+        _ => hit(84, -1),
+    };
+}
+
+fn stop_in_arm(value: i32) -> i32 {
+    defer record(94);
+    match ((hit(90, value), true)) {
+        (0, true) => { record(91); tu_stop(); record(92); },
+        _ => { record(93); },
+    }
+    return -1;
+}
+
+#[export] fn mp_run(code: i32) -> i32 {
+    if (code == 0) { return nested(support.Packet::Data(support.Reading::Code(7, true))); }
+    if (code == 1) { return nested(support.Packet::Data(support.Reading::Code(7, false))); }
+    if (code == 2) { return nested(support.Packet::Data(support.Reading::Alias(7, true))); }
+    if (code == 3) { return nested(support.Packet::Other(support.Reading::Code(7, true))); }
+    if (code == 4) { return or_binding(0, 1); }
+    if (code == 5) { return or_binding(0, 2); }
+    if (code == 6) { return or_binding(3, 1); }
+    if (code == 7) { return or_binding(3, 2); }
+    if (code == 8) { return byte_pattern(0); }
+    if (code == 9) { return byte_pattern(255); }
+    if (code == 10) { return byte_pattern(254); }
+    if (code == 11) { return wide_patterns(-9223372036854775808, 18446744073709551615); }
+    if (code == 12) { return wide_patterns(-9223372036854775808, 18446744073709551614); }
+    if (code == 13) { return wide_patterns(-9223372036854775807, 18446744073709551615); }
+    if (code == 14) { return wide_patterns(-9223372036854775807, 18446744073709551614); }
+    if (code == 15) { return observed_move(true); }
+    if (code == 16) { return observed_move(false); }
+    if (code == 17) { return deferred_statement(true); }
+    if (code == 18) { return deferred_statement(false); }
+    if (code == 19) { return observed_bounds(1); }
+    if (code == 20) { return observed_bounds(2); }
+    if (code == 21) { return subject_division(2); }
+    if (code == 22) { return subject_division(0); }
+    if (code == 23) { return stop_in_arm(0); }
+    return -1;
+}

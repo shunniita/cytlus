@@ -1,0 +1,2 @@
+pub struct Point {}
+impl Point { pub fn read(p: &Self) {} }

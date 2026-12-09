@@ -1,0 +1,108 @@
+# Implementation Plan
+
+- [x] 1. 基盤: 実行環境、platformの判定、構成識別
+- [x] 1.1 実行環境と比較の基準を用意する
+  - WSL2 Ubuntuで、PowerShell 7.5以上、`objdump`、`env`、C23を扱えるgcc・clang（CIと同じgcc-14・clang-18）、CPUの `fma` を確かめる
+  - Windowsで、main `92f44caa` のworktreeを作り、そのランナーで `gcc`・C11・`-O2` の1構成と校正を実行して、前後比較と構成識別の確認に使う基準の記録を作る
+  - 完了時: 確認した各ツールの版とCPUの `fma` の有無、基準の記録の場所を `verification/` に記録している
+  - _Requirements: 4.3, 5.1_
+- [x] 1.2 記録からplatformを決める規則と、platformごとの差の表を用意する
+  - `runtime.host.platform` がない記録を `windows-x64`、`linux-x86_64-glibc` の記録をLinux、それ以外の値を対象外と判定する
+  - 差の表に、実行fileの拡張子、データモデル、Cランタイムの必須観測、通常構成と校正の観測数（Windows 493・363、Linux 495・365）を持たせる
+  - 完了時: 1.1の基準のWindowsの記録、`platform` を書いた記録、未知の値の記録の3つで、判定がそれぞれ期待どおりになることをpwshの小さな確認で示せる
+  - _Requirements: 3.5, 4.1_
+- [x] 1.3 構成識別にLinuxのCランタイムを反映する
+  - Linuxの記録に限り、動的依存のlibrary名、glibcの版、版表示の1行目を構成識別に加える。Windowsの記録では入力を変えない
+  - 完了時: 1.1の基準のWindowsの記録について、変更前と変更後の構成識別と校正の関連付けの計算が同じ値を返す。Linuxの記録でglibcの版だけ、library名だけを変えると構成識別が変わる
+  - _Requirements: 1.6, 3.3, 4.3_
+
+- [x] 2. 認定ランナー: Linuxの観測
+- [x] 2.1 Linuxのhostを観測し、原本を候補に残す
+  - Linux x86_64で実行したときに `runtime.host.platform` を書き、`/etc/os-release`・`/proc/sys/kernel/osrelease`・`/proc/cpuinfo` をcellの `host/` へ写す
+  - 写したfileからdistribution（ID、版、表示名）、kernelの版、CPUの型名を読み、記録に書く
+  - 読めない項目ごとに `Linux host observation missing: <項目>` を理由に加えて `unverified` にする
+  - 完了時: WSL2で1構成を実行すると、記録にdistribution・kernel（`microsoft-standard-WSL2` を含む）・CPU名が入り、`host/` の3 fileが成果物の一覧にhash付きで載る
+  - _Depends: 1.2_
+  - _Requirements: 1.1, 1.3, 1.5_
+- [x] 2.2 LinuxのCランタイムを観測し、Windows以外での停止をなくす
+  - 数値検証の実行fileの動的依存、ローダーが実際に読み込んだlibc、そのlibcの版表示を、設計の3観測として記録する。観測が失敗したときは `nonconforming` ではなく `unverified` にする
+  - 動的依存に `libc.so.6` がない場合と、観測自体が失敗した場合を別の理由にする
+  - データモデルがplatformと合わなければ理由を加える。未対応のOSでは `C runtime identification unsupported on this host` を理由にする
+  - Windows以外で無条件に例外を投げる処理を削除する。Windowsの観測は変えない
+  - 完了時: WSL2で `gcc`・C11・`-O2` の1構成と校正を実行すると、両記録の理由からCランタイムとCPUの欠落が消え、観測数が495・365になる。`-NoCalibration` で実行した通常構成は `qualified` にならず、校正の関連付けが未完了であることを理由に示す
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.3, 2.5_
+- [x] 2.3 WSL2で完全な候補を作る
+  - 通常16構成と校正2件を実行し、標準出力を候補directoryと一緒に保存する
+  - 完了時: 18記録と `run.json` がすべて `qualified` になり、標準出力のlogで、`test_release.ps1 -CandidateLog` の読み取り規則に一致する候補の概要行が状態を問わず全体で1行だけあり、その行が `qualified`、通常16件・校正2件で、`logs=` が保存した候補directoryを指す。候補directoryと標準出力のlogの場所を `verification/` に控える
+  - _Requirements: 2.1, 2.2, 2.6_
+
+- [x] 3. Release受入: Linuxの記録の検査
+- [x] 3.1 記録の検査をplatformで分け、Linuxのhost・ABI・観測数・拡張子を検査する
+  - platformが決まらない記録を `unsupported runtime platform` で拒否する。Windowsは既存の検査を同じ順序で行う
+  - Linuxでは、hostの原本の照合、LP64、観測数、`cytlusc` とpath変換の拡張子をplatformの表に従って検査する
+  - 完了時: 2.3の候補の通常記録の複製を `Test-FloatRecord` にかけ、`distribution` を書き換えたものは `Linux host observation mismatch`、`long_bytes` を4にしたものはABIの不一致、`platform` を未知の値にしたものは `unsupported runtime platform` を理由に拒否される
+  - _Depends: 2.3_
+  - _Requirements: 3.1, 3.2, 3.5, 4.1, 4.2_
+- [x] 3.2 LinuxのCランタイムの観測を原本と照合する
+  - 総件数の検査より前にLinuxの必須観測の有無を確かめ、3観測と数値検証の実行fileの結び付き、観測の原本との一致を検査する
+  - 完了時: 校正記録を参照する2.3の通常記録1件を `Test-FloatRecord` に渡すと、通常記録と校正記録の両方の検査が通って受け入れられる。`glibcVersion` を書き換えた複製は `glibc observation mismatch`、ローダーの観測を消した複製は `Linux runtime observation missing` を理由に拒否される
+  - _Depends: 2.3_
+  - _Requirements: 1.2, 3.1, 3.2, 3.3_
+- [x] 3.3 候補内のOSの混在を拒否する
+  - 見出しを読む段階で、各記録と参照する校正記録のplatformを決め、2種類以上なら個別の検査の前に `mixed runtime platforms` で拒否する
+  - 受入用のrootには、既存の自己検査と同じく、2.3の `run.json` の `cells` にある通常16件（参照先の校正を内包する）だけを複製する
+  - 完了時: その複製を `run_float.ps1 -Release -QualificationRoot <複製>` に渡すとexit 0。1通常記録の `platform` を消した複製と、参照先の校正記録だけの `platform` を消した複製は、いずれも `mixed runtime platforms` を含む理由でexit 1になる
+  - _Depends: 2.3_
+  - _Requirements: 3.1, 3.4_
+
+- [x] 4. 認定の自己検査
+- [x] 4.1 (P) 記録の自己検査をplatformの表に合わせ、Linuxのランナーの失敗時判定を加える
+  - 完全な記録に要求するデータモデルとCランタイムの観測を、platformの表から取る
+  - Linuxで、`objdump` を起動できないとき、および `NEEDED` に `libc.so.6` がないときに、記録の状態が `unverified` になり、それぞれ `glibc dependency not observed`、`numeric executable does not dynamically link glibc` が理由に出ることを確かめる
+  - 完了時: WSL2で引数なしの自己検査（既存の境界テストを含む）と、`-InspectComplete -CandidateDirectory <2.3の候補>` がともにexit 0。Windowsの完全な記録の検査は、6.2で作る変更後の候補に対して行う
+  - _Boundary: test_records.ps1_
+  - _Depends: 2.3_
+  - _Requirements: 1.3, 1.4, 2.1, 2.4, 4.1_
+- [x] 4.2 (P) Release受入の自己検査をLinuxで成立させ、Linuxの拒否例を加える
+  - 所有確認の区切り文字と、成果物・smokeの実行file名をOSに合わせる
+  - 設計のTesting Strategyにある8つのLinuxの拒否例と、構成識別の2例（版だけ、library名だけ）を、候補の複製の中で加え、理由の文言まで照合する
+  - 既存の拒否例がLinuxでも同じ理由で拒否されることを確かめる
+  - 完了時: WSL2で `test_release.ps1 -CandidateLog <2.3の標準出力のlog>` がexit 0で、全拒否例がPASSと表示される
+  - _Boundary: test_release.ps1_
+  - _Depends: 2.3, 3.3_
+  - _Requirements: 1.4, 1.6, 3.1, 3.2, 3.3, 3.4, 3.5, 5.1_
+
+- [x] 5. CIと文書
+- [x] 5.1 (P) Ubuntu CIに `float-linux` ジョブを加える
+  - 既存の `test` ジョブとは別のジョブにし、compilerの選択とcore dumpの無効化を既存と同じにする
+  - pwshの版の確認、`cargo build`、2段の実行、各段のstdout・stderrの保存、1段目の失敗後も2段目を実行、失敗時のartifact保存を設計どおりに入れる
+  - 完了時: `actionlint` がこのworkflowで成功し、ジョブの各stepが設計の順序と引数になっている
+  - _Boundary: ci.yml_
+  - _Requirements: 5.2, 5.3, 5.4_
+- [x] 5.2 (P) 認定手順の文書をLinuxに対応させる
+  - 対象Linux構成で候補を作りRelease受入へ通す手順、必要なツールと最低版、FMAを実行できるx86_64 CPUの前提を書く
+  - Linuxの認定段が既存の制約で失敗するという記述を、実装後の状態に改める
+  - 完了時: READMEの手順をWSL2でそのまま実行して、候補作成とRelease受入が2.3・3.3と同じ結果になり、Linuxが失敗するという古い記述が残っていない
+  - _Boundary: tests/float/README.md_
+  - _Depends: 3.3_
+  - _Requirements: 6.1, 6.2_
+
+- [x] 6. 統合の検証
+- [x] 6.1 WSL2で標準検証を全段通す
+  - `pwsh -NoProfile -File tests/run_compact.ps1` を単独で実行する
+  - 完了時: `float`・`float-release` を含む全段が成功し、全体の終了コードが0
+  - _Depends: 4.2_
+  - _Requirements: 2.6, 5.1_
+- [x] 6.2 Windowsで変更の前後を比べる
+  - 1.1のmainのworktreeと変更後のworktreeで、同じWindows環境とC compilerを使い、各版の候補作成、`-CandidateLog` と `-Release` の受入、同じ変異（CRTの観測の削除、ABIの観測の削除、校正の不一致、15構成、構成の重複）に対する受入を実行する比較scriptを `verification/` に置く
+  - Windowsで標準検証を実行する
+  - 変更後の候補に、記録の自己検査の `-InspectComplete -CandidateDirectory` をかける
+  - 完了時: ランナーの終了コード、18記録の状態、`run.json` の状態、各受入の成否と終了コード、変異ごとの拒否理由、同じ記録に対する構成識別と校正の関連付けの値が両版で一致し、変更後の候補の完全な記録の自己検査と、変更後のWindowsの標準検証が全段成功する。比較結果を `verification/` に記録する
+  - _Depends: 1.1, 4.1, 4.2_
+  - _Requirements: 4.1, 4.2, 4.3, 4.4_
+- [x] 6.3 pull requestのCIで `float-linux` を確かめる
+  - 利用者の許可を得てpushし、pull requestで `float-linux` が成功することを確かめる
+  - 専用の一時branchで、候補の一部を作った後に `float` 段を失敗させるcommitを置き、`float-release` 段も実行されて、同じジョブのlogから完全な候補を特定できず `No unique qualified float candidate` で非0になること、チェックが失敗すること、途中までの記録と両段のlogがartifactとして取れることを確かめる。確認後に一時branchを削除する
+  - 完了時: 成功した実行と、失敗時のartifactを確認した実行のURLを `verification/` に記録している
+  - _Depends: 4.2, 5.1_
+  - _Requirements: 5.2, 5.3, 5.4_

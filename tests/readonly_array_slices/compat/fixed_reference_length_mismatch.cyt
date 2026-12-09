@@ -1,0 +1,5 @@
+fn first(xs: &[i32; 2]) -> i32 { return xs[0]; }
+fn main() -> i32 {
+    let xs: [i32; 3] = [17, 23, 29];
+    return first(&xs);
+}

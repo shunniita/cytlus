@@ -1,0 +1,21 @@
+// expect: 3
+// テスト: bool 型と真偽値リテラル
+fn main() -> i32 {
+    let yes: bool = true;
+    let no: bool = false;
+    let mut total = 0;
+
+    if (yes) {
+        total = total + 1;
+    }
+
+    if (no) {
+        total = total + 8;
+    }
+
+    if (!no) {
+        total = total + 2;
+    }
+
+    return total;
+}

@@ -1,0 +1,83 @@
+fn ordered_i8(low: i8, equal_low: i8, high: i8) -> bool {
+    return low == equal_low && !(low == high)
+        && low != high && !(low != equal_low)
+        && low < high && !(high < low) && !(low < equal_low)
+        && low <= high && low <= equal_low && !(high <= low)
+        && high > low && !(low > high) && !(low > equal_low)
+        && high >= low && low >= equal_low && !(low >= high);
+}
+
+fn ordered_i16(low: i16, equal_low: i16, high: i16) -> bool {
+    return low == equal_low && !(low == high)
+        && low != high && !(low != equal_low)
+        && low < high && !(high < low) && !(low < equal_low)
+        && low <= high && low <= equal_low && !(high <= low)
+        && high > low && !(low > high) && !(low > equal_low)
+        && high >= low && low >= equal_low && !(low >= high);
+}
+
+fn ordered_i32(low: i32, equal_low: i32, high: i32) -> bool {
+    return low == equal_low && !(low == high)
+        && low != high && !(low != equal_low)
+        && low < high && !(high < low) && !(low < equal_low)
+        && low <= high && low <= equal_low && !(high <= low)
+        && high > low && !(low > high) && !(low > equal_low)
+        && high >= low && low >= equal_low && !(low >= high);
+}
+
+fn ordered_i64(low: i64, equal_low: i64, high: i64) -> bool {
+    return low == equal_low && !(low == high)
+        && low != high && !(low != equal_low)
+        && low < high && !(high < low) && !(low < equal_low)
+        && low <= high && low <= equal_low && !(high <= low)
+        && high > low && !(low > high) && !(low > equal_low)
+        && high >= low && low >= equal_low && !(low >= high);
+}
+
+fn ordered_u8(low: u8, equal_low: u8, high: u8) -> bool {
+    return low == equal_low && !(low == high)
+        && low != high && !(low != equal_low)
+        && low < high && !(high < low) && !(low < equal_low)
+        && low <= high && low <= equal_low && !(high <= low)
+        && high > low && !(low > high) && !(low > equal_low)
+        && high >= low && low >= equal_low && !(low >= high);
+}
+
+fn ordered_u16(low: u16, equal_low: u16, high: u16) -> bool {
+    return low == equal_low && !(low == high)
+        && low != high && !(low != equal_low)
+        && low < high && !(high < low) && !(low < equal_low)
+        && low <= high && low <= equal_low && !(high <= low)
+        && high > low && !(low > high) && !(low > equal_low)
+        && high >= low && low >= equal_low && !(low >= high);
+}
+
+fn ordered_u32(low: u32, equal_low: u32, high: u32) -> bool {
+    return low == equal_low && !(low == high)
+        && low != high && !(low != equal_low)
+        && low < high && !(high < low) && !(low < equal_low)
+        && low <= high && low <= equal_low && !(high <= low)
+        && high > low && !(low > high) && !(low > equal_low)
+        && high >= low && low >= equal_low && !(low >= high);
+}
+
+fn ordered_u64(low: u64, equal_low: u64, high: u64) -> bool {
+    return low == equal_low && !(low == high)
+        && low != high && !(low != equal_low)
+        && low < high && !(high < low) && !(low < equal_low)
+        && low <= high && low <= equal_low && !(high <= low)
+        && high > low && !(low > high) && !(low > equal_low)
+        && high >= low && low >= equal_low && !(low >= high);
+}
+
+fn main() -> i32 {
+    if !ordered_i8(-128, -128, 127) { return 1; }
+    if !ordered_i16(-32768, -32768, 32767) { return 2; }
+    if !ordered_i32(-2147483648, -2147483648, 2147483647) { return 3; }
+    if !ordered_i64(-9223372036854775808, -9223372036854775808, 9223372036854775807) { return 4; }
+    if !ordered_u8(0, 0, 255) { return 5; }
+    if !ordered_u16(0, 0, 65535) { return 6; }
+    if !ordered_u32(0, 0, 4294967295) { return 7; }
+    if !ordered_u64(0, 0, 18446744073709551615) { return 8; }
+    return 42;
+}

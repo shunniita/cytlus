@@ -1,0 +1,222 @@
+extern "C" fn record(v: i32);
+extern "C" fn c_stop();
+
+#[export]
+pub fn record_value(v: i32) -> i32 {
+    record(v);
+    return v;
+}
+
+#[export]
+pub fn for_step(v: i32) -> i32 {
+    record(300 + v);
+    return v + 1;
+}
+
+#[export]
+pub fn same_block(v: i32) -> i32 {
+    record(1);
+    defer record(11);
+    record(2);
+    defer record(12);
+    record(3);
+    defer record(13);
+    record(v);
+    return v;
+}
+
+#[export]
+pub fn branches(v: i32) -> i32 {
+    defer record(90);
+    record(10);
+    if (v > 0) {
+        defer record(21);
+        record(20);
+    } else {
+        defer record(31);
+        record(30);
+    }
+    record(40);
+    return v;
+}
+
+#[export]
+pub fn nested_return(v: i32) -> i32 {
+    defer record(90);
+    defer record(91);
+    record(10);
+    if (v > 0) {
+        defer record(70);
+        defer record(71);
+        record(20);
+        if (v > 1) {
+            defer record(50);
+            defer record(51);
+            record(30);
+            return record_value(v);
+        }
+        return record_value(v);
+    }
+    return record_value(v);
+}
+
+#[export]
+pub fn while_each(v: i32) -> i32 {
+    defer record(90);
+    let mut i: i32 = 0;
+    while (i < v) {
+        defer record(100 + i);
+        defer record(200 + i);
+        record(i);
+        i = i + 1;
+    }
+    record(80);
+    return i;
+}
+
+#[export]
+pub fn for_each(v: i32) -> i32 {
+    defer record(90);
+    let mut i: i32 = 0;
+    for (; i < v; i = for_step(i)) {
+        defer record(100 + i);
+        defer record(200 + i);
+        record(i);
+    }
+    record(80);
+    return i;
+}
+
+#[export]
+pub fn return_value(v: i32) -> i32 {
+    let mut x: i32 = v;
+    defer record(90);
+    defer {
+        record(80);
+        x = 100;
+        record(x);
+    }
+    return record_value(x);
+}
+
+#[export]
+pub fn unreached(v: i32) -> i32 {
+    defer record(90);
+    if (v > 0) {
+        defer record(21);
+        record(20);
+        return v;
+        defer record(99);
+    } else {
+        record(30);
+    }
+    return v;
+    defer record(98);
+}
+
+#[export]
+pub fn late_value(v: i32) -> i32 {
+    let mut x: i32 = v;
+    defer record(x);
+    defer if (x > 0) { record(10); } else { record(20); }
+    x = x + 2;
+    record(30);
+    return x;
+}
+
+#[export]
+pub fn trap_after(v: i32) -> i32 {
+    defer record(90);
+    record(10);
+    if (v > 0) {
+        defer record(70);
+        record(20);
+        return v + 1;
+    }
+    return v + 1;
+}
+
+#[export]
+pub fn trap_deferred(v: i32) -> i32 {
+    defer record(90);
+    defer {
+        record(20);
+        record(v + 1);
+        record(30);
+    }
+    defer record(40);
+    record(10);
+    return v;
+}
+
+#[export]
+pub fn stop_after(v: i32) -> i32 {
+    defer record(90);
+    record(10);
+    if (v > 0) {
+        defer record(70);
+        record(20);
+        c_stop();
+        record(30);
+    }
+    return v;
+}
+
+#[export]
+pub fn stop_deferred(v: i32) -> i32 {
+    defer record(90);
+    defer {
+        record(20);
+        if (v > 0) { c_stop(); }
+        record(30);
+    }
+    defer record(40);
+    record(10);
+    return v;
+}
+
+#[export]
+pub fn return_while(v: i32) -> i32 {
+    defer record(90);
+    let mut i: i32 = 0;
+    while (i < v) {
+        defer record(100 + i);
+        record(i);
+        if (i == 1) {
+            defer record(50);
+            return record_value(i);
+        }
+        i = i + 1;
+    }
+    return i;
+}
+
+#[export]
+pub fn return_for(v: i32) -> i32 {
+    defer record(90);
+    let mut i: i32 = 0;
+    for (; i < v; i = for_step(i)) {
+        defer record(100 + i);
+        record(i);
+        if (i == 1) {
+            defer record(50);
+            return record_value(i);
+        }
+    }
+    return i;
+}
+
+fn pair(a: i32, b: i32) {
+    record(a);
+    record(b);
+}
+
+#[export]
+pub fn ordered_args(v: i32) -> i32 {
+    defer pair(record_value(v), record_value(v + 1));
+    if (v > 0) {
+        defer pair(record_value(v + 10), record_value(v + 20));
+        return v;
+    }
+    return v;
+}

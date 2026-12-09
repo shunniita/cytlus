@@ -1,0 +1,47 @@
+{
+  "feature_name": "compile-time-functions",
+  "created_at": "2026-11-28T16:27:02Z",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "8730aa4341c7b69c7439868837af7332dc7d8e4c4c56a277e41572c40005772a",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "design.md",
+      "artifact_sha256": "be0fd1e070fe9004235a265178a589b40f1a7d5760968cda0da4b09f1e57d048",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "c00cf405eb25e3bd8884206f657824c1a7c9c508f75e568cf46354fc276ab6af",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "UTF-8 LF, task completion checkboxes normalized to unchecked"
+}

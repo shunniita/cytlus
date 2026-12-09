@@ -1,0 +1,16 @@
+// exit: 0
+
+extern "C" fn get_value(out: &mut c_int) -> c_int;
+
+#[export]
+fn cst_run() -> i32 {
+    let mut value: c_int = 0 as c_int;
+    let status: c_int = get_value(&mut value);
+    if status as i32 != 0 {
+        return 1;
+    }
+    if value as i32 != 42 {
+        return 2;
+    }
+    return 0;
+}

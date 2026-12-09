@@ -1,0 +1,18 @@
+// requires: c-scalar-types c-callbacks
+// exit: 0
+
+extern "C" fn cia_set_handler(handler: fn(c_int) -> c_int);
+extern "C" fn cia_dispatch(event: c_int) -> c_int;
+
+#[callback]
+fn handler(event: c_int) -> c_int {
+    return ((event as i32) * 2 + 3) as c_int;
+}
+
+fn main() -> i32 {
+    if cia_dispatch(5 as c_int) as i32 != -1 { return 1; }
+    cia_set_handler(handler);
+    if cia_dispatch(7 as c_int) as i32 != 17 { return 2; }
+    if cia_dispatch(9 as c_int) as i32 != 21 { return 3; }
+    return 0;
+}

@@ -1,0 +1,11 @@
+// expect: trap
+// テスト: ゼロ除算が呼び出し先で起きる場合
+fn div_by(n: i32, d: i32) -> i32 {
+    return n / d;
+}
+
+fn main() -> i32 {
+    let d: i32 = 0;
+    let r: i32 = div_by(10, d);
+    return 0;
+}

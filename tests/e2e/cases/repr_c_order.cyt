@@ -1,0 +1,33 @@
+// expect: 0
+#[repr(C)] struct Pair { x: i32, y: i32 }
+
+extern "C" fn c_mk(tag: i32) -> Pair;
+extern "C" fn c_sum(a: Pair, b: Pair, c: Pair) -> i32;
+extern "C" fn c_touch(p: Pair) -> i32;
+
+fn normal_mk(tag: i32) -> Pair { return c_mk(tag); }
+
+#[export] fn order_run() -> i32 {
+    if c_sum(c_mk(1), normal_mk(2), c_mk(3)) != 123 { return 1; }
+    if c_sum(normal_mk(4), c_mk(5), normal_mk(6)) != 456 { return 2; }
+    return 0;
+}
+
+#[export] fn copy_independent(v: Pair) -> i32 {
+    let mut w = v;
+    w.x = 99;
+    if v.x == 99 { return 1; }
+    if c_touch(w) != -1 { return 2; }
+    if w.x != 99 || w.y != v.y { return 3; }
+    let mut a = c_mk(4);
+    let b = a;
+    a.x = 9;
+    if b.x != 4 || b.y != 40 { return 4; }
+    return 0;
+}
+
+#[export] fn copy_back(v: Pair) -> Pair {
+    let mut w = v;
+    w.y = 55;
+    return w;
+}

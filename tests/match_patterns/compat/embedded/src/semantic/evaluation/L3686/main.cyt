@@ -1,0 +1,32 @@
+struct S { v: i32 }
+enum E { Pair(i32, i32), Empty }
+fn side(n: i32) -> i32 { return n; }
+fn arr_pair(a: i32, b: i32) -> [i32; 2] { return [a, b]; }
+fn use_two(a: S, b: i32) -> i32 { return a.v + b; }
+fn f(flag: E) -> i32 {
+  let made: E = E::Pair(side(1), side(2));
+  let nested: i32 = match (made) {
+    E::Pair(a, b) => match (flag) {
+      E::Pair(c, _) => a + b + c,
+      _ => a,
+    },
+    E::Empty() => 0,
+  };
+  let proj_s: i32 = match (flag) {
+    E::Pair(p, _) => S { v: p },
+    E::Empty() => S { v: 1 },
+  }.v;
+  let proj_arr: i32 = match (flag) {
+    E::Pair(q, _) => arr_pair(q, 2),
+    E::Empty() => arr_pair(3, 4),
+  }[side(0)];
+  let proj_str: i64 = match (flag) {
+    E::Pair(_, _) => "ok",
+    E::Empty() => "no",
+  }.len;
+  let ordered: i32 = use_two(
+    match (flag) { E::Pair(x, _) => S { v: x }, E::Empty() => S { v: 2 } },
+    side(5)
+  );
+  return nested + proj_s + proj_arr + (proj_str as i32) + ordered;
+}

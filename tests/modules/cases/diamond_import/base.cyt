@@ -1,0 +1,11 @@
+pub struct Accumulator {
+    total: i32,
+}
+
+pub fn make_acc(init: i32) -> Accumulator {
+    return Accumulator { total: init };
+}
+
+pub fn add_val(acc: Accumulator, val: i32) -> Accumulator {
+    return Accumulator { total: acc.total + val };
+}

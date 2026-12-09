@@ -1,0 +1,86 @@
+import shapes;
+import std;
+
+extern "C" fn record(n: i32);
+extern "C" fn read_pair(a: &shapes.Point, b: &shapes.Point);
+extern "C" fn read_segment(segment: &shapes.Segment);
+extern "C" fn nudge(point: &mut shapes.Point);
+extern "C" fn adjust(first: i32, point: &mut shapes.Point, last: i32, anchor: &shapes.Point);
+extern "C" fn read_index() -> i32;
+extern "C" fn set_index(index: i32);
+
+fn read_places() {
+    let a = shapes.Point { x: 11, ready: true, y: -12 };
+    let b = shapes.Point { x: 11, ready: true, y: -12 };
+    let c = shapes.Point { x: 21, ready: false, y: 22 };
+    let segment = shapes.Segment { kind: 3, start: c, end: a, tail: -9 };
+    let points: [shapes.Point; 2] = [a, c];
+
+    read_pair(&a, &a);
+    read_pair(&a, &b);
+    read_pair(&segment.start, &segment.start);
+    read_pair(&points[1], &points[1]);
+    read_pair(&points[0], &points[1]);
+    read_segment(&segment);
+}
+
+fn matches(point: shapes.Point, x: i32, ready: bool, y: i16) -> bool {
+    return point.x == x && point.ready == ready && point.y == y;
+}
+
+fn write_places() -> i32 {
+    let a = shapes.Point { x: 11, ready: true, y: -12 };
+    let b = shapes.Point { x: 21, ready: false, y: 22 };
+    let mut segment = shapes.Segment { kind: 3, start: a, end: b, tail: -9 };
+    let mut points: [shapes.Point; 3] = [a, b, a];
+
+    nudge(&mut segment.end);
+    nudge(&mut points[1]);
+
+    if segment.kind != 3 || segment.tail != -9 { return 1; }
+    if !matches(segment.start, 11, true, -12) { return 2; }
+    if !matches(segment.end, 121, true, 12) { return 3; }
+    if !matches(points[0], 11, true, -12) { return 4; }
+    if !matches(points[1], 121, true, 12) { return 5; }
+    if !matches(points[2], 11, true, -12) { return 6; }
+    return 0;
+}
+
+fn tick(tag: i32, value: i32) -> i32 {
+    record(tag);
+    return value;
+}
+
+fn selected(mode: i32) -> std.Option<i32> {
+    record(20);
+    if mode == 2 { return std.Option::<i32>::None(); }
+    if mode == 3 { return std.Option::<i32>::Some(3); }
+    return std.Option::<i32>::Some(read_index());
+}
+
+fn last_value(mode: i32) -> std.Option<i32> {
+    record(30);
+    set_index(2);
+    if mode == 4 { return std.Option::<i32>::None(); }
+    return std.Option::<i32>::Some(5);
+}
+
+fn compute(mode: i32) -> std.Option<i32> {
+    let a = shapes.Point { x: 31, ready: true, y: -12 };
+    let b = shapes.Point { x: 7, ready: false, y: 22 };
+    let c = shapes.Point { x: 43, ready: true, y: 32 };
+    let mut points: [shapes.Point; 3] = [a, b, c];
+    let anchors: [shapes.Point; 2] = [a, c];
+    adjust(tick(10, 2), &mut points[selected(mode)?], last_value(mode)?, &anchors[tick(35, 0)]);
+    record(read_index());
+    record(points[0].x);
+    record(points[1].x);
+    record(points[2].x);
+    return std.Option::<i32>::Some(points[1].x);
+}
+
+#[export] fn run_case(mode: i32) -> i32 {
+    if mode == 0 { read_places(); return 0; }
+    if mode == 1 { return write_places(); }
+    return match(compute(mode)) { std.Option::Some(n) => n, std.Option::None() => -1 };
+}

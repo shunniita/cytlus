@@ -1,0 +1,45 @@
+import exports_module;
+
+#[repr(C)] struct AbiInner { tag: u8, code: i32, fraction: f32 }
+#[repr(C)] struct AbiOuter { active: bool, inner: AbiInner, weight: f64, tail: u64 }
+#[repr(C)] struct AbiHidden { unused: i16 }
+
+extern "C" fn eh_record(value: i32);
+#[callback] fn eh_callback(value: c_int) -> c_int { return value; }
+fn eh_private() -> i32 { return 42; }
+
+#[export] fn eh_zero() -> i32 { return eh_private(); }
+#[export] fn eh_unit() -> Unit { eh_record(37); }
+#[export] fn eh_order(first: i32, second: i32) -> i32 { return first * 10 + second; }
+#[export] fn eh_nested(value: AbiOuter, delta: i32, scale: f64) -> AbiOuter {
+    return AbiOuter {
+        active: !value.active,
+        inner: AbiInner { tag: value.inner.tag, code: value.inner.code - delta, fraction: value.inner.fraction },
+        weight: value.weight + scale,
+        tail: value.tail
+    };
+}
+
+#[export] fn eh_i8(int8_t: i8, second: i8) -> i8 { return int8_t; }
+#[export] fn eh_i16(int16_t: i16, second: i16) -> i16 { return int16_t; }
+#[export] fn eh_i32(int32_t: i32, second: i32) -> i32 { return int32_t; }
+#[export] fn eh_i64(int64_t: i64, second: i64) -> i64 { return int64_t; }
+#[export] fn eh_u8(uint8_t: u8, second: u8) -> u8 { return uint8_t; }
+#[export] fn eh_u16(uint16_t: u16, second: u16) -> u16 { return uint16_t; }
+#[export] fn eh_u32(uint32_t: u32, second: u32) -> u32 { return uint32_t; }
+#[export] fn eh_u64(uint64_t: u64, second: u64) -> u64 { return uint64_t; }
+#[export] fn eh_char(first: c_char, second: c_char) -> c_char { return first; }
+#[export] fn eh_schar(first: c_schar, second: c_schar) -> c_schar { return first; }
+#[export] fn eh_uchar(first: c_uchar, second: c_uchar) -> c_uchar { return first; }
+#[export] fn eh_short(first: c_short, second: c_short) -> c_short { return first; }
+#[export] fn eh_ushort(first: c_ushort, second: c_ushort) -> c_ushort { return first; }
+#[export] fn eh_int(first: c_int, second: c_int) -> c_int { return first; }
+#[export] fn eh_uint(first: c_uint, second: c_uint) -> c_uint { return first; }
+#[export] fn eh_long(first: c_long, second: c_long) -> c_long { return first; }
+#[export] fn eh_ulong(first: c_ulong, second: c_ulong) -> c_ulong { return first; }
+#[export] fn eh_longlong(first: c_longlong, second: c_longlong) -> c_longlong { return first; }
+#[export] fn eh_ulonglong(first: c_ulonglong, second: c_ulonglong) -> c_ulonglong { return first; }
+#[export] fn eh_size(first: size_t, second: size_t) -> size_t { return first; }
+#[export] fn eh_bool(first: bool, second: bool) -> bool { return first; }
+#[export] fn eh_f32(first: f32, second: f32) -> f32 { return first; }
+#[export] fn eh_f64(first: f64, second: f64) -> f64 { return first; }

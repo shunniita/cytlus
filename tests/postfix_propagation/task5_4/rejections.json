@@ -1,0 +1,27 @@
+[
+  {
+    "name":"error-type",
+    "files":{"main.cyt":"import std; fn f(r:std.Result<i32,u8>)->std.Result<bool,i32>{r?;return std.Result::<bool,i32>::Ok(true);}"},
+    "message":"postfix `?` cannot propagate error type `u8` into `i32`","needle":"?","span":1
+  },
+  {
+    "name":"cleanup",
+    "files":{"main.cyt":"import std; fn f()->std.Result<i32,i32>{defer {std.Result::<i32,i32>::Ok(1)?;}return std.Result::<i32,i32>::Ok(0);}"},
+    "message":"postfix `?` is not allowed inside `defer`","needle":"?","span":1
+  },
+  {
+    "name":"unused-generic",
+    "files":{"main.cyt":"import std; fn unused<T,E,F>(r:std.Result<T,E>)->std.Result<T,F>{let x=r?;return std.Result::<T,F>::Ok(x);} fn main(){}"},
+    "message":"postfix `?` cannot propagate error type `E` into `F`","needle":"?","span":1
+  },
+  {
+    "name":"unused-closure-in-cleanup",
+    "files":{"main.cyt":"import std; fn outer(){defer {let f=fn(r:std.Result<i32,u8>)->std.Result<bool,i32>{r?;return std.Result::<bool,i32>::Ok(true);};}} fn main(){}"},
+    "message":"postfix `?` cannot propagate error type `u8` into `i32`","needle":"?","span":1
+  },
+  {
+    "name":"error-cleanup",
+    "files":{"main.cyt":"import std; fn f()->std.Result<i32,i32>{errdefer {if false {std.Result::<i32,i32>::Ok(1)?;}}return std.Result::<i32,i32>::Ok(0);}"},
+    "message":"postfix `?` is not allowed inside `errdefer`","needle":"?","span":1
+  }
+]

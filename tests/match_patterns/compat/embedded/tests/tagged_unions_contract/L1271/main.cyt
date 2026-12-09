@@ -1,0 +1,1 @@
+enum Flag { On, Off } fn f(flag: Flag) { match (flag) { _ => { let y: i32 = 1; }, } }

@@ -1,0 +1,77 @@
+[
+  {
+    "mode": 0,
+    "name": "saved-ok",
+    "stdout": "10 20 30 53 => 11\n"
+  },
+  {
+    "mode": 1,
+    "name": "saved-err",
+    "stdout": "10 20 30 40 51 => -13\n"
+  },
+  {
+    "mode": 2,
+    "name": "before-registration",
+    "stdout": "1 => -3\n"
+  },
+  {
+    "mode": 3,
+    "name": "mixed-ok",
+    "stdout": "4 2 => 5\n"
+  },
+  {
+    "mode": 4,
+    "name": "mixed-err",
+    "stdout": "4 3 2 => -6\n"
+  },
+  {
+    "mode": 5,
+    "name": "inner-ok",
+    "stdout": "62 62 60 => 8\n"
+  },
+  {
+    "mode": 6,
+    "name": "inner-err",
+    "stdout": "62 62 63 61 60 => -7\n"
+  },
+  {
+    "mode": 7,
+    "name": "owned-ok",
+    "stdout": "80 82 81 => 1\n"
+  },
+  {
+    "mode": 8,
+    "name": "owned-err",
+    "stdout": "80 81 => -9\n"
+  },
+  {
+    "mode": 9,
+    "name": "generic-i32-ok",
+    "stdout": "=> 12\n"
+  },
+  {
+    "mode": 10,
+    "name": "generic-i32-err",
+    "stdout": "72 71 => -9\n"
+  },
+  {
+    "mode": 11,
+    "name": "generic-bool-ok",
+    "stdout": "=> 1\n"
+  },
+  {
+    "mode": 12,
+    "name": "generic-bool-err",
+    "stdout": "72 71 => -9\n"
+  },
+  {
+    "mode": 13,
+    "name": "return-stops",
+    "stdout": "99 "
+  },
+  {
+    "mode": 14,
+    "name": "cleanup-stops",
+    "stdout": "91 99 "
+  }
+]

@@ -1,0 +1,1 @@
+#[move] enum Flag { On, Off } fn ok_mut(f: &mut Flag) -> i32 { return match ((f)) { Flag::On() => 1, Flag::Off() => 0 }; }

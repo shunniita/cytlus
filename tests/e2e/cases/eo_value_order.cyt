@@ -1,0 +1,55 @@
+// expect: 0
+struct ValueBox { value: i32, array: [i32; 2] }
+fn eo_left() -> i32 { return 2; }
+fn eo_right() -> i32 { return 3; }
+fn eo_float_left() -> f32 { return 2.0; }
+fn eo_float_right() -> f32 { return 3.0; }
+fn eo_double_left() -> f64 { return 2.0; }
+fn eo_double_right() -> f64 { return 3.0; }
+fn eo_box() -> ValueBox { return ValueBox { value: 7, array: [4, 5] }; }
+fn eo_array() -> [i32; 2] { return [6, 7]; }
+fn eo_three(a: i32, b: i32, c: i32) -> i32 { return a + b + c; }
+fn eo_mix(a: i32, b: ValueBox, c: [i32; 2]) -> i32 { return a + b.value + c[0]; }
+fn eo_build(a: i32, b: i32) -> ValueBox { return ValueBox { value: a, array: [a, b] }; }
+fn eo_arrays(a: [i32; 2], b: [i32; 2]) -> i32 { return a[0] + b[1]; }
+fn eo_identity(a: i32) -> i32 { return a; }
+fn eo_boom() -> i32 { let maximum: i32 = 2147483647; return maximum + 1; }
+fn eo_spin() -> i32 { while true {} return 0; }
+fn eo_trap_first() -> i32 { return eo_three(eo_boom(), eo_spin(), 0); }
+fn eo_spin_first() -> i32 { return eo_three(eo_spin(), eo_boom(), 0); }
+fn eo_comparisons() -> i32 {
+    if eo_left() < eo_right() {} else { return 1; }
+    if eo_left() <= eo_right() {} else { return 2; }
+    if eo_left() > eo_right() { return 3; }
+    if eo_left() >= eo_right() { return 4; }
+    if eo_left() == eo_right() { return 5; }
+    if eo_left() != eo_right() {} else { return 6; }
+    return 0;
+}
+fn eo_floats() -> i32 {
+    if eo_float_left() + eo_float_right() != 5.0 { return 1; }
+    if eo_float_left() - eo_float_right() != -1.0 { return 2; }
+    if eo_float_left() * eo_float_right() != 6.0 { return 3; }
+    if eo_double_left() + eo_double_right() != 5.0 { return 4; }
+    if eo_double_left() - eo_double_right() != -1.0 { return 5; }
+    if eo_double_left() * eo_double_right() != 6.0 { return 6; }
+    return 0;
+}
+fn eo_arguments() -> i32 {
+    let value = eo_three(eo_left(), eo_three(eo_right(), eo_left(), eo_right()), eo_left());
+    if value != 12 { return 1; }
+    if eo_mix(eo_left(), eo_box(), eo_array()) != 15 { return 2; }
+    if eo_arrays(eo_build(eo_left(), eo_right()).array, eo_array()) != 9 { return 3; }
+    eo_three(eo_left(), eo_right(), 1);
+    return eo_identity(eo_left());
+}
+fn eo_short_circuit(flag: bool) -> bool {
+    return (flag && (eo_boom() < eo_spin())) || (!flag || (eo_boom() == eo_spin()));
+}
+fn main() -> i32 {
+    if eo_comparisons() != 0 { return 1; }
+    if eo_floats() != 0 { return 2; }
+    if eo_arguments() != 2 { return 3; }
+    if eo_short_circuit(false) {} else { return 4; }
+    return 0;
+}

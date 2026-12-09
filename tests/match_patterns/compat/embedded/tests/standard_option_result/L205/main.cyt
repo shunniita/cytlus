@@ -1,0 +1,17 @@
+
+import std;
+enum Option<T> { OwnValue(T) }
+enum Result<T, E> { OwnSuccess(T), OwnFailure(E) }
+fn Some() -> i32 { return 1; }
+fn None() -> i32 { return 2; }
+fn Ok() -> i32 { return 3; }
+fn Err() -> i32 { return 4; }
+fn main() -> i32 {
+    let value = std.Option::<i32>::Some(32);
+    let own = Option::<i32>::OwnValue(9);
+    let status = Result::<i32, bool>::OwnSuccess(5);
+    let reward = match(value) { std.Option::Some(n) => n, std.Option::None() => 0 };
+    let extra = match(own) { Option::OwnValue(n) => n };
+    return match(status) { Result::OwnSuccess(n) => n + reward + extra, Result::OwnFailure(_) => 0 }
+        + Some() + None() + Ok() + Err();
+}

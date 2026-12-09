@@ -1,0 +1,44 @@
+{
+  "feature_name": "let-else",
+  "created_at": "2026-11-27T21:00:00+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "reviewed together with the design; findings on 1.5, 1.6, 2.1, 2.4 and the Introduction example applied",
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "397fb054db11c47ab30e7eb082dddb8c7b0c618266b45802587a98c3e0b30cae",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "FAIL twice; the second review left two majors (string-eq name allocation, Introduction trailing comma) and one wording fix; fixes applied and checked in main context, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "27180cdcbd8778aa13f3fbebfaf17b9c9ebb26df77467f4ca8e912012045c2a8",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "main-context",
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "d04afca5895cbb27bbb9dcad9818a30076ac280636c753cc49e9954a13073386",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "authorization_basis": "workflow-delegation.md"
+}

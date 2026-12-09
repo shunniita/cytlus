@@ -1,0 +1,107 @@
+[
+  {
+    "Name": "callback_during_call",
+    "Source": "tests/c_interop/scenarios/callback_during_call.cyt",
+    "Header": "tests/c_interop/library/cia.h",
+    "SupportSources": [
+      "tests/c_interop/library/cia.c"
+    ],
+    "Exit": 0,
+    "Stdout": "",
+    "Stderr": ""
+  },
+  {
+    "Name": "callback_stored",
+    "Source": "tests/c_interop/scenarios/callback_stored.cyt",
+    "Header": "tests/c_interop/library/cia.h",
+    "SupportSources": [
+      "tests/c_interop/library/cia.c"
+    ],
+    "Exit": 0,
+    "Stdout": "",
+    "Stderr": ""
+  },
+  {
+    "Name": "scalar_abi",
+    "Source": "tests/c_callbacks/cases/scalar_abi.cyt",
+    "Header": "tests/c_callbacks/boundary.h",
+    "SupportSources": [
+      "tests/c_callbacks/boundary.c"
+    ],
+    "Exit": 0,
+    "Stdout": "",
+    "Stderr": ""
+  },
+  {
+    "Name": "struct_abi",
+    "Source": "tests/c_callbacks/cases/struct_abi.cyt",
+    "Header": "tests/c_callbacks/boundary.h",
+    "SupportSources": [
+      "tests/c_callbacks/boundary.c"
+    ],
+    "Exit": 0,
+    "Stdout": "",
+    "Stderr": ""
+  },
+  {
+    "Name": "identity_bodies",
+    "Source": "tests/c_callbacks/cases/identity_bodies.cyt",
+    "Header": "tests/c_callbacks/boundary.h",
+    "SupportSources": [
+      "tests/c_callbacks/boundary.c"
+    ],
+    "Exit": 0,
+    "Stdout": "",
+    "Stderr": "",
+    "CallbackEntries": 2,
+    "ExtraInputs": [
+      "tests/c_callbacks/cases/qualified.cyt"
+    ]
+  },
+  {
+    "Name": "combinations",
+    "Source": "tests/c_callbacks/cases/combinations.cyt",
+    "Header": "tests/c_callbacks/boundary.h",
+    "SupportSources": [
+      "tests/c_callbacks/boundary.c"
+    ],
+    "Exit": 0,
+    "Stdout": "mark 1\nmark 22\nmark 23\nmark 28\nmark 4\nC call\nmark 6\nmark 7\nmark 1\nmark 2\nmark 22\nmark 3\nmark 23\nmark 8\nmark 28\nmark 4\nC call\nmark 6\nmark 7\nmark 1\nmark 4\nC call\nmark 6\nmark 7\nmark 1\nmark 4\nC call\nmark 6\nmark 7\n",
+    "Stderr": ""
+  },
+  {
+    "Name": "early_question",
+    "Source": "tests/c_callbacks/cases/early_question.cyt",
+    "Header": "tests/c_callbacks/boundary.h",
+    "SupportSources": [
+      "tests/c_callbacks/boundary.c"
+    ],
+    "Exit": 0,
+    "Stdout": "mark 1\nmark 2\nmark 5\n",
+    "Stderr": ""
+  },
+  {
+    "Name": "length_trap",
+    "Source": "tests/c_callbacks/cases/length_trap.cyt",
+    "Header": "tests/c_callbacks/boundary.h",
+    "SupportSources": [
+      "tests/c_callbacks/boundary.c"
+    ],
+    "Exit": 0,
+    "Stdout": "mark 1\n",
+    "Stderr": "",
+    "Trap": true
+  },
+  {
+    "Name": "text_trap_question",
+    "Source": "tests/c_callbacks/cases/text_trap_question.cyt",
+    "Header": "tests/c_callbacks/boundary.h",
+    "SupportSources": [
+      "tests/c_callbacks/boundary.c"
+    ],
+    "Exit": 0,
+    "Stdout": "mark 1\n",
+    "Stderr": "",
+    "Trap": true
+  }
+]

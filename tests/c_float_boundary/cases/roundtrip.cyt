@@ -1,0 +1,22 @@
+#[repr(C)]
+struct Sample { narrow: f32, wide: f64, tag: i8 }
+
+extern "C" fn vendor_f32(value: f32) -> f32;
+extern "C" fn vendor_f64(value: f64) -> f64;
+extern "C" fn vendor_value(value: Sample) -> Sample;
+extern "C" fn vendor_reference(value: &Sample, narrow: f32, wide: f64, tag: i8) -> Sample;
+
+#[export]
+fn boundary_f32(value: f32) -> f32 { return vendor_f32(value); }
+
+#[export]
+fn boundary_f64(value: f64) -> f64 { return vendor_f64(value); }
+
+#[export]
+fn boundary_value(value: Sample) -> Sample { return vendor_value(value); }
+
+#[export]
+fn boundary_reference(value: Sample) -> Sample {
+    let copy: Sample = Sample { narrow: value.narrow, wide: value.wide, tag: value.tag };
+    return vendor_reference(&copy, value.narrow, value.wide, value.tag);
+}

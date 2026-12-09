@@ -1,0 +1,826 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "case": "c_name_corner_cases",
+      "root": "tests/modules/cases/c_name_corner_cases/main.cyt",
+      "working_directory": "tests/modules/cases/c_name_corner_cases",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/c_name_corner_cases/geometry.cyt",
+          "sha256": "9f5dd19a50ebd07aefbf76f42e39545d2b8a03fd442dcaf4eef778f3bcaade52"
+        },
+        {
+          "path": "tests/modules/cases/c_name_corner_cases/main.cyt",
+          "sha256": "9b3d0fc8ccbec357edc8e39ea0f3de3e6ade16a0ed77316bc9d3c6b7a67968b8"
+        },
+        {
+          "path": "tests/modules/cases/c_name_corner_cases/service.cyt",
+          "sha256": "09ddca33583ca96f15e8bfd27853e3cf43458bb1d770da23448546b71b4e3d85"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/c_name_corner_cases.hosted.c",
+      "stdout_sha256": "a82f1899a4106fbcf1260733c2c1c0e83420efe6715748bbd8f673394512f899",
+      "stderr": ""
+    },
+    {
+      "case": "c_name_corner_cases",
+      "root": "tests/modules/cases/c_name_corner_cases/main.cyt",
+      "working_directory": "tests/modules/cases/c_name_corner_cases",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/c_name_corner_cases/geometry.cyt",
+          "sha256": "9f5dd19a50ebd07aefbf76f42e39545d2b8a03fd442dcaf4eef778f3bcaade52"
+        },
+        {
+          "path": "tests/modules/cases/c_name_corner_cases/main.cyt",
+          "sha256": "9b3d0fc8ccbec357edc8e39ea0f3de3e6ade16a0ed77316bc9d3c6b7a67968b8"
+        },
+        {
+          "path": "tests/modules/cases/c_name_corner_cases/service.cyt",
+          "sha256": "09ddca33583ca96f15e8bfd27853e3cf43458bb1d770da23448546b71b4e3d85"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/c_name_corner_cases.freestanding.c",
+      "stdout_sha256": "8c1d79597ab4da60e9ac54acd8de9c50b78f68276a34f999893811a41def0573",
+      "stderr": ""
+    },
+    {
+      "case": "c_name_global_clash",
+      "root": "tests/modules/cases/c_name_global_clash/main.cyt",
+      "working_directory": "tests/modules/cases/c_name_global_clash",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/c_name_global_clash/main.cyt",
+          "sha256": "fa0f87fdbce5eb95ffbb6271042134fa02a571f63290186541c3e10b8805ba32"
+        },
+        {
+          "path": "tests/modules/cases/c_name_global_clash/mod_fixed.cyt",
+          "sha256": "07844327c051410d3587b14add52b8f527287820c0c94b93633dfbb37d3c77e8"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/c_name_global_clash.hosted.c",
+      "stdout_sha256": "aa5ee1a30e83f6337650f1b65e5a0ad12d152a4ef8b18baebad8c23fc4e068ca",
+      "stderr": ""
+    },
+    {
+      "case": "c_name_global_clash",
+      "root": "tests/modules/cases/c_name_global_clash/main.cyt",
+      "working_directory": "tests/modules/cases/c_name_global_clash",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/c_name_global_clash/main.cyt",
+          "sha256": "fa0f87fdbce5eb95ffbb6271042134fa02a571f63290186541c3e10b8805ba32"
+        },
+        {
+          "path": "tests/modules/cases/c_name_global_clash/mod_fixed.cyt",
+          "sha256": "07844327c051410d3587b14add52b8f527287820c0c94b93633dfbb37d3c77e8"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/c_name_global_clash.freestanding.c",
+      "stdout_sha256": "4a39a5392eee5f71398b5d941b78a16cc6c6653d4c441ebb0fc76c0cca4db88e",
+      "stderr": ""
+    },
+    {
+      "case": "diamond_import",
+      "root": "tests/modules/cases/diamond_import/main.cyt",
+      "working_directory": "tests/modules/cases/diamond_import",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/diamond_import/base.cyt",
+          "sha256": "ab0dd1711a9804d5932628bc4a52ad63b51b85827ee22b5e695668291226f1f8"
+        },
+        {
+          "path": "tests/modules/cases/diamond_import/branch_left.cyt",
+          "sha256": "ecb163386eeea95ab63a34d79adc6d928ee2cdb3f72f91058698f372c05a0ad7"
+        },
+        {
+          "path": "tests/modules/cases/diamond_import/branch_right.cyt",
+          "sha256": "e3340c51a639363f40477cd344fd8995e17c4e7d92f0d7ead243825b5fe63503"
+        },
+        {
+          "path": "tests/modules/cases/diamond_import/main.cyt",
+          "sha256": "f09ff087ee906eabe78353b21f0c8954f8075d31059dadce8164721599651cc1"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/diamond_import.hosted.c",
+      "stdout_sha256": "d18f861b6be550033c799d92b9cd22be19f499e75e05b0a37e2d1bed84d755d4",
+      "stderr": ""
+    },
+    {
+      "case": "diamond_import",
+      "root": "tests/modules/cases/diamond_import/main.cyt",
+      "working_directory": "tests/modules/cases/diamond_import",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/diamond_import/base.cyt",
+          "sha256": "ab0dd1711a9804d5932628bc4a52ad63b51b85827ee22b5e695668291226f1f8"
+        },
+        {
+          "path": "tests/modules/cases/diamond_import/branch_left.cyt",
+          "sha256": "ecb163386eeea95ab63a34d79adc6d928ee2cdb3f72f91058698f372c05a0ad7"
+        },
+        {
+          "path": "tests/modules/cases/diamond_import/branch_right.cyt",
+          "sha256": "e3340c51a639363f40477cd344fd8995e17c4e7d92f0d7ead243825b5fe63503"
+        },
+        {
+          "path": "tests/modules/cases/diamond_import/main.cyt",
+          "sha256": "f09ff087ee906eabe78353b21f0c8954f8075d31059dadce8164721599651cc1"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/diamond_import.freestanding.c",
+      "stdout_sha256": "f2f4be906247b1ba10e8d60f311e10bd58e009d3a6c116a996984fbc1cebddde",
+      "stderr": ""
+    },
+    {
+      "case": "entry_main_shadow",
+      "root": "tests/modules/cases/entry_main_shadow/main.cyt",
+      "working_directory": "tests/modules/cases/entry_main_shadow",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/entry_main_shadow/a.cyt",
+          "sha256": "27d5afe8d1659963847b800fae3b4d8cf7c313ad9c69b8cc3f7b23776601bc73"
+        },
+        {
+          "path": "tests/modules/cases/entry_main_shadow/main.cyt",
+          "sha256": "23d2f54835233930cdcc2ac8a80e7bcf5900df169434efb1fcb034494b98acb5"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/entry_main_shadow.hosted.c",
+      "stdout_sha256": "be1cc394461605bf00a286ed7b42dd6ed5ece57d5d5fabf42bb07d2ca84dad71",
+      "stderr": ""
+    },
+    {
+      "case": "entry_main_shadow",
+      "root": "tests/modules/cases/entry_main_shadow/main.cyt",
+      "working_directory": "tests/modules/cases/entry_main_shadow",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/entry_main_shadow/a.cyt",
+          "sha256": "27d5afe8d1659963847b800fae3b4d8cf7c313ad9c69b8cc3f7b23776601bc73"
+        },
+        {
+          "path": "tests/modules/cases/entry_main_shadow/main.cyt",
+          "sha256": "23d2f54835233930cdcc2ac8a80e7bcf5900df169434efb1fcb034494b98acb5"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/entry_main_shadow.freestanding.c",
+      "stdout_sha256": "4a0167def0e534cc5026380a77a1eba496855f845f02b55416ef162948b30032",
+      "stderr": ""
+    },
+    {
+      "case": "export_called_from_c_only",
+      "root": "tests/modules/cases/export_called_from_c_only/main.cyt",
+      "working_directory": "tests/modules/cases/export_called_from_c_only",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/export_called_from_c_only/library.cyt",
+          "sha256": "2075096c30048795a01ba921af6213ab2389da3758550184d1f31e6241e13798"
+        },
+        {
+          "path": "tests/modules/cases/export_called_from_c_only/main.cyt",
+          "sha256": "de27069b59b8e305fdc0b26f8c74e5ca127438609142f811487b041e0fff92c5"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/export_called_from_c_only.hosted.c",
+      "stdout_sha256": "81ddf2da9c9eb7ab1bc1b3825a9930f75bccf91079ae568b0b0acdbc51f0ec67",
+      "stderr": ""
+    },
+    {
+      "case": "export_called_from_c_only",
+      "root": "tests/modules/cases/export_called_from_c_only/main.cyt",
+      "working_directory": "tests/modules/cases/export_called_from_c_only",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/export_called_from_c_only/library.cyt",
+          "sha256": "2075096c30048795a01ba921af6213ab2389da3758550184d1f31e6241e13798"
+        },
+        {
+          "path": "tests/modules/cases/export_called_from_c_only/main.cyt",
+          "sha256": "de27069b59b8e305fdc0b26f8c74e5ca127438609142f811487b041e0fff92c5"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/export_called_from_c_only.freestanding.c",
+      "stdout_sha256": "ec6cbdc854dff91ecb1845cd8ad380c1e94137679f75418e87e3c366a6461942",
+      "stderr": ""
+    },
+    {
+      "case": "export_from_c_main",
+      "root": "tests/modules/cases/export_from_c_main/main.cyt",
+      "working_directory": "tests/modules/cases/export_from_c_main",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/export_from_c_main/lib_a.cyt",
+          "sha256": "f77d6c3d88b2157832c4075190da5b4c0620597cb2ffc6449fe53756d0ac805f"
+        },
+        {
+          "path": "tests/modules/cases/export_from_c_main/main.cyt",
+          "sha256": "2d7feabbb6115982b3064bc6ee6d73adca1d06d6c85ec7176f3389021d022bf1"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/export_from_c_main.hosted.c",
+      "stdout_sha256": "f444591c4bb76822074504488cea3bf1fd903ff4b377c342aa9da268eb71a8a7",
+      "stderr": ""
+    },
+    {
+      "case": "export_from_c_main",
+      "root": "tests/modules/cases/export_from_c_main/main.cyt",
+      "working_directory": "tests/modules/cases/export_from_c_main",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/export_from_c_main/lib_a.cyt",
+          "sha256": "f77d6c3d88b2157832c4075190da5b4c0620597cb2ffc6449fe53756d0ac805f"
+        },
+        {
+          "path": "tests/modules/cases/export_from_c_main/main.cyt",
+          "sha256": "2d7feabbb6115982b3064bc6ee6d73adca1d06d6c85ec7176f3389021d022bf1"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/export_from_c_main.freestanding.c",
+      "stdout_sha256": "c28303258fd61e4f389bc3ff24281484b9815453ad709c436303b70f07f241aa",
+      "stderr": ""
+    },
+    {
+      "case": "merged_extern",
+      "root": "tests/modules/cases/merged_extern/main.cyt",
+      "working_directory": "tests/modules/cases/merged_extern",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/merged_extern/main.cyt",
+          "sha256": "9bd985f5615c0ce9a4a9ea71a1bd4b15609998ffb4ecfbba701a724a7e26bb95"
+        },
+        {
+          "path": "tests/modules/cases/merged_extern/side_left.cyt",
+          "sha256": "8dee2ebaf4824b756b857f38bd3e0f5e6058076402d99eabb6fb78de62dec0a3"
+        },
+        {
+          "path": "tests/modules/cases/merged_extern/side_right.cyt",
+          "sha256": "d8ced224cc60b791023d85403080cf614726ce4c80a8ab1ab9cb5e6cf51bf73e"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/merged_extern.hosted.c",
+      "stdout_sha256": "c8038b5e27c1b925fc6738126e2d57c6719dfce0846d55a91b34960c76ae0b7e",
+      "stderr": ""
+    },
+    {
+      "case": "merged_extern",
+      "root": "tests/modules/cases/merged_extern/main.cyt",
+      "working_directory": "tests/modules/cases/merged_extern",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/merged_extern/main.cyt",
+          "sha256": "9bd985f5615c0ce9a4a9ea71a1bd4b15609998ffb4ecfbba701a724a7e26bb95"
+        },
+        {
+          "path": "tests/modules/cases/merged_extern/side_left.cyt",
+          "sha256": "8dee2ebaf4824b756b857f38bd3e0f5e6058076402d99eabb6fb78de62dec0a3"
+        },
+        {
+          "path": "tests/modules/cases/merged_extern/side_right.cyt",
+          "sha256": "d8ced224cc60b791023d85403080cf614726ce4c80a8ab1ab9cb5e6cf51bf73e"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/merged_extern.freestanding.c",
+      "stdout_sha256": "d96a9287f5bc772e8d2d624f727886defa07eb9e818c2052eadc392f3a4a36f0",
+      "stderr": ""
+    },
+    {
+      "case": "overflow_trap",
+      "root": "tests/modules/cases/overflow_trap/main.cyt",
+      "working_directory": "tests/modules/cases/overflow_trap",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/overflow_trap/main.cyt",
+          "sha256": "0e35ed9ed9c18a2ac117f73f15bebadaceae3748c406d0e31abd71cb06e870fe"
+        },
+        {
+          "path": "tests/modules/cases/overflow_trap/trapping.cyt",
+          "sha256": "dd59f30fae21216e1009700ef40c03a7d0fa5a3eae8fb3c6aa24960298db4f35"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/overflow_trap.hosted.c",
+      "stdout_sha256": "30f62ef842ede8988bcc8c5bcea2d3b9c9972e2ad85d4aa9d6c7c77f8c21b824",
+      "stderr": ""
+    },
+    {
+      "case": "overflow_trap",
+      "root": "tests/modules/cases/overflow_trap/main.cyt",
+      "working_directory": "tests/modules/cases/overflow_trap",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/overflow_trap/main.cyt",
+          "sha256": "0e35ed9ed9c18a2ac117f73f15bebadaceae3748c406d0e31abd71cb06e870fe"
+        },
+        {
+          "path": "tests/modules/cases/overflow_trap/trapping.cyt",
+          "sha256": "dd59f30fae21216e1009700ef40c03a7d0fa5a3eae8fb3c6aa24960298db4f35"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/overflow_trap.freestanding.c",
+      "stdout_sha256": "d82dead1de3df0728e094e566305cb5eeb1086801f20dc7a54b16b043d66f654",
+      "stderr": ""
+    },
+    {
+      "case": "same_named_decls",
+      "root": "tests/modules/cases/same_named_decls/main.cyt",
+      "working_directory": "tests/modules/cases/same_named_decls",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/same_named_decls/a.cyt",
+          "sha256": "f3f97fbd66d3ba377d572dfd0be71b7077bb102426c373bac2da76ba5f5db9b9"
+        },
+        {
+          "path": "tests/modules/cases/same_named_decls/b.cyt",
+          "sha256": "59c996e67db2aa9a4e1bc626d38f9a5568424b54e9364840c8e01b7ac64b5419"
+        },
+        {
+          "path": "tests/modules/cases/same_named_decls/main.cyt",
+          "sha256": "b449880092a9152bcca4df04cbf7049be31cbbe07c7ddd851b11c7ed6d06adbb"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/same_named_decls.hosted.c",
+      "stdout_sha256": "b5145f543fa064cf6cf592ab15ac7cb324dce028b32215cf2c1599a6318a4213",
+      "stderr": ""
+    },
+    {
+      "case": "same_named_decls",
+      "root": "tests/modules/cases/same_named_decls/main.cyt",
+      "working_directory": "tests/modules/cases/same_named_decls",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/same_named_decls/a.cyt",
+          "sha256": "f3f97fbd66d3ba377d572dfd0be71b7077bb102426c373bac2da76ba5f5db9b9"
+        },
+        {
+          "path": "tests/modules/cases/same_named_decls/b.cyt",
+          "sha256": "59c996e67db2aa9a4e1bc626d38f9a5568424b54e9364840c8e01b7ac64b5419"
+        },
+        {
+          "path": "tests/modules/cases/same_named_decls/main.cyt",
+          "sha256": "b449880092a9152bcca4df04cbf7049be31cbbe07c7ddd851b11c7ed6d06adbb"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/same_named_decls.freestanding.c",
+      "stdout_sha256": "f84a8ea01b1172a771dd452f566d798738217c83c16af798cd6c9b1d4e689c7d",
+      "stderr": ""
+    },
+    {
+      "case": "struct_cross_module",
+      "root": "tests/modules/cases/struct_cross_module/main.cyt",
+      "working_directory": "tests/modules/cases/struct_cross_module",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/struct_cross_module/consumer.cyt",
+          "sha256": "014b125b2fab66c87291a8ceb5f487d79a3dec3b9d72b2eade4dd664ed5fda64"
+        },
+        {
+          "path": "tests/modules/cases/struct_cross_module/main.cyt",
+          "sha256": "708c96b92581e4d37e79949194f4e9a2b0d8f287c4bcff9c99be2217ef6c7d2d"
+        },
+        {
+          "path": "tests/modules/cases/struct_cross_module/producer.cyt",
+          "sha256": "f335d97f17301adefa7c55a75c46187b1dede5e073f31aa6d706a1a00a161d19"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/struct_cross_module.hosted.c",
+      "stdout_sha256": "7f0c5dd0db2e7f654fee37114b3568a59be92f9417ccbf498f2bacbdba908e26",
+      "stderr": ""
+    },
+    {
+      "case": "struct_cross_module",
+      "root": "tests/modules/cases/struct_cross_module/main.cyt",
+      "working_directory": "tests/modules/cases/struct_cross_module",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/struct_cross_module/consumer.cyt",
+          "sha256": "014b125b2fab66c87291a8ceb5f487d79a3dec3b9d72b2eade4dd664ed5fda64"
+        },
+        {
+          "path": "tests/modules/cases/struct_cross_module/main.cyt",
+          "sha256": "708c96b92581e4d37e79949194f4e9a2b0d8f287c4bcff9c99be2217ef6c7d2d"
+        },
+        {
+          "path": "tests/modules/cases/struct_cross_module/producer.cyt",
+          "sha256": "f335d97f17301adefa7c55a75c46187b1dede5e073f31aa6d706a1a00a161d19"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/struct_cross_module.freestanding.c",
+      "stdout_sha256": "2271d5c2c82045222bf10ec1b1f9d82d13f909ecbd7746cc5fbb256c2d302d71",
+      "stderr": ""
+    },
+    {
+      "case": "unused_library_code",
+      "root": "tests/modules/cases/unused_library_code/main.cyt",
+      "working_directory": "tests/modules/cases/unused_library_code",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/unused_library_code/library.cyt",
+          "sha256": "e0c89920000726edfa6d48766c1924cc0a5e8b2e534982ff55e5acc38342dfb9"
+        },
+        {
+          "path": "tests/modules/cases/unused_library_code/main.cyt",
+          "sha256": "787b709e97a4f51976e054f3f1c7d77a1717bc78c5ceefde7d6b838baee75e28"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/unused_library_code.hosted.c",
+      "stdout_sha256": "5e7a681bfd8bd13e5f85fc4c0c67da74dffbffc9b4235f17463fcca54d9e3fda",
+      "stderr": ""
+    },
+    {
+      "case": "unused_library_code",
+      "root": "tests/modules/cases/unused_library_code/main.cyt",
+      "working_directory": "tests/modules/cases/unused_library_code",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/modules/cases/unused_library_code/library.cyt",
+          "sha256": "e0c89920000726edfa6d48766c1924cc0a5e8b2e534982ff55e5acc38342dfb9"
+        },
+        {
+          "path": "tests/modules/cases/unused_library_code/main.cyt",
+          "sha256": "787b709e97a4f51976e054f3f1c7d77a1717bc78c5ceefde7d6b838baee75e28"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/unused_library_code.freestanding.c",
+      "stdout_sha256": "72a2de1b03546e20ce08ae1a8b469eeae8155ef46f0f3215a972e06c911444a2",
+      "stderr": ""
+    },
+    {
+      "case": "unreachable_type_error",
+      "root": "tests/reachability/inputs/unreachable_type_error/main.cyt",
+      "working_directory": "tests/reachability/inputs/unreachable_type_error",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/reachability/inputs/unreachable_type_error/main.cyt",
+          "sha256": "c065cd56ae3eb31c424af2ce41962ea5096dfc30ba7f8e98ee6846a374f8f8b7"
+        },
+        {
+          "path": "tests/reachability/inputs/unreachable_type_error/unused.cyt",
+          "sha256": "53a2f0bc783ef49c650995cc152c0c2925b8b3813e6bb94691cc62a4f9be8c5d"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": false,
+      "exit_code": 1,
+      "stdout_path": "tests/reachability/baseline/unreachable_type_error.hosted.c",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "error: expected `i32`, found `bool`\n --> unused.cyt:2:12\n  |\n2 |     return true;\n  |            ^^^^\n\n"
+    },
+    {
+      "case": "unreachable_type_error",
+      "root": "tests/reachability/inputs/unreachable_type_error/main.cyt",
+      "working_directory": "tests/reachability/inputs/unreachable_type_error",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/reachability/inputs/unreachable_type_error/main.cyt",
+          "sha256": "c065cd56ae3eb31c424af2ce41962ea5096dfc30ba7f8e98ee6846a374f8f8b7"
+        },
+        {
+          "path": "tests/reachability/inputs/unreachable_type_error/unused.cyt",
+          "sha256": "53a2f0bc783ef49c650995cc152c0c2925b8b3813e6bb94691cc62a4f9be8c5d"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": false,
+      "exit_code": 1,
+      "stdout_path": "tests/reachability/baseline/unreachable_type_error.freestanding.c",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "error: expected `i32`, found `bool`\n --> unused.cyt:2:12\n  |\n2 |     return true;\n  |            ^^^^\n\n"
+    },
+    {
+      "case": "unused_declarations_helpers",
+      "root": "tests/reachability/inputs/unused_declarations_helpers/main.cyt",
+      "working_directory": "tests/reachability/inputs/unused_declarations_helpers",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/reachability/inputs/unused_declarations_helpers/main.cyt",
+          "sha256": "c065cd56ae3eb31c424af2ce41962ea5096dfc30ba7f8e98ee6846a374f8f8b7"
+        },
+        {
+          "path": "tests/reachability/inputs/unused_declarations_helpers/unused.cyt",
+          "sha256": "aa77da882f005536a43a41985688e22f612bd22119244c628500dca7e92f772c"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/unused_declarations_helpers.hosted.c",
+      "stdout_sha256": "c237ed72a3dda32f486e82cc34bcd15b75e91e5d54bfbb8ead53ac63e2a5b1fd",
+      "stderr": ""
+    },
+    {
+      "case": "unused_declarations_helpers",
+      "root": "tests/reachability/inputs/unused_declarations_helpers/main.cyt",
+      "working_directory": "tests/reachability/inputs/unused_declarations_helpers",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/reachability/inputs/unused_declarations_helpers/main.cyt",
+          "sha256": "c065cd56ae3eb31c424af2ce41962ea5096dfc30ba7f8e98ee6846a374f8f8b7"
+        },
+        {
+          "path": "tests/reachability/inputs/unused_declarations_helpers/unused.cyt",
+          "sha256": "aa77da882f005536a43a41985688e22f612bd22119244c628500dca7e92f772c"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": true,
+      "exit_code": 0,
+      "stdout_path": "tests/reachability/baseline/unused_declarations_helpers.freestanding.c",
+      "stdout_sha256": "ddf3df3b2a5f03865eaf657ee76f4da98d70d6228903b6055aa395287be7bf7c",
+      "stderr": ""
+    },
+    {
+      "case": "unused_fixed_name_collision",
+      "root": "tests/reachability/inputs/unused_fixed_name_collision/main.cyt",
+      "working_directory": "tests/reachability/inputs/unused_fixed_name_collision",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/reachability/inputs/unused_fixed_name_collision/left.cyt",
+          "sha256": "6616441b5a9d7c14d9744f802df7a46d3d934b488184975189e8f4118d320ec8"
+        },
+        {
+          "path": "tests/reachability/inputs/unused_fixed_name_collision/main.cyt",
+          "sha256": "2afa15897d6609fb3031c031ec830a2a54ecd51a698bbece64b99759e652f622"
+        },
+        {
+          "path": "tests/reachability/inputs/unused_fixed_name_collision/right.cyt",
+          "sha256": "6616441b5a9d7c14d9744f802df7a46d3d934b488184975189e8f4118d320ec8"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": false,
+      "exit_code": 1,
+      "stdout_path": "tests/reachability/baseline/unused_fixed_name_collision.hosted.c",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "error: `#[repr(C)]` struct `Shared` conflicts with an earlier `#[repr(C)]` struct\n --> right.cyt:2:8\n  |\n2 | struct Shared {\n  |        ^^^^^^\n\n"
+    },
+    {
+      "case": "unused_fixed_name_collision",
+      "root": "tests/reachability/inputs/unused_fixed_name_collision/main.cyt",
+      "working_directory": "tests/reachability/inputs/unused_fixed_name_collision",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/reachability/inputs/unused_fixed_name_collision/left.cyt",
+          "sha256": "6616441b5a9d7c14d9744f802df7a46d3d934b488184975189e8f4118d320ec8"
+        },
+        {
+          "path": "tests/reachability/inputs/unused_fixed_name_collision/main.cyt",
+          "sha256": "2afa15897d6609fb3031c031ec830a2a54ecd51a698bbece64b99759e652f622"
+        },
+        {
+          "path": "tests/reachability/inputs/unused_fixed_name_collision/right.cyt",
+          "sha256": "6616441b5a9d7c14d9744f802df7a46d3d934b488184975189e8f4118d320ec8"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": false,
+      "exit_code": 1,
+      "stdout_path": "tests/reachability/baseline/unused_fixed_name_collision.freestanding.c",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "error: `#[repr(C)]` struct `Shared` conflicts with an earlier `#[repr(C)]` struct\n --> right.cyt:2:8\n  |\n2 | struct Shared {\n  |        ^^^^^^\n\n"
+    },
+    {
+      "case": "unused_missing_module",
+      "root": "tests/reachability/inputs/unused_missing_module/main.cyt",
+      "working_directory": "tests/reachability/inputs/unused_missing_module",
+      "arguments": [
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/reachability/inputs/unused_missing_module/main.cyt",
+          "sha256": "c065cd56ae3eb31c424af2ce41962ea5096dfc30ba7f8e98ee6846a374f8f8b7"
+        },
+        {
+          "path": "tests/reachability/inputs/unused_missing_module/unused.cyt",
+          "sha256": "da0a831334fb70ec97a8f15240bbb1b92f110087fc5dce4ddac78c55c627a66e"
+        }
+      ],
+      "profile": "hosted",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": false,
+      "exit_code": 1,
+      "stdout_path": "tests/reachability/baseline/unused_missing_module.hosted.c",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "error: module file `missing.cyt` was not found\n --> unused.cyt:1:8\n  |\n1 | import missing;\n  |        ^^^^^^^\n\n"
+    },
+    {
+      "case": "unused_missing_module",
+      "root": "tests/reachability/inputs/unused_missing_module/main.cyt",
+      "working_directory": "tests/reachability/inputs/unused_missing_module",
+      "arguments": [
+        "--freestanding",
+        "main.cyt"
+      ],
+      "inputs": [
+        {
+          "path": "tests/reachability/inputs/unused_missing_module/main.cyt",
+          "sha256": "c065cd56ae3eb31c424af2ce41962ea5096dfc30ba7f8e98ee6846a374f8f8b7"
+        },
+        {
+          "path": "tests/reachability/inputs/unused_missing_module/unused.cyt",
+          "sha256": "da0a831334fb70ec97a8f15240bbb1b92f110087fc5dce4ddac78c55c627a66e"
+        }
+      ],
+      "profile": "freestanding",
+      "baseline_revision": "264d88e3ad964f5f309b7796a0802fb48f711d6e",
+      "accepted": false,
+      "exit_code": 1,
+      "stdout_path": "tests/reachability/baseline/unused_missing_module.freestanding.c",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "error: module file `missing.cyt` was not found\n --> unused.cyt:1:8\n  |\n1 | import missing;\n  |        ^^^^^^^\n\n"
+    }
+  ]
+}

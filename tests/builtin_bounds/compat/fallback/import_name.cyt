@@ -1,0 +1,3 @@
+import Ord;
+fn checked<T: Ord>() {}
+fn main() { checked::<i32>(); }

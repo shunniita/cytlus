@@ -1,0 +1,103 @@
+{
+  "feature_name": "string-literal-patterns",
+  "created_at": "2026-11-26T08:03:26+09:00",
+  "updated_at": "2026-12-06T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "4e8de7e766b2af3c5808da377e7b652f6d00ed1bde7175109f72a061b79b835d",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "authorization_basis": "Provisional approval under the existing permission and explicit instruction to continue with deferred features.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "476c9fcbbcd467dcf6af364f19cbe0429822bd6d6c84d1e3c0f0c6650c9a9eed",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "1d0183d608442f418f8f4e4cdc0bb942406ee6358b47d3993d16b51965d200b6",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "evidence": "research.md",
+        "task_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "2": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/string-literal-patterns/task-2/commands.md",
+        "task_diff_sha256": "a3adb875df8710e3f3da38301716d77d06db63f87a2405fcd2ccc32ccbbe4817"
+      },
+      "3": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/string-literal-patterns/task-3/commands.md",
+        "task_diff_sha256": "c09fdd10ea94d4e326d6c1e9db2bce06cd843b6c107a6c79b214f24536bca5ce"
+      },
+      "4": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/string-literal-patterns/task-4/commands.md",
+        "task_diff_sha256": "2930aa0a8329951ebd0d5e31dae19c4a4c277f64ca3ae727f848370a2e730d6f"
+      },
+      "5": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/string-literal-patterns/task-5/commands.md",
+        "task_diff_sha256": "eeff783416bf140deea6e575095cfb2d6777f6329113474c54b99e5e0153cf31"
+      },
+      "6": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/string-literal-patterns/task-6/commands.md",
+        "task_diff_sha256": "8e6abec7eb38f873234bbdc292c2ff92ec70e3ebc16288ec07a94d33973bf596"
+      },
+      "7": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/string-literal-patterns/task-7/commands.md",
+        "task_diff_sha256": "aa09516ca02cf1c25abd3e13f11216dabaa98d58f3226460c7d02db585dcfd5e"
+      },
+      "8": {
+        "verdict": "APPROVED",
+        "evidence": "validation.md",
+        "task_diff_sha256": "b3edc44e9b4113b59fa8672c9612b05b4617c1b5a610afd162b9a38539a1dddd"
+      }
+    },
+    "feature_go": true,
+    "feature_go_scope": "Windows x64 local technical verification",
+    "human_reviewed": false,
+    "verification_record": "validation.md"
+  }
+}

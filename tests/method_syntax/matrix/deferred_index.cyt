@@ -1,0 +1,21 @@
+struct Counter { value: i32 }
+
+impl Counter {
+    fn add(counter: &mut Self, amount: i32) { counter.value += amount; }
+}
+
+fn index(value: i32) -> i32 { return value; }
+fn amount(value: i32) -> i32 { return value; }
+
+fn main() -> i32 {
+    let mut counters: [Counter; 2] = [Counter { value: 10 }, Counter { value: 20 }];
+    let mut active = 0;
+    let mut increment = 1;
+    if true {
+        defer counters[index(active)].add(amount(increment));
+        active = 1;
+        increment = 12;
+        counters[1].value = 30;
+    }
+    return counters[1].value;
+}

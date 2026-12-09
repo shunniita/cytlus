@@ -1,0 +1,1 @@
+enum E { A } fn next() -> i32 { return 1; } fn sum(a: i32, b: i32) -> i32 { return a + b; } fn make() -> [i32; 2] { return [1, 2]; } fn f(e: E) { for i in sum(next(), next())..sum(next(), next()) step sum(next(), next()) { match (e) { E::A() => { sum(next(), next()); }, } } for item in make() { sum(next(), item); } }

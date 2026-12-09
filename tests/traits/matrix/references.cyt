@@ -1,0 +1,20 @@
+trait Score {
+    fn score(x: &Self) -> i32;
+    fn change(x: &mut Self);
+}
+
+impl Score for i32 {
+    fn score(x: &Self) -> i32 { return x; }
+    fn change(x: &mut Self) { x = x + 26; }
+}
+
+fn read_and_change<T: Score>(x: T) -> i32 {
+    let mut a = x;
+    let before = Score::<T>::score(&a);
+    Score::<T>::change(&mut a);
+    return before + Score::<T>::score(&a);
+}
+
+fn main() -> i32 {
+    return read_and_change::<i32>(8);
+}

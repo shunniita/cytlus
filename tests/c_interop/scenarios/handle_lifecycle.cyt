@@ -1,0 +1,30 @@
+// requires: c-scalar-types opaque-handles
+// exit: 0
+
+import std;
+
+extern "C" type cia_counter;
+extern "C" fn cia_counter_new(initial: c_int) -> std.Option<cia_counter>;
+extern "C" fn cia_counter_add(counter: &mut cia_counter, delta: c_int) -> c_int;
+extern "C" fn cia_counter_get(counter: &cia_counter) -> c_int;
+extern "C" fn cia_counter_free(counter: cia_counter);
+extern "C" fn cia_counter_live() -> c_int;
+
+fn exercise(owned: cia_counter) -> i32 {
+    let mut counter = owned;
+    let status = if cia_counter_live() as i32 != 1 { 2 }
+        else if cia_counter_get(&counter) as i32 != 7 { 3 }
+        else if cia_counter_add(&mut counter, -3 as c_int) as i32 != 4 { 4 }
+        else if cia_counter_get(&counter) as i32 != 4 { 5 }
+        else { 0 };
+    cia_counter_free(counter);
+    if cia_counter_live() as i32 != 0 { return 6; }
+    return status;
+}
+
+fn main() -> i32 {
+    return match(cia_counter_new(7 as c_int)) {
+        std.Option::Some(owned) => exercise(owned),
+        std.Option::None() => 1,
+    };
+}

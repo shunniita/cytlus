@@ -1,0 +1,9 @@
+fn scale_sum<T: Add + Mul>(x: T, y: T, factor: T) -> T {
+    let mut total = x + y;
+    total *= factor;
+    return total;
+}
+
+fn main() -> i32 {
+    return scale_sum::<i32>(10, 4, 3);
+}

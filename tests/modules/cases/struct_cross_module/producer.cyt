@@ -1,0 +1,8 @@
+pub struct Payload {
+    code: i32,
+    amount: i32,
+}
+
+pub fn create_payload(code: i32, amount: i32) -> Payload {
+    return Payload { code: code, amount: amount };
+}

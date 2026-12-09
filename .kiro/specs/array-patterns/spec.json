@@ -1,0 +1,97 @@
+{
+  "feature_name": "array-patterns",
+  "created_at": "2026-11-26",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "f164dc155ee322a45ece64688d25d10625bbfb4b0d0838173b76b75cfeadd4bd",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "authorization_basis": "Provisional approval under the deferred match feature delegation and the instruction to continue.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "7fa8ac5d57821b4b08bcc2a5840d698a3602f5b7c4cce6fbe71ba173f55e4e16",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "3a6a9533e4653aa10925b9145e13f6a04c8436e4fec729fc17d70bc649f7c30c",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "evidence": "research.md",
+        "task_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "2": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/array-patterns/task-2/commands.md",
+        "task_diff_sha256": "79ea79c8ce21a4950b81995c90e833fd9108e2f0c10d187311b4d1440ac5423c"
+      },
+      "3": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/array-patterns/task-3/commands.md",
+        "task_diff_sha256": "7ea6990488ed86eb092b24b723253d1f2fd77a4ef85959de71a3f35041c2ef5b"
+      },
+      "4": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/array-patterns/task-4/commands.md",
+        "task_diff_sha256": "dcdbd7abc9fe3af64d035edaa658b536268a64bb302e66c2bfc06330c094e030"
+      },
+      "5": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/array-patterns/task-5/commands.md",
+        "task_diff_sha256": "e04ec077b60ce03740c37fbd6338c6e9894e382985b3ad5ebeca934f3e0c8daf"
+      },
+      "6": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/array-patterns/task-6/commands.md",
+        "task_diff_sha256": "ddc75d7b0817dcaa0b07e09a65fa7a247a714a715e9cda4664bbc905c7a341b1"
+      },
+      "7": {
+        "verdict": "APPROVED",
+        "evidence": "validation.md",
+        "task_diff_sha256": "dc7625a4a81167533424fc88f985d84f850d2a27f411bf24105420a9e37c63fc"
+      }
+    },
+    "feature_go": true,
+    "feature_go_scope": "Windows x64 local technical verification",
+    "human_reviewed": false,
+    "verification_record": "validation.md"
+  }
+}

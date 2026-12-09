@@ -1,0 +1,6 @@
+#[move]
+struct Owned {}
+trait Score {}
+fn leaf<U: Score>() {}
+fn outer<T>() { leaf::<[T; 1]>(); }
+fn main() { outer::<Owned>(); }

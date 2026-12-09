@@ -1,0 +1,24 @@
+import qualified;
+extern "C" fn cbc_identity(callback: fn(i32) -> i32) -> i32;
+extern "C" fn cbc_unit(callback: fn() -> Unit);
+extern "C" fn cbc_unit_mark();
+extern "C" fn cbc_unit_calls() -> i32;
+#[callback] fn zero() { cbc_unit_mark(); }
+#[callback] fn unused() { cbc_unit_mark(); }
+fn generic<T>(value: T) -> i32 { return cbc_identity(qualified.affine); }
+fn invoke(body: fn() -> i32) -> i32 { return body(); }
+fn generic_literal<T>(value: T) -> i32 {
+    return invoke(fn() -> i32 { return cbc_identity(qualified.affine); });
+}
+fn main() -> i32 {
+    if cbc_identity(qualified.affine) != 1 { return 1; }
+    if generic::<i32>(0) != 1 { return 2; }
+    if generic::<bool>(false) != 1 { return 3; }
+    if invoke(fn() -> i32 { return cbc_identity(qualified.affine); }) != 1 { return 4; }
+    if generic_literal::<i32>(0) != 1 { return 5; }
+    if generic_literal::<bool>(false) != 1 { return 6; }
+    cbc_unit(zero);
+    cbc_unit(zero);
+    if cbc_unit_calls() != 4 { return 7; }
+    return 0;
+}

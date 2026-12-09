@@ -1,0 +1,16 @@
+import extern_alias;
+extern "C" fn cbs_report_text(text: str, example: c_int);
+
+fn report<T>(value: T, text: str) { cbs_report_text(text, 2 as c_int); }
+
+#[export] fn cbs_run() -> i32 {
+    defer cbs_report_text("Cytlus", 0 as c_int);
+    let report_one = fn() -> i32 {
+        cbs_report_text("element", 3 as c_int);
+        return 0;
+    };
+    report_one();
+    report::<i32>(0, "field");
+    extern_alias.report_empty();
+    return 0;
+}

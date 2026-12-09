@@ -1,0 +1,39 @@
+import std;
+
+extern "C" fn bb_trace_left(index: i32) -> i32;
+extern "C" fn bb_trace_right();
+
+fn left<T>(value: T, stop: bool) -> std.Result<T, i32> {
+    bb_trace_left(0);
+    if stop { return std.Result::<T, i32>::Err(7); }
+    return std.Result::<T, i32>::Ok(value);
+}
+
+fn right<T>(value: T) -> T {
+    bb_trace_right();
+    return value;
+}
+
+fn compare<T: Ord>(first: T, second: T, stop: bool) -> std.Result<i32, i32> {
+    if left::<T>(first, stop)? < right::<T>(second) {
+        return std.Result::<i32, i32>::Ok(42);
+    }
+    return std.Result::<i32, i32>::Ok(1);
+}
+
+fn compare_at<T: Copy + Ord>(row: [T; 1], index: i32, second: T) -> bool {
+    return row[bb_trace_left(index)] < right::<T>(second);
+}
+
+#[export]
+fn bb_run_order(mode: i32, index: i32) -> i32 {
+    if mode == 2 {
+        if compare_at::<i32>([7], index, 9) { return 42; }
+        return 1;
+    }
+
+    return match (compare::<i32>(7, 9, mode == 1)) {
+        std.Result::Ok(code) => code,
+        std.Result::Err(code) => code + 10,
+    };
+}

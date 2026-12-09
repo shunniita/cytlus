@@ -1,0 +1,22 @@
+{
+  "std-core-omitted-type-args": {
+    "freestanding": [["main.cyt", 30, 37]],
+    "hosted": [["main.cyt", 30, 37]]
+  },
+  "std-core-ord-bound": {
+    "freestanding": [["main.cyt", 66, 116]],
+    "hosted": [["main.cyt", 66, 116]]
+  },
+  "std-core-move-swap": {
+    "freestanding": [["main.cyt", 132, 165]],
+    "hosted": [["main.cyt", 132, 165]]
+  },
+  "std-core-overlapping-borrows": {
+    "freestanding": [["main.cyt", 79, 89]],
+    "hosted": [["main.cyt", 79, 89]]
+  },
+  "std-core-approx-eq-float-bound": {
+    "freestanding": [["main.cyt", 26, 55]],
+    "hosted": [["main.cyt", 26, 55]]
+  }
+}

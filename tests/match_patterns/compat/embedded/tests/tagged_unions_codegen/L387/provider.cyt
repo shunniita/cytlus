@@ -1,0 +1,15 @@
+
+pub enum Kind {
+    Small(i32),
+    Dead(Unused),
+}
+pub struct Unused { x: i32 }
+fn helper(v: i32) -> i32 { return v + 40; }
+fn unused_fn() -> i32 { return 999; }
+pub fn eval() -> i32 {
+    let k: Kind = Kind::Small(2);
+    return match (k) {
+        Kind::Small(v) => helper(v),
+        Kind::Dead(_) => 0,
+    };
+}

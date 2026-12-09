@@ -1,0 +1,48 @@
+{
+  "feature_name": "inclusive-range-foreach",
+  "created_at": "2026-11-24T00:47:30.5789090+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "ec6b272d599743714eea48e8c9fc6efdb47e2f12bd48c86432cb9c3b0081e2c7",
+      "authorization_basis": "2026-11-24 利用者の「仮承認で実装・検証まで進める」に基づく独立レビュー後の仮承認。正式承認は保留。",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "f52826200580160638a8417dadf8df677bd85f44f5ce70288beaafd7a5dbdb88",
+      "authorization_basis": "2026-11-24 利用者の「仮承認で実装・検証まで進める」に基づく独立レビュー後の仮承認。正式承認は保留。",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "6da828a59ae3ff88ef739ea47dff75536db8f4737c39d836206baedd65b7a346",
+      "authorization_basis": "2026-11-24 利用者の「仮承認で実装・検証まで進める」に基づく独立レビュー後の仮承認。正式承認は保留。",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2"
+    ],
+    "verification_record": "verification/task-2.md"
+  }
+}

@@ -1,0 +1,23 @@
+// expect: 0
+struct FloatBox { value: f32 }
+fn identity_float(x: f32) -> f32 { return x; }
+fn literal_float() -> f32 { return 2.6; }
+fn main() -> i32 {
+    let mut a: f32 = 2.6;
+    if a < 2.6 { return 1; }
+    if -a > -2.6 { return 2; }
+    if a != 2.6 { return 3; }
+    if !(a == 2.6) { return 4; }
+    if !(a <= 2.6) { return 5; }
+    if !(a >= 2.6) { return 6; }
+    if a > 2.6 { return 7; }
+    a = 2.6;
+    let boxed: FloatBox = FloatBox { value: 2.6 };
+    let mut arr: [f32; 1] = [2.6];
+    arr[0] = 2.6;
+    if boxed.value != a || arr[0] != a || identity_float(2.6) != a || literal_float() != a { return 8; }
+    let witness: f32 = 1.000000059604644775390625000001;
+    if witness != 1.00000011920928955078125f32 { return 9; }
+    if -0.0f32 != 0.0f32 || -0.0f64 != 0.0f64 { return 10; }
+    return 0;
+}

@@ -1,0 +1,12 @@
+// expect: trap
+// テスト: i8::MIN % -1 が呼び出し先で起きる場合
+fn rem_by(m: i8, d: i8) -> i8 {
+    return m % d;
+}
+
+fn main() -> i32 {
+    let m: i8 = -128;
+    let d: i8 = -1;
+    let r: i8 = rem_by(m, d);
+    return 0;
+}

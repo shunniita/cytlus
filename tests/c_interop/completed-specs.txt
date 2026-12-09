@@ -1,0 +1,7 @@
+# 完了した後続仕様の名前を1行に1件書く。空行と # で始まる行は無視される。
+c-scalar-types
+c-float-boundary
+opaque-handles
+c-buffers-and-strings
+c-callbacks
+export-headers

@@ -1,0 +1,7 @@
+#[move] enum Handle { Open, Closed }
+fn main() -> i32 {
+    let handle: Handle = Handle::Open();
+    match (handle) { _ => 0 };
+    match (handle) { _ => 0 };
+    return 0;
+}

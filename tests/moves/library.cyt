@@ -1,0 +1,26 @@
+extern "C" fn record(v: i32);
+
+#[move] pub struct Token { n: i32 }
+pub struct Packet { token: Token, tag: i32 }
+
+pub fn make_packet(v: i32) -> Packet {
+    record(500 + v);
+    return Packet { token: Token { n: v }, tag: 10 };
+}
+
+fn increment(n: &mut i32) { n = n + 1; }
+
+pub fn bump_packet(p: &mut Packet) {
+    record(510 + p.token.n);
+    increment(&mut p.token.n);
+}
+
+pub fn read_packet(p: &Packet) -> i32 {
+    record(520 + p.token.n);
+    return p.token.n;
+}
+
+pub fn consume_packet(p: Packet) -> i32 {
+    record(530 + p.token.n);
+    return p.token.n + p.tag;
+}

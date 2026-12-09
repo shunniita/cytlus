@@ -1,0 +1,1 @@
+#[move] struct Handle { n: i32 } enum Boxed { Some(Handle), Empty } fn eat(h: Handle) {} fn ok(b: Boxed) { let h = Handle { n: 1 }; let local = Handle { n: 2 }; defer match (b) { Boxed::Some(h) => { let local = Handle { n: 3 }; eat(local); eat(h); }, Boxed::Empty() => {} } eat(h); eat(local); }

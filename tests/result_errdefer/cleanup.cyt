@@ -1,0 +1,3 @@
+extern "C" fn record(n: i32);
+pub fn only_deferred(n: i32) { record(n); }
+pub fn offset() -> i32 { record(72); return 0; }

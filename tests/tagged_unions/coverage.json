@@ -1,0 +1,863 @@
+{
+  "1.1": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::enum_declaration_and_constructor_parse_without_diagnostics",
+      "tests/tagged_unions_contract.rs::declaration_payload_order_attributes_and_byte_spans_are_preserved",
+      "tests/tagged_unions_contract.rs::enum_c_type_representation_omits_empty_union_and_orders_dependencies",
+      "tests/tagged_unions_contract.rs::syntax_and_lexical_errors_are_single_and_recover_independent_declarations"
+    ],
+    "matrix_cases": [
+      "construct_zero",
+      "construct_one",
+      "enum_result_on",
+      "enum_result_off"
+    ],
+    "document_examples": [
+      "outcome"
+    ],
+    "final_integration_pending": false
+  },
+  "1.2": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::forward_named_types_and_payload_positions_are_resolved_in_both_orders",
+      "src/semantic/tagged_unions.rs::complete_type_order_interleaves_enum_payload_and_struct_field_wrappers",
+      "src/semantic/tagged_unions.rs::invalid_payloads_have_one_diagnostic_without_cycle_cascades"
+    ],
+    "matrix_cases": [
+      "array_copy_zero",
+      "array_copy_one",
+      "scalar_payloads_zero",
+      "scalar_payloads_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "1.3": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::all_variant_payloads_participate_in_cycles_including_arrays_and_empty_variants",
+      "src/semantic/tagged_unions.rs::invalid_payloads_have_one_diagnostic_without_cycle_cascades",
+      "tests/tagged_unions_contract.rs::syntax_and_lexical_errors_are_single_and_recover_independent_declarations",
+      "src/semantic/tagged_unions.rs::duplicate_reserved_and_colliding_names_are_diagnosed_once"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "1.4": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::module_enum_identity_publicity_and_import_collisions_are_preserved",
+      "tests/tagged_unions_contract.rs::syntax_diagnostics_point_at_the_offending_token",
+      "src/semantic/tagged_unions.rs::duplicate_reserved_and_colliding_names_are_diagnosed_once"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "1.5": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::distinct_enums_and_prohibited_enum_operations_are_rejected_with_single_diagnostics",
+      "src/semantic/moves.rs::enum_array_local_annotations_and_inferred_aliases_preserve_copy_move_rules"
+    ],
+    "matrix_cases": [
+      "array_copy_zero",
+      "array_copy_one",
+      "enum_result_on",
+      "enum_result_off"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "1.6": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::distinct_enums_and_prohibited_enum_operations_are_rejected_with_single_diagnostics",
+      "tests/tagged_unions_contract.rs::syntax_and_lexical_errors_are_single_and_recover_independent_declarations"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "2.1": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::constructors_have_distinct_ast_and_qualified_type_positions",
+      "tests/tagged_unions_contract.rs::constructor_resolution_distinguishes_types_variants_modules_and_arity",
+      "tests/tagged_unions_contract.rs::syntax_and_lexical_errors_are_single_and_recover_independent_declarations"
+    ],
+    "matrix_cases": [
+      "construct_zero",
+      "construct_one"
+    ],
+    "document_examples": [
+      "outcome",
+      "arity"
+    ],
+    "final_integration_pending": false
+  },
+  "2.2": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::imported_constructors_are_checked_and_valid_ones_stop_at_the_compilation_guard",
+      "src/semantic/tagged_unions.rs::enum_name_does_not_forbid_same_named_parameters",
+      "tests/tagged_unions_contract.rs::constructor_resolution_distinguishes_types_variants_modules_and_arity"
+    ],
+    "matrix_cases": [
+      "recursion_two",
+      "recursion_three"
+    ],
+    "document_examples": [
+      "module"
+    ],
+    "final_integration_pending": false
+  },
+  "2.3": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::constructor_resolution_distinguishes_types_variants_modules_and_arity",
+      "tests/tagged_unions_contract.rs::imported_constructors_are_checked_and_valid_ones_stop_at_the_compilation_guard"
+    ],
+    "matrix_cases": [],
+    "document_examples": [
+      "arity",
+      "private_module"
+    ],
+    "final_integration_pending": false
+  },
+  "2.4": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::constructor_evaluation_planning_and_c99_rendering_preserve_tag_payload_and_order",
+      "src/semantic/evaluation.rs::ordered_constructor_and_match_inside_ordered_values_and_projections"
+    ],
+    "matrix_cases": [
+      "construct_zero",
+      "construct_one",
+      "nested_zero",
+      "nested_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "2.5": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::enum_c_type_representation_omits_empty_union_and_orders_dependencies",
+      "tests/tagged_unions_contract.rs::constructor_evaluation_planning_and_c99_rendering_preserve_tag_payload_and_order"
+    ],
+    "matrix_cases": [
+      "construct_zero",
+      "construct_one",
+      "selected_left",
+      "selected_right",
+      "enum_result_on",
+      "enum_result_off"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "3.1": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_checks_scrutinee_and_all_arms_without_missing_enum_cascades",
+      "tests/tagged_unions_contract.rs::parsed_match_compiles_for_expression_statement_and_defer_positions"
+    ],
+    "matrix_cases": [
+      "selected_left",
+      "selected_right"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "3.2": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_checks_scrutinee_and_all_arms_without_missing_enum_cascades",
+      "src/parser/patterns.rs::match_pattern_preserves_nesting_precedence_and_delimiters"
+    ],
+    "matrix_cases": [
+      "nested_zero",
+      "nested_one",
+      "recursion_two",
+      "recursion_three"
+    ],
+    "document_examples": [
+      "module"
+    ],
+    "final_integration_pending": false
+  },
+  "3.3": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_checks_scrutinee_and_all_arms_without_missing_enum_cascades",
+      "src/semantic/tagged_unions.rs::match_edge_cases_enforce_trailing_wildcard_and_suppress_unknown_cascades"
+    ],
+    "matrix_cases": [
+      "enum_result_on",
+      "enum_result_off",
+      "shadow_zero",
+      "shadow_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "3.4": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_checks_scrutinee_and_all_arms_without_missing_enum_cascades",
+      "src/semantic/tagged_unions.rs::match_edge_cases_enforce_trailing_wildcard_and_suppress_unknown_cascades"
+    ],
+    "matrix_cases": [],
+    "document_examples": [
+      "nonexhaustive"
+    ],
+    "final_integration_pending": false
+  },
+  "3.5": {
+    "checks": [
+      "src/parser/patterns.rs::unsupported_match_patterns_report_once_at_the_offending_token_and_recover",
+      "tests/tagged_unions_contract.rs::empty_mixed_and_malformed_match_arms_are_rejected_and_recover"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "3.6": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_checks_scrutinee_and_all_arms_without_missing_enum_cascades",
+      "src/semantic/moves/flow.rs::pattern_move_binding_ownership_isolation_and_arm_joins"
+    ],
+    "matrix_cases": [
+      "selected_left",
+      "selected_right"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "4.1": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_pattern_bindings_enforce_immutability_shadowing_and_scope_isolation",
+      "src/cnames.rs::match_subjects_and_pattern_bindings_allocate_dedicated_non_shared_storage"
+    ],
+    "matrix_cases": [
+      "shadow_zero",
+      "shadow_one",
+      "observed_update_zero",
+      "observed_update_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "4.2": {
+    "checks": [
+      "src/semantic/moves/flow.rs::pattern_move_binding_ownership_isolation_and_arm_joins",
+      "src/semantic/tagged_unions.rs::valid_match_records_pattern_declarations_references_and_expected_literal_types"
+    ],
+    "matrix_cases": [
+      "array_copy_zero",
+      "array_copy_one",
+      "move_result_on",
+      "move_result_off"
+    ],
+    "document_examples": [
+      "move_defer"
+    ],
+    "final_integration_pending": false
+  },
+  "4.3": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_pattern_bindings_enforce_immutability_shadowing_and_scope_isolation"
+    ],
+    "matrix_cases": [],
+    "document_examples": [
+      "duplicate_binding"
+    ],
+    "final_integration_pending": false
+  },
+  "4.4": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_pattern_bindings_enforce_immutability_shadowing_and_scope_isolation",
+      "src/semantic/moves/flow.rs::defer_match_protects_all_arms_ignores_arm_locals_and_propagates_unwind_state",
+      "src/cnames.rs::match_subjects_and_pattern_bindings_allocate_dedicated_non_shared_storage"
+    ],
+    "matrix_cases": [
+      "shadow_zero",
+      "shadow_one",
+      "arm_defers_zero",
+      "arm_defers_one"
+    ],
+    "document_examples": [
+      "outcome"
+    ],
+    "final_integration_pending": false
+  },
+  "4.5": {
+    "checks": [
+      "src/semantic/moves/flow.rs::observed_match_phases_accept_arm_update_and_reject_outer_call_overlaps",
+      "tests/tagged_unions_codegen.rs::array_literal_arms_and_mut_ref_param_observed_match_run_cleanly"
+    ],
+    "matrix_cases": [
+      "observed_update_zero",
+      "observed_update_one"
+    ],
+    "document_examples": [
+      "observe"
+    ],
+    "final_integration_pending": false
+  },
+  "5.1": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_result_typing_and_return_analysis_work_with_expected_and_unit_types",
+      "tests/tagged_unions_contract.rs::parsed_match_compiles_for_expression_statement_and_defer_positions"
+    ],
+    "matrix_cases": [
+      "projection_on",
+      "projection_off",
+      "enum_result_on",
+      "enum_result_off"
+    ],
+    "document_examples": [
+      "outcome"
+    ],
+    "final_integration_pending": false
+  },
+  "5.2": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_result_typing_and_return_analysis_work_with_expected_and_unit_types",
+      "src/semantic/tagged_unions.rs::valid_match_records_pattern_declarations_references_and_expected_literal_types"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "5.3": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_result_typing_and_return_analysis_work_with_expected_and_unit_types",
+      "src/semantic/evaluation.rs::expression_statement_and_defer_match_allow_unit_result_type",
+      "tests/tagged_unions_codegen.rs::statement_and_expression_match_run_across_value_shapes",
+      "tests/tagged_unions_codegen.rs::unused_pattern_bindings_and_nested_or_for_update_unit_matches_compile_cleanly"
+    ],
+    "matrix_cases": [
+      "projection_on",
+      "projection_off",
+      "enum_result_on",
+      "enum_result_off",
+      "move_result_on",
+      "move_result_off"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "5.4": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::parsed_match_compiles_for_expression_statement_and_defer_positions"
+    ],
+    "matrix_cases": [
+      "arm_defers_zero",
+      "arm_defers_one"
+    ],
+    "document_examples": [
+      "observe",
+      "move_defer"
+    ],
+    "final_integration_pending": false
+  },
+  "5.5": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::empty_mixed_and_malformed_match_arms_are_rejected_and_recover",
+      "src/semantic/tagged_unions.rs::match_result_typing_and_return_analysis_work_with_expected_and_unit_types"
+    ],
+    "matrix_cases": [],
+    "document_examples": [
+      "mixed"
+    ],
+    "final_integration_pending": false
+  },
+  "5.6": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::match_result_typing_and_return_analysis_work_with_expected_and_unit_types",
+      "src/semantic/returns.rs::match_statement_returns_only_when_every_arm_returns"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "5.7": {
+    "checks": [
+      "src/semantic/evaluation.rs::owned_statement_and_expression_match_build_complete_plans_and_bindings",
+      "tests/tagged_unions_codegen.rs::match_bindings_shadow_cleanly_and_defer_runs_before_arm_exit"
+    ],
+    "matrix_cases": [
+      "short_evaluated",
+      "short_skipped",
+      "conditions_zero",
+      "conditions_one",
+      "arm_defers_zero",
+      "arm_defers_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "6.1": {
+    "checks": [
+      "src/semantic/moves.rs::enum_move_and_validity_propagate_across_every_payload_and_struct_in_both_orders",
+      "src/semantic/moves.rs::invalid_enum_cycles_unknown_payloads_and_duplicates_do_not_become_valid"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "6.2": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::enum_move_arrays_are_rejected_at_schema_and_signature_positions",
+      "src/semantic/moves.rs::enum_array_local_annotations_and_inferred_aliases_preserve_copy_move_rules",
+      "tests/tagged_unions_contract.rs::declaration_payload_order_attributes_and_byte_spans_are_preserved",
+      "tests/tagged_unions_contract.rs::syntax_and_lexical_errors_are_single_and_recover_independent_declarations"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "6.3": {
+    "checks": [
+      "src/semantic/moves/flow.rs::match_consumes_move_scrutinee_whole_across_bind_ignore_and_empty_arms"
+    ],
+    "matrix_cases": [
+      "move_result_on",
+      "move_result_off",
+      "move_loop_zero",
+      "move_loop_one"
+    ],
+    "document_examples": [
+      "move_reuse"
+    ],
+    "final_integration_pending": false
+  },
+  "6.4": {
+    "checks": [
+      "src/semantic/moves/flow.rs::match_rejects_partial_move_from_field_defer_and_borrowed_scrutinee",
+      "src/semantic/moves/flow.rs::pattern_move_binding_ownership_isolation_and_arm_joins"
+    ],
+    "matrix_cases": [
+      "move_result_on",
+      "move_result_off"
+    ],
+    "document_examples": [
+      "move_defer"
+    ],
+    "final_integration_pending": false
+  },
+  "6.5": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::constructor_arguments_enforce_left_to_right_moves_and_reference_overlap",
+      "src/semantic/moves/flow.rs::match_in_loops_short_circuit_discard_and_call_arguments",
+      "src/semantic/moves/flow.rs::observed_match_phases_accept_arm_update_and_reject_outer_call_overlaps"
+    ],
+    "matrix_cases": [
+      "construct_zero",
+      "construct_one",
+      "nested_zero",
+      "nested_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "6.6": {
+    "checks": [
+      "src/semantic/moves/flow.rs::pattern_move_binding_ownership_isolation_and_arm_joins"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "6.7": {
+    "checks": [
+      "src/semantic/moves/flow.rs::match_in_loops_short_circuit_discard_and_call_arguments"
+    ],
+    "matrix_cases": [
+      "move_loop_zero",
+      "move_loop_one",
+      "short_evaluated",
+      "short_skipped"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "7.1": {
+    "checks": [
+      "src/semantic/moves/flow.rs::observed_match_accepts_shared_place_and_direct_ref_params_without_consuming",
+      "src/semantic/evaluation.rs::observed_match_plans_place_pointers_anchors_and_direct_ref_params"
+    ],
+    "matrix_cases": [
+      "observed_update_zero",
+      "observed_update_one",
+      "observed_index_zero",
+      "observed_index_one",
+      "reference_move_payload",
+      "reference_copy_payload",
+      "observed_bound_valid",
+      "observed_bound_trap"
+    ],
+    "document_examples": [
+      "observe",
+      "move_defer"
+    ],
+    "final_integration_pending": false
+  },
+  "7.2": {
+    "checks": [
+      "src/semantic/moves/flow.rs::observed_match_phases_accept_arm_update_and_reject_outer_call_overlaps",
+      "src/semantic/evaluation.rs::observed_match_plans_place_pointers_anchors_and_direct_ref_params"
+    ],
+    "matrix_cases": [
+      "observed_update_zero",
+      "observed_update_one",
+      "observed_index_zero",
+      "observed_index_one",
+      "observed_bound_valid",
+      "observed_bound_trap"
+    ],
+    "document_examples": [
+      "observe"
+    ],
+    "final_integration_pending": false
+  },
+  "7.3": {
+    "checks": [
+      "src/semantic/moves/flow.rs::observed_match_accepts_shared_place_and_direct_ref_params_without_consuming"
+    ],
+    "matrix_cases": [
+      "reference_move_payload",
+      "reference_copy_payload"
+    ],
+    "document_examples": [
+      "move_defer"
+    ],
+    "final_integration_pending": false
+  },
+  "7.4": {
+    "checks": [
+      "src/semantic/moves/flow.rs::observed_match_rejects_mut_ref_temporaries_move_bindings_and_moved_roots"
+    ],
+    "matrix_cases": [],
+    "document_examples": [
+      "observe_move"
+    ],
+    "final_integration_pending": false
+  },
+  "7.5": {
+    "checks": [
+      "src/semantic/moves/flow.rs::observed_match_accepts_shared_place_and_direct_ref_params_without_consuming",
+      "src/semantic/moves/flow.rs::observed_match_rejects_mut_ref_temporaries_move_bindings_and_moved_roots",
+      "tests/tagged_unions_codegen.rs::array_literal_arms_and_mut_ref_param_observed_match_run_cleanly"
+    ],
+    "matrix_cases": [],
+    "document_examples": [
+      "observe"
+    ],
+    "final_integration_pending": false
+  },
+  "8.1": {
+    "checks": [
+      "src/semantic/moves/flow.rs::match_arm_defers_unwind_in_reverse_order_isolate_arms_and_check_return_order",
+      "tests/tagged_unions_codegen.rs::match_bindings_shadow_cleanly_and_defer_runs_before_arm_exit"
+    ],
+    "matrix_cases": [
+      "move_loop_zero",
+      "move_loop_one",
+      "arm_defers_zero",
+      "arm_defers_one"
+    ],
+    "document_examples": [
+      "move_defer"
+    ],
+    "final_integration_pending": false
+  },
+  "8.2": {
+    "checks": [
+      "src/semantic/moves/flow.rs::defer_match_protects_all_arms_ignores_arm_locals_and_propagates_unwind_state"
+    ],
+    "matrix_cases": [
+      "deferred_update_zero",
+      "deferred_update_one",
+      "deferred_move_zero",
+      "deferred_move_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "8.3": {
+    "checks": [
+      "src/semantic/moves/flow.rs::defer_match_protects_all_arms_ignores_arm_locals_and_propagates_unwind_state"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "8.4": {
+    "checks": [
+      "src/semantic/moves/flow.rs::defer_match_protects_all_arms_ignores_arm_locals_and_propagates_unwind_state",
+      "src/semantic/moves/flow.rs::match_arm_defers_unwind_in_reverse_order_isolate_arms_and_check_return_order"
+    ],
+    "matrix_cases": [
+      "move_loop_zero",
+      "move_loop_one",
+      "deferred_move_zero",
+      "deferred_move_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "8.5": {
+    "checks": [
+      "src/semantic/moves/flow.rs::defer_match_preserves_nested_return_defer_loop_scope_and_non_returning_exit"
+    ],
+    "matrix_cases": [
+      "move_loop_zero",
+      "move_loop_one",
+      "trap_constructor",
+      "trap_arm",
+      "stop_arm",
+      "stop_constructor",
+      "observed_bound_trap"
+    ],
+    "document_examples": [
+      "defer_return"
+    ],
+    "final_integration_pending": false
+  },
+  "9.1": {
+    "checks": [
+      "src/semantic/tagged_unions.rs::module_enum_identity_publicity_and_import_collisions_are_preserved",
+      "tests/tagged_unions_contract.rs::imported_constructors_are_checked_and_valid_ones_stop_at_the_compilation_guard",
+      "tests/tagged_unions_contract.rs::syntax_and_lexical_errors_are_single_and_recover_independent_declarations",
+      "tests/tagged_unions_contract.rs::enum_c_names_avoid_collisions_across_modules_members_and_shadowing_parameters"
+    ],
+    "matrix_cases": [
+      "recursion_two",
+      "recursion_three"
+    ],
+    "document_examples": [
+      "module",
+      "private_module"
+    ],
+    "final_integration_pending": false
+  },
+  "9.2": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::imported_enum_is_retained_when_reachable_and_pruned_when_unused",
+      "tests/tagged_unions_codegen.rs::multi_module_reachability_keeps_enum_and_match_dependencies"
+    ],
+    "matrix_cases": [
+      "recursion_two",
+      "recursion_three"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "9.3": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::enum_c_boundaries_report_once_at_the_original_invalid_type",
+      "tests/tagged_unions_contract.rs::enum_move_arrays_are_rejected_at_schema_and_signature_positions",
+      "tests/tagged_unions_contract.rs::syntax_and_lexical_errors_are_single_and_recover_independent_declarations"
+    ],
+    "matrix_cases": [],
+    "document_examples": [
+      "enum_abi"
+    ],
+    "final_integration_pending": false
+  },
+  "9.4": {
+    "checks": [
+      "src/semantic/evaluation.rs::match_plan_invariants_reject_missing_site_wrong_role_and_wrong_ptr_kind",
+      "tests/tagged_unions_contract.rs::enum_c_type_representation_omits_empty_union_and_orders_dependencies",
+      "tests/tagged_unions/run_matrix.ps1"
+    ],
+    "matrix_cases": [
+      "construct_zero",
+      "construct_one",
+      "nested_zero",
+      "nested_one",
+      "selected_left",
+      "selected_right",
+      "array_copy_zero",
+      "array_copy_one",
+      "projection_on",
+      "projection_off",
+      "enum_result_on",
+      "enum_result_off",
+      "shadow_zero",
+      "shadow_one",
+      "observed_update_zero",
+      "observed_update_one",
+      "observed_index_zero",
+      "observed_index_one",
+      "reference_move_payload",
+      "reference_copy_payload",
+      "move_result_on",
+      "move_result_off",
+      "move_loop_zero",
+      "move_loop_one",
+      "short_evaluated",
+      "short_skipped",
+      "conditions_zero",
+      "conditions_one",
+      "arm_defers_zero",
+      "arm_defers_one",
+      "deferred_update_zero",
+      "deferred_update_one",
+      "deferred_move_zero",
+      "deferred_move_one",
+      "recursion_two",
+      "recursion_three",
+      "trap_constructor",
+      "trap_arm",
+      "stop_arm",
+      "stop_constructor",
+      "observed_bound_valid",
+      "observed_bound_trap",
+      "scalar_payloads_zero",
+      "scalar_payloads_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "9.5": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::contextual_match_preserves_existing_identifiers_calls_and_blocks",
+      "tests/tagged_unions_contract.rs::expression_statement_condition_and_defer_match_parse_into_distinct_ast_nodes",
+      "tests/tagged_unions_contract.rs::empty_mixed_and_malformed_match_arms_are_rejected_and_recover"
+    ],
+    "matrix_cases": [
+      "short_evaluated",
+      "short_skipped",
+      "conditions_zero",
+      "conditions_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "9.6": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::only_adjacent_qualified_and_arm_symbols_form_one_token",
+      "tests/tagged_unions_contract.rs::enum_reserved_name_and_single_colon_diagnostics_stay_compatible"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "9.7": {
+    "checks": [
+      "tests/snapshot/run_snapshot.ps1",
+      "tests/modules/run_matrix.ps1",
+      ".kiro/specs/tagged-unions/tasks.md"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": true
+  },
+  "10.1": {
+    "checks": [
+      "tests/tagged_unions_contract.rs::syntax_and_lexical_errors_are_single_and_recover_independent_declarations",
+      "tests/tagged_unions_contract.rs::syntax_diagnostics_point_at_the_offending_token",
+      "tests/tagged_unions_contract.rs::enum_c_boundaries_report_once_at_the_original_invalid_type",
+      "tests/tagged_unions/docs.py"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "10.2": {
+    "checks": [
+      "docs/TAGGED_UNIONS.md",
+      "tests/tagged_unions/docs.py",
+      "tests/tagged_unions/examples.json"
+    ],
+    "matrix_cases": [],
+    "document_examples": [
+      "outcome",
+      "observe",
+      "move_defer",
+      "module",
+      "arity",
+      "nonexhaustive",
+      "mixed",
+      "duplicate_binding",
+      "move_reuse",
+      "observe_move",
+      "private_module",
+      "defer_return",
+      "enum_abi"
+    ],
+    "final_integration_pending": false
+  },
+  "10.3": {
+    "checks": [
+      "docs/TAGGED_UNIONS.md",
+      "tests/tagged_unions/coverage.json",
+      ".kiro/specs/tagged-unions/acceptance-tests.md"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "10.4": {
+    "checks": [
+      "tests/tagged_unions/run_matrix.ps1",
+      "tests/tagged_unions/test_matrix.ps1",
+      "tests/tagged_unions/cases.csv"
+    ],
+    "matrix_cases": [
+      "construct_zero",
+      "construct_one",
+      "nested_zero",
+      "nested_one",
+      "selected_left",
+      "selected_right",
+      "array_copy_zero",
+      "array_copy_one",
+      "projection_on",
+      "projection_off",
+      "enum_result_on",
+      "enum_result_off",
+      "shadow_zero",
+      "shadow_one",
+      "observed_update_zero",
+      "observed_update_one",
+      "observed_index_zero",
+      "observed_index_one",
+      "reference_move_payload",
+      "reference_copy_payload",
+      "move_result_on",
+      "move_result_off",
+      "move_loop_zero",
+      "move_loop_one",
+      "short_evaluated",
+      "short_skipped",
+      "conditions_zero",
+      "conditions_one",
+      "arm_defers_zero",
+      "arm_defers_one",
+      "deferred_update_zero",
+      "deferred_update_one",
+      "deferred_move_zero",
+      "deferred_move_one",
+      "recursion_two",
+      "recursion_three",
+      "trap_constructor",
+      "trap_arm",
+      "stop_arm",
+      "stop_constructor",
+      "observed_bound_valid",
+      "observed_bound_trap",
+      "scalar_payloads_zero",
+      "scalar_payloads_one"
+    ],
+    "document_examples": [],
+    "final_integration_pending": false
+  },
+  "10.5": {
+    "checks": [
+      "tests/run_compact.ps1",
+      "tests/references/run_matrix.ps1",
+      "tests/moves/run_matrix.ps1",
+      "tests/defer/run_matrix.ps1",
+      "tests/array_bounds/run_matrix.ps1",
+      "tests/evaluation_order/run_matrix.ps1",
+      "tests/modules/run_matrix.ps1",
+      ".kiro/specs/tagged-unions/tasks.md"
+    ],
+    "matrix_cases": [],
+    "document_examples": [],
+    "final_integration_pending": true
+  }
+}

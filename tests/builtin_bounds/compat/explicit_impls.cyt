@@ -1,0 +1,3 @@
+impl Copy for i32 {}
+impl Eq for i32 {}
+impl Ord for i32 {}

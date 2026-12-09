@@ -1,0 +1,26 @@
+trait Score { fn score(item: &Self, bonus: i32) -> i32; }
+struct Point { value: i32 }
+enum Mark { Set(i32) }
+
+impl Point {
+    fn score(item: &Self, bonus: i32) -> i32 { return item.value + bonus; }
+}
+
+impl Score for Point {
+    fn score(item: &Point, bonus: i32) -> i32 { return item.value * 2 + bonus; }
+}
+
+impl Score for Mark {
+    fn score(item: &Mark, bonus: i32) -> i32 {
+        return match (item) { Mark::Set(n) => n + bonus };
+    }
+}
+
+fn bonus() -> i32 { return 2; }
+fn score<T: Score>(item: &T) -> i32 { return item.score(bonus()); }
+
+fn main() -> i32 {
+    let point = Point { value: 10 };
+    let mark = Mark::Set(7);
+    return point.score(1) + score::<Point>(&point) + score::<Mark>(&mark);
+}

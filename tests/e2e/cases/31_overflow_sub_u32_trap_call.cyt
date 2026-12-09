@@ -1,0 +1,12 @@
+// expect: trap
+// テスト: u32 の桁下がりが呼び出し先で起きる場合
+fn sub_underflow() -> u32 {
+    let a: u32 = 0;
+    let b: u32 = 1;
+    return a - b;
+}
+
+fn main() -> i32 {
+    let r: u32 = sub_underflow();
+    return 0;
+}

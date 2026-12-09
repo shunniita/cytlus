@@ -1,0 +1,6 @@
+
+import std;
+fn quotient(a: u32, b: u32) -> std.Option<u32> { return checked_div(a, b); }
+fn main() -> i32 {
+    return match(quotient(84, 2)) { std.Option::Some(_) => 42, std.Option::None() => 0 };
+}

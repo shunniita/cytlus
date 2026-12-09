@@ -1,0 +1,1 @@
+import owner; fn main()->i32 { return owner.run::<i32>(4)+owner.run::<bool>(7); }

@@ -1,0 +1,100 @@
+{
+  "tests/arithmetic_bounds/compat/cases/explicit_impl.cyt": {
+    "profiles": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined trait `Add`\n --> tests/arithmetic_bounds/compat/cases/explicit_impl.cyt:2:6\n  |\n2 | impl Add for Value {}\n  |      ^^^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: cannot explicitly implement built-in bound `Add`\n --> tests/arithmetic_bounds/compat/cases/explicit_impl.cyt:2:6\n  |\n2 | impl Add for Value {}\n  |      ^^^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined trait `Add`\n --> tests/arithmetic_bounds/compat/cases/explicit_impl.cyt:2:6\n  |\n2 | impl Add for Value {}\n  |      ^^^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: cannot explicitly implement built-in bound `Add`\n --> tests/arithmetic_bounds/compat/cases/explicit_impl.cyt:2:6\n  |\n2 | impl Add for Value {}\n  |      ^^^\n\n"
+        }
+      }
+    },
+    "reason": "1.6: explicit impl of built-in Add is rejected at the bound name"
+  },
+  "tests/arithmetic_bounds/compat/cases/fallback.cyt": {
+    "profiles": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined trait `Add`\n --> tests/arithmetic_bounds/compat/cases/fallback.cyt:1:14\n  |\n1 | fn unused<T: Add>() {}\n  |              ^^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "47d7258dc6d7ca451ad6037f747e17a03be6a3795c4003ab7a0f72a391b9b8e6"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined trait `Add`\n --> tests/arithmetic_bounds/compat/cases/fallback.cyt:1:14\n  |\n1 | fn unused<T: Add>() {}\n  |              ^^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "d3ace5e08ffe9ef8fbccc0c123a86f49851fd47902abcb33ceb1627d87e93333"
+        }
+      }
+    },
+    "reason": "1.2: unqualified Add resolves to the built-in arithmetic bound"
+  },
+  "tests/arithmetic_bounds/compat/cases/reject_copy_only.cyt": {
+    "profiles": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_copy_only.cyt:2:12\n  |\n2 |     return x + x;\n  |            ^\n\nerror: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_copy_only.cyt:2:16\n  |\n2 |     return x + x;\n  |                ^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_copy_only.cyt:2:12\n  |\n2 |     return x + x;\n  |            ^\n\nerror: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_copy_only.cyt:2:16\n  |\n2 |     return x + x;\n  |                ^\n\n"
+        }
+      }
+    }
+  },
+  "tests/arithmetic_bounds/compat/cases/reject_unbounded.cyt": {
+    "profiles": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_unbounded.cyt:2:12\n  |\n2 |     return x + x;\n  |            ^\n\nerror: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_unbounded.cyt:2:16\n  |\n2 |     return x + x;\n  |                ^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_unbounded.cyt:2:12\n  |\n2 |     return x + x;\n  |            ^\n\nerror: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_unbounded.cyt:2:16\n  |\n2 |     return x + x;\n  |                ^\n\n"
+        }
+      }
+    }
+  },
+  "tests/arithmetic_bounds/compat/cases/reject_user_add.cyt": {
+    "profiles": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_user_add.cyt:4:12\n  |\n4 |     return x + x;\n  |            ^\n\nerror: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_user_add.cyt:4:16\n  |\n4 |     return x + x;\n  |                ^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_user_add.cyt:4:12\n  |\n4 |     return x + x;\n  |            ^\n\nerror: `+` does not accept `T`\n --> tests/arithmetic_bounds/compat/cases/reject_user_add.cyt:4:16\n  |\n4 |     return x + x;\n  |                ^\n\n"
+        }
+      }
+    }
+  }
+}

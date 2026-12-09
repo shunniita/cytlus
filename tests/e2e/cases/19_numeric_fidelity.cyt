@@ -1,0 +1,40 @@
+// expect: 31
+// テスト: 16進の e/E 桁と、括弧付き・括弧なしの u64 最大値
+//
+// 比較の右辺を u64 変数にしているのは、u64 と符号付きリテラルの比較で
+// 処理系が符号変換の警告を出すのを避けるため。
+//
+// total の各ビットは1つの性質だけを検証する。複数の性質を1つの if に
+// まとめると、回帰したときに終了コードから原因を切り分けられなくなる。
+fn main() -> i32 {
+    let hex_lower: i32 = 0x1e5;
+    let hex_upper: i32 = 0x1E5;
+    let maximum: u64 = 18446744073709551615;
+    let parenthesized: u64 = ((18446744073709551615));
+    let half: u64 = 9223372036854775807;
+    let fifth: u64 = 3689348814741910323;
+    let mut total = 0;
+
+    if (hex_lower == 485 && hex_upper == 485) {
+        total = total + 1;
+    }
+
+    if (maximum == parenthesized) {
+        total = total + 2;
+    }
+
+    // 上位ビットが落ちていれば商は i64 最大値に一致しない
+    if (maximum / 2 == half) {
+        total = total + 4;
+    }
+
+    if (maximum > half) {
+        total = total + 8;
+    }
+
+    if (parenthesized / 5 == fifth) {
+        total = total + 16;
+    }
+
+    return total;
+}

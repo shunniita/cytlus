@@ -1,0 +1,1 @@
+enum E { Boxed(i32), Empty } fn f(e: E) -> i64 { let x: i64 = 10; let small: u8 = match (e) { E::Boxed(_) => 4, E::Empty() => 9 }; let keep: i64 = match (e) { E::Boxed(x) => x as i64, E::Empty() => x }; return keep + (small as i64); }

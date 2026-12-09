@@ -1,0 +1,83 @@
+import slice_module;
+extern "C" fn event(n: i32) -> i32;
+
+struct Row { cells: [i32; 2], value: i32 }
+struct Box<T> { value: T }
+fn last(xs: &[i32]) -> i32 { return xs[xs.len - 1]; }
+fn read(p: &i32) -> i32 { return p; }
+fn forward(xs: &[i32], depth: i32) -> i32 {
+    if (depth > 0) { return forward(&xs, depth - 1); }
+    return last(&xs);
+}
+fn identity<U>(u: U) -> U { return u; }
+fn generic<U>(xs: &[i32], u: U) -> i32 { identity::<U>(u); return last(&xs); }
+fn from_shared(xs: &[i32; 2]) -> i32 { return last(&xs); }
+fn from_mutable(xs: &mut [i32; 2]) -> i32 { return last(&xs); }
+fn from_value(xs: [i32; 2]) -> i32 { return last(&xs); }
+fn from_field(row: &Row) -> i32 { return last(&row.cells); }
+fn from_mutable_field(row: &mut Row) -> i32 { return last(&row.cells); }
+fn overlap(xs: &[i32], element: &i32) -> i32 { return xs[0] + read(&element); }
+fn deferred(xs: &[i32]) { defer event(last(&xs)); }
+fn ordered(xs: &[i32], n: i32, element: &i32, ys: &[i32]) -> i32 {
+    event(4);
+    return last(&xs) + n + read(&element) + last(&ys);
+}
+fn values() -> i32 {
+    let mut a: [i32; 2] = [4, 7];
+    let b: [i32; 3] = [2, 3, 5];
+    let mut r = Row { cells: [11, 13], value: 17 };
+    let mutable_result = from_mutable(&mut a);
+    let field_result = from_mutable_field(&mut r);
+    let n = last(&a) + last(&b) + forward(&b, 3) + generic::<i32>(&a, 0)
+        + from_shared(&a) + mutable_result + from_value(a)
+        + last(&r.cells) + overlap(&a, &a[0]) + from_field(&r) + field_result + slice_module.relay(&b);
+    a[0] = 6;
+    return n + a[0];
+}
+fn effects() -> i32 {
+    let matrix: [[i32; 2]; 2] = [[4, 7], [11, 13]];
+    let b: [i32; 3] = [2, 3, 5];
+    let n = ordered(&matrix[event(1)], event(2), &b[event(3)], &b);
+    deferred(&b);
+    return n;
+}
+fn projected(xs: &[Row], i: i32, j: u64) -> i32 {
+    return read(&xs[i].value) + read(&xs[i].cells[j]) + last(&xs[i].cells);
+}
+fn nested(xs: &[[i32; 2]], i: u64, j: i32) -> i32 { return xs[i][j]; }
+fn boxed(xs: &[Box<str>]) -> i64 { return xs[0].value.len; }
+fn strings(xs: &[str], i: i32, j: i32) -> u8 { return xs[i][j]; }
+fn projections() -> i32 {
+    let rows: [Row; 2] = [Row { cells: [2, 3], value: 5 }, Row { cells: [7, 11], value: 13 }];
+    let matrix: [[i32; 2]; 2] = [[17, 19], [23, 29]];
+    let boxes: [Box<str>; 1] = [Box::<str> { value: "abcd" }];
+    let words: [str; 2] = ["ab", "cd"];
+    return projected(&rows, 1, 0u64) + nested(&matrix, 1u64, 1) + (boxed(&boxes) as i32) + (strings(&words, 1, 0) as i32);
+}
+fn read_signed(xs: &[i32], i: i64) -> i32 { return xs[i]; }
+fn read_unsigned(xs: &[i32], i: u64) -> i32 { return xs[i]; }
+fn constant(xs: &[i32]) -> i32 { return xs[2]; }
+fn constant_huge(xs: &[i32]) -> i32 { return xs[18446744073709551615u64]; }
+fn trap_signed() -> i32 { let a: [i32; 2] = [1, 2]; return read_signed(&a, -1i64); }
+fn trap_unsigned() -> i32 { let a: [i32; 2] = [1, 2]; return read_unsigned(&a, 18446744073709551615u64); }
+fn trap_equal() -> i32 { let a: [i32; 2] = [1, 2]; return constant(&a); }
+fn trap_huge_constant() -> i32 { let a: [i32; 2] = [1, 2]; return constant_huge(&a); }
+fn bound_values() -> i32 { let a: [i32; 3] = [1, 2, 3]; return constant(&a) + read_signed(&a, 2i64) + read_unsigned(&a, 2u64); }
+fn nested_effect(xs: &[[i32; 2]]) -> i32 { return xs[event(1)][event(2)]; }
+fn trap_outer() -> i32 { let a: [[i32; 2]; 1] = [[4, 7]]; return nested_effect(&a); }
+fn reference_effect(xs: &[Row]) -> i32 { return ordered(&xs[event(1)].cells, event(2), &xs[0].value, &xs[0].cells); }
+fn trap_argument() -> i32 { let a: [Row; 1] = [Row { cells: [4, 7], value: 3 }]; return reference_effect(&a); }
+fn trap_shared(xs: &[i32]) -> i32 { return read(&xs[2]); }
+fn trap_element_reference() -> i32 { let a: [i32; 2] = [1, 2]; return trap_shared(&a); }
+fn projected_huge(xs: &[Row], i: u64) -> i32 { return xs[i].cells[event(2)]; }
+fn trap_projection() -> i32 { let a: [Row; 1] = [Row { cells: [4, 7], value: 3 }]; return projected_huge(&a, 18446744073709551615u64); }
+fn reference_huge(xs: &[Row], i: u64) -> i32 { return read(&xs[i].value); }
+fn trap_reference_huge() -> i32 { let a: [Row; 1] = [Row { cells: [4, 7], value: 3 }]; return reference_huge(&a, 18446744073709551615u64); }
+fn deferred_index(xs: &[i32], i: i64) { defer event(xs[i]); event(6); }
+fn trap_deferred() -> i32 { let a: [i32; 2] = [1, 2]; deferred_index(&a, -1i64); return 0; }
+fn generic_index<U>(xs: &[i32], u: U, i: u64) -> i32 { identity::<U>(u); return xs[i]; }
+fn trap_generic() -> i32 { let a: [i32; 2] = [1, 2]; return generic_index::<i32>(&a, 0, 18446744073709551615u64); }
+fn forward_index(xs: &[i32], i: i64) -> i32 { return read_signed(&xs, i); }
+fn trap_forwarded() -> i32 { let a: [i32; 2] = [1, 2]; return forward_index(&a, 2i64); }
+fn constant_nested(xs: &[[i32; 2]]) -> i32 { return xs[1][event(2)]; }
+fn trap_constant_nested() -> i32 { let a: [[i32; 2]; 1] = [[4, 7]]; return constant_nested(&a); }

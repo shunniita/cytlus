@@ -1,0 +1,1 @@
+#[move] enum Flag { On, Off } fn f() -> i32 { let mut flag = Flag::On(); let a = match (flag) { Flag::On() => 1, Flag::Off() => 0 }; flag = Flag::Off(); let b = match (flag) { Flag::On() => 1, Flag::Off() => 0 }; return a + b; }

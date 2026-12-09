@@ -1,0 +1,1 @@
+#[export] fn eh_module(first: i32, second: i32) -> i32 { return first - second; }

@@ -1,0 +1,7 @@
+struct Box<T> { value: T }
+
+fn main() -> i32 {
+    let boxed = Box::<i32> { value: 42 };
+    for item in boxed {}
+    return 0;
+}

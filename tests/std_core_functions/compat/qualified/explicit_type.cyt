@@ -1,0 +1,5 @@
+import std;
+
+fn main() -> i32 {
+    return std.min::<i32>(1, 2);
+}

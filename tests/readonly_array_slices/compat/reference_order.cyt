@@ -1,0 +1,8 @@
+extern "C" fn mark(value: i32) -> i32;
+fn read(xs: &[i32; 2], other: i32) -> i32 {
+    return xs[0] + other;
+}
+fn main() -> i32 {
+    let rows: [[i32; 2]; 2] = [[17, 23], [29, 31]];
+    return read(&rows[mark(0)], mark(1));
+}

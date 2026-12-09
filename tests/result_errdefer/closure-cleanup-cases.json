@@ -1,0 +1,44 @@
+[
+  {
+    "mode": 0,
+    "name": "inner-ok-outer-ok",
+    "exit": 0,
+    "stdout": "1 8 => 7\n"
+  },
+  {
+    "mode": 1,
+    "name": "inner-err-outer-ok",
+    "exit": 0,
+    "stdout": "3 2 1 8 => -9\n"
+  },
+  {
+    "mode": 2,
+    "name": "inner-err-outer-err",
+    "exit": 0,
+    "stdout": "3 2 1 8 9 => -9\n"
+  },
+  {
+    "mode": 3,
+    "name": "closure-in-defer",
+    "exit": 0,
+    "stdout": "1 2 3 5 17 6 => 0\n"
+  },
+  {
+    "mode": 4,
+    "name": "snapshots-and-deferred-creation",
+    "exit": 0,
+    "stdout": "10 3 2 1 1 => -1\n"
+  },
+  {
+    "mode": 5,
+    "name": "closure-loop-break-err",
+    "exit": 0,
+    "stdout": "20 10 7 11 22 12 42 => -9\n"
+  },
+  {
+    "mode": 6,
+    "name": "closure-loop-return-ok",
+    "exit": 0,
+    "stdout": "20 10 11 => 7\n"
+  }
+]

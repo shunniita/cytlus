@@ -1,0 +1,56 @@
+import support;
+import std;
+
+extern "C" fn record(value: i32);
+
+#[move] struct Owned { value: i32 }
+
+fn tap(label: i32, value: i32) -> i32 { record(label); return value; }
+
+fn option_some() -> i32 {
+    let value = std.Option::<i32>::Some(tap(11, 7));
+    let copied = value;
+    let x = match(&copied) { std.Option::Some(n) => tap(12, n), std.Option::None() => -1 };
+    let y = match(value) { std.Option::Some(n) => tap(13, n), std.Option::None() => -1 };
+    return x * 10 + y;
+}
+
+fn option_none() -> i32 {
+    return match(std.Option::<bool>::None()) {
+        std.Option::Some(_) => tap(999, -1), std.Option::None() => tap(21, 23)
+    };
+}
+
+fn result_ok() -> i32 {
+    let wrapped: std.Result<std.Option<i32>, bool> = support.found(42);
+    return match(wrapped) {
+        std.Result::Ok(option) => match(option) {
+            std.Option::Some(n) => tap(31, n), std.Option::None() => tap(999, -1)
+        },
+        std.Result::Err(_) => tap(999, -1)
+    };
+}
+
+fn result_err() -> i32 {
+    return match(std.Result::<i32, i32>::Err(14)) {
+        std.Result::Ok(_) => tap(999, -1), std.Result::Err(error) => tap(41, error)
+    };
+}
+
+fn defer_move() -> i32 {
+    let resource = std.Result::<Owned, i32>::Ok(Owned { value: 99 });
+    let observed = match(&resource) {
+        std.Result::Ok(_) => tap(51, 7), std.Result::Err(error) => tap(999, error)
+    };
+    defer match(resource) { std.Result::Ok(item) => record(item.value), std.Result::Err(error) => record(error) };
+    return tap(52, observed);
+}
+
+#[export] fn std_result_run(code: i32) -> i32 {
+    if code == 0 { return option_some(); }
+    if code == 1 { return option_none(); }
+    if code == 2 { return result_ok(); }
+    if code == 3 { return result_err(); }
+    if code == 4 { return defer_move(); }
+    return -1;
+}

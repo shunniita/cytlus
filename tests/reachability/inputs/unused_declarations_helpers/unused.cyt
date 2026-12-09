@@ -1,0 +1,26 @@
+struct Unused {
+    values: [i32; 2],
+    label: str,
+}
+
+extern "C" fn unavailable(value: i32) -> i32;
+
+fn checked(value: i32) -> i32 {
+    return value + 1;
+}
+
+fn compare(left: str, right: str) -> bool {
+    return left == right;
+}
+
+fn index(text: str, at: i64) -> u8 {
+    return text[at];
+}
+
+fn divide(left: f64, right: f64) -> f64 {
+    return left / right;
+}
+
+fn external() -> i32 {
+    return unavailable(1);
+}

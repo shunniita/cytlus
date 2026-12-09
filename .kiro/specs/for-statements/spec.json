@@ -1,0 +1,86 @@
+{
+  "feature_name": "for-statements",
+  "created_at": "2026-10-27T16:20:40.4537196Z",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: じゃあ承認にしておいて",
+        "approved_on": "2026-10-28",
+        "scope": "工程進行の追認。成果物の逐語レビューではなく、承認対象の一覧と経緯の説明を見たうえでの承認。構文の仮決定（C形式の3節for、break/continueなし）を含む"
+      },
+      "review_gate": "PASS (inline)",
+      "artifact_sha256": "6ac6ef9d7699d99ed90138fa3f328705067aa4c7c43391feaa02b1d6529b232b",
+      "artifact_path": "requirements.md",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: じゃあ承認にしておいて",
+        "approved_on": "2026-10-28",
+        "scope": "工程進行の追認。成果物の逐語レビューではなく、承認対象の一覧と経緯の説明を見たうえでの承認。構文の仮決定（C形式の3節for、break/continueなし）を含む"
+      },
+      "review_gate": "PASS (inline)",
+      "artifact_sha256": "be209e4aa311398b732c91bb6d100b69bf08239454fec8d7a054184ba7f098b6",
+      "artifact_commit": "1ca7bdc70ddb843fbe837387f321cf5ad53993ca",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: じゃあ承認にしておいて",
+        "approved_on": "2026-10-28",
+        "scope": "工程進行の追認。成果物の逐語レビューではなく、承認対象の一覧と経緯の説明を見たうえでの承認。構文の仮決定（C形式の3節for、break/continueなし）を含む"
+      },
+      "review_gate": "PASS",
+      "review_mode": "independent native reviewer",
+      "review_record": "tasks-review.md",
+      "artifact_sha256": "6cea0a5df793c982793bdf7a7694dd3148fae3e4da91c6282146243847a7a712",
+      "artifact_commit": "d942f1c",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "per_phase_human_approval": "deferred",
+    "merge": "authorized by user on 2026-10-28 (Chat: マージも進めていいよ)",
+    "release": "not authorized"
+  },
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-10-27T17:14:37.3642602Z",
+    "tested_commit": "1ca7bdc70ddb843fbe837387f321cf5ad53993ca",
+    "report": "implementation-validation.md",
+    "task_record": "verification/tasks.md",
+    "source_manifest_sha256": "6d1990b18b7916ba3cab17d9427a866f2d5dcc70211a04abbe97ed89a5b0b003",
+    "post_test_changes": "documentation only",
+    "standard_suite": "13 stages exit 0; repaired Rust 953 and snapshot 100 exit 0; original compact exit 1 retained",
+    "evaluation_order_slots": 16,
+    "evaluation_order_observations": 1952,
+    "for_e2e_observations": 80,
+    "task_review_mode": "independent native reviewer (reused after host thread limit)",
+    "feature_gate": "controller integration and evidence verification",
+    "human_reviewed": false,
+    "note": "Local feature GO under delegated progression; no human approval, exact-head CI, merge, publication or release approval"
+  }
+}

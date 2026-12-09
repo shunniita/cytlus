@@ -1,0 +1,338 @@
+[
+  {
+    "name": "scalar",
+    "files": {
+      "main.cyt": "import std;\n\nfn f() -> i32 {\n    errdefer {}\n    return 0;\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "scalar-generic",
+    "files": {
+      "main.cyt": "import std;\n\nfn f<T>() -> i32 {\n    errdefer {}\n    return 0;\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "option",
+    "files": {
+      "main.cyt": "import std;\n\nfn f() -> std.Option<i32> {\n    errdefer {}\n    return std.Option::<i32>::None();\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "option-generic",
+    "files": {
+      "main.cyt": "import std;\n\nfn f<T>() -> std.Option<i32> {\n    errdefer {}\n    return std.Option::<i32>::None();\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "user-result",
+    "files": {
+      "main.cyt": "import std;\nenum Result { Ok(i32), Err(i32) }\nfn f() -> Result {\n    errdefer {}\n    return Result::Err(0);\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "user-result-generic",
+    "files": {
+      "main.cyt": "import std;\nenum Result { Ok(i32), Err(i32) }\nfn f<T>() -> Result {\n    errdefer {}\n    return Result::Err(0);\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "wrapper",
+    "files": {
+      "main.cyt": "import std;\nstruct Wrap { value: std.Result<i32, i32> }\nfn f() -> Wrap {\n    errdefer {}\n    return Wrap { value: std.Result::<i32, i32>::Err(0) };\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "wrapper-generic",
+    "files": {
+      "main.cyt": "import std;\nstruct Wrap { value: std.Result<i32, i32> }\nfn f<T>() -> Wrap {\n    errdefer {}\n    return Wrap { value: std.Result::<i32, i32>::Err(0) };\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "tuple",
+    "files": {
+      "main.cyt": "import std;\n\nfn f() -> (std.Result<i32, i32>, i32) {\n    errdefer {}\n    return (std.Result::<i32, i32>::Err(0), 0);\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "tuple-generic",
+    "files": {
+      "main.cyt": "import std;\n\nfn f<T>() -> (std.Result<i32, i32>, i32) {\n    errdefer {}\n    return (std.Result::<i32, i32>::Err(0), 0);\n}\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "opaque-return-unused",
+    "files": {
+      "main.cyt": "import std;\nfn f<T>(x: T) -> T { errdefer {} return x; }\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "opaque-return-called",
+    "files": {
+      "main.cyt": "import std;\nfn f<T>(x: T) -> T { errdefer {} return x; }\nfn main() { f::<std.Result<i32, i32>>(std.Result::<i32, i32>::Err(0)); }"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "lookalike-module",
+    "files": {
+      "main.cyt": "import fake;\n\nfn f(c: bool) -> fake.Result<i32, i32> {\n    errdefer {}\n    return fake.Result::<i32, i32>::Err(0);\n}\n",
+      "fake.cyt": "pub enum Option<T> { None, Some(T) }\npub enum Result<T, E> { Ok(T), Err(E) }\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "lookalike-module-generic",
+    "files": {
+      "main.cyt": "import fake;\n\nfn f<T>(c: bool) -> fake.Result<i32, i32> {\n    errdefer {}\n    return fake.Result::<i32, i32>::Err(0);\n}\n",
+      "fake.cyt": "pub enum Option<T> { None, Some(T) }\npub enum Result<T, E> { Ok(T), Err(E) }\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "user-module",
+    "files": {
+      "main.cyt": "import user;\nfn f() -> user.Result<i32,i32> {\n    errdefer {}\n    return user.Result::<i32,i32>::Err(0);\n}\n",
+      "user.cyt": "pub enum Result<T,E> { Ok(T), Err(E) }\n"
+    },
+    "message": "`errdefer` requires a direct bundled `std.Result` return type",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "nested-branch",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    if c { errdefer {} }\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "`errdefer` is only allowed directly in a function body",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "nested-loop",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    for i in 0..2 { errdefer {} }\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "`errdefer` is only allowed directly in a function body",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "nested-let-else",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    let std.Option::Some(v) = std.Option::<i32>::None() else { errdefer {} return std.Result::<i32,i32>::Err(1); };\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "`errdefer` is only allowed directly in a function body",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "forbidden-return",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    errdefer { return std.Result::<i32,i32>::Err(1); }\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "`return` is not allowed inside `errdefer`",
+    "needle": "return std.Result::<i32,i32>::Err(1)",
+    "span": 6
+  },
+  {
+    "name": "forbidden-break",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    errdefer { while c { break; } }\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "`break` is not allowed inside `errdefer`",
+    "needle": "break",
+    "span": 5
+  },
+  {
+    "name": "forbidden-continue",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    errdefer { while c { continue; } }\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "`continue` is not allowed inside `errdefer`",
+    "needle": "continue",
+    "span": 8
+  },
+  {
+    "name": "forbidden-defer",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    errdefer { defer {} }\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "`defer` is not allowed inside `errdefer`",
+    "needle": "defer {}",
+    "span": 5
+  },
+  {
+    "name": "forbidden-errdefer",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    errdefer { errdefer {} }\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "`errdefer` is not allowed inside `errdefer`",
+    "needle": "errdefer {}",
+    "span": 8
+  },
+  {
+    "name": "forbidden-normal-defer",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    defer { errdefer {} }\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "`errdefer` is not allowed inside `defer`",
+    "needle": "errdefer {}",
+    "span": 8
+  },
+  {
+    "name": "reserved",
+    "files": {
+      "main.cyt": "fn f() { let errdefer = 1; }\n"
+    },
+    "message": "expected a variable name after `let`, found `errdefer`",
+    "needle": "errdefer",
+    "span": 8
+  },
+  {
+    "name": "malformed",
+    "files": {
+      "main.cyt": "fn f() { errdefer; }\n"
+    },
+    "message": "expected an expression, `if`, or block after `errdefer`, found `;`",
+    "needle": ";",
+    "span": 1
+  },
+  {
+    "name": "unresolved-body",
+    "files": {
+      "main.cyt": "import std;\n\nfn f(c: bool) -> std.Result<i32, i32> {\n    errdefer unknown();\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "undefined function `unknown`",
+    "needle": "unknown",
+    "span": 7
+  },
+  {
+    "name": "move-before-return",
+    "files": {
+      "main.cyt": "import std;\n#[move] struct Handle { id: i32 }\nfn inspect(h: &Handle) {}\nfn consume(h: Handle) {}\nfn helper(h: Handle) -> Handle { return h; }\nfn choose(c: bool) -> std.Result<i32,i32> {\n    if c { return std.Result::<i32,i32>::Ok(1); }\n    return std.Result::<i32,i32>::Err(0);\n}\nfn f(h: Handle, c: bool) -> std.Result<i32,i32> {\n    errdefer consume(h); consume(h); return std.Result::<i32,i32>::Err(0);\n}\n"
+    },
+    "message": "cannot move a value protected by errdefer",
+    "needle": "h); return",
+    "span": 1
+  },
+  {
+    "name": "move-helper",
+    "files": {
+      "main.cyt": "import std;\n#[move] struct Handle { id: i32 }\nfn inspect(h: &Handle) {}\nfn consume(h: Handle) {}\nfn helper(h: Handle) -> Handle { return h; }\nfn choose(c: bool) -> std.Result<i32,i32> {\n    if c { return std.Result::<i32,i32>::Ok(1); }\n    return std.Result::<i32,i32>::Err(0);\n}\nfn f(h: Handle, c: bool) -> std.Result<Handle,i32> {\n    errdefer consume(h); return std.Result::<Handle,i32>::Ok(helper(h));\n}\n"
+    },
+    "message": "cannot move a value protected by errdefer",
+    "needle": "h));",
+    "span": 1
+  },
+  {
+    "name": "move-err",
+    "files": {
+      "main.cyt": "import std;\n#[move] struct Handle { id: i32 }\nfn inspect(h: &Handle) {}\nfn consume(h: Handle) {}\nfn helper(h: Handle) -> Handle { return h; }\nfn choose(c: bool) -> std.Result<i32,i32> {\n    if c { return std.Result::<i32,i32>::Ok(1); }\n    return std.Result::<i32,i32>::Err(0);\n}\nfn f(h: Handle, c: bool) -> std.Result<i32,Handle> {\n    errdefer consume(h); return std.Result::<i32,Handle>::Err(h);\n}\n"
+    },
+    "message": "cannot move a value protected by errdefer",
+    "needle": "h);",
+    "span": 1
+  },
+  {
+    "name": "normal-protection",
+    "files": {
+      "main.cyt": "import std;\n#[move] struct Handle { id: i32 }\nfn inspect(h: &Handle) {}\nfn consume(h: Handle) {}\nfn helper(h: Handle) -> Handle { return h; }\nfn choose(c: bool) -> std.Result<i32,i32> {\n    if c { return std.Result::<i32,i32>::Ok(1); }\n    return std.Result::<i32,i32>::Err(0);\n}\nfn f(h: Handle, c: bool) -> std.Result<Handle,i32> {\n    errdefer consume(h); defer inspect(&h); return std.Result::<Handle,i32>::Ok(h);\n}\n"
+    },
+    "message": "cannot move a value protected by defer",
+    "needle": "h);",
+    "span": 1
+  },
+  {
+    "name": "dynamic-ownership",
+    "files": {
+      "main.cyt": "import std;\n#[move] struct Handle { id: i32 }\nfn inspect(h: &Handle) {}\nfn consume(h: Handle) {}\nfn helper(h: Handle) -> Handle { return h; }\nfn choose(c: bool) -> std.Result<i32,i32> {\n    if c { return std.Result::<i32,i32>::Ok(1); }\n    return std.Result::<i32,i32>::Err(0);\n}\nfn f(h: Handle, c: bool) -> std.Result<i32,i32> {\n    errdefer inspect(&h); defer consume(h); return choose(c);\n}\n"
+    },
+    "message": "cannot move a value protected by errdefer",
+    "needle": "h); return",
+    "span": 1
+  },
+  {
+    "name": "double-consume",
+    "files": {
+      "main.cyt": "import std;\n#[move] struct Handle { id: i32 }\nfn inspect(h: &Handle) {}\nfn consume(h: Handle) {}\nfn helper(h: Handle) -> Handle { return h; }\nfn choose(c: bool) -> std.Result<i32,i32> {\n    if c { return std.Result::<i32,i32>::Ok(1); }\n    return std.Result::<i32,i32>::Err(0);\n}\nfn f(h: Handle, c: bool) -> std.Result<i32,i32> {\n    errdefer consume(h); errdefer consume(h); return std.Result::<i32,i32>::Err(0);\n}\n"
+    },
+    "message": "cannot move a value protected by errdefer",
+    "needle": "h); return",
+    "span": 1
+  },
+  {
+    "name": "consume-before-observe",
+    "files": {
+      "main.cyt": "import std;\n#[move] struct Handle { id: i32 }\nfn inspect(h: &Handle) {}\nfn consume(h: Handle) {}\nfn helper(h: Handle) -> Handle { return h; }\nfn choose(c: bool) -> std.Result<i32,i32> {\n    if c { return std.Result::<i32,i32>::Ok(1); }\n    return std.Result::<i32,i32>::Err(0);\n}\nfn f(h: Handle, c: bool) -> std.Result<i32,i32> {\n    errdefer inspect(&h); errdefer consume(h); return std.Result::<i32,i32>::Err(0);\n}\n"
+    },
+    "message": "cannot move a value protected by errdefer",
+    "needle": "h); return",
+    "span": 1
+  },
+  {
+    "name": "match-move",
+    "files": {
+      "main.cyt": "import std;\n#[move] struct Handle { id: i32 }\nfn inspect(h: &Handle) {}\nfn consume(h: Handle) {}\nfn helper(h: Handle) -> Handle { return h; }\nfn choose(c: bool) -> std.Result<i32,i32> {\n    if c { return std.Result::<i32,i32>::Ok(1); }\n    return std.Result::<i32,i32>::Err(0);\n}\nfn f(h: Handle, c: bool) -> std.Result<Handle,i32> {\n    errdefer consume(h); return match(c) { true => std.Result::<Handle,i32>::Ok(h), false => std.Result::<Handle,i32>::Err(0) };\n}\n"
+    },
+    "message": "cannot move a value protected by errdefer",
+    "needle": "h),",
+    "span": 1
+  },
+  {
+    "name": "unresolved-generic-unused",
+    "files": {
+      "main.cyt": "import std;\n\nfn f<T>(c: bool) -> std.Result<i32, i32> {\n    errdefer unknown();\n    return std.Result::<i32, i32>::Err(0);\n}\n"
+    },
+    "message": "undefined function `unknown`",
+    "needle": "unknown",
+    "span": 7
+  },
+  {
+    "name": "unresolved-generic-called",
+    "files": {
+      "main.cyt": "import std;\n\nfn f<T>(c: bool) -> std.Result<i32, i32> {\n    errdefer unknown();\n    return std.Result::<i32, i32>::Err(0);\n}\nfn main() { f::<i32>(true); f::<bool>(false); }\n"
+    },
+    "message": "undefined function `unknown`",
+    "needle": "unknown",
+    "span": 7
+  }
+]

@@ -1,0 +1,69 @@
+{
+  "feature_name": "bitwise-logic-operators",
+  "created_at": "2026-09-19T13:49:54Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-2「整数の演算」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例と、あふれ・シフト量・0除算の停止）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "user",
+      "approved_via": "Chat approval: 承認とコミットをお願いします",
+      "approved_on": "2026-09-23",
+      "recorded_at": "2026-09-23T12:21:57Z",
+      "approved_artifact_sha256": "20e4b493735dc3e937b147c1578d3291c6154fdb9bb8be911d4d32f9eb2b1904",
+      "artifact_path": "design.md",
+      "repository_commit": "dd0b71c6e15d9e4b78a51a93ceef301791488be2",
+      "approval_scope": "design-review.md（2026-09-23）のF1〜F6を反映し、敵対的再レビューで必須指摘なしとなった現在のdesign.md全体。design-review.md記載の任意改善（名前の共有化、出力順、oracle・集約、Not統合、追加fixture、C99/C17のCI化）は未採用のまま承認する。tasksの生成・承認と実装開始は含まない。",
+      "amendments": [
+        {
+          "approved_by": "user",
+          "approved_via": "Chat decision: 現実装を追認して記録",
+          "approved_on": "2026-09-24",
+          "recorded_at": "2026-09-23T22:32:47Z",
+          "repository_commit": "84dedad",
+          "scope": "design-review.md 47行の任意改善「名前の共有化」のうち、bitwise helperの局所名（値引数・右引数・結果bits）をレジストリから1回だけ確保して全helperで共有する割当てを追認する（src/cnames.rs、既存cast_valueと同じ方式）。計画ごとのBitwiseHelperNamesとNotのright: Noneという設計の宣言形は維持し、宣言形の縮約は引き続き未採用。design.md本文と承認ハッシュは変更しない。"
+        }
+      ],
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-2「整数の演算」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例と、あふれ・シフト量・0除算の停止）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "user",
+      "approved_via": "Chat approval: とりあえず承認で良いとして",
+      "approved_on": "2026-09-23",
+      "recorded_at": "2026-09-23T13:26:40Z",
+      "approved_artifact_sha256": "c4dac50867aaf7ed311f40841e7af34d49bd38914ca77e3d9ef9e434b8db17cf",
+      "artifact_path": "tasks.md",
+      "repository_commit": "1636b54ab1cf8dbbf2d39810c85fef4b090622a3",
+      "approval_scope": "独立sanity reviewでPASSとなった現在のtasks.md全体（7群・16サブタスク、全件直列）。実装の開始・完了は含まない。",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-2「整数の演算」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例と、あふれ・シフト量・0除算の停止）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-09-25T09:36:28Z",
+    "validated_code_commit": "b4484671d5807821de48b89696d9700133cc5f15",
+    "ci_tested_commit": "cf038e68cb31c56eff8cc511fc4150b4e57c440d",
+    "ci_run_url": "https://github.com/shunniita/newlang_to_C/actions/runs/36019847710",
+    "compact_run_id": "20260924T151351139Z-a45821eaefe940d693536740f04ec487",
+    "report": "implementation-validation.md",
+    "verification_record": "verification/task-7.2.md",
+    "red_evidence": "verification/red-evidence.md",
+    "note": "ci_tested_commitとvalidated_code_commitのsrc/・tests/は同一。完了記録はこれらを含むコミットで追加した。"
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "feature_name": "c-export-functions",
+  "created_at": "2026-11-01T13:04:51.529324+00:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "971d2dbd8be11f078bd29e7f4b2429f1511d86e5eb44bdb7756093d02a2c045b",
+      "reviewed_artifact_sha256": "59845950b87fba06ead5d577e4d71a2c18caef2880f9b1c73d51ec365fa7b3d2",
+      "review_gate": "PASS after AC4.6 repair; independent native requirements review",
+      "review_record": "verification/requirements.md",
+      "post_review_changes": "Opening status paragraph only; acceptance criteria unchanged",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: ん、両方とも承認で",
+        "approved_on": "2026-11-03",
+        "scope": "両機能の要件を平易に説明した後の正式な要件承認。構文・型範囲・固定名の制限・対象外機能・C側の責任、およびexportのmainと未指定関数の扱いを含む。設計・タスク・実装結果・merge・releaseの承認は含まない。",
+        "artifact_path": "requirements.md",
+        "artifact_sha256": "971d2dbd8be11f078bd29e7f4b2429f1511d86e5eb44bdb7756093d02a2c045b",
+        "review_note": "説明に基づく承認であり、要件文書全文の逐語レビューを確認したものではない。既存の記録方式に従いhuman_reviewed=falseを保持する。"
+      },
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "design.md",
+      "artifact_sha256": "ae2cf460ee8545b15b7bf06190dbd5a37ac3ed8ca889fa2efac2dcf25b18c054",
+      "review_gate": "PASS after nonreturn probe boundary repair; independent native design review",
+      "review_record": "verification/design.md",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "77f6a4648d4035c09fad79dd16ac285a4c0bea586eac9dc95c99a5fd7d5073dd",
+      "review_gate": "PASS after splitting compiler task; independent native task-graph sanity review",
+      "review_record": "verification/task-plan.md",
+      "reviewed_artifact_sha256": "ae966cd07e39c35171fc2e490ca3e0419cb308222d87dd76688a571f64903627",
+      "reviewed_artifact_revision": "7bb59711f92ea49adb3b8e6d41091c74597de4fd",
+      "post_review_changes": "Completion checkboxes only; approved task text is unchanged.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "workflow_delegation": {
+    "basis": "2026-11-01 task continuation and deferred approval; provisional scope in brief.md",
+    "human_approval": "deferred",
+    "merge": "not authorized",
+    "release": "not authorized",
+    "record": "workflow-delegation.md"
+  },
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4"
+    ],
+    "feature_go": true,
+    "human_reviewed": false,
+    "validated_at": "2026-11-01T14:38:30.290173+00:00",
+    "validated_source_revision": "481c82dd379ea9fc4059ea35d32086a7f9c25706",
+    "report": "implementation-validation.md",
+    "coverage_record": "verification/coverage.md",
+    "acceptance_criteria_covered": 40,
+    "current_input_count": 338,
+    "unchanged_original_inputs": 336,
+    "repaired_inputs": 2,
+    "cyanc_sha256": "57005ba2f3cbcdfdb38d659aba9c315ad9dab62e566c0250d3658df3d1c8548e",
+    "evidence_audit": "target/c-export-validation/audit.json",
+    "standard_checks": {
+      "passed": 14,
+      "initial_canonical_exit_code": 1,
+      "repaired_step": "float-release",
+      "repaired_passed": 47,
+      "repaired_exit_code": 0
+    },
+    "evaluation_order": {
+      "configurations": 16,
+      "observations": 2208,
+      "contract_checks": 2856
+    },
+    "export_runtime": {
+      "configurations": 16,
+      "runs": 80,
+      "nonreturn_runs": 32
+    },
+    "independent_review": {
+      "decision": "APPROVED",
+      "record": "verification/integration-review.md",
+      "reviewed_head": "481c82dd379ea9fc4059ea35d32086a7f9c25706",
+      "feature_baseline": "52f3b46087b67baf1ad3955d72662c54daf92e33",
+      "task_diff_sha256": "8405f8aaf2136e47fa7e855953a8512e53d82266784de3c00492094a40fc214a",
+      "configured_model": "gpt-6.1-sol",
+      "configured_reasoning_effort": "high",
+      "runtime_model_independently_confirmed": false,
+      "independent_fresh_context": false,
+      "mode": "Existing native reviewer independent of task author; thread-cap manual fallback",
+      "external_cli_review": "Rejected before execution by automatic approval reviewer; no export payload sent via CLI"
+    },
+    "post_review_changes": "Completion records, review transcription, checkboxes, spec/steering status only; executable inputs unchanged."
+  }
+}

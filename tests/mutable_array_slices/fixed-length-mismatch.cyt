@@ -1,0 +1,5 @@
+fn correct4(xs: &mut [i32; 4]) { xs[0] += 3; }
+fn check() {
+    let mut eight: [i32; 8] = [8, 7, 6, 5, 4, 3, 2, 1];
+    correct4(&mut eight);
+}

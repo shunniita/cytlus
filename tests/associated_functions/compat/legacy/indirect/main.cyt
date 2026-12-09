@@ -1,0 +1,2 @@
+import bridge;
+fn main() { support.Point::read(); }

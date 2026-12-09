@@ -1,0 +1,24 @@
+# snapshot は生成Cの改行をLFにそろえ、両側の末尾空白を除いて文字を厳密に比較する。
+# Windows のチェックアウトでも期待Cの行間をLFに保つ。
+tests/snapshot/expected/*.c text eol=lf
+tests/reachability/baseline/*.c text eol=lf
+tests/reachability/baseline/manifest.json text eol=lf
+tests/reachability/inputs/**/*.cyt text eol=lf
+tests/e2e/cases/*.cyt      text eol=lf
+examples/*.cyt             text eol=lf
+.kiro/specs/integer-shift-semantics/*.md          text eol=lf
+.kiro/specs/integer-shift-semantics/approval/*.md text eol=lf
+.kiro/specs/integer-shift-semantics/verification/* text eol=lf
+# CI原ログの末尾空白を意図した証拠として扱い、diff --checkの警告対象から外す。LF固定は直上の規則が担う。
+.kiro/specs/integer-shift-semantics/verification/ci-35353798581.txt -whitespace
+.kiro/specs/bitwise-logic-operators/verification/* text eol=lf
+.kiro/specs/bitwise-logic-operators/verification/ci-36019847710.txt -whitespace
+.kiro/specs/explicit-wrapping-operations/*.md          text eol=lf
+.kiro/specs/explicit-wrapping-operations/verification/* text eol=lf
+# match-patterns の互換比較の目録は開始版のbyte列をhashで固定するので、checkoutでも改行を変えない。
+tests/match_patterns/compat/** text eol=lf
+# std-core-functions の互換比較の目録も入力のbyte列をhashで固定するので、checkoutでも改行を変えない。
+tests/std_core_functions/compat/** text eol=lf
+src/stdlib/std.cyt text eol=lf
+tests/extern_repr_c_references/compat/** text eol=lf
+tests/checked_shifts/compat/** text eol=lf

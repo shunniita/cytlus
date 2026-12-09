@@ -1,0 +1,10 @@
+enum Add<T> { Sub(T) }
+struct Mul {}
+impl Mul {
+    fn Div() -> i32 { return 42; }
+}
+
+fn main() -> i32 {
+    let item = Add::<i32>::Sub(Mul::Div());
+    return match (item) { Add::Sub(value) => value };
+}

@@ -1,0 +1,38 @@
+{
+  "feature_name": "test-output-compaction",
+  "created_at": "2026-09-01T16:09:21Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-09-04T00:00:00Z",
+    "validated_commit": "ecec1de",
+    "note": "feature 境界の 5 file と tech.md は feature 最終コミット 761ac6b から動いていない。必須7command (build --locked、fmt、clippy、cargo test 474件、snapshot 23/23、gcc／clang E2E 各23/23) がSKIP 0・exit 0で完走し、加えて contract test 178 assertion と compact 入口の fresh 実行 (5行・exit 0) を確認した。per-task review が扱えない実 runner 貫通の経路として、一時的な未定義変数 probe で (1) run_e2e.ps1 直接実行がトランスパイラの stderr 全文と log path を出すこと、(2) run_compact.ps1 経由で rust step が1行の compact 表示のまま残り、残り3 step が展開されて全体 exit 1 になることを実測した。要件20基準すべてに根拠があり、未カバーの節は無い。Warning 1件: snapshot fixture 5件の末尾改行のずれは gate に見えず --update で消えるが、pre-feature の run_snapshot.ps1 と byte 単位で同じ挙動であり、所有は numeric-literal-and-terminal-fidelity と core-type-checking-and-inference にある。検証後の追補として、どの gate からも呼ばれていなかった test_output_contract.ps1 を CI の常設 step へ繋いだ (design が Out of Boundary に置いた CI 構成への意図的な変更で、利用者の判断による)。詳細は validation-2026-09-04.md。",
+    "report": "validation-2026-09-04.md"
+  }
+}

@@ -1,0 +1,16 @@
+enum E { Pair(i32, i32), Empty }
+fn make() -> E { return E::Pair(1, 2); }
+fn stmt_case() -> i32 {
+  let mut out: i32 = 0;
+  match (make()) {
+    E::Pair(a, _) => { out = a; },
+    E::Empty() => { out = 9; },
+  }
+  return out;
+}
+fn expr_case(v: E) -> i32 {
+  return match (v) {
+    E::Pair(x, y) => x + y,
+    E::Empty() => 0,
+  };
+}

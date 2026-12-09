@@ -1,0 +1,11 @@
+// expect: trap
+// A user function named abort must not replace the runtime shift trap entry point.
+fn abort() {
+}
+
+fn main() -> i32 {
+    let value: u8 = 1u8;
+    let count: u8 = 8u8;
+    let result: u8 = value << count;
+    return 0;
+}

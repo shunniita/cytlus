@@ -1,0 +1,12 @@
+// requires: c-float-boundary
+// exit: 0
+
+extern "C" fn cia_scale(value: f64, factor: f64) -> f64;
+
+fn main() -> i32 {
+    if cia_scale(-1.5f64, 2.25f64) != -3.375f64 { return 1; }
+    if cia_scale(1.0f64, 1.000000000931322574615478515625f64) != 1.000000000931322574615478515625f64 {
+        return 2;
+    }
+    return 0;
+}

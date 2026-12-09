@@ -1,0 +1,11 @@
+// expect: 35
+import base;
+import branch_left;
+import branch_right;
+
+fn main() -> i32 {
+    let a0 = base.make_acc(5);
+    let a1 = branch_left.step_left(a0);
+    let a2 = branch_right.step_right(a1);
+    return a2.total;
+}

@@ -1,0 +1,1 @@
+enum Wrapper { Value(i32) } fn f(Wrapper::Value(x): Wrapper) {}

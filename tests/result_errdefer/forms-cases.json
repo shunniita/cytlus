@@ -1,0 +1,14 @@
+[
+  {
+    "mode": 0,
+    "name": "forms-ok",
+    "exit": 0,
+    "stdout": "=> 7\n"
+  },
+  {
+    "mode": 1,
+    "name": "forms-err",
+    "exit": 0,
+    "stdout": "4 3 2 1 => -8\n"
+  }
+]

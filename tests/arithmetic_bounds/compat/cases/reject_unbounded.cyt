@@ -1,0 +1,5 @@
+fn sum<T>(x: T) -> T {
+    return x + x;
+}
+
+fn main() {}

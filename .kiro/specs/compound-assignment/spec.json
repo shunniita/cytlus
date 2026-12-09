@@ -1,0 +1,45 @@
+{
+  "feature_name": "compound-assignment",
+  "created_at": "2026-11-27T12:43:05+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "main-context",
+      "review_verdict": "PASS",
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "c7551fc3552caf9d82a176b5b9ae14b2d0929c858b0b40ad5dc85a12942e0228",
+      "review_note": "Gemini draft; main-context check of BinaryKind::accepts and EO-ASSIGN-ORDER.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "FAIL twice; the second review left one major (float helpers) and three minors; fixes applied and checked in main context, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "3dce9684bd5501f1fdd1c2f3508ee35821270a30970e0fb6ab879bee9c835c74",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "main-context",
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "8269cb312ef1530e170bed158a9e122aca898cdf73a17f3b92864961a18f19be",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "authorization_basis": "workflow-delegation.md"
+}

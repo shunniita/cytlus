@@ -1,0 +1,13 @@
+// expect: 30
+// テスト: 後方定義の関数を呼ぶ（プロトタイプ宣言が出ていないと暗黙の関数宣言エラーになる）
+fn main() -> i32 {
+    return twice(add(5, 10));
+}
+
+fn add(a: i32, b: i32) -> i32 {
+    return a + b;
+}
+
+fn twice(n: i32) -> i32 {
+    return n * 2;
+}

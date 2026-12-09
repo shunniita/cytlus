@@ -1,0 +1,22 @@
+[
+  {
+    "mode": 0,
+    "name": "array-alternative",
+    "stdout": "4 2 80 => 12\n"
+  },
+  {
+    "mode": 1,
+    "name": "move-second",
+    "stdout": "7 40 70 5 80 => 22\n"
+  },
+  {
+    "mode": 2,
+    "name": "closure-propagates",
+    "stdout": "7 40 70 5 80 => 8\n"
+  },
+  {
+    "mode": 3,
+    "name": "closure-captures-local",
+    "stdout": "7 40 70 5 80 => 19\n"
+  }
+]

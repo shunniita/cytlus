@@ -1,0 +1,16 @@
+/target
+**/*.rs.bk
+*.pdb
+*.exe
+*.o
+.idea/
+.vscode/
+node_modules/
+__pycache__/
+
+# 生成物のみを無視する。`*.c` で一括除外すると、将来手書きするCランタイムも
+# 巻き込んで追跡漏れになるため、パスを限定している。
+/output.c
+tests/e2e/tmp/
+/scratchpad/
+/a.out

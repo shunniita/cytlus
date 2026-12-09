@@ -1,0 +1,16 @@
+{
+  "empty": {"trap": false, "trace": [], "occurrences": {}},
+  "slices": {"trap": false, "trace": [], "occurrences": {}},
+  "strings": {"trap": false, "trace": [], "occurrences": {}},
+  "c_char": {"trap": false, "trace": [], "occurrences": {}},
+  "length_success": {"trap": false, "trace": ["arg 1", "arg 2", "length 127"], "occurrences": {}},
+  "length_trap": {"trap": true, "trace": ["arg 1"], "occurrences": {}},
+  "nul_first": {"trap": true, "trace": ["arg 1"], "occurrences": {}},
+  "nul_middle": {"trap": true, "trace": ["arg 1"], "occurrences": {}},
+  "nul_last": {"trap": true, "trace": ["arg 1"], "occurrences": {}},
+  "range_trap": {"trap": true, "trace": ["arg 1"], "occurrences": {}},
+  "index_once": {"trap": false, "trace": [], "occurrences": {"cbs_next_index(": 3, "cytlus_index_i64(": 3}},
+  "combinations": {"trap": false, "trace": ["text 3", "text 2", "text 1", "text 0"], "occurrences": {"extern void cbs_report_text(": 1, "cytlus_extern_cbs_report_text(": 5}},
+  "nullable": {"trap": false, "trace": [], "occurrences": {}},
+  "documentation": {"trap": false, "trace": [], "occurrences": {}}
+}

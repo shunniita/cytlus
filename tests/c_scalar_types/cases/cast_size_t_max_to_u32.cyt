@@ -1,0 +1,14 @@
+// exit: 0
+// trap-if: SIZE_MAX > UINT32_MAX
+
+extern "C" fn vendor_size_t_max() -> size_t;
+extern "C" fn vendor_size_t_is_max(value: size_t) -> i32;
+
+#[export]
+fn cst_run() -> i32 {
+    let max_val: size_t = vendor_size_t_max();
+    if vendor_size_t_is_max(max_val) != 1 { return 1; }
+    let narrowed: u32 = max_val as u32;
+    if vendor_size_t_is_max(narrowed as size_t) != 1 { return 2; }
+    return 0;
+}

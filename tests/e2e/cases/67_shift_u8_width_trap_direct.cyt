@@ -1,0 +1,8 @@
+// expect: trap
+// A shift count equal to the operand width must stop before the following return.
+fn main() -> i32 {
+    let value: u8 = 1u8;
+    let count: u8 = 8u8;
+    let result: u8 = value << count;
+    return 0;
+}

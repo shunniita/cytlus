@@ -1,0 +1,47 @@
+{
+  "feature_name": "c-interop-acceptance",
+  "created_at": "2026-12-06T22:00:00+09:00",
+  "updated_at": "2026-12-09T20:58:43+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がc-interop-acceptanceの要件（5b4399ea。未対応のシナリオも置いて保留と表示し保留のまま通れば失敗、Cライブラリの関数の形は後から変えない、実行構成は既存のE2Eと同じ、公開関数は手書きの宣言から生成ヘッダーへ切り替え、呼び出し中のコールバックのuser_dataはvoid*）を、Codexの独立レビューの指摘を反映した版の説明と全文の提示に基づいて承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がc-interop-acceptanceの設計の修正（077c5764。手書きの宣言を使うcia_export.cの事前コンパイルをexport-headersの完了前に限り、完了後は生成したヘッダーのシナリオの中で確かめる。callback_storedに登録前のcia_dispatchが-1を返す確認を加える）を、タスク計画のCodexの健全性レビューで見つかった要件3.2との食い違いの説明に基づいて承認。2ab20126時点の判断はそのまま。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "user_decision": "2026-12-09 利用者がv0.1.0の承認資料に記載した範囲を正式承認。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "155299d483e920f14ec7716b7be6372d9aa0fd88fde270442efbe3771146f2a5",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content at the reviewed commit",
+      "artifact_commit": "05863e8d15fdab343a6d2307b7a5a6a96ba46213",
+      "approved_at": "2026-12-09"
+    }
+  },
+  "ready_for_implementation": true,
+  "approval_history": [
+    {
+      "phase": "tasks",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md"
+    }
+  ]
+}

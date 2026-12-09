@@ -1,0 +1,15 @@
+enum Maybe<T> { Value(T), Empty }
+
+fn read<T: Copy>(item: &Maybe<T>, fallback: T) -> T {
+    return match (item) {
+        Maybe::Value(value) => value,
+        Maybe::Empty() => fallback,
+    };
+}
+
+fn main() -> i32 {
+    let item = Maybe::<i32>::Value(42);
+    let empty = Maybe::<i32>::Empty();
+    if read::<i32>(&empty, 11) != 11 || read::<i32>(&item, 0) != 42 { return 1; }
+    return read::<i32>(&item, 0);
+}

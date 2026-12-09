@@ -1,0 +1,78 @@
+{
+  "introduction": {
+    "Generic": "introduction.cyt",
+    "Concrete": "introduction_concrete.cyt",
+    "Cases": {
+      "arithmetic-bounds-introduction": []
+    }
+  },
+  "integer-values": {
+    "Generic": "integer_values.cyt",
+    "Concrete": "integer_values_concrete.cyt",
+    "Cases": {
+      "integer-values": []
+    }
+  },
+  "float-values": {
+    "Generic": "float_values.cyt",
+    "Concrete": "float_values_concrete.cyt",
+    "Driver": "float_values_driver.c",
+    "DriverInTranslationUnit": true,
+    "Cases": {
+      "float-values": []
+    }
+  },
+  "integer-traps": {
+    "Generic": "integer_traps.cyt",
+    "Concrete": "integer_traps_concrete.cyt",
+    "Driver": "order_driver.c",
+    "Cases": {
+      "overflow-i8": ["0"],
+      "overflow-i16": ["1"],
+      "overflow-i32": ["2"],
+      "overflow-i64": ["3"],
+      "overflow-u8": ["4"],
+      "overflow-u16": ["5"],
+      "overflow-u32": ["6"],
+      "overflow-u64": ["7"],
+      "integer-div-zero": ["8"],
+      "integer-rem-zero": ["9"],
+      "integer-div-assign-zero": ["10"],
+      "integer-rem-assign-zero": ["11"],
+      "integer-min-div": ["12"],
+      "integer-min-rem": ["13"]
+    }
+  },
+  "float-traps": {
+    "Generic": "float_traps.cyt",
+    "Concrete": "float_traps_concrete.cyt",
+    "Driver": "order_driver.c",
+    "Cases": {
+      "f32-div-positive-zero": ["0"],
+      "f32-div-negative-zero": ["1"],
+      "f32-div-assign-positive-zero": ["2"],
+      "f32-div-assign-negative-zero": ["3"],
+      "f64-div-positive-zero": ["4"],
+      "f64-div-negative-zero": ["5"],
+      "f64-div-assign-positive-zero": ["6"],
+      "f64-div-assign-negative-zero": ["7"]
+    }
+  },
+  "order": {
+    "Generic": "order.cyt",
+    "Concrete": "order_concrete.cyt",
+    "Driver": "order_driver.c",
+    "Cases": {
+      "order-binary": ["0"],
+      "order-unary": ["1"],
+      "order-compound": ["2"],
+      "order-defer": ["3"],
+      "order-left-trap": ["4"],
+      "order-place-trap": ["5"],
+      "order-left-early": ["6"],
+      "order-place-early": ["7"],
+      "order-before-store-trap": ["8"],
+      "order-rhs-early": ["9"]
+    }
+  }
+}

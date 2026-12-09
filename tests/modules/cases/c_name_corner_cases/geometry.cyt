@@ -1,0 +1,8 @@
+pub struct Point {
+    x: i32,
+    y: i32,
+}
+
+pub fn area() -> i32 {
+    return 42;
+}

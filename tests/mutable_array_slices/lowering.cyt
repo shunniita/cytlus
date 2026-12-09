@@ -1,0 +1,55 @@
+import std;
+
+struct Row { value: i32, cells: [i32; 2] }
+extern "C" fn mutable_slice_event(digit: i32, value: i32) -> i32;
+extern "C" fn mutable_slice_trace() -> i32;
+fn bump(value: &mut i32, amount: i32) { value += amount; }
+fn fill(xs: &mut [i32], value: i32) {
+    for i in 0..xs.len { xs[i] += value; }
+}
+fn last(xs: &[i32], value: i32) -> i32 { return xs[xs.len - 1] + value; }
+fn relay<U>(xs: &mut [i32], value: U, extra: std.Result<i32, u8>) -> std.Result<U, u8> {
+    let amount = last(&xs, extra?);
+    fill(&mut xs, amount);
+    xs[0] += 1;
+    return std.Result::<U, u8>::Ok(value);
+}
+fn forward<U>(xs: &mut [i32], value: U, extra: std.Result<i32, u8>) -> std.Result<U, u8> {
+    fill(&mut xs, extra?);
+    xs[0] += 1;
+    return std.Result::<U, u8>::Ok(value);
+}
+fn update(rows: &mut [Row]) {
+    rows[mutable_slice_event(1, 1)].cells[mutable_slice_event(2, 0)] = mutable_slice_event(3, 11);
+    rows[mutable_slice_event(4, 1)].value += mutable_slice_event(5, 7);
+    bump(&mut rows[mutable_slice_event(6, 1)].cells[mutable_slice_event(7, 1)], mutable_slice_event(8, 3));
+    fill(&mut rows[mutable_slice_event(9, 0)].cells, 2);
+}
+fn nested(xs: &mut [[i32; 2]]) {
+    xs[0] = [17, 19];
+    xs[1][0] += 3;
+    xs[1][1] += 5;
+}
+fn from_fixed(xs: &mut [i32; 2]) { fill(&mut xs, 1); }
+
+#[export] fn slice_docs_main() -> i32 {
+    let mut rows: [Row; 2] = [Row { value: 5, cells: [2, 3] }, Row { value: 13, cells: [7, 11] }];
+    update(&mut rows);
+    if mutable_slice_trace() != 123456789 { return 1; }
+    if rows[0].value != 5 || rows[0].cells[0] != 4 || rows[0].cells[1] != 5 { return 2; }
+    if rows[1].value != 20 || rows[1].cells[0] != 11 || rows[1].cells[1] != 14 { return 3; }
+    relay::<bool>(&mut rows[0].cells, true, std.Result::<i32, u8>::Ok(2));
+    if rows[0].cells[0] != 12 || rows[0].cells[1] != 12 { return 4; }
+    relay::<i32>(&mut rows[0].cells, 1, std.Result::<i32, u8>::Err(2));
+    if rows[0].cells[0] != 12 || rows[0].cells[1] != 12 { return 5; }
+    let mut matrix: [[i32; 2]; 2] = [[1, 2], [7, 11]];
+    nested(&mut matrix);
+    if matrix[0][0] != 17 || matrix[0][1] != 19 || matrix[1][0] != 10 || matrix[1][1] != 16 { return 6; }
+    from_fixed(&mut matrix[0]);
+    if matrix[0][0] != 18 || matrix[0][1] != 20 { return 7; }
+    forward::<bool>(&mut matrix[1], true, std.Result::<i32, u8>::Err(2));
+    if matrix[1][0] != 10 || matrix[1][1] != 16 { return 8; }
+    forward::<i32>(&mut matrix[1], 1, std.Result::<i32, u8>::Ok(2));
+    if matrix[1][0] != 13 || matrix[1][1] != 18 { return 9; }
+    return 0;
+}

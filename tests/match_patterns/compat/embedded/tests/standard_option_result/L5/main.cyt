@@ -1,0 +1,6 @@
+
+import std;
+fn main() -> i32 {
+    let value = std.Option::<i32>::Some(42);
+    return match(value) { std.Option::Some(n) => n, std.Option::None() => 1 };
+}

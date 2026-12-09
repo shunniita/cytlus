@@ -1,0 +1,259 @@
+{
+  "entries": {
+    "tests/builtin_bounds/compat/same_named_traits.cyt": [],
+    "tests/builtin_bounds/compat/qualified/main.cyt": [
+      "tests/builtin_bounds/compat/qualified/support.cyt"
+    ],
+    "tests/builtin_bounds/compat/qualified/private.cyt": [
+      "tests/builtin_bounds/compat/qualified/support.cyt"
+    ],
+    "tests/builtin_bounds/compat/identifiers.cyt": [],
+    "tests/builtin_bounds/compat/concrete_comparisons.cyt": [],
+    "tests/builtin_bounds/compat/closed_and_forwarded.cyt": [],
+    "tests/builtin_bounds/compat/move_array_and_trait.cyt": [],
+    "tests/builtin_bounds/compat/fallback/type_name.cyt": [],
+    "tests/builtin_bounds/compat/fallback/import_name.cyt": [
+      "tests/builtin_bounds/compat/fallback/Ord.cyt"
+    ],
+    "tests/builtin_bounds/compat/fallback/undeclared.cyt": [],
+    "tests/builtin_bounds/compat/explicit_impls.cyt": [],
+    "tests/method_syntax/matrix/introduction.cyt": [],
+    "tests/method_syntax/matrix/type_impl.cyt": [],
+    "tests/method_syntax/matrix/reborrow.cyt": [],
+    "tests/method_syntax/matrix/generic_selection.cyt": [],
+    "tests/method_syntax/matrix/deferred_index.cyt": [],
+    "tests/method_syntax/matrix/indexed_option.cyt": [],
+    "tests/method_syntax/matrix/module_names/main.cyt": [
+      "tests/method_syntax/matrix/module_names/east.cyt",
+      "tests/method_syntax/matrix/module_names/west.cyt"
+    ]
+  },
+  "files": {
+    "tests/builtin_bounds/compat/closed_and_forwarded.cyt": [
+      "5b9d32ded926aeffbee7706c832f4d76afe6ea322cd1c58d8855b7247f35e028",
+      "71b578310fb51ebd7ad2461ff16d5b124a083f7448440381ce61f6a56275b258"
+    ],
+    "tests/builtin_bounds/compat/concrete_comparisons.cyt": [
+      "2feac0d7ce4f059ab85a666df49be92f3ea123d2af862e46d8b0a16e7aaa3c70",
+      "1726db1fd18f0ed278a04fa00d5349fb2eb105fbbcc4f7f6af6fea8d00eef91c"
+    ],
+    "tests/builtin_bounds/compat/explicit_impls.cyt": [
+      "1e24e2ad216897b13d6d3d4e996359c333a60983ba2e68deb18a7e82977eaa49",
+      "174594f6c6a5817614a3c4d4bb974928309d831a504ab0a85d5ebdb8c19c1020"
+    ],
+    "tests/builtin_bounds/compat/fallback/Ord.cyt": [
+      "25c1c5b5c3de18b657e284ae8f430bdddbe6227aae241f400ee389024c00e969",
+      "db9ae447f2fa7cf4e0a17c5125565579985b047832f0cc83de1c1db10f180ee1"
+    ],
+    "tests/builtin_bounds/compat/fallback/import_name.cyt": [
+      "5484dfb81a7b94bfacf20c9f1a246b499fcda8dc1bc970c45921615ca4cfdf76",
+      "fdb3c0ba963caf27f2da1d03fb59f5b99496ac95bc2abcb0d42c574ab6d63636"
+    ],
+    "tests/builtin_bounds/compat/fallback/type_name.cyt": [
+      "d91537733b362c528451a415d2536f73516cfdc6281be479650d8e0f95e99fa9",
+      "0f559196e77ea3d2587e021d7fdc0253cbb05781c5c84beadb7df7a4f9591e5d"
+    ],
+    "tests/builtin_bounds/compat/fallback/undeclared.cyt": [
+      "f5d91478fa7d7f6cae050a127638e38b8835aaf47fa06103d77ab2100c19061b",
+      "eadd73652a8fcc44b70a8f7f7178cfc6cfb38db6819ba8d6cf10f87878b57eb2"
+    ],
+    "tests/builtin_bounds/compat/identifiers.cyt": [
+      "e3bc36a07f06c92393ff0f7b00e204f0de3a888b1043d4a354f6dec7862ea00c",
+      "faba51868553fdccd6e4e7d46ecfe69e44efc5b88f422ee58224b7646a6dbe79"
+    ],
+    "tests/builtin_bounds/compat/move_array_and_trait.cyt": [
+      "2a5e10303e7910699eaa44e535e40814b315aea132c19807f311c5bce5af4789",
+      "2b70dd3a2bb621e5762a5de4d8217d820f015e7de65aca4ceebf465d07d1c633"
+    ],
+    "tests/builtin_bounds/compat/qualified/main.cyt": [
+      "4fd9bbfe588d57c015463c124dace0e295be45467254969d9737dc3a3a2399bb",
+      "020b326d0f7ddafe284758de1f5bde1b49b250a37f394b85340ddcc21ce32a42"
+    ],
+    "tests/builtin_bounds/compat/qualified/private.cyt": [
+      "9455f1b4540fc8ed50ec64dd0f252d78f0bcd3780da540382a3f75996e0de708",
+      "7bdee4990e799aa46640c107f43392fae3d86e305c14d44cfd7ab26252ebfee2"
+    ],
+    "tests/builtin_bounds/compat/qualified/support.cyt": [
+      "c7cdf1267ce660dc49ef183f6710297ba401ec816feff7bf41e053bad17f8dcb",
+      "55321d0e90203dc028f8be0562e8aa660f6449dc6d1d7bb4058de555de7c6993"
+    ],
+    "tests/builtin_bounds/compat/same_named_traits.cyt": [
+      "a3eb3a1b8a45be7ddb5034bae0e97a390d0346fefda8a42730a16ded6b30bdb5",
+      "1cada5407cffaf8927a76487d875ab8a2edd380bab6a860819c1f9ba61ef9286"
+    ],
+    "tests/method_syntax/matrix/deferred_index.cyt": [
+      "d4b22eb00ba10746c50117a86b39637f84f53dac615c94b2978a925cf8d1ce97",
+      "be9d8154773e31a9c76e26c26081e4fd9d1b4e6e0a52aa5c2118e9f0d2d63858"
+    ],
+    "tests/method_syntax/matrix/generic_selection.cyt": [
+      "07ee155529705fa2ce3e8584ca3b5df6c17249352b537e017a31577c036d801e",
+      "c8736581beed38e96f68e46f4faef3c44d3eb215572fe30a7f2ce12d34e3f67f"
+    ],
+    "tests/method_syntax/matrix/indexed_option.cyt": [
+      "7992500f438055069909d670a154011b6595bc6c134e3e6a36e1d2598c47b8f2",
+      "3f8ca919a23be4560dc73cee906e5d51d45fe1d7ce3b81114868ef042ea347c0"
+    ],
+    "tests/method_syntax/matrix/introduction.cyt": [
+      "fcddc43a8f739af369179d221114b46033960894602c6de157bcf66c1fecf99f",
+      "5a9c2d7ef19b27375f4d019a155f95a57700c37027ef66237baf75c4c2e5633e"
+    ],
+    "tests/method_syntax/matrix/module_names/east.cyt": [
+      "0afa20db1d14de95c93599e4dce49306789ab892b8bdcaee9d33d285a3563669",
+      "0cea215c8cc3d1eb2274022dd571d77fce8b4b0708f013b020c0dca11399e466"
+    ],
+    "tests/method_syntax/matrix/module_names/main.cyt": [
+      "df13b2d140708081e467fcdd70f45b63f850088184e14c24d1141dd73ddb784e",
+      "8bd42b28979209cdb478b87da2e3f7851135f0659cc6908da9f0cb914cdb1ed0"
+    ],
+    "tests/method_syntax/matrix/module_names/west.cyt": [
+      "28dfb43079e1e23f9f49bb24f92504baeedf74cde78f9bba89cf2da2437c32cc",
+      "fe0b341de271cdc37e575e3df0295f1dff606c63fa5c9d96231bb70b27edc9fb"
+    ],
+    "tests/method_syntax/matrix/reborrow.cyt": [
+      "2744d0fb8988820736c4cfad9eabdc4439440f96ca1de75d4cfe42ff379f3bc0",
+      "344d354caa6c538f37dc44ebd0a1eb21b22245ce77790b1d63f09890d76c6856"
+    ],
+    "tests/method_syntax/matrix/type_impl.cyt": [
+      "597049ca1674cbd7243a9cf83038fdfdabb4c15b0da954249b56abd54d541fa8",
+      "f19df26e4df88a4d9469bbdaf0223287403a6a46a638665bac09b2d7d7beadb5"
+    ]
+  },
+  "expectations": {
+    "tests/builtin_bounds/compat/closed_and_forwarded.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: `bool` does not implement `Score`\n --> tests/builtin_bounds/compat/closed_and_forwarded.cyt:3:17\n  |\n3 | fn outer<T>() { leaf::<T, bool>(); }\n  |                 ^^^^^^^^^^^^^^^^^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: `bool` does not implement `Score`\n --> tests/builtin_bounds/compat/closed_and_forwarded.cyt:3:17\n  |\n3 | fn outer<T>() { leaf::<T, bool>(); }\n  |                 ^^^^^^^^^^^^^^^^^\n\n"
+        }
+      }
+    },
+    "tests/builtin_bounds/compat/move_array_and_trait.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: `[Owned; 1]` does not implement `Score` (in outer::<Owned>, requested at tests/builtin_bounds/compat/move_array_and_trait.cyt:6:13)\n --> tests/builtin_bounds/compat/move_array_and_trait.cyt:5:17\n  |\n5 | fn outer<T>() { leaf::<[T; 1]>(); }\n  |                 ^^^^^^^^^^^^^^^^\n\nerror: array element types cannot contain move types (in outer::<Owned>, requested at tests/builtin_bounds/compat/move_array_and_trait.cyt:6:13)\n --> tests/builtin_bounds/compat/move_array_and_trait.cyt:5:24\n  |\n5 | fn outer<T>() { leaf::<[T; 1]>(); }\n  |                        ^^^^^^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: `[Owned; 1]` does not implement `Score` (in outer::<Owned>, requested at tests/builtin_bounds/compat/move_array_and_trait.cyt:6:13)\n --> tests/builtin_bounds/compat/move_array_and_trait.cyt:5:17\n  |\n5 | fn outer<T>() { leaf::<[T; 1]>(); }\n  |                 ^^^^^^^^^^^^^^^^\n\nerror: array element types cannot contain move types (in outer::<Owned>, requested at tests/builtin_bounds/compat/move_array_and_trait.cyt:6:13)\n --> tests/builtin_bounds/compat/move_array_and_trait.cyt:5:24\n  |\n5 | fn outer<T>() { leaf::<[T; 1]>(); }\n  |                        ^^^^^^\n\n"
+        }
+      }
+    },
+    "tests/builtin_bounds/compat/fallback/type_name.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: `Eq` is not a trait\n --> tests/builtin_bounds/compat/fallback/type_name.cyt:2:15\n  |\n2 | fn checked<T: Eq>() {}\n  |               ^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "e236f4a8ec3580f5b23c2d1491bf5803cc54c4e4f4ad3cdca088d1595a1650bb",
+          "stderr": ""
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: `Eq` is not a trait\n --> tests/builtin_bounds/compat/fallback/type_name.cyt:2:15\n  |\n2 | fn checked<T: Eq>() {}\n  |               ^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "694481a4a9ff96738826d119b26b42ff1807251280d0fb66639661f7b46c2c3a",
+          "stderr": ""
+        }
+      }
+    },
+    "tests/builtin_bounds/compat/fallback/import_name.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: undefined trait `Ord`\n --> tests/builtin_bounds/compat/fallback/import_name.cyt:2:15\n  |\n2 | fn checked<T: Ord>() {}\n  |               ^^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "4302975b39502cb3a5ba062b08099908ef07b8549f6f7b60df7f4990a40d3cc7",
+          "stderr": ""
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: undefined trait `Ord`\n --> tests/builtin_bounds/compat/fallback/import_name.cyt:2:15\n  |\n2 | fn checked<T: Ord>() {}\n  |               ^^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "7628f4326469253baf3b31c1b95346b3dbf965c0b03b82164ead18bc924d755c",
+          "stderr": ""
+        }
+      }
+    },
+    "tests/builtin_bounds/compat/fallback/undeclared.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: undefined trait `Copy`\n --> tests/builtin_bounds/compat/fallback/undeclared.cyt:1:15\n  |\n1 | fn checked<T: Copy>() {}\n  |               ^^^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "4302975b39502cb3a5ba062b08099908ef07b8549f6f7b60df7f4990a40d3cc7",
+          "stderr": ""
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: undefined trait `Copy`\n --> tests/builtin_bounds/compat/fallback/undeclared.cyt:1:15\n  |\n1 | fn checked<T: Copy>() {}\n  |               ^^^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "7628f4326469253baf3b31c1b95346b3dbf965c0b03b82164ead18bc924d755c",
+          "stderr": ""
+        }
+      }
+    },
+    "tests/builtin_bounds/compat/explicit_impls.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: undefined trait `Copy`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:1:6\n  |\n1 | impl Copy for i32 {}\n  |      ^^^^\n\nerror: undefined trait `Eq`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:2:6\n  |\n2 | impl Eq for i32 {}\n  |      ^^\n\nerror: undefined trait `Ord`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:3:6\n  |\n3 | impl Ord for i32 {}\n  |      ^^^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: cannot explicitly implement built-in bound `Copy`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:1:6\n  |\n1 | impl Copy for i32 {}\n  |      ^^^^\n\nerror: cannot explicitly implement built-in bound `Eq`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:2:6\n  |\n2 | impl Eq for i32 {}\n  |      ^^\n\nerror: cannot explicitly implement built-in bound `Ord`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:3:6\n  |\n3 | impl Ord for i32 {}\n  |      ^^^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: undefined trait `Copy`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:1:6\n  |\n1 | impl Copy for i32 {}\n  |      ^^^^\n\nerror: undefined trait `Eq`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:2:6\n  |\n2 | impl Eq for i32 {}\n  |      ^^\n\nerror: undefined trait `Ord`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:3:6\n  |\n3 | impl Ord for i32 {}\n  |      ^^^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stdout": "",
+          "stderr": "error: cannot explicitly implement built-in bound `Copy`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:1:6\n  |\n1 | impl Copy for i32 {}\n  |      ^^^^\n\nerror: cannot explicitly implement built-in bound `Eq`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:2:6\n  |\n2 | impl Eq for i32 {}\n  |      ^^\n\nerror: cannot explicitly implement built-in bound `Ord`\n --> tests/builtin_bounds/compat/explicit_impls.cyt:3:6\n  |\n3 | impl Ord for i32 {}\n  |      ^^^\n\n"
+        }
+      }
+    }
+  }
+}

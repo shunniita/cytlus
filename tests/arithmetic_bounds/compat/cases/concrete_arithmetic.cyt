@@ -1,0 +1,28 @@
+fn integer(x: i32, y: i32) -> i32 {
+    let mut acc = -(x + y - x * y / y % x);
+    acc += y;
+    acc -= x;
+    acc *= y;
+    acc /= y;
+    acc %= x;
+    return acc;
+}
+
+fn rhs(x: f64) -> f64 { return x; }
+
+fn floating(x: f64, y: f64) -> f64 {
+    let sum = x + rhs(y);
+    let difference = x - rhs(y);
+    let product = x * rhs(y);
+    let mut acc = -(sum + difference + product / y);
+    acc += y;
+    acc -= x;
+    acc *= y;
+    acc /= y;
+    return acc;
+}
+
+fn main() -> i32 {
+    if (floating(4.0, 2.0) < 0.0) { return integer(4, 2); }
+    return 0;
+}

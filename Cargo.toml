@@ -1,0 +1,16 @@
+[package]
+name = "cytlus"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+exclude = ["/chat_log/"]
+
+[lib]
+name = "cytlus"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cytlusc"
+path = "src/main.rs"
+
+[dependencies]

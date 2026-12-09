@@ -1,0 +1,280 @@
+// 全 8 整数型 × 6 演算子の定数評価・実行時一致・配列長・不正シフト検証用プログラム
+
+const fn cf_i8_not(a: i8) -> i8 { return ~a; }
+const fn cf_i8_and(a: i8, b: i8) -> i8 { return a & b; }
+const fn cf_i8_or(a: i8, b: i8) -> i8 { return a | b; }
+const fn cf_i8_xor(a: i8, b: i8) -> i8 { return a ^ b; }
+const fn cf_i8_shl(a: i8, sh: i8) -> i8 { return a << sh; }
+const fn cf_i8_shr(a: i8, sh: i8) -> i8 { return a >> sh; }
+
+const fn cf_i16_not(a: i16) -> i16 { return ~a; }
+const fn cf_i16_and(a: i16, b: i16) -> i16 { return a & b; }
+const fn cf_i16_or(a: i16, b: i16) -> i16 { return a | b; }
+const fn cf_i16_xor(a: i16, b: i16) -> i16 { return a ^ b; }
+const fn cf_i16_shl(a: i16, sh: i16) -> i16 { return a << sh; }
+const fn cf_i16_shr(a: i16, sh: i16) -> i16 { return a >> sh; }
+
+const fn cf_i32_not(a: i32) -> i32 { return ~a; }
+const fn cf_i32_and(a: i32, b: i32) -> i32 { return a & b; }
+const fn cf_i32_or(a: i32, b: i32) -> i32 { return a | b; }
+const fn cf_i32_xor(a: i32, b: i32) -> i32 { return a ^ b; }
+const fn cf_i32_shl(a: i32, sh: i32) -> i32 { return a << sh; }
+const fn cf_i32_shr(a: i32, sh: i32) -> i32 { return a >> sh; }
+
+const fn cf_i64_not(a: i64) -> i64 { return ~a; }
+const fn cf_i64_and(a: i64, b: i64) -> i64 { return a & b; }
+const fn cf_i64_or(a: i64, b: i64) -> i64 { return a | b; }
+const fn cf_i64_xor(a: i64, b: i64) -> i64 { return a ^ b; }
+const fn cf_i64_shl(a: i64, sh: i64) -> i64 { return a << sh; }
+const fn cf_i64_shr(a: i64, sh: i64) -> i64 { return a >> sh; }
+
+const fn cf_u8_not(a: u8) -> u8 { return ~a; }
+const fn cf_u8_and(a: u8, b: u8) -> u8 { return a & b; }
+const fn cf_u8_or(a: u8, b: u8) -> u8 { return a | b; }
+const fn cf_u8_xor(a: u8, b: u8) -> u8 { return a ^ b; }
+const fn cf_u8_shl(a: u8, sh: u8) -> u8 { return a << sh; }
+const fn cf_u8_shr(a: u8, sh: u8) -> u8 { return a >> sh; }
+
+const fn cf_u16_not(a: u16) -> u16 { return ~a; }
+const fn cf_u16_and(a: u16, b: u16) -> u16 { return a & b; }
+const fn cf_u16_or(a: u16, b: u16) -> u16 { return a | b; }
+const fn cf_u16_xor(a: u16, b: u16) -> u16 { return a ^ b; }
+const fn cf_u16_shl(a: u16, sh: u16) -> u16 { return a << sh; }
+const fn cf_u16_shr(a: u16, sh: u16) -> u16 { return a >> sh; }
+
+const fn cf_u32_not(a: u32) -> u32 { return ~a; }
+const fn cf_u32_and(a: u32, b: u32) -> u32 { return a & b; }
+const fn cf_u32_or(a: u32, b: u32) -> u32 { return a | b; }
+const fn cf_u32_xor(a: u32, b: u32) -> u32 { return a ^ b; }
+const fn cf_u32_shl(a: u32, sh: u32) -> u32 { return a << sh; }
+const fn cf_u32_shr(a: u32, sh: u32) -> u32 { return a >> sh; }
+
+const fn cf_u64_not(a: u64) -> u64 { return ~a; }
+const fn cf_u64_and(a: u64, b: u64) -> u64 { return a & b; }
+const fn cf_u64_or(a: u64, b: u64) -> u64 { return a | b; }
+const fn cf_u64_xor(a: u64, b: u64) -> u64 { return a ^ b; }
+const fn cf_u64_shl(a: u64, sh: u64) -> u64 { return a << sh; }
+const fn cf_u64_shr(a: u64, sh: u64) -> u64 { return a >> sh; }
+
+const CT_I8_NOT0: i8 = cf_i8_not(0i8);
+const CT_I8_NOTM: i8 = cf_i8_not(-128i8);
+const CT_I8_AND: i8 = cf_i8_and(85i8, 15i8);
+const CT_I8_OR: i8 = cf_i8_or(64i8, 5i8);
+const CT_I8_XOR: i8 = cf_i8_xor(85i8, 51i8);
+const CT_I8_SHL_TOP: i8 = cf_i8_shl(1i8, 7i8);
+const CT_I8_SHL_WRAP: i8 = cf_i8_shl(-128i8, 1i8);
+const CT_I8_SHR_NEG: i8 = cf_i8_shr(-5i8, 1i8);
+const CT_I8_SHR_MIN: i8 = cf_i8_shr(-128i8, 7i8);
+
+const CT_I16_NOT0: i16 = cf_i16_not(0i16);
+const CT_I16_NOTM: i16 = cf_i16_not(-32768i16);
+const CT_I16_AND: i16 = cf_i16_and(21845i16, 255i16);
+const CT_I16_OR: i16 = cf_i16_or(16384i16, 21i16);
+const CT_I16_XOR: i16 = cf_i16_xor(21845i16, 13107i16);
+const CT_I16_SHL_TOP: i16 = cf_i16_shl(1i16, 15i16);
+const CT_I16_SHL_WRAP: i16 = cf_i16_shl(-32768i16, 1i16);
+const CT_I16_SHR_NEG: i16 = cf_i16_shr(-5i16, 1i16);
+const CT_I16_SHR_MIN: i16 = cf_i16_shr(-32768i16, 15i16);
+
+const CT_I32_NOT0: i32 = cf_i32_not(0i32);
+const CT_I32_NOTM: i32 = cf_i32_not(-2147483648i32);
+const CT_I32_AND: i32 = cf_i32_and(1431655765i32, 65535i32);
+const CT_I32_OR: i32 = cf_i32_or(1073741824i32, 85i32);
+const CT_I32_XOR: i32 = cf_i32_xor(1431655765i32, 858993459i32);
+const CT_I32_SHL_TOP: i32 = cf_i32_shl(1i32, 31i32);
+const CT_I32_SHL_WRAP: i32 = cf_i32_shl(-2147483648i32, 1i32);
+const CT_I32_SHR_NEG: i32 = cf_i32_shr(-5i32, 1i32);
+const CT_I32_SHR_MIN: i32 = cf_i32_shr(-2147483648i32, 31i32);
+
+const CT_I64_NOT0: i64 = cf_i64_not(0i64);
+const CT_I64_NOTM: i64 = cf_i64_not(-9223372036854775808i64);
+const CT_I64_AND: i64 = cf_i64_and(6148914691236517205i64, 4294967295i64);
+const CT_I64_OR: i64 = cf_i64_or(4611686018427387904i64, 85i64);
+const CT_I64_XOR: i64 = cf_i64_xor(6148914691236517205i64, 3689348814741910323i64);
+const CT_I64_SHL_TOP: i64 = cf_i64_shl(1i64, 63i64);
+const CT_I64_SHL_WRAP: i64 = cf_i64_shl(-9223372036854775808i64, 1i64);
+const CT_I64_SHR_NEG: i64 = cf_i64_shr(-5i64, 1i64);
+const CT_I64_SHR_MIN: i64 = cf_i64_shr(-9223372036854775808i64, 63i64);
+
+const CT_U8_NOT0: u8 = cf_u8_not(0u8);
+const CT_U8_NOTM: u8 = cf_u8_not(255u8);
+const CT_U8_AND: u8 = cf_u8_and(170u8, 15u8);
+const CT_U8_OR: u8 = cf_u8_or(128u8, 5u8);
+const CT_U8_XOR: u8 = cf_u8_xor(170u8, 85u8);
+const CT_U8_SHL_TOP: u8 = cf_u8_shl(1u8, 7u8);
+const CT_U8_SHL_WRAP: u8 = cf_u8_shl(128u8, 1u8);
+const CT_U8_SHR_HI: u8 = cf_u8_shr(255u8, 1u8);
+const CT_U8_SHR_TOP: u8 = cf_u8_shr(255u8, 7u8);
+
+const CT_U16_NOT0: u16 = cf_u16_not(0u16);
+const CT_U16_NOTM: u16 = cf_u16_not(65535u16);
+const CT_U16_AND: u16 = cf_u16_and(43690u16, 255u16);
+const CT_U16_OR: u16 = cf_u16_or(32768u16, 21u16);
+const CT_U16_XOR: u16 = cf_u16_xor(43690u16, 21845u16);
+const CT_U16_SHL_TOP: u16 = cf_u16_shl(1u16, 15u16);
+const CT_U16_SHL_WRAP: u16 = cf_u16_shl(32768u16, 1u16);
+const CT_U16_SHR_HI: u16 = cf_u16_shr(65535u16, 1u16);
+const CT_U16_SHR_TOP: u16 = cf_u16_shr(65535u16, 15u16);
+
+const CT_U32_NOT0: u32 = cf_u32_not(0u32);
+const CT_U32_NOTM: u32 = cf_u32_not(4294967295u32);
+const CT_U32_AND: u32 = cf_u32_and(2863311530u32, 65535u32);
+const CT_U32_OR: u32 = cf_u32_or(2147483648u32, 85u32);
+const CT_U32_XOR: u32 = cf_u32_xor(2863311530u32, 1431655765u32);
+const CT_U32_SHL_TOP: u32 = cf_u32_shl(1u32, 31u32);
+const CT_U32_SHL_WRAP: u32 = cf_u32_shl(2147483648u32, 1u32);
+const CT_U32_SHR_HI: u32 = cf_u32_shr(4294967295u32, 1u32);
+const CT_U32_SHR_TOP: u32 = cf_u32_shr(4294967295u32, 31u32);
+
+const CT_U64_NOT0: u64 = cf_u64_not(0u64);
+const CT_U64_NOTM: u64 = cf_u64_not(18446744073709551615u64);
+const CT_U64_AND: u64 = cf_u64_and(12297829382473034410u64, 4294967295u64);
+const CT_U64_OR: u64 = cf_u64_or(9223372036854775808u64, 85u64);
+const CT_U64_XOR: u64 = cf_u64_xor(12297829382473034410u64, 6148914691236517205u64);
+const CT_U64_SHL_TOP: u64 = cf_u64_shl(1u64, 63u64);
+const CT_U64_SHL_WRAP: u64 = cf_u64_shl(9223372036854775808u64, 1u64);
+const CT_U64_SHR_HI: u64 = cf_u64_shr(18446744073709551615u64, 1u64);
+const CT_U64_SHR_TOP: u64 = cf_u64_shr(18446744073709551615u64, 63u64);
+
+#[export]
+fn check_i8(z: i8, one: i8, min_v: i8, neg5: i8, sh1: i8, sh7: i8, a: i8, b: i8, c: i8, d: i8) -> i32 {
+    if cf_i8_not(z) != CT_I8_NOT0 { return 1; }
+    if cf_i8_not(min_v) != CT_I8_NOTM { return 2; }
+    if cf_i8_and(a, b) != CT_I8_AND { return 3; }
+    if cf_i8_or(c, 5i8) != CT_I8_OR { return 4; }
+    if cf_i8_xor(a, d) != CT_I8_XOR { return 5; }
+    if cf_i8_shl(one, sh7) != CT_I8_SHL_TOP { return 6; }
+    if cf_i8_shl(min_v, sh1) != CT_I8_SHL_WRAP { return 7; }
+    if cf_i8_shr(neg5, sh1) != CT_I8_SHR_NEG { return 8; }
+    if cf_i8_shr(min_v, sh7) != CT_I8_SHR_MIN { return 9; }
+    if CT_I8_SHR_NEG != -3i8 || CT_I8_SHL_TOP != -128i8 { return 10; }
+    return 0;
+}
+
+#[export]
+fn check_i16(z: i16, one: i16, min_v: i16, neg5: i16, sh1: i16, sh15: i16, a: i16, b: i16, c: i16, d: i16) -> i32 {
+    if cf_i16_not(z) != CT_I16_NOT0 { return 1; }
+    if cf_i16_not(min_v) != CT_I16_NOTM { return 2; }
+    if cf_i16_and(a, b) != CT_I16_AND { return 3; }
+    if cf_i16_or(c, 21i16) != CT_I16_OR { return 4; }
+    if cf_i16_xor(a, d) != CT_I16_XOR { return 5; }
+    if cf_i16_shl(one, sh15) != CT_I16_SHL_TOP { return 6; }
+    if cf_i16_shl(min_v, sh1) != CT_I16_SHL_WRAP { return 7; }
+    if cf_i16_shr(neg5, sh1) != CT_I16_SHR_NEG { return 8; }
+    if cf_i16_shr(min_v, sh15) != CT_I16_SHR_MIN { return 9; }
+    if CT_I16_SHR_NEG != -3i16 || CT_I16_SHL_TOP != -32768i16 { return 10; }
+    return 0;
+}
+
+#[export]
+fn check_i32(z: i32, one: i32, min_v: i32, neg5: i32, sh1: i32, sh31: i32, a: i32, b: i32, c: i32, d: i32) -> i32 {
+    if cf_i32_not(z) != CT_I32_NOT0 { return 1; }
+    if cf_i32_not(min_v) != CT_I32_NOTM { return 2; }
+    if cf_i32_and(a, b) != CT_I32_AND { return 3; }
+    if cf_i32_or(c, 85i32) != CT_I32_OR { return 4; }
+    if cf_i32_xor(a, d) != CT_I32_XOR { return 5; }
+    if cf_i32_shl(one, sh31) != CT_I32_SHL_TOP { return 6; }
+    if cf_i32_shl(min_v, sh1) != CT_I32_SHL_WRAP { return 7; }
+    if cf_i32_shr(neg5, sh1) != CT_I32_SHR_NEG { return 8; }
+    if cf_i32_shr(min_v, sh31) != CT_I32_SHR_MIN { return 9; }
+    if CT_I32_SHR_NEG != -3i32 || CT_I32_SHL_TOP != -2147483648i32 { return 10; }
+    return 0;
+}
+
+#[export]
+fn check_i64(z: i64, one: i64, min_v: i64, neg5: i64, sh1: i64, sh63: i64, a: i64, b: i64, c: i64, d: i64) -> i32 {
+    if cf_i64_not(z) != CT_I64_NOT0 { return 1; }
+    if cf_i64_not(min_v) != CT_I64_NOTM { return 2; }
+    if cf_i64_and(a, b) != CT_I64_AND { return 3; }
+    if cf_i64_or(c, 85i64) != CT_I64_OR { return 4; }
+    if cf_i64_xor(a, d) != CT_I64_XOR { return 5; }
+    if cf_i64_shl(one, sh63) != CT_I64_SHL_TOP { return 6; }
+    if cf_i64_shl(min_v, sh1) != CT_I64_SHL_WRAP { return 7; }
+    if cf_i64_shr(neg5, sh1) != CT_I64_SHR_NEG { return 8; }
+    if cf_i64_shr(min_v, sh63) != CT_I64_SHR_MIN { return 9; }
+    if CT_I64_SHR_NEG != -3i64 || CT_I64_SHL_TOP != -9223372036854775808i64 { return 10; }
+    return 0;
+}
+
+#[export]
+fn check_u8(z: u8, one: u8, max_v: u8, half: u8, sh1: u8, sh7: u8, a: u8, b: u8, d: u8) -> i32 {
+    if cf_u8_not(z) != CT_U8_NOT0 { return 1; }
+    if cf_u8_not(max_v) != CT_U8_NOTM { return 2; }
+    if cf_u8_and(a, b) != CT_U8_AND { return 3; }
+    if cf_u8_or(half, 5u8) != CT_U8_OR { return 4; }
+    if cf_u8_xor(a, d) != CT_U8_XOR { return 5; }
+    if cf_u8_shl(one, sh7) != CT_U8_SHL_TOP { return 6; }
+    if cf_u8_shl(half, sh1) != CT_U8_SHL_WRAP { return 7; }
+    if cf_u8_shr(max_v, sh1) != CT_U8_SHR_HI { return 8; }
+    if cf_u8_shr(max_v, sh7) != CT_U8_SHR_TOP { return 9; }
+    if CT_U8_NOT0 != 255u8 || CT_U8_SHR_HI != 127u8 { return 10; }
+    return 0;
+}
+
+#[export]
+fn check_u16(z: u16, one: u16, max_v: u16, half: u16, sh1: u16, sh15: u16, a: u16, b: u16, d: u16) -> i32 {
+    if cf_u16_not(z) != CT_U16_NOT0 { return 1; }
+    if cf_u16_not(max_v) != CT_U16_NOTM { return 2; }
+    if cf_u16_and(a, b) != CT_U16_AND { return 3; }
+    if cf_u16_or(half, 21u16) != CT_U16_OR { return 4; }
+    if cf_u16_xor(a, d) != CT_U16_XOR { return 5; }
+    if cf_u16_shl(one, sh15) != CT_U16_SHL_TOP { return 6; }
+    if cf_u16_shl(half, sh1) != CT_U16_SHL_WRAP { return 7; }
+    if cf_u16_shr(max_v, sh1) != CT_U16_SHR_HI { return 8; }
+    if cf_u16_shr(max_v, sh15) != CT_U16_SHR_TOP { return 9; }
+    if CT_U16_NOT0 != 65535u16 || CT_U16_SHR_HI != 32767u16 { return 10; }
+    return 0;
+}
+
+#[export]
+fn check_u32(z: u32, one: u32, max_v: u32, half: u32, sh1: u32, sh31: u32, a: u32, b: u32, d: u32) -> i32 {
+    if cf_u32_not(z) != CT_U32_NOT0 { return 1; }
+    if cf_u32_not(max_v) != CT_U32_NOTM { return 2; }
+    if cf_u32_and(a, b) != CT_U32_AND { return 3; }
+    if cf_u32_or(half, 85u32) != CT_U32_OR { return 4; }
+    if cf_u32_xor(a, d) != CT_U32_XOR { return 5; }
+    if cf_u32_shl(one, sh31) != CT_U32_SHL_TOP { return 6; }
+    if cf_u32_shl(half, sh1) != CT_U32_SHL_WRAP { return 7; }
+    if cf_u32_shr(max_v, sh1) != CT_U32_SHR_HI { return 8; }
+    if cf_u32_shr(max_v, sh31) != CT_U32_SHR_TOP { return 9; }
+    if CT_U32_NOT0 != 4294967295u32 || CT_U32_SHR_HI != 2147483647u32 { return 10; }
+    return 0;
+}
+
+#[export]
+fn check_u64(z: u64, one: u64, max_v: u64, half: u64, sh1: u64, sh63: u64, a: u64, b: u64, d: u64) -> i32 {
+    if cf_u64_not(z) != CT_U64_NOT0 { return 1; }
+    if cf_u64_not(max_v) != CT_U64_NOTM { return 2; }
+    if cf_u64_and(a, b) != CT_U64_AND { return 3; }
+    if cf_u64_or(half, 85u64) != CT_U64_OR { return 4; }
+    if cf_u64_xor(a, d) != CT_U64_XOR { return 5; }
+    if cf_u64_shl(one, sh63) != CT_U64_SHL_TOP { return 6; }
+    if cf_u64_shl(half, sh1) != CT_U64_SHL_WRAP { return 7; }
+    if cf_u64_shr(max_v, sh1) != CT_U64_SHR_HI { return 8; }
+    if cf_u64_shr(max_v, sh63) != CT_U64_SHR_TOP { return 9; }
+    if CT_U64_NOT0 != 18446744073709551615u64 || CT_U64_SHR_HI != 9223372036854775807u64 { return 10; }
+    return 0;
+}
+
+#[export]
+fn check_arrays(idx: i32) -> i32 {
+    let a: [u8; 1 << 4] = [
+        0u8, 1u8, 2u8, 3u8, 4u8, 5u8, 6u8, 7u8,
+        8u8, 9u8, 10u8, 11u8, 12u8, 13u8, 14u8, 15u8
+    ];
+    let mut b: [u8; (1 + 1) << 3] = a;
+    b[idx] = b[idx] + 100u8;
+    return (b[idx] as i32) + (b[15] as i32);
+}
+
+#[export]
+fn trap_i8(sh: i8) -> i8 { return cf_i8_shl(1i8, sh); }
+
+#[export]
+fn trap_i64(sh: i64) -> i64 { return cf_i64_shr(-5i64, sh); }
+
+#[export]
+fn trap_u8(sh: u8) -> u8 { return cf_u8_shr(255u8, sh); }
+
+#[export]
+fn trap_u64(sh: u64) -> u64 { return cf_u64_shl(1u64, sh); }

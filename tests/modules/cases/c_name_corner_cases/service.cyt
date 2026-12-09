@@ -1,0 +1,13 @@
+#[export]
+pub fn ping() -> i32 {
+    return 1;
+}
+
+#[repr(C)]
+pub struct Status {
+    code: i32,
+}
+
+pub fn make_status(code: i32) -> Status {
+    return Status { code: code };
+}

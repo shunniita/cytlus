@@ -1,0 +1,210 @@
+import matrix_support;
+extern "C" fn record(value: i32);
+extern "C" fn tu_stop();
+
+struct Pair<A, B> { first: A, second: B }
+struct Box<T> { value: T }
+struct Phantom<T> { mark: i32 }
+enum Maybe<T> { None, Some(T) }
+enum Outcome<T, E> { Ok(T), Err(E) }
+enum Payload<A, B, C> { Values(A, B, C), None }
+#[move] struct Owned { value: i32 }
+
+fn hit(label: i32, value: i32) -> i32 { record(label); return value; }
+fn flag(label: i32, value: bool) -> bool { record(label); return value; }
+fn real(label: i32, value: f64) -> f64 { record(label); return value; }
+fn text(label: i32, value: str) -> str { record(label); return value; }
+fn stop_value() -> i32 { record(122); tu_stop(); return 0; }
+fn divide(value: i32) -> i32 { record(132); return 10 / value; }
+fn index(label: i32, value: i32) -> i64 { record(label); return value as i64; }
+
+fn pair_order() -> i32 {
+    let pair = Pair::<i32, i32> { second: hit(11, 24), first: hit(12, 7) };
+    return pair.second * 100 + pair.first;
+}
+fn payload_score(a: i32, b: bool, c: i32) -> i32 {
+    record(24);
+    if b { return a * 100 + c + 10; }
+    return 0;
+}
+fn payload_order() -> i32 {
+    let value = Payload::<i32, bool, i32>::Values(hit(21, 3), flag(22, true), hit(23, 5));
+    return match(value) {
+        Payload::Values(a, b, c) => payload_score(a, b, c),
+        Payload::None() => 0,
+    };
+}
+fn selected_some() -> i32 {
+    return match(Maybe::<i32>::Some(9)) { Maybe::Some(n) => hit(31, n + 1), Maybe::None() => stop_value() };
+}
+fn selected_none() -> i32 {
+    return match(Maybe::<bool>::None()) { Maybe::Some(_) => divide(0), Maybe::None() => hit(32, 20) };
+}
+fn outcome_ok(value: Outcome<i32, bool>) -> i32 {
+    return match(value) { Outcome::Ok(n) => hit(41, n), Outcome::Err(_) => 0 };
+}
+fn outcome_err(value: Outcome<i32, bool>) -> i32 {
+    let b = match(value) { Outcome::Ok(_) => false, Outcome::Err(b) => b };
+    record(42);
+    if b { return 17; }
+    return 0;
+}
+fn nested() -> i32 {
+    let left = Maybe::<Pair<i32, bool>>::Some(Pair::<i32, bool> { first: 8, second: true });
+    let right = Box::<Maybe<bool>> { value: Maybe::<bool>::Some(false) };
+    let a = match(left) { Maybe::Some(p) => p.first, Maybe::None() => 0 };
+    let b = match(right.value) { Maybe::Some(b) => b, Maybe::None() => true };
+    if b { return 0; }
+    return a * 10 + 3;
+}
+fn modules() -> i32 {
+    let pair = matrix_support.make(6);
+    let local = Pair::<bool, i32> { first: false, second: 9 };
+    if pair.second && !local.first { return matrix_support.read(pair) * 10 + local.second; }
+    return 0;
+}
+fn array_copy() -> i32 {
+    let mut original = Pair::<i32, bool> { first: 3, second: true };
+    let mut items: [Pair<i32, bool>; 2] = [original, original];
+    let copied = items;
+    items[0].first = 8;
+    original.first = 9;
+    return items[0].first * 1000 + items[1].first * 100 + copied[0].first * 10 + original.first;
+}
+fn array_argument() -> i32 {
+    let pair = Pair::<[i32; 2], Maybe<bool>> { first: [2, 7], second: Maybe::<bool>::Some(true) };
+    let b = match(pair.second) { Maybe::Some(b) => b, Maybe::None() => false };
+    if b { return pair.first[0] * 10 + pair.first[1]; }
+    return 0;
+}
+fn bounds_read(bound: i32) -> i32 {
+    defer record(999);
+    let items: [Maybe<i32>; 2] = [Maybe::<i32>::Some(3), Maybe::<i32>::None()];
+    return match(items[index(70, bound)]) { Maybe::Some(n) => hit(999, n), Maybe::None() => 0 };
+}
+fn bounds_write(bound: i32) -> i32 {
+    defer record(999);
+    let mut items: [Pair<i32, bool>; 2] = [Pair::<i32, bool> { first: 3, second: true }, Pair::<i32, bool> { first: 4, second: false }];
+    items[index(71, bound)].first = hit(72, 99);
+    return hit(999, items[0].first);
+}
+fn make(value: i32) -> Box<Owned> { record(80); return Box::<Owned> { value: Owned { value: value } }; }
+fn consume(value: Box<Owned>) -> i32 { record(81); return value.value.value; }
+fn copy(value: Box<i32>) -> i32 { return value.value; }
+fn ownership() -> i32 {
+    let copied = Box::<i32> { value: 5 };
+    let resource = make(8);
+    let moved = resource;
+    return copy(copied) + copied.value + consume(moved);
+}
+fn inspect(value: &Maybe<Owned>) -> i32 {
+    record(90);
+    return match(value) { Maybe::Some(_) => 1, Maybe::None() => 0 };
+}
+fn observed() -> i32 {
+    let resource = Maybe::<Owned>::Some(Owned { value: 7 });
+    if inspect(&resource) != 1 { return 0; }
+    let moved = match(resource) { Maybe::Some(v) => hit(91, v.value), Maybe::None() => 0 };
+    let mut value = Maybe::<i32>::Some(4);
+    let mut captured = 0;
+    match(&value) { Maybe::Some(n) => { value = Maybe::<i32>::None(); captured = hit(92, n); }, Maybe::None() => {} }
+    return captured * 10 + moved;
+}
+fn bump(value: &mut Box<i32>) { value.value = value.value + 2; }
+fn mutable() -> i32 {
+    let mut value = Box::<i32> { value: 5 };
+    let old = value;
+    bump(&mut value);
+    return value.value * 10 + old.value;
+}
+fn drop(value: Box<Owned>) { record(value.value.value); }
+fn deferred() -> i32 {
+    if true {
+        let resource = make(11);
+        defer drop(resource);
+        defer record(102);
+        record(101);
+    }
+    return hit(103, 6);
+}
+fn deferred_return() -> i32 {
+    let resource = make(12);
+    defer drop(resource);
+    defer record(112);
+    return hit(111, 9);
+}
+fn recursive(n: i32) -> i32 {
+    let local = Pair::<i32, bool> { first: n, second: true };
+    let nested = Box::<Pair<i32, bool>> { value: local };
+    record(n);
+    if n == 0 { return nested.value.first; }
+    let tail = recursive(n - 1);
+    record(100 + n);
+    if local.second { return nested.value.first + tail; }
+    return 0;
+}
+fn stopped_payload() -> i32 {
+    defer record(999);
+    let value = Payload::<i32, i32, i32>::Values(hit(121, 1), stop_value(), hit(123, 3));
+    return match(value) { Payload::Values(a, b, c) => a + b + c, Payload::None() => 0 };
+}
+fn trapped_payload() -> i32 {
+    defer record(999);
+    let value = Payload::<i32, i32, i32>::Values(hit(131, 1), divide(0), hit(133, 3));
+    return match(value) { Payload::Values(a, b, c) => a + b + c, Payload::None() => 0 };
+}
+fn mixed_payload() -> i32 {
+    let value = Payload::<f64, str, bool>::Values(real(141, 1.5), text(142, "abc"), flag(143, true));
+    return match(value) { Payload::Values(a, b, c) => mixed_score(a, b, c), Payload::None() => 0 };
+}
+fn mixed_score(a: f64, b: str, c: bool) -> i32 {
+    record(144);
+    if a == 1.5 && b.len == 3 && c { return 153; }
+    return 0;
+}
+fn phantom_copy() -> i32 {
+    let value = Phantom::<Owned> { mark: 4 };
+    let copied = value;
+    return copied.mark + value.mark;
+}
+fn deferred_match() -> i32 {
+    let resource = Maybe::<Owned>::Some(Owned { value: 17 });
+    defer match(resource) { Maybe::Some(v) => record(v.value), Maybe::None() => record(999) };
+    defer match(&resource) { Maybe::Some(_) => record(151), Maybe::None() => record(999) };
+    record(150);
+    return 0;
+}
+fn discarded_payload() -> i32 {
+    return match(Payload::<i32, bool, i32>::Values(hit(161, 1), flag(162, false), hit(163, 3))) {
+        Payload::Values(_, _, _) => 9, Payload::None() => 0,
+    };
+}
+#[export] fn gt_run(code: i32) -> i32 {
+    if code == 0 { return pair_order(); }
+    if code == 1 { return payload_order(); }
+    if code == 2 { return selected_some(); }
+    if code == 3 { return selected_none(); }
+    if code == 4 { return outcome_ok(Outcome::<i32, bool>::Ok(13)); }
+    if code == 5 { return outcome_err(Outcome::<i32, bool>::Err(true)); }
+    if code == 6 { return nested(); }
+    if code == 7 { return modules(); }
+    if code == 8 { return array_copy(); }
+    if code == 9 { return array_argument(); }
+    if code == 10 { return bounds_read(2); }
+    if code == 11 { return bounds_write(2); }
+    if code == 12 { return ownership(); }
+    if code == 13 { return observed(); }
+    if code == 14 { return mutable(); }
+    if code == 15 { return deferred(); }
+    if code == 16 { return deferred_return(); }
+    if code == 17 { return recursive(4); }
+    if code == 18 { return stopped_payload(); }
+    if code == 19 { return trapped_payload(); }
+    if code == 20 { return mixed_payload(); }
+    if code == 21 { return phantom_copy(); }
+    if code == 22 { return deferred_match(); }
+    if code == 23 { return discarded_payload(); }
+    if code == 24 { return bounds_read(-1); }
+    if code == 25 { return bounds_write(-1); }
+    return -1;
+}

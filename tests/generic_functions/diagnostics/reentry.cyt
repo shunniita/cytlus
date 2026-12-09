@@ -1,0 +1,5 @@
+import cycle;
+
+fn main() {
+    cycle.start::<i32>();
+}

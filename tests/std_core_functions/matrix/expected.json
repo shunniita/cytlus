@@ -1,0 +1,31 @@
+{
+  "evaluation-order": {
+    "entry": "evaluation-order.cyt",
+    "link_driver": "record.c",
+    "profiles": {
+      "hosted": { "expected_exit": 42, "expected_stdout": "ABCDEFGHIJPQRP" },
+      "freestanding": { "expected_exit": 42, "expected_stdout": "ABCDEFGHIJPQRP" }
+    }
+  },
+  "bounds-trap": {
+    "entry": "bounds-trap.cyt",
+    "link_driver": "record.c",
+    "profiles": {
+      "freestanding": { "expected_exit": 43, "expected_stdout": "I" }
+    }
+  },
+  "float-selection": {
+    "entry": "float-selection.cyt",
+    "merge_driver": "float-selection.c",
+    "profiles": {
+      "hosted": {
+        "expected_exit": 42,
+        "expected_stdout": "f32 min: 2 nan 7 -inf -0 +0 max: 7 nan 7 +inf -0 +0 clamp: 2 4 7 nan 7 7 2 -0 +0 7 2 | f64 min: 2 nan 7 -inf -0 +0 max: 7 nan 7 +inf -0 +0 clamp: 2 4 7 nan 7 7 2 -0 +0 7 2"
+      },
+      "freestanding": {
+        "expected_exit": 42,
+        "expected_stdout": "f32 min: 2 nan 7 -inf -0 +0 max: 7 nan 7 +inf -0 +0 clamp: 2 4 7 nan 7 7 2 -0 +0 7 2 | f64 min: 2 nan 7 -inf -0 +0 max: 7 nan 7 +inf -0 +0 clamp: 2 4 7 nan 7 7 2 -0 +0 7 2"
+      }
+    }
+  }
+}

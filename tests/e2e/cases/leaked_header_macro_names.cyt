@@ -1,0 +1,10 @@
+// expect: 0
+// MinGW・MSVC の <stdlib.h> は <errno.h> のマクロを持ち込む。同名の Cytlus 名が生成 C で壊れないこと。
+struct Report { errno: i32, EDOM: i32 }
+fn check(errno: i32) -> i32 { let EINVAL = errno + 1; return EINVAL; }
+fn main() -> i32 {
+    let r = Report { errno: check(1), EDOM: 3 };
+    if r.errno != 2 { return 1; }
+    if r.EDOM != 3 { return 2; }
+    return 0;
+}

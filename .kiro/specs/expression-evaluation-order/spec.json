@@ -1,0 +1,99 @@
+{
+  "feature_name": "expression-evaluation-order",
+  "created_at": "2026-10-02T03:24:00Z",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approved_on": "2026-10-02",
+      "approval_source": "requirements-approval.md",
+      "approval_scope": "会話で承認された範囲をrequirements.mdの1.1–4.3へ忠実に展開。設計生成まで。",
+      "recorded_artifact_sha256": "8b4ef01e9b5874e4c3634364cf7d30c4718a6fc97204e216f124c29e86768986",
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "artifact_sha256": "cc4265664961a68ba2753fb844617116003e4933a7fe9f9a6664921c76a89f4b",
+      "review_gate": "PASS",
+      "review_record": "design-review.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: じゃあ承認にしておいて",
+        "approved_on": "2026-10-28",
+        "scope": "design の工程進行の追認。成果物の逐語レビューではなく、承認対象の一覧と経緯の説明を見たうえでの承認"
+      },
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "accepted_in_context": true,
+      "pre_delegation_artifact_sha256": "e2a4ba730dcd68226d24bb1e117d5c8fb618f77f7755b3039da6bd8ed15deaa0",
+      "engineering_refinements": "task 2.2: empty read plans for backing roots; no read slots on assignment main paths; consume nested aggregate plans; task 3: separate new-slot pool and declaration accessor preserve legacy output; task 4.2: transport literal backing prefix/tail with aggregate construction before general access captures",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "PASS",
+      "review_mode": "independent",
+      "review_record": "tasks-review.md",
+      "human_approval": {
+        "approved_by": "user",
+        "approved_via": "Chat approval: じゃあ承認にしておいて",
+        "approved_on": "2026-10-28",
+        "scope": "tasks の工程進行の追認。成果物の逐語レビューではなく、承認対象の一覧と経緯の説明を見たうえでの承認"
+      },
+      "artifact_sha256": "71b077d32502de9e92e5ce549f18701932b9abad25d36afaf5dbe303a987be26",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "scope": "current Cyan task",
+    "per_phase_human_approval_required": false,
+    "publication": "draft PR allowed; no merge",
+    "external_ai_delegation": false
+  },
+  "validation": {
+    "decision": "GO",
+    "feature_go": true,
+    "report": "validation.md",
+    "assessed_source_commit": "7e2f088a14e973d74dd3269ab5dce28eafef5d45",
+    "original_report_sha256": "20a3678f79ed454f431263e57eb9da49f2ae85e891c7188e34a14abcb51d79df",
+    "assessment_review": "APPROVED (assessment correctness only)",
+    "human_reviewed": false,
+    "ownership": "N/A",
+    "upstream_spec": "N/A",
+    "blocked_tasks": [],
+    "remaining": "none; human review and release approval are separate",
+    "local_remediation": "verification/final-remediation-1.md",
+    "publication_status": "draft stacked PRs #25-#29; no merge or release",
+    "windows_evidence": {
+      "date": "2026-10-03",
+      "source_commit": "e2d97d90d4115cac40ef63b1e8bf0da575965331",
+      "run_compact": "14/14 stages, exit 0",
+      "order_matrix": "16/16",
+      "report": "validation.md#追記-現sourceのwindows検証2026-10-03"
+    },
+    "reassessment": {
+      "date": "2026-10-03",
+      "source_commit": "e2d97d90d4115cac40ef63b1e8bf0da575965331",
+      "decision": "GO",
+      "report": "validation.md#再判定-task-82のfeature-gate2026-10-03",
+      "reused_judgment_from_tree": "36d5bfb60a5b31bc8190e2442718614ca4d801e7 (src identical only before the post-review changes; see validation.md)",
+      "harness_change_review": "PASS (independent)",
+      "post_review_changes": "self-verified (full suite, mutation probes); not independently reviewed"
+    },
+    "original_blocker": "UPSTREAM c-target-fidelity (Windows float qualification); resolved 2026-10-03",
+    "evidence_limits": "task RED raw logs are not retained in any environment; see validation.md"
+  }
+}

@@ -1,0 +1,76 @@
+// expect: 0
+struct AggregatePair { a: i32, b: i32 }
+struct AggregateBox { pair: AggregatePair, rows: [[i32; 2]; 2], values: [i32; 2] }
+fn ag_first() -> i32 { return 2; }
+fn ag_second() -> i32 { return 3; }
+fn ag_index() -> i32 { return 0; }
+fn ag_choose(a: i32, b: i32) -> i32 { return a; }
+fn ag_identity(value: i32) -> i32 { return value; }
+fn ag_array() -> [i32; 2] { return [5, 7]; }
+fn ag_take(pair: AggregatePair, values: [i32; 2]) -> i32 { return pair.b + values[1]; }
+fn ag_return() -> AggregatePair { return AggregatePair { b: ag_first(), a: ag_second() }; }
+fn ag_reverse() -> i32 {
+    let pair = AggregatePair { b: ag_first(), a: ag_second() };
+    if pair.b != 2 { return 1; }
+    if pair.a != 3 { return 2; }
+    return 0;
+}
+fn ag_nested() -> i32 {
+    let box = AggregateBox {
+        values: ag_array(),
+        rows: [[ag_first(), ag_second()], [ag_second(), ag_first()]],
+        pair: AggregatePair { b: ag_first(), a: ag_second() }
+    };
+    if box.values[1] != 7 { return 1; }
+    if box.rows[0][1] != 3 { return 2; }
+    if box.rows[1][1] != 2 { return 3; }
+    if box.pair.a != 3 { return 4; }
+    return 0;
+}
+fn ag_arguments() -> i32 {
+    return ag_take(AggregatePair { b: ag_first(), a: ag_second() }, [ag_second(), ag_first()]);
+}
+fn ag_copy() -> i32 {
+    let mut pair = AggregatePair { a: 2, b: 3 };
+    pair = AggregatePair { b: ag_identity(pair.a), a: ag_identity(pair.b) };
+    if pair.a != 3 { return 1; }
+    if pair.b != 2 { return 2; }
+    let mut array: [i32; 2] = [2, 3];
+    array = [ag_identity(array[1]), ag_identity(array[0])];
+    if array[0] != 3 { return 3; }
+    if array[1] != 2 { return 4; }
+    return 0;
+}
+fn ag_scalar_projection() -> i32 {
+    return AggregatePair { b: ag_first(), a: ag_second() }.b;
+}
+fn ag_array_projection() -> i32 {
+    return AggregateBox {
+        values: [ag_first(), ag_second()],
+        pair: AggregatePair { b: ag_second(), a: ag_first() },
+        rows: [[1, 2], [3, 4]]
+    }.values[ag_index()];
+}
+fn ag_nested_index() -> i32 {
+    return AggregateBox {
+        values: ag_array(),
+        pair: AggregatePair { b: ag_first(), a: ag_second() },
+        rows: [[2, 3], [4, 5]]
+    }.rows[0][AggregatePair { b: ag_index(), a: ag_first() }.b
+        + ag_choose(ag_index(), ag_index()) + ag_array()[ag_index()] - (ag_first() + ag_second())];
+}
+fn ag_boom() -> i32 { let maximum: i32 = 2147483647; return maximum + 1; }
+fn ag_spin() -> i32 { while true {} return 0; }
+fn ag_trap_struct() -> i32 { return AggregatePair { b: ag_boom(), a: ag_spin() }.b; }
+fn ag_trap_array() -> i32 { let array: [i32; 2] = [ag_boom(), ag_spin()]; return array[0]; }
+fn main() -> i32 {
+    if ag_reverse() != 0 { return 1; }
+    if ag_nested() != 0 { return 2; }
+    if ag_arguments() != 4 { return 3; }
+    if ag_copy() != 0 { return 4; }
+    if ag_return().a != 3 { return 5; }
+    if ag_scalar_projection() != 2 { return 6; }
+    if ag_array_projection() != 2 { return 7; }
+    if ag_nested_index() != 2 { return 8; }
+    return 0;
+}

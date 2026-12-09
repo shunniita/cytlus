@@ -1,0 +1,6 @@
+fn byte_at(text: str, index: u64) -> u8 { return text[index]; }
+fn main() -> i32 {
+    let words: [str; 2] = ["ab", "cde"];
+    if byte_at(words[1], 2) == 101 { return 0; }
+    return 1;
+}

@@ -1,0 +1,1 @@
+struct Box<T>{value:T} enum Maybe<T>{None,Some(T)} fn f(){ let tiny_box=Box::<i8>{value:127};let bool_box=Box::<bool>{value:true};let opt1=Maybe::<i8>::Some(tiny_box.value);let opt2=Maybe::<bool>::Some(bool_box.value);let yes=match(opt2){Maybe::Some(payload_b)=>payload_b,Maybe::None()=>false};let small=match(opt1){Maybe::Some(payload_i)=>payload_i,Maybe::None()=>0i8};}

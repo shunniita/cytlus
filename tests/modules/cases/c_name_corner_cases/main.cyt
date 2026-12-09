@@ -1,0 +1,15 @@
+// expect: 50
+import geometry;
+import service;
+
+fn main() -> i32 {
+    let area = 2;
+    let Point = 3;
+    let ping = 4;
+    let Status = 5;
+
+    let p = geometry.Point { x: Point, y: area };
+    let s = service.make_status(Status);
+
+    return geometry.area() + service.ping() + p.x + p.y + s.code - (ping - 1);
+}

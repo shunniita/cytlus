@@ -1,0 +1,13 @@
+// exit: trap
+
+extern "C" fn vendor_int_min() -> c_int;
+extern "C" fn vendor_int_is_min(value: c_int) -> i32;
+
+#[export]
+fn cst_run() -> i32 {
+    let neg: c_int = vendor_int_min();
+    if vendor_int_is_min(neg) != 1 { return 1; }
+    let converted: c_uint = neg as c_uint;
+    if converted as u64 == 0 { return 2; }
+    return 0;
+}

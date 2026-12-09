@@ -1,0 +1,2 @@
+enum Self { V(i32) }
+fn main() { let value = Self::V(42); }

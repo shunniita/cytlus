@@ -1,0 +1,14 @@
+// requires: c-scalar-types c-buffers-and-strings
+// exit: 0
+
+extern "C" fn cia_fill_letters(out: &mut [c_char], #[length_of(out)] len: size_t) -> size_t;
+
+fn main() -> i32 {
+    let marker = b'?' as c_char;
+    let mut frame: [c_char; 6] = [marker, marker, marker, marker, marker, marker];
+    if cia_fill_letters(&mut frame[1..5]) as u64 != 4 { return 1; }
+    if frame[1] as u8 != b'a' || frame[2] as u8 != b'b' { return 2; }
+    if frame[3] as u8 != b'c' || frame[4] as u8 != b'd' { return 3; }
+    if frame[0] as u8 != b'?' || frame[5] as u8 != b'?' { return 4; }
+    return 0;
+}

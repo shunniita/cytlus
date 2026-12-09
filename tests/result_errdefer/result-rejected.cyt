@@ -1,0 +1,5 @@
+import std;
+#[move] struct Owned { n: i32 }
+fn read(x: &std.Result<Owned, i32>) -> i32 {
+    return match(x) { std.Result::Ok(item) => item.n, std.Result::Err(n) => n };
+}

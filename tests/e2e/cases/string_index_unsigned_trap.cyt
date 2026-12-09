@@ -1,0 +1,5 @@
+// expect: trap
+fn main() -> i32 {
+    let at: u64 = 18446744073709551615;
+    return "ab"[at] as i32;
+}

@@ -1,0 +1,63 @@
+fn integer_values_i8(a: i8, b: i8) -> bool {
+    return a + b == 22 && a - b == 12 && a * b == 85 && a / b == 3 && a % b == 2;
+}
+
+fn integer_values_i16(a: i16, b: i16) -> bool {
+    return a + b == 22 && a - b == 12 && a * b == 85 && a / b == 3 && a % b == 2;
+}
+
+fn integer_values_i32(a: i32, b: i32) -> bool {
+    return a + b == 22 && a - b == 12 && a * b == 85 && a / b == 3 && a % b == 2;
+}
+
+fn integer_values_i64(a: i64, b: i64) -> bool {
+    return a + b == 22 && a - b == 12 && a * b == 85 && a / b == 3 && a % b == 2;
+}
+
+fn integer_values_u8(a: u8, b: u8) -> bool {
+    return a + b == 22 && a - b == 12 && a * b == 85 && a / b == 3 && a % b == 2;
+}
+
+fn integer_values_u16(a: u16, b: u16) -> bool {
+    return a + b == 22 && a - b == 12 && a * b == 85 && a / b == 3 && a % b == 2;
+}
+
+fn integer_values_u32(a: u32, b: u32) -> bool {
+    return a + b == 22 && a - b == 12 && a * b == 85 && a / b == 3 && a % b == 2;
+}
+
+fn integer_values_u64(a: u64, b: u64) -> bool {
+    return a + b == 22 && a - b == 12 && a * b == 85 && a / b == 3 && a % b == 2;
+}
+
+fn signed_values_i8(a: i8, b: i8) -> bool {
+    return a / b == -3 && a % b == -2 && -a == 17;
+}
+
+fn signed_values_i16(a: i16, b: i16) -> bool {
+    return a / b == -3 && a % b == -2 && -a == 17;
+}
+
+fn signed_values_i32(a: i32, b: i32) -> bool {
+    return a / b == -3 && a % b == -2 && -a == 17;
+}
+
+fn signed_values_i64(a: i64, b: i64) -> bool {
+    return a / b == -3 && a % b == -2 && -a == 17;
+}
+
+fn main() -> i32 {
+    if !integer_values_i8(17, 5) { return 1; }
+    if !integer_values_i16(17, 5) { return 2; }
+    if !integer_values_i32(17, 5) { return 3; }
+    if !integer_values_i64(17, 5) { return 4; }
+    if !integer_values_u8(17, 5) { return 5; }
+    if !integer_values_u16(17, 5) { return 6; }
+    if !integer_values_u32(17, 5) { return 7; }
+    if !integer_values_u64(17, 5) { return 8; }
+    if !signed_values_i8(-17, 5) { return 9; }
+    if !signed_values_i16(-17, 5) { return 10; }
+    if !signed_values_i32(-17, 5) { return 11; }
+    if !signed_values_i64(-17, 5) { return 12; }
+    return 42;
+}

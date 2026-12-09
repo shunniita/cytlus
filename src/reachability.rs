@@ -1,0 +1,708 @@
+use crate::ast::ModuleId;
+use crate::diagnostic::Span;
+use crate::types::{BodyId, BodyOwner, CallTarget, FunctionId, ResolvedType};
+use crate::validated::{FunctionDeclaration, ValidatedProgram};
+use std::collections::HashSet;
+
+#[derive(Debug)]
+pub enum KeepSet {
+    All,
+    Selected {
+        functions: Vec<bool>,
+        bodies: HashSet<BodyId>,
+        extern_canon: Vec<bool>,
+        types: Vec<ResolvedType>,
+        kept_ranges: Vec<Span>,
+        uses_str: bool,
+    },
+}
+
+impl KeepSet {
+    pub(crate) fn with_required_selection(self, validated: &ValidatedProgram<'_>) -> Self {
+        if matches!(self, Self::All)
+            && (validated.has_callables() || !validated.program().impls.is_empty())
+        {
+            Self::compute(validated)
+        } else {
+            self
+        }
+    }
+
+    pub fn compute(validated: &ValidatedProgram<'_>) -> Self {
+        let program = validated.program();
+        if !validated.has_literal_bodies()
+            && !validated.has_instances()
+            && program.imports.is_empty()
+            && program.impls.is_empty()
+            && program.structs.iter().all(|s| s.type_parameters.is_empty())
+            && program.enums.iter().all(|e| e.type_parameters.is_empty())
+        {
+            return Self::All;
+        }
+
+        let mut functions = vec![false; validated.function_count()];
+        let mut extern_canon = vec![false; validated.function_count()];
+        let mut worklist = Vec::new();
+        for (id, function) in validated.defined_functions() {
+            if !validated.is_instance(id)
+                && !validated.is_impl(id)
+                && (function.module == ModuleId(0) || function.export.is_some())
+            {
+                functions[id.0] = true;
+                worklist.push(id);
+            }
+        }
+        for (id, function) in validated.extern_functions() {
+            if function.module == ModuleId(0) {
+                extern_canon[validated.canonical_function(id).0] = true;
+            }
+        }
+
+        let mut bodies = HashSet::new();
+        let mut kept_ranges = Vec::new();
+        let mut type_worklist = Vec::new();
+        while let Some(id) = worklist.pop() {
+            let FunctionDeclaration::Defined(function) = validated.function(id) else {
+                unreachable!("only defined functions enter the worklist");
+            };
+            kept_ranges.push(Span::new(
+                function.token.span.start,
+                function.body.close.end,
+            ));
+            type_worklist.extend_from_slice(validated.used_types_of_id(id));
+            let mut body_worklist = vec![BodyId::Function(BodyOwner::Concrete(id))];
+            while let Some(body_id) = body_worklist.pop() {
+                if !bodies.insert(body_id) {
+                    continue;
+                }
+                let facts = validated
+                    .body_analysis(body_id)
+                    .expect("validated body has an analysis");
+                type_worklist.extend(facts.used_types.iter().cloned());
+                type_worklist.extend(facts.signature.iter().cloned());
+                type_worklist.extend(facts.captures.iter().map(|capture| capture.ty.clone()));
+                body_worklist.extend(facts.children.iter().map(|(_, child)| *child));
+                for called in facts
+                    .calls
+                    .iter()
+                    .filter_map(|(_, target)| match target {
+                        CallTarget::Direct(called) => Some(*called),
+                        _ => None,
+                    })
+                    .chain(facts.callback_arguments.iter().map(|(_, target)| *target))
+                {
+                    match validated.function(called) {
+                        FunctionDeclaration::Defined(_) if !functions[called.0] => {
+                            functions[called.0] = true;
+                            worklist.push(called);
+                        }
+                        FunctionDeclaration::Extern(_) => {
+                            extern_canon[validated.canonical_function(called).0] = true;
+                        }
+                        FunctionDeclaration::Defined(_) => {}
+                        FunctionDeclaration::Uninstantiated => {
+                            unreachable!("calls use concrete ids")
+                        }
+                    }
+                }
+            }
+        }
+
+        for (id, _) in validated.extern_functions() {
+            if extern_canon[id.0] {
+                let signature = validated.function_signature(id);
+                type_worklist.push(signature.return_type.clone());
+                type_worklist.extend(signature.params.iter().map(|param| param.ty.clone()));
+            }
+        }
+        type_worklist.extend(
+            program
+                .structs
+                .iter()
+                .enumerate()
+                .filter(|(_, structure)| structure.module == ModuleId(0))
+                .filter_map(|(index, _)| validated.singleton_struct_id(index))
+                .map(ResolvedType::Struct),
+        );
+        type_worklist.extend(
+            program
+                .enums
+                .iter()
+                .enumerate()
+                .filter(|(_, definition)| definition.module == ModuleId(0))
+                .filter_map(|(index, _)| validated.singleton_enum_id(index))
+                .map(ResolvedType::Enum),
+        );
+        let (types, uses_str) = used_type_closure(validated, type_worklist);
+        Self::Selected {
+            functions,
+            bodies,
+            extern_canon,
+            types,
+            kept_ranges,
+            uses_str,
+        }
+    }
+
+    pub(crate) fn nullable_opaque_returns(
+        &self,
+        validated: &ValidatedProgram<'_>,
+    ) -> Vec<crate::semantic::NullableOpaqueReturn> {
+        let mut returns = Vec::new();
+        let mut bodies: Vec<_> = validated
+            .defined_functions()
+            .filter(|(id, _)| self.keeps_function(*id))
+            .map(|(id, _)| BodyId::Function(crate::types::BodyOwner::Concrete(id)))
+            .collect();
+        while let Some(body) = bodies.pop() {
+            let facts = validated
+                .body_analysis(body)
+                .expect("retained body has analysis");
+            bodies.extend(
+                facts
+                    .children
+                    .iter()
+                    .map(|(_, child)| *child)
+                    .filter(|child| self.keeps_body(*child)),
+            );
+            for (_, target) in &facts.calls {
+                if let crate::types::CallTarget::Direct(id) = target
+                    && let Some(result) = validated.nullable_opaque_return(*id)
+                    && !returns.contains(&result)
+                {
+                    returns.push(result);
+                }
+            }
+        }
+        returns.sort_by_key(|result| result.option.0);
+        returns
+    }
+
+    pub fn keeps_body(&self, id: BodyId) -> bool {
+        if matches!(id.owner(), BodyOwner::Declaration(_)) {
+            return false;
+        }
+        match self {
+            Self::All => matches!(id, BodyId::Function(_)),
+            Self::Selected { bodies, .. } => bodies.contains(&id),
+        }
+    }
+
+    pub fn keeps_function(&self, id: FunctionId) -> bool {
+        match self {
+            Self::All => true,
+            Self::Selected { functions, .. } => functions.get(id.0).copied().unwrap_or(false),
+        }
+    }
+
+    pub fn keeps_extern(&self, canonical: FunctionId) -> bool {
+        match self {
+            Self::All => true,
+            Self::Selected { extern_canon, .. } => extern_canon[canonical.0],
+        }
+    }
+
+    pub fn keeps_type(&self, ty: &ResolvedType) -> bool {
+        match self {
+            Self::All => true,
+            Self::Selected { types, .. } => types.contains(ty),
+        }
+    }
+
+    pub(crate) fn keeps_function_site(&self, (function, _): (FunctionId, Span)) -> bool {
+        self.keeps_function(function)
+    }
+
+    pub fn keeps_site(&self, site: Span) -> bool {
+        match self {
+            Self::All => true,
+            Self::Selected { kept_ranges, .. } => kept_ranges
+                .iter()
+                .any(|range| range.start <= site.start && site.end <= range.end),
+        }
+    }
+
+    pub fn uses_str(&self) -> bool {
+        match self {
+            Self::All => true,
+            Self::Selected { uses_str, .. } => *uses_str,
+        }
+    }
+}
+
+fn used_type_closure(
+    validated: &ValidatedProgram<'_>,
+    mut worklist: Vec<ResolvedType>,
+) -> (Vec<ResolvedType>, bool) {
+    let mut types = Vec::new();
+    let mut uses_str = false;
+    while let Some(ty) = worklist.pop() {
+        if types.contains(&ty) {
+            continue;
+        }
+        match &ty {
+            ResolvedType::OpaqueHandle(_) => {}
+            ResolvedType::Struct(id) => {
+                worklist.extend(
+                    validated
+                        .struct_fields(*id)
+                        .iter()
+                        .map(|field| field.ty.clone()),
+                );
+            }
+            ResolvedType::Enum(id) => {
+                worklist.extend(
+                    validated
+                        .enum_schema(*id)
+                        .variants
+                        .iter()
+                        .flat_map(|variant| &variant.payload)
+                        .map(|payload| payload.ty.clone()),
+                );
+            }
+            ResolvedType::Tuple(elements) => worklist.extend(elements.iter().cloned()),
+            ResolvedType::CCallback {
+                parameters,
+                return_type,
+            } => {
+                worklist.extend(
+                    parameters
+                        .iter()
+                        .filter(|p| p.passing == crate::types::ParameterPassing::Value)
+                        .map(|p| p.ty.clone()),
+                );
+                worklist.push((**return_type).clone());
+                continue;
+            }
+            ResolvedType::Function {
+                parameters,
+                return_type,
+            } => {
+                worklist.extend(parameters.iter().cloned());
+                worklist.push((**return_type).clone());
+                continue;
+            }
+            ResolvedType::Array { element, .. } | ResolvedType::Slice { element, .. } => {
+                worklist.push((**element).clone());
+            }
+            ResolvedType::Str => {
+                uses_str = true;
+                continue;
+            }
+            _ => continue,
+        }
+        types.push(ty);
+    }
+    (types, uses_str)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ast::Program;
+    use crate::diagnostic::Span;
+    use crate::modules::{InMemoryModuleSource, load_program};
+    use crate::types::{FunctionId, IntWidth, ResolvedType, StructId};
+    use crate::validated::validate_program;
+
+    fn compute(files: &[(&str, &str)]) -> (Program, KeepSet) {
+        let mut sources = InMemoryModuleSource::new();
+        for &(path, source) in files {
+            sources.add_file(path, source);
+        }
+        let mut loaded = load_program("root.cyt", &sources).expect("load must succeed");
+        crate::trait_paths::rewrite(&mut loaded.program);
+        let validated = validate_program(&loaded.program).expect("validation must succeed");
+        let kept = KeepSet::compute(&validated);
+        (loaded.program, kept)
+    }
+
+    fn function(program: &Program, name: &str) -> FunctionId {
+        FunctionId(
+            program
+                .functions
+                .iter()
+                .position(|f| f.name.value == name)
+                .unwrap(),
+        )
+    }
+
+    fn struct_type(program: &Program, name: &str) -> ResolvedType {
+        ResolvedType::Struct(StructId(
+            program
+                .structs
+                .iter()
+                .position(|s| s.name.value == name)
+                .unwrap(),
+        ))
+    }
+
+    #[test]
+    fn callback_references_keep_only_targets_from_retained_bodies() {
+        for call in [
+            "",
+            "lib.run();",
+            "lib.generic::<i32>(1); lib.generic::<bool>(false);",
+            "lib.literal();",
+            "lib.generic_literal::<i32>(1); lib.generic_literal::<bool>(false);",
+        ] {
+            let root = format!("import lib; fn main() {{ {call} }}");
+            let library = r#"
+                #[repr(C)] pub struct Packet { value: f64 }
+                struct Hidden { text: str }
+                struct Unused { value: i32 }
+                extern "C" fn install(handler: fn(Packet) -> c_int);
+                #[callback] fn handler(packet: Packet) -> c_int { helper(); return 0 as c_int; }
+                fn helper() { let hidden = Hidden { text: "kept" }; }
+                #[callback] fn unused(packet: Packet) -> c_int { let dead = Unused { value: 0 }; return 0 as c_int; }
+                pub fn run() { install(handler); }
+                pub fn generic<T>(value: T) { install(handler); }
+                fn invoke(f: fn() -> Unit) { f(); }
+                pub fn literal() { invoke(fn() -> Unit { install(handler); }); }
+                pub fn generic_literal<T>(value: T) { invoke(fn() -> Unit { install(handler); }); }
+                fn pruned() { install(unused); }
+            "#;
+            let (program, kept) = compute(&[("root.cyt", &root), ("lib.cyt", library)]);
+            for name in ["handler", "helper"] {
+                assert_eq!(
+                    kept.keeps_function(function(&program, name)),
+                    !call.is_empty(),
+                    "{call}: {name}"
+                );
+            }
+            for name in ["unused", "pruned"] {
+                assert!(
+                    !kept.keeps_function(function(&program, name)),
+                    "{call}: {name}"
+                );
+            }
+            for name in ["Packet", "Hidden"] {
+                assert_eq!(
+                    kept.keeps_type(&struct_type(&program, name)),
+                    !call.is_empty(),
+                    "{call}: {name}"
+                );
+            }
+            assert!(!kept.keeps_type(&struct_type(&program, "Unused")));
+            assert_eq!(kept.uses_str(), !call.is_empty());
+            let validated = validate_program(&program).unwrap();
+            let mut retained_selections = 0;
+            for (body, site, target) in validated.callback_arguments() {
+                let facts = validated.body_analysis(body).unwrap();
+                assert!(facts.calls.iter().all(|(span, _)| *span != site));
+                if kept.keeps_body(body) {
+                    assert_eq!(target, function(&program, "handler"));
+                    retained_selections += 1;
+                }
+            }
+            assert_eq!(
+                retained_selections,
+                if call.is_empty() {
+                    0
+                } else if call.contains("generic") {
+                    2
+                } else {
+                    1
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn impl_functions_in_a_single_module_are_kept_only_when_called() {
+        let (program, kept) = compute(&[(
+            "root.cyt",
+            "trait Score { fn hit(); fn miss(); } \
+             impl Score for i32 { fn hit() {} fn miss() {} } \
+             fn main() { Score::<i32>::hit(); }",
+        )]);
+        assert!(kept.keeps_function(function(&program, "hit")));
+        assert!(!kept.keeps_function(function(&program, "miss")));
+    }
+
+    #[test]
+    fn unreachable_impl_functions_are_dropped_in_root_and_imported_modules() {
+        let (program, kept) = compute(&[
+            (
+                "root.cyt",
+                "import library; trait Local { fn root_impl(); } \
+                 impl Local for i32 { fn root_impl() {} } fn main() {}",
+            ),
+            (
+                "library.cyt",
+                "trait Local { fn library_impl(); } impl Local for i32 { fn library_impl() {} }",
+            ),
+        ]);
+        assert!(kept.keeps_function(function(&program, "main")));
+        for name in ["root_impl", "library_impl"] {
+            assert!(!kept.keeps_function(function(&program, name)), "{name}");
+        }
+    }
+
+    #[test]
+    fn roots_exports_and_reachable_cycles_are_kept_but_unreachable_cycles_are_not() {
+        let (program, kept) = compute(&[
+            (
+                "root.cyt",
+                "import lib; fn main() {} fn unused_root() {} pub fn public_root() {}",
+            ),
+            (
+                "lib.cyt",
+                r#"
+                fn self_cycle() { self_cycle(); }
+                fn mutual_a() { mutual_b(); }
+                fn mutual_b() { mutual_a(); }
+                pub fn unused_public() {}
+                #[export] fn api() { reachable_a(); }
+                fn reachable_a() { reachable_b(); }
+                fn reachable_b() { reachable_a(); }
+            "#,
+            ),
+        ]);
+        for name in [
+            "main",
+            "unused_root",
+            "public_root",
+            "api",
+            "reachable_a",
+            "reachable_b",
+        ] {
+            assert!(kept.keeps_function(function(&program, name)), "{name}");
+        }
+        for name in ["self_cycle", "mutual_a", "mutual_b", "unused_public"] {
+            assert!(!kept.keeps_function(function(&program, name)), "{name}");
+        }
+        assert!(!kept.uses_str());
+    }
+
+    #[test]
+    fn calls_are_found_in_every_expression_position_even_when_not_executed() {
+        for body in [
+            "if false { lib.hit(); }",
+            "if true {} else { lib.hit(); }",
+            "if lib.hit() == 0 {}",
+            "let b = false && lib.hit() == 0;",
+            "let b = true || lib.hit() == 0;",
+            "while false { lib.hit(); }",
+            "while lib.hit() == 0 {}",
+            "for (let i = lib.hit(); false; ) {}",
+            "for (; lib.hit() == 0; ) {}",
+            "let mut i = 0; for (; false; i = lib.hit()) {}",
+            "for (; false; ) { lib.hit(); }",
+            "consume(lib.hit());",
+            "let a: [i32; 1] = [lib.hit()];",
+            "let s = Boxed { value: lib.hit() };",
+            "let e = Choice::Value(lib.hit());",
+            "let a: [i32; 1] = [0]; let b = a[lib.hit()];",
+            "let b = lib.array()[0];",
+            "let b = lib.boxed().value;",
+            "let b = lib.hit() as i64;",
+            "let mut a = 0; a = lib.hit();",
+            "let mut a: [i32; 1] = [0]; a[lib.hit()] = 1;",
+            "let b = -lib.hit();",
+            "let b = wrapping_add(lib.hit(), 1);",
+            "return lib.hit();",
+        ] {
+            let root = format!(
+                "import lib; struct Boxed {{ value: i32 }} enum Choice {{ Value(i32) }} fn consume(x: i32) {{}} fn main() -> i32 {{ {body} return 0; }}"
+            );
+            let (program, kept) = compute(&[
+                ("root.cyt", &root),
+                (
+                    "lib.cyt",
+                    "pub struct Item { value: i32 } pub fn hit() -> i32 { return 0; } pub fn array() -> [i32; 1] { return [hit()]; } pub fn boxed() -> Item { return Item { value: hit() }; } fn unused() {}",
+                ),
+            ]);
+            assert!(kept.keeps_function(function(&program, "hit")), "{body}");
+            assert!(!kept.keeps_function(function(&program, "unused")), "{body}");
+        }
+    }
+
+    #[test]
+    fn later_called_extern_keeps_only_its_canonical_group() {
+        let (program, kept) = compute(&[
+            (
+                "root.cyt",
+                "import first; import later; fn main() { later.run(); }",
+            ),
+            (
+                "first.cyt",
+                "extern \"C\" fn shared(x: i32) -> i32; extern \"C\" fn unused();",
+            ),
+            (
+                "later.cyt",
+                "extern \"C\" fn shared(x: i32) -> i32; pub fn run() { shared(1); }",
+            ),
+        ]);
+        let validated = validate_program(&program).unwrap();
+        let offset = program.functions.len();
+        let shared: Vec<_> = program
+            .extern_functions
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.name.value == "shared")
+            .map(|(i, _)| FunctionId(offset + i))
+            .collect();
+        assert_eq!(shared.len(), 2);
+        assert_eq!(validated.canonical_function(shared[1]), shared[0]);
+        assert!(kept.keeps_extern(shared[0]));
+        assert!(!kept.keeps_extern(shared[1]));
+        assert!(!kept.keeps_function(shared[0]));
+        let unused = program
+            .extern_functions
+            .iter()
+            .position(|f| f.name.value == "unused")
+            .unwrap();
+        assert!(!kept.keeps_extern(FunctionId(offset + unused)));
+    }
+
+    #[test]
+    fn root_extern_signatures_keep_parameter_return_and_nested_structs() {
+        let (program, kept) = compute(&[
+            (
+                "root.cyt",
+                "import lib; extern \"C\" fn consume(x: lib.Input) -> lib.Output; fn main() {}",
+            ),
+            (
+                "lib.cyt",
+                "#[repr(C)] pub struct Input { inner: Inner } #[repr(C)] pub struct Inner { value: i32 } #[repr(C)] pub struct Output { value: i32 } struct Unused { text: str }",
+            ),
+        ]);
+        assert!(kept.keeps_extern(FunctionId(program.functions.len())));
+        for name in ["Input", "Inner", "Output"] {
+            assert!(kept.keeps_type(&struct_type(&program, name)), "{name}");
+        }
+        assert!(!kept.keeps_type(&struct_type(&program, "Unused")));
+        assert!(!kept.uses_str());
+    }
+
+    #[test]
+    fn root_struct_fields_close_over_nested_arrays_and_str() {
+        let (program, kept) = compute(&[
+            (
+                "root.cyt",
+                "import lib; struct Root { rows: [[lib.Item; 2]; 3] } fn main() {}",
+            ),
+            (
+                "lib.cyt",
+                "pub struct Item { text: str } struct Unused { value: i32 }",
+            ),
+        ]);
+        let item = struct_type(&program, "Item");
+        let row = ResolvedType::Array {
+            element: Box::new(item.clone()),
+            length: 2,
+        };
+        let rows = ResolvedType::Array {
+            element: Box::new(row.clone()),
+            length: 3,
+        };
+        for ty in [struct_type(&program, "Root"), item, row, rows] {
+            assert!(kept.keeps_type(&ty), "{ty:?}");
+        }
+        assert!(kept.uses_str());
+        assert!(!kept.keeps_type(&struct_type(&program, "Unused")));
+    }
+
+    #[test]
+    fn inferred_binding_and_function_signature_types_are_kept_and_deduplicated() {
+        let (program, kept) = compute(&[
+            (
+                "root.cyt",
+                "import lib; fn main() { let value = lib.make(); let another = lib.make(); } fn signature(x: lib.Param) -> lib.Result { return lib.Result { value: 0 }; }",
+            ),
+            (
+                "lib.cyt",
+                "pub struct Param { value: i32 } pub struct Result { value: i32 } pub struct Item { text: str } pub fn make() -> [[Item; 1]; 2] { return [[Item { text: \"a\" }], [Item { text: \"b\" }]]; } struct Unused {} fn dead() { let u = Unused {}; }",
+            ),
+        ]);
+        let item = struct_type(&program, "Item");
+        let row = ResolvedType::Array {
+            element: Box::new(item.clone()),
+            length: 1,
+        };
+        let rows = ResolvedType::Array {
+            element: Box::new(row.clone()),
+            length: 2,
+        };
+        let expected = [
+            struct_type(&program, "Param"),
+            struct_type(&program, "Result"),
+            item,
+            row,
+            rows,
+        ];
+        for ty in &expected {
+            assert!(kept.keeps_type(ty), "{ty:?}");
+        }
+        assert!(kept.uses_str());
+        assert!(!kept.keeps_type(&struct_type(&program, "Unused")));
+        let KeepSet::Selected { types, .. } = kept else {
+            panic!("expected selection")
+        };
+        assert_eq!(types.len(), expected.len());
+    }
+
+    #[test]
+    fn string_literals_in_kept_bodies_are_used() {
+        let (_, kept) = compute(&[
+            (
+                "root.cyt",
+                "import empty; fn main() { let text = \"hello\"; }",
+            ),
+            ("empty.cyt", ""),
+        ]);
+        assert!(kept.uses_str());
+        assert!(!kept.keeps_type(&ResolvedType::Str));
+    }
+
+    #[test]
+    fn site_selection_uses_whole_function_extent_and_full_containment() {
+        let (program, kept) = compute(&[
+            ("root.cyt", "import lib; fn main() { lib.live(); }"),
+            ("lib.cyt", "pub fn live() {} fn dead() {}"),
+        ]);
+        for name in ["main", "live", "dead"] {
+            let f = &program.functions[function(&program, name).0];
+            let extent = Span::new(f.token.span.start, f.body.close.end);
+            let expected = name != "dead";
+            assert_eq!(kept.keeps_site(extent), expected);
+            assert_eq!(kept.keeps_site(f.name.token.span), expected);
+            assert_eq!(kept.keeps_site(f.body.close), expected);
+            assert!(!kept.keeps_site(Span::new(extent.start - 1, extent.end)));
+            assert!(!kept.keeps_site(Span::new(extent.start, extent.end + 1)));
+        }
+        assert!(!kept.keeps_site(program.imports[0].name.token.span));
+    }
+
+    #[test]
+    fn importing_an_empty_module_still_selects() {
+        let (program, kept) = compute(&[
+            ("root.cyt", "import empty; fn main() {}"),
+            ("empty.cyt", ""),
+        ]);
+        assert!(matches!(kept, KeepSet::Selected { .. }));
+        assert!(kept.keeps_function(function(&program, "main")));
+        assert!(!kept.uses_str());
+        assert!(!kept.keeps_type(&ResolvedType::Int {
+            width: IntWidth::W32,
+            signed: true
+        }));
+    }
+
+    #[test]
+    fn single_file_keeps_all_candidates() {
+        let (_, kept) = compute(&[("root.cyt", "fn main() {}")]);
+        assert!(matches!(kept, KeepSet::All));
+        assert!(kept.keeps_function(FunctionId(100)));
+        assert!(kept.keeps_extern(FunctionId(100)));
+        assert!(kept.keeps_type(&ResolvedType::Struct(StructId(100))));
+        assert!(kept.keeps_site(Span::new(100, 200)));
+        assert!(kept.uses_str());
+        assert!(!kept.keeps_body(BodyId::Literal {
+            owner: BodyOwner::Concrete(FunctionId(0)),
+            site: Span::new(0, 1),
+        }));
+        assert!(!kept.keeps_body(BodyId::Function(BodyOwner::Declaration(FunctionId(0)))));
+    }
+}

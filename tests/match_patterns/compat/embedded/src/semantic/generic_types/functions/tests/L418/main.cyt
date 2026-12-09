@@ -1,0 +1,1 @@
+enum Maybe<U> { Empty, Value(U) }  fn f<T>(o: Maybe<T>) { match (&o) { Maybe::Empty() => {}, Maybe::Value(_) => {} } }

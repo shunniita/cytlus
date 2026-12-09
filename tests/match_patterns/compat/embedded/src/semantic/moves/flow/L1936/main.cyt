@@ -1,0 +1,1 @@
+enum Opt { Some(i32), None } fn bump(i: &mut i32) -> i32 { return 0; } fn ok() -> i32 { let mut arr: [Opt; 2] = [Opt::Some(1), Opt::None()]; let mut i = 0; return match (&arr[bump(&mut i)]) { Opt::Some(v) => v + bump(&mut i), Opt::None() => 0 }; }

@@ -1,0 +1,60 @@
+{
+  "feature_name": "tuple-position-chain",
+  "created_at": "2026-11-24T22:00:27+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "72c3b4dc73d343884b59bcf1256f795c934f0aaa1a5eaf977862622d4a0e3b51",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "design.md",
+      "artifact_sha256": "e51a03acd72436f1458a5357429a10de0d65713d1dbb524b62f5af756e4daef4",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "c04db1cbe445cf9020948da72ef41b8a829af0fd6fbcea1479644f53983258b0",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "authorization_basis": "利用者は束縛したタプルの連続位置読み出しについて、要件・設計・タスクの順に独立レビュー合格版の仮承認と実装・検証までを委任した。正式承認は後日。",
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "d4bd4cd4bfe0bbb601b470fc3d51438ed53b8124019e45be56408e832e253e4e"
+      }
+    },
+    "feature_go": true,
+    "human_reviewed": false,
+    "feature_go_scope": "ローカル技術検証",
+    "verification_record": "verification/task-1.md"
+  }
+}

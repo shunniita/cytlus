@@ -1,0 +1,15 @@
+// expect: 0
+extern "C" fn c_empty_step(value: i32) -> i32;
+struct Empty {}
+struct Packet { empty: Empty, tag: i32, items: [Empty; 2] }
+
+fn mark(value: i32) -> Empty { c_empty_step(value); return Empty {}; }
+fn copy(value: Empty) -> Empty { return value; }
+#[export] fn empty_struct_roundtrip() -> i32 {
+    let original = mark(1);
+    let mut items: [Empty; 2] = [original, mark(2)];
+    items[0] = copy(mark(3));
+    let packet = Packet { empty: mark(4), tag: c_empty_step(5), items: [mark(6), mark(7)] };
+    copy(packet.empty);
+    return packet.tag;
+}

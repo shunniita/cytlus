@@ -1,0 +1,1 @@
+enum Opt { Some(i32), None } fn set(o: &mut Opt) -> i32 { return 1; } fn ok(src_a: Opt, src_b: Opt) -> i32 { let mut a = src_a; let mut b = src_b; return match (&a) { Opt::Some(x) => match (&b) { Opt::Some(y) => set(&mut b) + set(&mut a) + x + y, Opt::None() => 0 }, Opt::None() => 0 }; }

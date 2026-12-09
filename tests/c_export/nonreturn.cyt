@@ -1,0 +1,2 @@
+extern "C" fn c_nonreturn();
+#[export] fn export_nonreturn() { c_nonreturn(); }

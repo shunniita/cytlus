@@ -1,0 +1,151 @@
+# Implementation Plan
+
+- [x] 1. 基盤: 型の表現
+- [x] 1.1 Cの整数型を型の種類に加える
+  - 12の種類、Cytlusの名前、Cの綴り、符号の区分、`<limits.h>` の範囲の名前、規格の最小の大きさを1か所で定め、型の種類にCの整数型を加える
+  - 整数・数値の判定はCの整数型を含めず、集約や型引数の中にCの整数型があるかを調べられるようにする
+  - `cargo build` が求める全ての網羅的な分岐（型の表示、Cの型の綴り、大きさの下限、クロージャーやジェネリクスの名前付けなど）にCの整数型の分岐を加える。Cの型の綴りは種類の綴りをそのまま出す
+  - 完了時: `cargo build` が通り、12の種類の名前・綴り・符号・範囲の名前の表を確かめる単体テストが通る。既存の `cargo test` の結果が変わらない
+  - _Requirements: 1.1, 1.3, 2.2_
+- [x] 1.2 変換の検査の要否を1か所で判定する
+  - 変換の計画に、検査が要るかを返す判定を置く。固定幅整数どうしは今の判定と同じ、Cの整数型を含む組は同じ種類どうしを除いて要るとする
+  - 今の範囲の判定を呼んでいる箇所（評価の計画の感度の判定など）を、この判定に置き換える
+  - 完了時: 固定幅整数どうしの組で今の判定と結果が一致し、`c_int` どうしは不要、`c_int` と `i32` の組は要ると返す単体テストが通る
+  - _Requirements: 5.2, 5.3_
+
+- [x] 2. 名前の解決と書ける位置
+- [x] 2.1 シグネチャの位置を宣言のABIから決める
+  - 宣言のABIと、引数・戻り値・参照先の区別から型の位置を決める関数を置き、C境界の引数・戻り値・外部関数の参照先の3つの位置を加える
+  - 通常のシグネチャの解決と、ジェネリクスがあるときのシグネチャの解決（グローバルの解決を含む）の両方がこの関数を使い、戻り値の位置の決め打ちをやめる
+  - 位置を名前で列挙して許可している判定（タプルの位置の許可、関数型の位置の許可）で、新しい位置を既存の引数・戻り値・参照先と同じに扱い、既存の診断を変えない
+  - 完了時: 位置を表に従って返す単体テストが通り、既存のテスト（`tests/tuple_values.rs`・`tests/nonescaping_closures.rs` の外部関数・公開関数の診断と、ジェネリクスを含むプログラムの外部関数・公開関数を含む）の結果が変わらない
+  - _Requirements: 2.1, 3.1_
+- [x] 2.2 C境界とローカル変数で受け付ける
+  - 組み込みの型の名前に12の名前を加え、C境界の3つの位置とローカル変数の注釈でCの整数型として解決する
+  - 外部関数の参照の引数の判定に、参照先がCの整数型の場合を加える。C境界の型の検査でCの整数型を受け付け、拒否の文言を更新する
+  - この段階のテストのプログラムは、Cの整数型の値を外部関数の呼び出しから得て、`as` を使わない（変換は3.2で生成できるようになる）。確かめるのは `compile()` の結果と生成Cの文字列だけで、生成Cのコンパイルは4.1から行う
+  - 完了時: `tests/c_scalar_types.rs` で、hosted・freestandingの両方で、12の型を外部関数・公開関数の引数と戻り値、外部関数の `&`・`&mut`、ローカル変数の注釈に書いたプログラムと、`let x = f();` のように初期化式から推論したローカル変数のプログラムが通る。同じプログラムにジェネリック関数があっても通る。公開関数の参照の引数とC境界の参照の戻り値は既存の診断で拒否される
+  - _Requirements: 1.1, 2.1, 3.1, 3.6, 4.1_
+- [x] 2.3 それ以外の書いた位置を拒否する
+  - C境界・ローカル変数の注釈・変換先以外の位置でCの整数型を書くと、要件4.2の診断にする
+  - 構築子の名前に専用の位置を設け、そこでも要件4.2の診断にする
+  - ジェネリクスとtraitの型の解決にも同じ規則を適用する
+  - 完了時: 通常の関数の引数と戻り値、structのfield（`#[repr(C)]` を含む）、enumのpayload、配列・タプルの要素、型引数、クロージャーの引数と戻り値、構築子の名前、ジェネリック関数とtraitのメソッドのシグネチャに書くと、要件4.2の診断が1回だけ出るテストが通る
+  - _Requirements: 4.2_
+- [x] 2.4 12の名前を型の宣言で予約する
+  - struct・enum・traitの名前と、ジェネリクスの型引数の名前で、12の名前を既存の予約名の文言で拒否する。変数・関数・引数の名前の検査には加えない
+  - 完了時: 12の名前の struct・enum・trait・型引数の宣言が拒否され、`c_int`・`size_t` という名前の変数・関数・引数は受け付けられ、`usize`・`isize` は今までどおり拒否されるテストが通る
+  - _Requirements: 1.2, 1.4_
+
+- [x] 3. 変換と式の型付け
+- [x] 3.1 変換を型付けし、定数を検査する
+  - 変換元と変換先が固定幅整数かCの整数型なら変換を受け付け、変換の計画を記録する。変換先の位置でCの整数型として解決する
+  - 変換先が符号なしのCの整数型で、演算対象がリテラルと単項マイナスの連なり、または名前で参照した評価済みの整数の定数で、値が負なら要件5.5の診断にする。それ以外の定数は受け付ける
+  - 定数の型の注釈にCの整数型を書くと要件4.2の診断にする
+  - 完了時: `-1 as c_uint`・`-1 as size_t`・`NEG as c_ulong`（`const NEG: i32 = -1;`）が要件5.5の診断で拒否され、`const X: c_int` が要件4.2の診断になるテストが通る（受け付ける側の確認は3.2）
+  - _Requirements: 4.2, 5.1, 5.5_
+- [x] 3.2 変換の範囲検査を生成する
+  - Cの整数型を含む組について、変換元の符号で分けた検査（`intmax_t`・`uintmax_t` に広げて、`<limits.h>` の範囲と `SIZE_MAX` で比べる、`c_char` は `CHAR_MIN` で分岐）を補助関数に書く。固定幅整数どうしの組は今の出力のまま
+  - trapの入口を出すかの判定に、1.2の判定を使う。補助関数の名前をCの整数型の名前からも作る
+  - 確かめるのは `compile()` の結果と生成Cの文字列だけで、`<limits.h>` が要る生成Cのコンパイルは4.1から行う
+  - 完了時: `-1 as c_char`・`70000 as c_int`・`(-2147483647 - 1) as c_int` と12の型の両方向の変換が受け付けられ、補助関数が設計の表のとおりの条件で生成されるテストが、hosted・freestandingで通る。`c_int as c_int` には補助関数が出ない。Cの整数型を使わないE2Eとsnapshotのケースの生成Cが変わらない
+  - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.6_
+- [x] 3.3 演算子と `match` を拒否する
+  - 二項・単項の演算子、複合代入、`checked_*` 系で、対象がCの整数型なら固定幅整数への変換を促す診断を出す。`match` の対象でも同じく専用の診断を出す
+  - 完了時: 二項・単項・複合代入・`==`・`checked_*`・`match` の各々が専用の診断で拒否され、`c_int` と `i32`、`c_int` と `c_long` の変換なしの混用が既存の型の不一致で拒否され、同じ型の代入と複写が受け付けられるテストが通る
+  - _Requirements: 1.3, 4.1, 4.3, 4.4_
+- [x] 3.4 推論で入り込む経路を拒否する
+  - タプル・配列のリテラルの要素、ジェネリック関数・型の型引数の推論と具体化（traitの呼び出しと `Option`・`Result` の構築子を含む）、クロージャーの捕捉で、値の型にCの整数型が含まれれば要件4.2の診断にする
+  - 完了時: `(f(), 1)`・`[f()]`・`Some(f())`・`id(f())` とクロージャーの捕捉が要件4.2の診断で拒否され、`if` の結果として一時的に通すことと `defer` の中での使用は受け付けられるテストが通る
+  - _Requirements: 4.2_
+- [x] 3.5 参照の借用の検査を確かめる
+  - Cの整数型への参照に、既存の重なりと権限の検査がそのまま働くことをテストで確かめる。検査の実装は変えない
+  - 完了時: 同じ変数を `&` と `&mut` で同時に渡すと重なりの診断、不変の変数を `&mut` で渡すと権限の診断が出るテストが通る
+  - _Requirements: 3.5_
+
+- [x] 4. 生成Cのヘッダーと名前
+- [x] 4.1 ヘッダーと固定名の検査を加える
+  - 保持される宣言のシグネチャ・ローカル変数・変換の計画にCの整数型があるときだけ、`<stddef.h>`・`<limits.h>` と `SIZE_MAX <= UINTMAX_MAX` の検査を出す
+  - そのとき、`<limits.h>` の名前の保護をプロファイルによらず計算して適用し、固定名が `<stddef.h>` の名前と同じなら診断にする
+  - 完了時: 次をテストで確かめる
+    - Cの整数型を使うプログラムでだけヘッダーと検査が出る
+    - Cの整数型を使う freestanding のプログラムで、固定名 `offsetof`・`INT_MAX` の外部関数がそれぞれ診断になり、固定名 `LONG_WIDTH` の外部関数では `#include <limits.h>` の後にガードが出る
+    - Cの整数型を使わないプログラムでは、freestandingで `INT_MAX` が受け付けられ、hostedは今までどおり拒否する
+    - `extern int f(int a, const long *b, size_t *c);` の形で宣言される
+    - `size_t` のローカル変数と変換の補助関数を持つプログラムの生成Cが、gcc・clangで hosted と freestanding（`-ffreestanding -fno-builtin`）の両方でコンパイルできる
+  - _Requirements: 2.2, 2.5, 3.2_
+- [x] 4.2 `<stddef.h>` の名前を改名する
+  - 固定名でない名前を、Cの整数型の使用によらず改名する。file scope では `<stddef.h>` の型名と `offsetof`・`unreachable`、引数とローカル変数では `<stddef.h>` の型名を改名する。`size_t` の型の綴りは改名を通さない
+  - 改名の期待値を固定している既存のテストを、改名が増えた箇所だけ更新する
+  - 完了時: `extern "C" fn take(size_t: i32, n: size_t)` と `size_t` という名前のローカル変数がCで改名されるテストが通る。Cの整数型を使わないE2Eとsnapshotのケースの生成Cが変わらないか、改名だけの差分であることを差分で確かめている
+  - _Requirements: 2.2, 2.5_
+- [x] 4.3 `#[repr(C)]` structの名前を固定名の検査に含める
+  - 4.1の `<stddef.h>` の衝突の診断と `<limits.h>` の名前の保護を、`#[repr(C)]` structの名前にも適用する（2026-12-07、4.2のレビューで見つけた設計の穴。利用者の判断で設計を広げた）
+  - 完了時: Cの整数型を使うプログラムで、`#[repr(C)] struct ptrdiff_t` が4.1の診断になり、`<limits.h>` のマクロと同じ名前の `#[repr(C)]` structが既存の保護の対象になるテストが通る。Cの整数型を使わないプログラムの挙動は変わらない
+  - _Requirements: 2.5_
+
+- [x] 5. 実行テスト
+- [x] 5.1 (P) 実行テストのランナーを作る
+  - ケースの記録の書式を定める。期待値は、probe の値の条件（例: `trap-if: LONG_MAX > INT32_MAX`）と、条件が偽のときの終了コードで書く
+  - `run_acceptance.ps1` と同じ `-Compiler`・`-Std`・`-Opt` を受け取り、`tests/test_support/*.psm1` の補助で構成を準備する。MSVCがない環境では理由付きの未実行にする
+  - 各ケースをhostedとfreestanding（gcc・clangは `-ffreestanding -fno-builtin`）で変換・コンパイル・リンク・実行し、`declarations.h` を強制的に取り込んでコンパイルする。`probe.c` を同じコンパイラとフラグでコンパイルして、12の型の範囲と `c_char` の符号を得る
+  - trapは、hostedは `SIGABRT`、freestandingは印と終了コード42で判定し、ほかの異常な終了は失敗にする
+  - gcc・clangでは `-funsigned-char`・`-fsigned-char`、MSVCでは `/J` の構成でも `c_char` を含むケースを回す
+  - 失敗したケースのlogを `target/test-logs/c-scalar-types/` に残し、集計を表示し、失敗があれば終了コード1にする
+  - 完了時: `test_runner.ps1` の自己テストで、記録の読み取りと条件の評価、期待値の決定、trapの判別、集計、未実行の扱いが確かめられる
+  - _Boundary: tests/c_scalar_types のランナー_
+  - _Requirements: 7.3_
+- [x] 5.2 境界のケースを書く
+  - `vendor.h`・`vendor.c`（driverの `main` と `cytlus_trap_handler`、12の型の最小値・最大値・照合・読み取り・出力引数の関数）、`declarations.h`、`probe.c` を書く
+  - 12の型それぞれについて、C側から受け取った最小値・最大値をそのまま返して照合すること、C側から公開関数へ渡して戻り値を照合すること、`&T` の読み取り、`&mut` の出力引数への書き込みと書き込まない場合の保持を確かめるケースを、5.1の書式で書く
+  - 言語仕様の文書に載せる `int` の出力引数の例と同じプログラムを、ケースの1つとして置く
+  - 完了時: Windowsのgcc・clangのC11 `-O0`・`-O2` とMSVCで、境界のケースがhosted・freestandingの両方で成功する。`declarations.h` の型を1つ変えると生成Cのコンパイルが止まることを確かめている
+  - _Depends: 4.1, 5.1_
+  - _Requirements: 2.3, 2.4, 2.5, 3.3, 3.4, 7.1, 8.3_
+- [x] 5.3 変換とtrapのケースを書く
+  - 範囲内の変換をC側で照合するケースと、範囲外の変換を符号ありの側と符号なしの側の両方で起こすケースを、`c_long`・`c_ulong`・`c_char` など処理系で幅や符号が変わる型を含めて、5.1の書式で書く
+  - 完了時: Windowsのgcc・clang・MSVCで、probe の結果に従った期待値で全ケースが通り、`c_char` の両方の符号の構成でも通る
+  - _Requirements: 5.2, 5.3, 5.4, 7.2_
+- [x] 5.4 標準検証とCIに組み込む
+  - `run_compact.ps1` に `c-scalar-types`・`msvc-c-scalar-types` の段を加え、段の名前と件数の契約のテストを同じ変更で更新する
+  - CIでは、c-interop と同じUbuntuの構成とWindowsのMSVCでランナーを実行し、失敗時にlogを残す
+  - 完了時: Windowsで標準検証を回すと新しい2段が成功し、契約のテストが通る。WSLのUbuntuでgcc・clangの段が成功する
+  - _Requirements: 7.3_
+
+- [x] 6. 文書と完了
+- [x] 6.1 言語仕様の文書を書く
+  - 「Cの整数型」の節に、12の型と対応するCの型、使える場所、変換とtrap、外部C関数への参照、fieldにはまだ使えず固定幅整数での代用は勧めないこと、`int` の出力引数の例を書く
+  - 外部関数・`#[export]`・「整数を参照で渡す」の型の一覧を更新する
+  - 完了時: 例が5.2のケースと同じ内容で、`tests/run_docs.py` の全ての文書検査が通る
+  - _Requirements: 8.1, 8.2, 8.3_
+- [x] 6.2 名前の衝突をC23の段で確かめる
+  - 標準検証のC23の名前の検査の段に、Cの整数型を使い、file scope と引数に `<stddef.h>` の名前を持つケースを1つ加える
+  - 完了時: そのケースがC23の段で成功し、改名を外すとコンパイルが止まることを確かめている
+  - _Requirements: 2.5_
+- [x] 6.3 合格シナリオを必須にする
+  - `completed-specs.txt` に `c-scalar-types` を加え、`docs/C_INTEROP_ACCEPTANCE.md` の表で `error_code_success`・`error_code_failure` を必須にし、2件のシナリオの「仮の構文」のコメントを消す
+  - 完了時: 合格用ランナーを標準検証の全構成で回すと、2件が必須として成功し、`c-scalar-types` とほかの仕様を要するシナリオは保留のままで、表と記録の照合が通る。`tests/run_docs.py` の全ての文書検査が通る
+  - _Requirements: 6.1, 6.2, 6.4_
+- [x] 6.4 機能全体を検証する
+  - Windowsの標準検証の全段、WSLのUbuntuの標準検証、`tests/run_docs.py` の全文書検査を回す。ccccで変更した関数の複雑度を確かめる
+  - 完了時: すべて成功し、結果を `verification.md` に記録している。CIの全構成の成功はpull requestで確かめる
+  - _Requirements: 6.3, 7.3_
+
+## Implementation Notes
+
+- CIは `cargo fmt --check` を実行する。実装後に `cargo fmt` をかけ、差分が整形だけか確かめる（1.1）。
+- `CIntKind`・`CIntSign` は `pub enum ResolvedType` が持つため、設計の `pub(crate)` ではなく `IntWidth` と同じ `pub` にした（1.1）。
+- 生成側の `src/codegen.rs` の `needs_trap` と `src/codegen/casts.rs` の補助関数は、まだ `range_checks` で判定している。3.2で両方を `CastPlan::needs_check()` に揃える。片方だけだとtrapの入口と補助関数がずれる（1.2のレビュー）。
+- freestandingのtrapは、標準出力が `CYTLUS_TRAP_HANDLER` と改行1つに完全に一致するときだけ合格になる。5.2・5.3のケースとvendor.cは、trapの前に何も出力しない（5.1のレビュー）。
+- `run_boundary.ps1` は `-Std c23` で `tests/e2e/c23_reserved_name_probe.h` を `-include` しない（run_acceptanceはする）。MSVCの初期化の例外は残りの構成を打ち切る。C23で回すなら5.4・6.2で揃える（5.1のレビュー）。
+- 許可しない位置のCの整数型の名前は、2.3から要件4.2の診断を1回出して `Unknown` を返す。変換先では名前を受け付けるが、3.1までは `as c_int` が「conversion ... is unsupported」になる。`conversion_target_is_not_rejected_as_disallowed_position` は文言が出ないことしか見ないので、3.1・3.2で受け付けを確かめる。structリテラルの名前は `resolve_named` を通らないので、`typing.rs` の `type_struct_literal` で別に判定している（2.3）。`const_eval.rs` の `primitive_type` は `is_integer()` で絞るので、`const X: c_int` は3.1まで「concrete integer or bool」で拒否される。ローカル変数の生成Cの綴りは2.2ではassertしていない（2.2のレビュー）。
+- 3.1の時点で、CIntを含む変換の計画は生成段で panic する（`src/cnames.rs` の `integer_name`、`src/codegen.rs` の `integer_bits`・`integer_is_signed`、`src/semantic/typing.rs` の `integer_order`）。3.2で4か所ともCIntに対応させる。受け付け側のテストに、引数・同じ名前で隠した定数・`(0 - 1) as c_uint` を加える（3.1のレビュー）。
+- 3.2で、CIntを含む変換は `typing.rs` の `integer_order`・`cnames.rs` の `integer_name` で扱い、補助関数の検査は `casts.rs` の `c_int_cast_check` が書く。`codegen.rs` の `integer_bits`・`integer_is_signed` は固定幅整数どうしの `range_checks` からしか呼ばれないので、CIntに対応させていない。`CastPlan::emits_helper` は、固定幅整数どうしでは常に補助関数を出し、CIntを含む組は `needs_check()` のときだけ出す（`c_int as c_int` は被演算子をそのまま出す）。符号なしの変換元から `c_char` への変換と、`c_int`→`c_long` の検査式はassertしていない（3.2のレビュー）。
+- 3.3で、`c_int` と `i32` を演算子で混ぜると（`a + i`）専用の演算子の診断になり、型の不一致は注釈と代入の経路で出る。`&&`・`||` にも専用の演算子の診断が出る（`as` で固定幅整数にしても `&&` は通らないので、案内としては少しずれる）。`wrapping_*`・`saturating_*` も `checked_*` と同じ扱い（3.3のレビュー）。
+- 3.4の完了条件とdesignの「値の型による検査」は型引数の推論を前提にしているが、この言語には推論がない（`id(1)` は「generic function requires explicit type arguments」、構築子は `std.Option::<T>::Some`）。明示した型引数のCの整数型は2.3の `TypeArgument` の検査で止まるので、ジェネリクス・Option/Result・traitの呼び出しには検査を足していない。足すのはタプル・配列のリテラルとクロージャーの捕捉だけ（3.4）。
+- 4.1の完了条件とdesignは「Cの整数型を使わないfreestandingのプログラムで固定名 `INT_MAX` を受け付ける」とするが、既存の `src/creserved.rs` の§7.31.10の規則（`INT*_MAX`）がプロファイルによらず拒否する（`tests/extern_repr_c_references.rs` が固定）。既存コードに従い、プロファイル次第の確認には `<limits.h>` だけに属する `LONG_MAX` を使った（4.1）。
+- designの穴（4.2のレビューで発見）: `#[repr(C)] struct ptrdiff_t` のように `#[repr(C)]` のstructの名前が `<stddef.h>` の名前と同じで、Cの整数型も使うと、`#include <stddef.h>` の後に同じ名前のtypedefが出てCのコンパイルが止まる。designの固定名の検査は関数名だけを対象にしている。2026-12-07に利用者が「検査を広げる」を選び、4.3を追加した。`<stddef.h>` の名前は `STDDEF_TYPE_NAMES` の1つの表から `is_stddef_name`・`is_stddef_remapped` が判定する（4.2、機能全体の検証で表を1つにまとめた）。
+- `declarations.h` は `<stddef.h>`・`<stdint.h>` を取り込み、生成Cへ強制的に取り込まれる。そのため実行テストでは要件2.5（追加の宣言なしにコンパイルできる）を確かめられない。2.5は4.1のgcc・clangのコンパイルのテストで確かめている。`vendor.c` は、ランナーが `vendor.o` を構成ごとに1回だけ作るので、`#[export]` の関数を弱い定義（gcc・clangは `weak`、MSVCは `/alternatename`）で用意している（5.2）。
+- WindowsのUCRTの `abort()` は `__fastfail`（0xC0000409）で終わるので、`vendor.c` は `_WIN32` のときだけSIGABRTを受けて `_Exit(3)` で終える（既存の `tests/checked_shifts/driver.c` と同じ方式）。LP64の分岐（`LONG_MAX > INT32_MAX` でtrapする側など）はWindowsでは通らず、5.4のWSL・CIで初めて動く。負の値から `c_ulong`・`size_t` への変換のケースはない（同じ検査式の `c_int`→`c_uint` で確かめている）（5.3）。
+- 5.4の時点の標準検証（022ad2cc）は、`c-scalar-types`・`msvc-c-scalar-types` を含めて成功したが、`c-interop`・`msvc-c-interop` だけが `pending-passed` で失敗した。`c-scalar-types` だけを待つ `error_code_success`・`error_code_failure` が通るようになったためで、6.3で必須にすると直る（5.4）。
+- `handle_lifecycle.cyt`・`handle_create_failure.cyt` の「Cの整数型には仮の構文を使う」というコメントは、`opaque-handles` を待つ保留のシナリオなので残した。`opaque-handles` の仕様で構文と一緒に直す（6.3）。

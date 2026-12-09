@@ -1,0 +1,12 @@
+enum E { One(i32), Zero }
+fn cleanup(n: i32) {}
+fn f(a: E, b: E) {
+  defer match (b) {
+    E::One(u) => cleanup(u),
+    E::Zero() => cleanup(0),
+  };
+  match (a) {
+    E::One(v) => cleanup(v),
+    E::Zero() => cleanup(1),
+  };
+}

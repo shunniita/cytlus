@@ -1,0 +1,13 @@
+import a;
+import b;
+
+struct Packet { value: i32 }
+
+fn root_value() -> i32 { return b.id::<i32>(9); }
+
+fn main() -> i32 {
+    let packet = a.forward::<Packet>(Packet { value: 13 });
+    if packet.value != 13 { return 1; }
+    if a.shared() != 9 || root_value() != 9 { return 2; }
+    return 0;
+}

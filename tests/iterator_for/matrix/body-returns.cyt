@@ -1,0 +1,51 @@
+import std;
+
+extern "C" fn record(event: i32);
+
+struct Cursor { value: i32 }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<i32> {
+        record(78);
+        if cursor.value == 3 { return std.Option::<i32>::None(); }
+        cursor.value += 1;
+        return std.Option::<i32>::Some(cursor.value);
+    }
+}
+
+fn fail() -> std.Result<i32, i32> {
+    record(81);
+    return std.Result::<i32, i32>::Err(7);
+}
+
+fn scan(explicit: bool) -> std.Result<i32, i32> {
+    defer record(79);
+    errdefer record(69);
+    let mut cursor = Cursor { value: 0 };
+    for n in cursor {
+        defer record(73);
+        if explicit {
+            record(82);
+            return std.Result::<i32, i32>::Ok(n);
+        }
+        let value = fail()?;
+        record(85);
+        return std.Result::<i32, i32>::Ok(value);
+    }
+    record(88);
+    return std.Result::<i32, i32>::Ok(0);
+}
+
+fn main() -> i32 {
+    let explicit = match (scan(true)) {
+        std.Result::Ok(value) => value,
+        std.Result::Err(_) => 0,
+    };
+    if explicit != 1 { return 1; }
+    let propagated = match (scan(false)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(error) => error,
+    };
+    if propagated != 7 { return 2; }
+    return 42;
+}

@@ -1,0 +1,48 @@
+{
+  "feature_name": "postfix-propagation",
+  "created_at": "2026-11-28T08:16:29+00:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "authorization_basis": "workflow-delegation.md",
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "review_note": "Resultのみ・エラー型一致の初版案を技術レビューした。後始末内の静的拒否を明文化。Optionを同時に含めるかは利用者に確認中。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "d759028efb32dea85864999d1acbdefb9bb2a015cd6cf2a5323255a855b70163",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent-subagent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "e19faf9bde91b11eefd0602a53f7bcc76b86db01b054aa9bb94c3909c35ddeba",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent-subagent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "7d71689299d3acdbc60abc2c92ad1e413875ac10ba93d7a7d4dacb14642f27df",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked"
+}

@@ -1,0 +1,17 @@
+// expect: 23
+extern "C" fn external_sum(a: i32, b: i32) -> i32;
+
+fn left_sum(x: i32) -> i32 {
+    return external_sum(x, 100);
+}
+
+fn right_sum(x: i32) -> i32 {
+    return external_sum(x, 200);
+}
+
+fn main() -> i32 {
+    let l = left_sum(10);
+    let r = right_sum(20);
+    let total = l + r;
+    return total - 307;
+}

@@ -1,0 +1,11 @@
+// expect: trap
+// テスト: 単項マイナスのオーバーフローが呼び出し先で起きる場合
+fn negate(m: i32) -> i32 {
+    return -m;
+}
+
+fn main() -> i32 {
+    let m: i32 = -2147483648;
+    let r: i32 = negate(m);
+    return 0;
+}

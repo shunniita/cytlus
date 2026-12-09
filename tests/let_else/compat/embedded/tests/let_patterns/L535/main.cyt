@@ -1,0 +1,1 @@
+struct Point { x: i32, y: i32 } fn main() -> i32 { let Point { x: a, y: unused } = Point { x: 42, y: 99 }; return a; }

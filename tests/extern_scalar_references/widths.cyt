@@ -1,0 +1,48 @@
+extern "C" fn transfer(
+    read_i8: &i8, write_i8: &mut i8,
+    read_u8: &u8, write_u8: &mut u8,
+    read_i16: &i16, write_i16: &mut i16,
+    read_u16: &u16, write_u16: &mut u16,
+    read_i32: &i32, write_i32: &mut i32,
+    read_u32: &u32, write_u32: &mut u32,
+    read_i64: &i64, write_i64: &mut i64,
+    read_u64: &u64, write_u64: &mut u64
+);
+
+fn main() -> i32 {
+    let src_i8: i8 = -99;
+    let mut dst_i8: i8 = 0;
+    let src_u8: u8 = 247;
+    let mut dst_u8: u8 = 0;
+    let src_i16: i16 = -30201;
+    let mut dst_i16: i16 = 0;
+    let src_u16: u16 = 61002;
+    let mut dst_u16: u16 = 0;
+    let src_i32: i32 = -1900000003;
+    let mut dst_i32: i32 = 0;
+    let src_u32: u32 = 3900000004;
+    let mut dst_u32: u32 = 0;
+    let src_i64: i64 = -8500000000000000005;
+    let mut dst_i64: i64 = 0;
+    let src_u64: u64 = 18000000000000000006;
+    let mut dst_u64: u64 = 0;
+    transfer(
+        &src_i8, &mut dst_i8,
+        &src_u8, &mut dst_u8,
+        &src_i16, &mut dst_i16,
+        &src_u16, &mut dst_u16,
+        &src_i32, &mut dst_i32,
+        &src_u32, &mut dst_u32,
+        &src_i64, &mut dst_i64,
+        &src_u64, &mut dst_u64
+    );
+    if dst_i8 != -99 { return 1; }
+    if dst_u8 != 247 { return 2; }
+    if dst_i16 != -30201 { return 3; }
+    if dst_u16 != 61002 { return 4; }
+    if dst_i32 != -1900000003 { return 5; }
+    if dst_u32 != 3900000004 { return 6; }
+    if dst_i64 != -8500000000000000005 { return 7; }
+    if dst_u64 != 18000000000000000006 { return 8; }
+    return 0;
+}

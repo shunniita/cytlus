@@ -1,0 +1,61 @@
+{
+  "feature_name": "type-system-and-semantic-analysis",
+  "created_at": "2026-08-13T02:01:15Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "revised_at": "2026-08-25T00:00:00Z",
+      "revision_note": "adversarial-review-2026-08-22.md のF1-F6と、steering roadmapのName Resolution Policyを反映。Unitを全宣言名で予約、型名と値名の衝突、初期化前使用、配列長0と要素型Unitの拒否、Unit戻り値のC表記正規化、struct出力順、semanticとnumericの独立診断、検証不能だった旧R6.1の削除。受入基準は47件から53件へ。承認時に初期化前使用の基準を宣言位置より前の参照の前へ移動。承認後、R2.5とR2.9を位置で限定する改訂を追加。内側の宣言より前にある参照が外側の束縛へ解決することを文面で確定させた。この改訂版requirementsは reapproved_at に再承認済み",
+      "approved_by": "shunniita",
+      "approved_at": "2026-08-23T14:54:36Z",
+      "approved_via": "Chat approval: 人力でR2.11をR2.4の前に移動させました。この状態で承認します",
+      "reapproved_by": "shunniita",
+      "reapproved_at": "2026-08-28T13:45:44Z",
+      "reapproved_via": "Chat approval: 再承認します（requirements を含む意図であることを確認済み）",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "shunniita",
+      "approved_at": "2026-08-24T13:48:25Z",
+      "approved_via": "Chat approval: designを承認します。次に進んでください",
+      "revised_at": "2026-08-27T12:00:00Z",
+      "revision_note": "実装に合わせてTypeSyntaxParserの呼び出し契約を訂正。型はcur_tokenではなくpeek_tokenから読み、成功時は型字面の最後のトークンがcur_tokenになる。置換対象のexpect_type_tokenと同じ契約にするため。signatureへ診断文脈のwhatを追加し、配列長の範囲境界はexpect_peek_integerの再利用で1箇所に保つことを明記。さらに、ResolvedGlobalsへfunction_namesとsignature_ofを追加（P4の呼び出し検査が名前からシグネチャへ辿れないと引数個数を照合できないため）、RawGlobalIndexへstruct_name_spansを追加。改訂版designは reapproved_at に再承認済み",
+      "reapproved_by": "shunniita",
+      "reapproved_at": "2026-08-28T13:45:44Z",
+      "reapproved_via": "Chat approval: 再承認します",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "shunniita",
+      "approved_at": "2026-08-25T15:09:35Z",
+      "approved_via": "Chat approval: tasksを承認します。実装を開始してください",
+      "revised_at": "2026-08-27T00:00:00Z",
+      "revision_note": "承認後の改訂。共有ヘルパの再利用に合わせ、2.2を「移設」から「共有guardを通ることをテストで固定する」へ、2.5の撤去対象をlet専用の旧配列パース分岐へ変更し、抑制指定の解除対象を列挙した。改訂版tasksは reapproved_at に再承認済み",
+      "reapproved_by": "shunniita",
+      "reapproved_at": "2026-08-28T13:45:44Z",
+      "reapproved_via": "Chat approval: 再承認します",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-08-28T16:30:00Z",
+    "validated_commit": "344028d",
+    "note": "初回検証は 5b82c6a を対象に GO としたが、その後のレビューで本体走査が定義ごとではなく名前でシグネチャを引く不備が見つかった（拒否・重複した関数の本体が自分の仮引数型を失い、重複定義では別定義のシグネチャを流用して誤報を出す）。c06b25a で修正し、merge commit 344028d に対して再検証した。受入基準53項目を実バイナリの出力で確認（代表値と境界値であり、値域や入力の全数検査ではない）。初回に欠けていた、宣言の一意性と構造体・名前解決を掛け合わせた入力の probe を追加した。変異6件を注入し検出テストを記録、生き残り0。必須7command (build --locked、fmt、clippy、Rust 277件、snapshot 19件、gcc／clang E2E各19件) がSKIP 0・exit 0で完走し、snapshot期待値は e35777d と差分なし。型注釈の表現変更が numeric-literal-and-terminal-fidelity のRevalidation Triggerを発火させたため、同specのvalidation記録が使った16ケース表を再実行し16/16一致を確認。依存方向の禁止import5件は不在、境界外（型整合判定・return欠落・可変性）へのはみ出しなし。再現手順と検出テスト名は validation-2026-08-28.md に記録。"
+  },
+  "ready_for_implementation": true
+}

@@ -1,0 +1,10 @@
+import arrays;
+import left;
+import right;
+
+fn main() {
+    arrays.make::<left.Owned, i32>(left.Owned {});
+    arrays.make::<left.Owned, i32>(left.Owned {});
+    arrays.make::<right.Owned, bool>(right.Owned {});
+    arrays.make::<left.Owned, bool>(left.Owned {});
+}

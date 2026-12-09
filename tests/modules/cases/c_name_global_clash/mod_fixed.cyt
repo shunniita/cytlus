@@ -1,0 +1,13 @@
+#[export]
+pub fn clash_func() -> i32 {
+    return 100;
+}
+
+#[repr(C)]
+pub struct ClashData {
+    tag: i32,
+}
+
+pub fn make_clash(t: i32) -> ClashData {
+    return ClashData { tag: t };
+}

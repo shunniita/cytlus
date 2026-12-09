@@ -1,0 +1,20 @@
+// expect: trap
+// テスト: 左オペランドの停止が、右オペランドの評価より先に起きる
+//
+// helper(boom(), spin()) へ退行すると右を先に評価する処理系で無限ループへ入り、
+// E2E runner の5秒タイムアウトが失敗として捕まえる。
+fn boom() -> i32 {
+    let max: i32 = 2147483647;
+    return max + 1;
+}
+
+fn spin() -> i32 {
+    while (true) {
+    }
+    return 0;
+}
+
+fn main() -> i32 {
+    let r: i32 = boom() + spin();
+    return 0;
+}

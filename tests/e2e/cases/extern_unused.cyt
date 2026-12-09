@@ -1,0 +1,3 @@
+// expect: 0
+extern "C" fn c_unused(value: i32) -> i32;
+fn main() -> i32 { return 0; }

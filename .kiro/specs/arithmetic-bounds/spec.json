@@ -1,0 +1,45 @@
+{
+  "feature_name": "arithmetic-bounds",
+  "created_at": "2026-12-01T06:40:00+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "NEEDS_FIX applied, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "1dfd52f6d5b8a0d520a1c2c4488d1188631236e9ef526efef1906ae0b64f5c8b",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "drafted by Codex; NO-GO findings applied, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "1cdf183da6dd08b67862de398882a10c8aec54e0a89e82848be28a0a1118d4d9",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "sanity review findings applied, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "511373c0d9f284373a0f3bd7b2134a2a7f0f027430a590bd502eaab5cb062720",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "authorization_basis": "workflow-delegation.md"
+}

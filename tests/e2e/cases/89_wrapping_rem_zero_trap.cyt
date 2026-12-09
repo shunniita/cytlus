@@ -1,0 +1,6 @@
+// expect: trap
+fn zero() -> u8 { return 0; }
+fn main() -> i32 {
+    let result = wrapping_rem(7u8, zero());
+    return 0;
+}

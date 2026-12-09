@@ -1,0 +1,9 @@
+// expect: 42
+// テスト: 検査不要の拡大変換だけなら、未使用の停止入口を生成しない
+fn widen(v: i8) -> i32 {
+    return v as i32;
+}
+
+fn main() -> i32 {
+    return widen(42);
+}

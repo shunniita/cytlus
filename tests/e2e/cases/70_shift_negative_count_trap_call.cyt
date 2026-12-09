@@ -1,0 +1,10 @@
+// expect: trap
+// A callee that receives a negative shift count must not return to its caller.
+fn shift_right(value: i32, count: i32) -> i32 {
+    return value >> count;
+}
+
+fn main() -> i32 {
+    let result: i32 = shift_right(-8i32, -1i32);
+    return 0;
+}

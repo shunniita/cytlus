@@ -1,0 +1,5 @@
+struct impl { trait: i32 }
+fn main() -> i32 {
+    let v = impl { trait: 7 };
+    return v.trait;
+}

@@ -1,0 +1,1 @@
+extern "C" fn kept_probe(n:i32)->i32; pub fn calculate<T>(n:i32)->i32 { return kept_probe(n); } extern "C" fn discarded_probe(n:i32)->i32; pub fn omitted<T>(n:i32)->i32 {return discarded_probe(n);}  pub fn fixed(n:i32)->i32 {return n;}

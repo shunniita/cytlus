@@ -1,0 +1,19 @@
+import std;
+extern "C" fn record(n: i32);
+fn unused<T>(x: T) -> std.Result<T, i32> {
+    errdefer record(90);
+    return std.Result::<T, i32>::Ok(x);
+}
+fn forms(fail: bool) -> std.Result<i32, i32> {
+    let mut n = 0;
+    errdefer record(n);
+    errdefer if fail { record(2); } else { record(20); }
+    errdefer match(fail) { true => { record(3); }, false => { record(30); } }
+    errdefer { record(4); }
+    n = 1;
+    if fail { return std.Result::<i32, i32>::Err(8); }
+    return std.Result::<i32, i32>::Ok(7);
+}
+#[export] fn run_case(mode: i32) -> i32 {
+    return match(forms(mode != 0)) { std.Result::Ok(v) => v, std.Result::Err(e) => -e };
+}

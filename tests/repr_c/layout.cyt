@@ -1,0 +1,12 @@
+// layout probe: repr(C) structs only. No extern calls and no main, so layout.c can supply main.
+#[repr(C)] struct PadU8U64 { a: u8, b: u64 }
+#[repr(C)] struct PadBoolI32 { f: bool, v: i32 }
+#[repr(C)] struct AllInts { a: i8, b: u8, c: i16, d: u16, e: i32, f: u32, g: i64, h: u64, flag: bool }
+#[repr(C)] struct Small { a: u8, b: u16, c: u8 }
+#[repr(C)] struct Eight { a: u32, b: u8, c: u16 }
+#[repr(C)] struct Twelve { a: u32, b: u32, c: u8 }
+#[repr(C)] struct Sixteen { a: u8, b: u64 }
+#[repr(C)] struct Large { a: u8, b: u64, c: u8, d: u64 }
+#[repr(C)] struct Inner { a: u8, b: i32 }
+#[repr(C)] struct Outer { f: bool, inner: Inner, tail: i64 }
+#[repr(C)] struct Deep { a: u8, outer: Outer, z: u16 }

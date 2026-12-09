@@ -1,0 +1,1 @@
+#[export] pub fn CHAR_BIT() -> i32 { return 29; }

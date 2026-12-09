@@ -1,0 +1,30 @@
+// expect: 0
+struct Empty {}
+struct Another {}
+struct Packet { empty: Empty, items: [Empty; 2], tag: i32 }
+struct Named { cytlus_empty: i32 }
+
+fn make() -> Empty { return Empty {}; }
+fn copy(value: Empty) -> Empty { return value; }
+fn row(value: Empty) -> [Empty; 2] { return [value, make()]; }
+fn select(flag: bool, value: Empty) -> Empty {
+    if flag { return value; } else { return make(); }
+}
+fn main() -> i32 {
+    let cytlus_empty = Another {};
+    let original = make();
+    let mut items: [Empty; 2] = [original, copy(make())];
+    items[0] = select(true, original);
+    items = row(items[1]);
+    let mut rows: [[Empty; 2]; 2] = [items, row(make())];
+    rows[1] = rows[0];
+    let mut packet = Packet { empty: make(), items: rows[1], tag: 42 };
+    let saved = packet;
+    packet.empty = copy(saved.empty);
+    packet.items = [make(), original];
+    packet.tag = 7;
+    let named = Named { cytlus_empty: saved.tag };
+    if named.cytlus_empty != 42 { return 1; }
+    if packet.tag != 7 { return 2; }
+    return 0;
+}

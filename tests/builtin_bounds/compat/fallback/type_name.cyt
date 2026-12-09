@@ -1,0 +1,3 @@
+struct Eq {}
+fn checked<T: Eq>() {}
+fn main() { checked::<bool>(); }

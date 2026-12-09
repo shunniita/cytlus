@@ -1,0 +1,45 @@
+{
+  "feature_name": "trait-bounds",
+  "created_at": "2026-11-30T08:00:00+09:00",
+  "updated_at": "2026-12-02T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "two passes; first pass found 10 majors and 9 minors, second pass confirmed all resolved and left 1 major and 6 minors, which were applied in main context; design review later added `const` to the rejected impl function forms in 2.5; 2026-11-30 5.7 amended by the user decision that impl function names follow the top-level function name rules",
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "c7ab6c567c278c6a54ad9d7a29932c177490934074dded624d5b1929804a2a72",
+      "approval_kind": "user",
+      "user_decision": "2026-12-02 利用者が機能の採用を承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "NO-GO twice; first pass 8 majors (Constructor treated as enum value in a dozen passes, instance-dependent re-entry edges, double diagnostics, entry point and name checks, cnames sites, module re-indexing, orphan components), second pass 4 majors (rewrite on both compile paths, TraitFunction match arms and the evaluation assert, bound check before the diagnostics drain, type use recording site) and 5 minors; all applied in main context, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "99ef028443d137720fbd5918398434091217d2a243c1ecf44ef355f866b322de",
+      "approval_kind": "user",
+      "user_decision": "2026-12-02 利用者が機能の採用を承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-subagent",
+      "review_verdict": "task-graph sanity review NEEDS_FIXES (15 findings) then PASS with 1 recommended and 2 minor fixes, applied in main context",
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "a348d4fed3e23ecaf6754a4a294fb6f6d81c314a5bdab2c313434513b9d956c7",
+      "approval_kind": "user",
+      "user_decision": "2026-12-02 利用者が機能の採用を承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "authorization_basis": "workflow-delegation.md"
+}

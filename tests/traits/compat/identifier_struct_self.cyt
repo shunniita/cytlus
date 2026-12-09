@@ -1,0 +1,5 @@
+struct Self { x: i32 }
+fn main() -> i32 {
+    let s = Self { x: 5 };
+    return s.x;
+}

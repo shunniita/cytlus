@@ -1,0 +1,16 @@
+// expect: 0
+#[repr(C)] struct Ints { a: i8, b: i16, c: i32, d: i64 }
+#[repr(C)] struct Flags { x: bool, y: bool, z: bool }
+#[repr(C)] struct PadBoolI32 { f: bool, v: i32 }
+#[repr(C)] struct Inner { a: u8, b: i32 }
+#[repr(C)] struct Outer { f: bool, inner: Inner, tail: i64 }
+
+extern "C" fn c_bump_ints(v: Ints) -> Ints;
+extern "C" fn c_flip_flags(v: Flags) -> Flags;
+extern "C" fn c_bump_pad(v: PadBoolI32) -> PadBoolI32;
+extern "C" fn c_bump_outer(v: Outer) -> Outer;
+
+#[export] fn rt_ints(v: Ints) -> Ints { return c_bump_ints(v); }
+#[export] fn rt_flags(v: Flags) -> Flags { return c_flip_flags(v); }
+#[export] fn rt_pad(v: PadBoolI32) -> PadBoolI32 { return c_bump_pad(v); }
+#[export] fn rt_outer(v: Outer) -> Outer { return c_bump_outer(v); }

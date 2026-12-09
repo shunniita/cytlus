@@ -1,0 +1,10 @@
+// Café
+fn value(flag: bool) -> bool {
+    return flag;
+}
+
+pub fn answer() -> i32 {
+    return value(
+        true
+    );
+}

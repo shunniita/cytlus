@@ -1,0 +1,47 @@
+{
+  "feature_name": "let-patterns",
+  "created_at": "2026-11-26T21:24:08+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "27854e7d4dfd0162aec17bc0fab63f883d3bd4e84ba3919e4ab285ee3691c649",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "review_note": "独立レビュー3回。3回目の残り（Rule N4の振り分け条件、可視性、関数名）はmain contextで修正し、該当するpattern診断文をcytluscで実測した。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "e9405ef81ee5b0e6f6d90166dd54a27516eabbe4b99bbad4d9195daea4a24811",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_mode": "main-context",
+      "review_verdict": "PASS",
+      "review_note": "Geminiが生成し、main contextで要件23基準の対応、警告オプション、設計ギャップ3件（仮引数C名の保持、collect_paramsの形、parser/generic_types.rsの誤記）を修正した。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "91032034b5d5d940738dd13cff367ea6ec35dbe6dea5d83a45fe5f0d9c7b4e44",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "authorization_basis": "利用者は要件案と範囲の既定に基づき仮承認し、設計・タスクのレビュー合格版の仮承認と実装・検証までを委任した。正式承認は後日。workflow-delegation.mdを参照。",
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked"
+}

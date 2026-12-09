@@ -1,0 +1,49 @@
+// exit: 0
+
+extern "C" fn vendor_ulonglong_min() -> c_ulonglong;
+extern "C" fn vendor_ulonglong_max() -> c_ulonglong;
+extern "C" fn vendor_ulonglong_is_min(value: c_ulonglong) -> i32;
+extern "C" fn vendor_ulonglong_is_max(value: c_ulonglong) -> i32;
+extern "C" fn vendor_ulonglong_read(ptr: &c_ulonglong) -> c_ulonglong;
+extern "C" fn vendor_ulonglong_write_min(out: &mut c_ulonglong);
+extern "C" fn vendor_ulonglong_write_max(out: &mut c_ulonglong);
+extern "C" fn vendor_ulonglong_keep(out: &mut c_ulonglong);
+extern "C" fn vendor_ulonglong_call_export() -> i32;
+
+#[export]
+fn cst_export_ulonglong(value: c_ulonglong) -> c_ulonglong {
+    return value;
+}
+
+#[export]
+fn cst_run() -> i32 {
+    let min_val: c_ulonglong = vendor_ulonglong_min();
+    let max_val: c_ulonglong = vendor_ulonglong_max();
+
+    if vendor_ulonglong_is_min(min_val) != 1 { return 1; }
+    if vendor_ulonglong_is_max(max_val) != 1 { return 2; }
+    if vendor_ulonglong_is_min(max_val) != 0 { return 3; }
+    if vendor_ulonglong_is_max(min_val) != 0 { return 4; }
+
+    if vendor_ulonglong_call_export() != 1 { return 5; }
+
+    let read_min: c_ulonglong = vendor_ulonglong_read(&min_val);
+    let read_max: c_ulonglong = vendor_ulonglong_read(&max_val);
+    if vendor_ulonglong_is_min(read_min) != 1 { return 6; }
+    if vendor_ulonglong_is_max(read_max) != 1 { return 7; }
+
+    let mut slot: c_ulonglong = max_val;
+    vendor_ulonglong_write_min(&mut slot);
+    if vendor_ulonglong_is_min(slot) != 1 { return 8; }
+
+    vendor_ulonglong_keep(&mut slot);
+    if vendor_ulonglong_is_min(slot) != 1 { return 9; }
+
+    vendor_ulonglong_write_max(&mut slot);
+    if vendor_ulonglong_is_max(slot) != 1 { return 10; }
+
+    vendor_ulonglong_keep(&mut slot);
+    if vendor_ulonglong_is_max(slot) != 1 { return 11; }
+
+    return 0;
+}

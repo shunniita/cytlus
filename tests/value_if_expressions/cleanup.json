@@ -1,0 +1,5 @@
+[
+  {"name":"err-runs-both","mode":0,"stdout":"20 21 4 10 12 2 => -40\n"},
+  {"name":"first-ok","mode":1,"stdout":"10 11 6 => 50\n"},
+  {"name":"last-ok","mode":2,"stdout":"10 11 7 => 60\n"}
+]

@@ -1,0 +1,131 @@
+{
+  "feature_name": "move-types",
+  "created_at": "2026-11-11T01:27:00+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional progression under the user delegation)",
+      "review_gate": "PASS: independent native reviewer after two bounded repair passes; supplementary Gemini wording review",
+      "review_record": "verification/requirements.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "9524502a603ae4250416cd5946d0ebc439f62b96de733731e05ef27ac0f51375",
+      "reviewed_artifact_sha256": "9524502a603ae4250416cd5946d0ebc439f62b96de733731e05ef27ac0f51375",
+      "scope_decided_by": "agent provisional decisions under the user delegation on 2026-11-11",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional progression under the user delegation)",
+      "review_gate": "PASS: independent native reviewer after one repair pass",
+      "review_record": "verification/design.md",
+      "artifact_path": "design.md",
+      "artifact_sha256": "48384728b26d220ea8e51f7fd67ae0f09b3422f7dcbea21193bf842bdcfe695b",
+      "reviewed_artifact_sha256": "48384728b26d220ea8e51f7fd67ae0f09b3422f7dcbea21193bf842bdcfe695b",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional progression under the user delegation)",
+      "review_gate": "PASS: fresh independent native reviewer after one repair pass",
+      "review_record": "verification/tasks.md",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "a3b92c018a586c084a944c02a0a5ff89025755d3485b68e2217a39cd8d059d4d",
+      "reviewed_artifact_sha256": "143db6e1b55ab75bcdc96cfa9f6c99888d050f157ac92ac7036d0bf7bc9bc709",
+      "post_review_changes": "All completion checkboxes and Implementation Notes only; task plan text unchanged.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "starting_commit": "79d745aaa28a4c5be7611d128a0b569d44f4ace5",
+    "per_phase_human_approval": "deferred",
+    "merge": "not authorized",
+    "release": "not authorized"
+  },
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "2.1",
+      "2.2",
+      "2.3",
+      "3",
+      "4",
+      "5.1",
+      "5.2",
+      "6"
+    ],
+    "verification_records": [
+      "verification/task-1.1.md",
+      "verification/task-1.2.md",
+      "verification/task-2.1.md",
+      "verification/task-2.2.md",
+      "verification/task-2.3.md",
+      "verification/task-3.md",
+      "verification/task-4.md",
+      "verification/self-assignment-fix.md",
+      "verification/task-5.1.md",
+      "verification/task-5.2.md",
+      "verification/task-6.md"
+    ],
+    "feature_go": true,
+    "human_reviewed": false,
+    "human_approval": "deferred",
+    "latest_task": {
+      "task": "6",
+      "baseline_revision": "7d881ac2b042f58bde8e31f7fd2f5cf8df4f1212",
+      "feature_starting_revision": "79d745aaa28a4c5be7611d128a0b569d44f4ace5",
+      "task_diff_sha256": "85581e11fb0913cdfadbde81ad173b06cb02cc677c5426085a9b97ca5a5ea705",
+      "review": "APPROVED: complementary native reviews exclude own authorship; reused contexts; independent final evidence audit",
+      "input_manifest_sha256": "abca751f6eb38b11390538a07155f52feee3520ff07c4ef7dacc54bf5fe2d0b4",
+      "acceptance_criteria_verified": 44,
+      "rust_passed": 1375,
+      "actual_matrix_runs": 896,
+      "baseline_generation_comparisons": 244,
+      "baseline_e2e_comparisons": 244,
+      "baseline_e2e_program_runs": 488,
+      "related_generation_comparisons": 343,
+      "standard_log": "target/test-logs/20261110T210921110Z-7b5821e5cfbd4f32a5508bf257815b18",
+      "evidence_directory": "target/move-types/task-6",
+      "coverage_record": "acceptance-coverage.md",
+      "next_task": null
+    },
+    "latest_fix": {
+      "task": "4-self-assignment-fix",
+      "baseline_revision": "ff7c31ae0d5989fd100208aabbc428d384a6e7aa",
+      "task_diff_sha256": "f06919a2372e746d002a3c915df6c859efd2639fd001eabe0ec26c4c29048e6c",
+      "input_manifest_sha256": "83167f3bab013f8bf6799d5c1ac5d3ff811f799620800d6ca961dcbdfe84035e",
+      "review": "APPROVED: parent native manual fallback and supplementary Gemini review; fresh native reviewer unavailable due to host agent thread limit",
+      "design_addendum": "verification/self-assignment-fix.md",
+      "design_addendum_sha256": "f145c899233072d28f198eeed211d85f27d1ded3e1d68c3643fc69adb8a55265",
+      "rust_passed": 1375,
+      "contract_passed": 74,
+      "flow_unit_passed": 13,
+      "actual_matrix_runs": 896,
+      "next_task": "5.1"
+    },
+    "report": "implementation-validation.md",
+    "validated_source_revision": "7d881ac2b042f58bde8e31f7fd2f5cf8df4f1212",
+    "standard_suite": "14 stages successful; exit 0; Rust 1375, snapshot 122, arith 9564, float 18, float-release 47",
+    "independent_review": {
+      "decision": "GO",
+      "reviewer": "Native parent and reused native child, each excluding own authorship; final evidence audited by child",
+      "fresh_context": false,
+      "record": "verification/task-6.md"
+    }
+  }
+}

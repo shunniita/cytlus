@@ -1,0 +1,339 @@
+{
+  "document": "docs/TAGGED_UNIONS.md",
+  "support_blocks": [
+    "module_library",
+    "private_library"
+  ],
+  "examples": [
+    {
+      "id": "outcome",
+      "mode": "accepted",
+      "exit": 53,
+      "files": {
+        "main.cyt": "outcome"
+      }
+    },
+    {
+      "id": "observe",
+      "mode": "accepted",
+      "exit": 12,
+      "files": {
+        "main.cyt": "observe"
+      }
+    },
+    {
+      "id": "move_defer",
+      "mode": "accepted",
+      "exit": 11,
+      "files": {
+        "main.cyt": "move_defer"
+      }
+    },
+    {
+      "id": "module",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "module",
+        "answer.cyt": "module_library"
+      }
+    },
+    {
+      "id": "pattern_option_result",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_option_result"
+      }
+    },
+    {
+      "id": "pattern_tuple_integer",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_tuple_integer"
+      }
+    },
+    {
+      "id": "pattern_observe_move",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_observe_move"
+      }
+    },
+    {
+      "id": "pattern_missing_witness",
+      "mode": "rejected",
+      "message": "non-exhaustive `match`: `(false, false)` is not covered",
+      "files": {
+        "main.cyt": "pattern_missing_witness"
+      }
+    },
+    {
+      "id": "pattern_unreachable_alternative",
+      "mode": "rejected",
+      "message": "unreachable pattern",
+      "files": {
+        "main.cyt": "pattern_unreachable_alternative"
+      }
+    },
+    {
+      "id": "pattern_alternative_bindings",
+      "mode": "rejected",
+      "message": "`x` must be bound in every alternative",
+      "files": {
+        "main.cyt": "pattern_alternative_bindings"
+      }
+    },
+    {
+      "id": "pattern_integer_range",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_integer_range"
+      }
+    },
+    {
+      "id": "pattern_integer_range_gap",
+      "mode": "rejected",
+      "message": "non-exhaustive `match`: `10` is not covered",
+      "files": {
+        "main.cyt": "pattern_integer_range_gap"
+      }
+    },
+    {
+      "id": "pattern_string_literal",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_string_literal"
+      }
+    },
+    {
+      "id": "pattern_string_literal_gap",
+      "mode": "rejected",
+      "message": "non-exhaustive `match`: `\"\"` is not covered",
+      "files": {
+        "main.cyt": "pattern_string_literal_gap"
+      }
+    },
+    {
+      "id": "pattern_float_guard",
+      "mode": "accepted",
+      "exit": 1,
+      "files": {
+        "main.cyt": "pattern_float_guard"
+      }
+    },
+    {
+      "id": "pattern_float_literal_rejected",
+      "mode": "rejected",
+      "message": "floating-point literal patterns are not supported; bind the value and compare it in a guard, e.g. `v if std.approx_eq::<f64>(v, 0.3, 1e-9)`",
+      "files": {
+        "main.cyt": "pattern_float_literal_rejected"
+      }
+    },
+    {
+      "id": "pattern_struct_fields",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_struct_fields"
+      }
+    },
+    {
+      "id": "pattern_struct_duplicate",
+      "mode": "rejected",
+      "message": "duplicate field declaration `x`",
+      "files": {
+        "main.cyt": "pattern_struct_duplicate"
+      }
+    },
+    {
+      "id": "pattern_array_elements",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_array_elements"
+      }
+    },
+    {
+      "id": "pattern_array_length",
+      "mode": "rejected",
+      "message": "expected an array pattern with 2 elements, found 1",
+      "files": {
+        "main.cyt": "pattern_array_length"
+      }
+    },
+    {
+      "id": "pattern_struct_rest",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_struct_rest"
+      }
+    },
+    {
+      "id": "pattern_struct_rest_followed",
+      "mode": "rejected",
+      "message": "expected `}` after `..` in a struct pattern, found `value`",
+      "files": {
+        "main.cyt": "pattern_struct_rest_followed"
+      }
+    },
+    {
+      "id": "pattern_tuple_rest",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_tuple_rest"
+      }
+    },
+    {
+      "id": "pattern_tuple_rest_duplicate",
+      "mode": "rejected",
+      "message": "a tuple pattern can have only one `..`",
+      "files": {
+        "main.cyt": "pattern_tuple_rest_duplicate"
+      }
+    },
+    {
+      "id": "pattern_array_rest",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_array_rest"
+      }
+    },
+    {
+      "id": "pattern_array_rest_duplicate",
+      "mode": "rejected",
+      "message": "an array pattern can have only one `..`",
+      "files": {
+        "main.cyt": "pattern_array_rest_duplicate"
+      }
+    },
+    {
+      "id": "pattern_variant_rest",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_variant_rest"
+      }
+    },
+    {
+      "id": "pattern_variant_rest_all",
+      "mode": "accepted",
+      "exit": 42,
+      "files": {
+        "main.cyt": "pattern_variant_rest_all"
+      }
+    },
+    {
+      "id": "pattern_variant_rest_duplicate",
+      "mode": "rejected",
+      "message": "a variant pattern can have only one `..`",
+      "files": {
+        "main.cyt": "pattern_variant_rest_duplicate"
+      }
+    },
+    {
+      "id": "pattern_guard",
+      "mode": "accepted",
+      "exit": 0,
+      "files": {
+        "main.cyt": "pattern_guard"
+      }
+    },
+    {
+      "id": "pattern_guard_not_exhaustive",
+      "mode": "rejected",
+      "message": "non-exhaustive `match`: `true` is not covered",
+      "files": {
+        "main.cyt": "pattern_guard_not_exhaustive"
+      }
+    },
+    {
+      "id": "pattern_guard_move_binding",
+      "mode": "rejected",
+      "message": "`match` guard cannot use a non-copy pattern binding",
+      "files": {
+        "main.cyt": "pattern_guard_move_binding"
+      }
+    },
+    {
+      "id": "arity",
+      "mode": "rejected",
+      "message": "`Answer::Value` takes 1 argument(s) but 0 were supplied",
+      "files": {
+        "main.cyt": "arity"
+      }
+    },
+    {
+      "id": "nonexhaustive",
+      "mode": "rejected",
+      "message": "non-exhaustive `match` on enum `Choice`: missing variant(s): B; `Choice::B()` is not covered",
+      "files": {
+        "main.cyt": "nonexhaustive"
+      }
+    },
+    {
+      "id": "mixed",
+      "mode": "rejected",
+      "message": "cannot mix block arms into an expression `match`",
+      "files": {
+        "main.cyt": "mixed"
+      }
+    },
+    {
+      "id": "duplicate_binding",
+      "mode": "rejected",
+      "message": "duplicate variable declaration `x`",
+      "files": {
+        "main.cyt": "duplicate_binding"
+      }
+    },
+    {
+      "id": "move_reuse",
+      "mode": "rejected",
+      "message": "use of moved value",
+      "files": {
+        "main.cyt": "move_reuse"
+      }
+    },
+    {
+      "id": "observe_move",
+      "mode": "rejected",
+      "message": "cannot bind a move payload in an observed `match`; use `_` to ignore it",
+      "files": {
+        "main.cyt": "observe_move"
+      }
+    },
+    {
+      "id": "private_module",
+      "mode": "rejected",
+      "message": "enum `Hidden` is not public in module `hidden`",
+      "files": {
+        "main.cyt": "private_module",
+        "hidden.cyt": "private_library"
+      }
+    },
+    {
+      "id": "defer_return",
+      "mode": "rejected",
+      "message": "`return` is not allowed inside `defer`",
+      "files": {
+        "main.cyt": "defer_return"
+      }
+    },
+    {
+      "id": "enum_abi",
+      "mode": "rejected",
+      "message": "exported function types must be fixed-width integers, C integer types, f32, f64, bool or `#[repr(C)]` structs (Unit is allowed only as a return type)",
+      "files": {
+        "main.cyt": "enum_abi"
+      }
+    }
+  ]
+}

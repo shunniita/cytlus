@@ -1,0 +1,2 @@
+fn checked<T: Copy>() {}
+fn main() { checked::<i32>(); }

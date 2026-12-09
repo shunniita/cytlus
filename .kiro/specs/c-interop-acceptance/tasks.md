@@ -1,0 +1,87 @@
+# Implementation Plan
+
+- [x] 1. 基盤: 合格用Cライブラリと文書
+- [x] 1.1 合格用Cライブラリを実装する
+  - 設計で固定した宣言どおりに `cia.h`・`cia_export.h` を書き、`cia.c`・`cia_export.c` と手書きの `cytlus_exports.h` を書く
+  - 振る舞いの表のとおりに実装する（`cia_count_up` は `i < to` で回す、`cia_divide` の失敗で出力引数を書き換えない、ハンドルの生存数を数える）
+  - 完了時: `cia.c` と、手書きの宣言を使う `cia_export.c` が、Windowsのgcc・clangのC11・`-O0` とMSVCのC11・`/Od` で、E2Eと同じ引数のもと警告なしにコンパイルできる（全構成の確認は5.1と5.2）
+  - _Requirements: 1.1, 1.2, 1.3, 1.5, 1.6_
+- [x] 1.2 合格条件の文書を書く
+  - `docs/C_INTEROP_ACCEPTANCE.md` に、各APIの振る舞いとエラーコードの値、Cytlusとの対応（後続の仕様への求め）、シナリオの表（シナリオ名・有効化する仕様・状態）、完了の記録の更新の手順を書く
+  - 宣言と振る舞いは後から変えず、変える場合はこの仕様の改訂として承認を得ることを書く
+  - 完了時: 文書のシナリオの表が設計の一覧の11件と一致し、最初の状態は `export_handwritten` だけが必須、ほかが保留になっている
+  - _Requirements: 1.4, 1.7, 4.1, 7.1_
+
+- [x] 2. シナリオと完了の記録
+- [x] 2.1 シナリオを書く
+  - 設計の一覧の11件の `.cyt` を、記録の行と期待する終了コードとともに書く。期待する標準出力があるものは `.stdout` を置く
+  - 保留のシナリオは、後続の仕様が入れる予定の書き方（roadmapと「後続の仕様への求め」に沿った書き方）で書く
+  - 完了時: `export_handwritten` を手書きの宣言とライブラリと一緒に手でビルドして実行すると、期待した終了コードになる。`export_generated` 以外の9件は現在の `cytlusc` で変換かコンパイルが通らず、`export_generated` は現在の `cytlusc` がヘッダーを生成しないことを確かめている
+  - _Depends: 1.1_
+  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 3.1_
+- [x] 2.2 完了の記録を置く
+  - `tests/c_interop/completed-specs.txt` を、書式の説明のコメントだけで置く（完了した仕様はまだない）
+  - 完了時: fileがあり、空行と `#` の行だけで構成されている
+  - _Requirements: 4.1_
+
+- [x] 3. ランナー
+- [x] 3.1 記録の読み取りと文書の照合を実装する
+  - シナリオの記録の行、完了の記録、文書の表を読み、必須・保留・退役を求める。不正な記録、未知の仕様名、重複を判定できない状態にする
+  - 文書の表と全シナリオを1対1で照合する（`-Filter` に関係なく）
+  - 完了時: 1.2・2.1・2.2の実物を読ませると、`export_handwritten` が必須、ほかが保留と求まり、文書との食い違いがない
+  - _Depends: 1.2, 2.1, 2.2_
+  - _Requirements: 2.5, 4.1, 4.6, 7.2_
+- [x] 3.2 構成ごとの準備を実装する
+  - `-Compiler`・`-Std`・`-Opt` のカンマ区切りの分割と検証、MSVCの構成の制限、`CargoArtifact.psm1` による `cytlusc` の取得
+  - C処理系の確認（`compiler_family.c.in`、MSVCは `Initialize-MsvcEnvironment`）と、ライブラリの事前コンパイル（`export-headers` の完了前に限る手書きの `cia_export.c` を含む、警告の検出を含む）。失敗は理由付きで構成全体を判定できない状態にする
+  - 完了時: 存在しないC処理系を指定すると理由付きの判定できない状態になり、Windowsのgcc・clang・MSVCの各1構成でライブラリの事前コンパイルが通る
+  - _Depends: 1.1_
+  - _Requirements: 1.6, 3.2, 4.6, 5.1, 5.2, 5.5_
+- [x] 3.3 通常の経路のシナリオの判定を実装する
+  - 変換、gcc・clangのコンパイルとリンク、MSVCの翻訳単位ごとのコンパイルとリンク、5秒で打ち切る実行、終了コードとLFに揃えた標準出力の比較
+  - 必須・保留・退役の判定と、起動エラーなど実行基盤の異常を判定できない状態にすること。各段階の実行結果（実行file・引数・作業directory・終了コード・打ち切り・起動エラー）と判定の理由を、構成とシナリオごとに返す
+  - 各段階の標準出力と標準エラーを、構成とシナリオごとのdirectoryに保存する
+  - 完了時: Windowsのgcc・C11・`-O0` とMSVCの各1構成で実物のシナリオを回すと、`export_handwritten` が必須の成功、`export_generated` 以外の9件が保留の確認になる
+  - _Depends: 2.1_
+  - _Requirements: 4.2, 4.3, 4.4, 4.5, 4.6, 4.8, 5.5_
+- [x] 3.4 生成したヘッダーの経路を実装する
+  - `header: generated` のシナリオで、空のdirectoryへのヘッダー生成と実在の確認、手書きの宣言を含まないinclude pathでのコンパイル、成功した場合のヘッダーを外した対照（失敗の原因が `cytlus_exports.h` の欠如であることの確認）を行う。保留のシナリオが成功した場合は対照の結果によらず失敗にする
+  - 生成の経路にも、3.3と同じ判定の規則（起動エラーなど実行基盤の異常は判定できない状態）、コンパイル引数、標準出力と標準エラーの保存を適用する
+  - 完了時: 実物の `export_generated` がヘッダー生成の段階で保留の確認になる。ヘッダーの生成と対照の判定は4.1の自己検査で確かめる
+  - _Depends: 2.1_
+  - _Requirements: 1.6, 3.1, 3.2, 3.3, 4.4, 4.5, 4.6, 4.8, 5.5_
+- [x] 3.5 表示・集計・logを実装する
+  - 判定ごとの1行、`必須: … 保留: … 判定できない: … 退役: …` の行、`合計: N  PASS: n  FAIL: n  SKIP: 0` の行。FAILがあるか判定の単位が0件なら終了コード1
+  - 3.3・3.4が返した実行結果と判定を、構成とシナリオごとのdirectoryの `verdict.json` に残す
+  - 完了時: Windowsのgcc・C11・`-O0` の1構成で `合計: 11  PASS: 11  FAIL: 0  SKIP: 0` と出て、保留のシナリオにも、各段階の標準出力・標準エラーと `verdict.json` が残る
+  - _Requirements: 4.7, 4.8_
+
+- [x] 4. 自己検査と統合
+- [x] 4.1 ランナーの自己検査を書く
+  - `tests/c_interop/test_runner.ps1` に、設計の「自己検査」の8項目を、一時directoryの小さなシナリオ・完了の記録・文書で検査する形で書く。生成したヘッダーの経路は、ヘッダー生成を模した実行fileを使って、成功・ヘッダーの不在・対照の失敗を確かめる
+  - `export-headers` を完了扱いにし、手書きの宣言のdirectoryを置かない状態で、手書きの経路が退役し、事前コンパイルが手書きの宣言を使わず、生成の経路が成功することを確かめる
+  - 完了時: `pwsh -NoProfile -File tests/c_interop/test_runner.ps1` がWindowsでexit 0になる
+  - _Depends: 3.4, 3.5_
+  - _Requirements: 3.2, 3.3, 4.2, 4.4, 4.5, 4.6, 4.7, 7.2_
+- [x] 4.2 標準検証と契約テストに組み込む
+  - `run_compact.ps1` に `c-interop`・`msvc-c-interop` の段を足し、`test_output_contract.ps1` の段の一覧・件数・`NotRunReason` を更新し、4.1の自己検査を呼ぶ
+  - 完了時: `pwsh -NoProfile -File tests/test_output_contract.ps1` がexit 0になり、MSVCのない環境では `msvc-c-interop` が理由付きの未実行と表示される
+  - _Requirements: 5.1, 5.2, 5.3, 6.1_
+- [x] 4.3 CIに組み込む
+  - `test` ジョブに16構成のstepを、`msvc-e2e` ジョブにMSVCのstepと失敗時のartifactを足す
+  - 完了時: `actionlint` がこのworkflowでexit 0になる
+  - _Depends: 3.5_
+  - _Requirements: 5.4, 6.2_
+
+- [x] 5. 統合の検証
+- [x] 5.1 WindowsとWSL2で標準検証を回す
+  - Windowsで標準検証を単独で実行する。WSL2で標準検証と、`run_acceptance.ps1` の16構成を実行する
+  - 完了時: 両OSで標準検証の全段が成功し、`c-interop`（とWindowsの `msvc-c-interop`）で `export_handwritten` だけが必須の成功、ほかが保留になる。WSL2の16構成でも同じになる。結果を `verification/` に記録する
+  - _Depends: 4.2_
+  - _Requirements: 1.6, 5.1, 5.2, 5.4, 6.1_
+- [x] 5.2 CIで確かめる
+  - 利用者の許可を得てpushし、pull requestのCIで、Ubuntuの16構成とWindowsのMSVCのstepが成功することを確かめる
+  - 専用の一時branchをpushし（CIは `push` でも走る）、必須のシナリオの期待する終了コードを変えて失敗させ、UbuntuとWindowsの両方で失敗したシナリオの完全なlogがartifactとして取れることを確かめ、branchを削除する
+  - 完了時: 成功した実行で両OSが実行した構成と、失敗時のartifactを確認した実行のURLを `verification/` に記録している
+  - _Depends: 4.3_
+  - _Requirements: 5.4, 6.2_

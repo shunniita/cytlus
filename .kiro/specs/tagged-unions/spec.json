@@ -1,0 +1,127 @@
+{
+  "feature_name": "tagged-unions",
+  "created_at": "2026-11-11T06:47:10+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional progression under the user delegation)",
+      "review_gate": "PASS: independent native review after one repair pass; supplementary Gemini wording review",
+      "review_record": "verification/requirements.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "6680bbcaca6fe9857b127297625079e993275c90c615cc4481820b5f88eac643",
+      "reviewed_artifact_sha256": "6680bbcaca6fe9857b127297625079e993275c90c615cc4481820b5f88eac643",
+      "scope_decided_by": "agent provisional decisions under the user delegation on 2026-11-11",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional progression under the user delegation)",
+      "review_gate": "PASS: fresh independent native design review; path-only correction independently rechecked",
+      "review_record": "verification/design.md",
+      "artifact_path": "design.md",
+      "artifact_sha256": "0c4029b568aa41aba50eb09ef757e3bd59c6e26e096f58707d15ffe8eb679a6d",
+      "reviewed_artifact_sha256": "0c4029b568aa41aba50eb09ef757e3bd59c6e26e096f58707d15ffe8eb679a6d",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional progression under the user delegation)",
+      "review_gate": "PASS: independent native task-graph sanity review after one repair pass",
+      "review_record": "verification/tasks.md",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "0299706fc81bd3b19e8ca552b04e9e072df3e9e3f19bc09441c51e1a9a870b41",
+      "reviewed_artifact_sha256": "dc56f703b48f46d68ae18c6e55d8cbf65039184e3e4c07fc0f707919aa2f3ef3",
+      "post_review_changes": "Completion checkboxes through Task 8 only; task plan text unchanged.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "starting_commit": "bc19e044c0b5420e667f67bce08f2341111d820c",
+    "per_phase_human_approval": "deferred",
+    "merge": "not authorized",
+    "release": "not authorized"
+  },
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.1",
+      "3.2",
+      "3.3",
+      "4.1",
+      "4.2",
+      "5.1",
+      "5.2",
+      "5.3",
+      "6.1",
+      "6.2",
+      "7.1",
+      "7.2",
+      "7.3",
+      "8"
+    ],
+    "verification_records": [
+      "verification/task-1.md",
+      "verification/task-2.1.md",
+      "verification/task-2.2.md",
+      "verification/task-2.3.md",
+      "verification/task-3.1.md",
+      "verification/task-3.2.md",
+      "verification/task-3.3.md",
+      "verification/task-4.1.md",
+      "verification/task-4.2.md",
+      "verification/task-5.1.md",
+      "verification/task-5.2.md",
+      "verification/task-5.3.md",
+      "verification/task-6.1.md",
+      "verification/task-6.2.md",
+      "verification/task-7.1.md",
+      "verification/task-7.2.md",
+      "verification/task-7.3.md",
+      "verification/task-8.md"
+    ],
+    "feature_go": true,
+    "human_reviewed": false,
+    "human_approval": "deferred",
+    "latest_task": {
+      "task": "7.3",
+      "baseline_revision": "6be44d8bc51abfddf58059b1512617fdbe9ed984",
+      "task_diff_sha256": "96740fd55ccc14c9f84ff97c7c4b81545e6fc8610a58b3c2a9ee4d90f646341e",
+      "input_manifest_sha256": "8ced568595f53822655910c461ccb6605dcc5f1918a9bbb6c583527e592518e7",
+      "review": "APPROVED: fresh native /root/review_tagged_7_3 after two reference-only repairs",
+      "review_sha256": "5d0e21ea4b5f7a81c8db713356dc7c5f341af3f0bf6f831e13112b36e720fa5c",
+      "evidence_directory": "target/tagged-unions/task-7.3",
+      "next_task": null
+    },
+    "integration_validation": {
+      "task": "8",
+      "status": "VERIFIED",
+      "decision": "GO",
+      "tested_revision": "a2d503a814e87657ee020e282375ce3daff7795f",
+      "record": "verification/task-8.md",
+      "evidence_directory": [
+        "target/tagged-unions/task-8",
+        "target/tagged-unions/task-8-windows"
+      ],
+      "remaining_upstream": "Linux pristine references/moves/defer/array_bounds runners need PR #63 (not caused by tagged-unions)"
+    },
+    "feature_go_scope": "technical GO only; formal human approval deferred"
+  }
+}

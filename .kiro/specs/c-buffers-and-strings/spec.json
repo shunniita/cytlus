@@ -1,0 +1,96 @@
+{
+  "feature_name": "c-buffers-and-strings",
+  "created_at": "2026-12-08T15:29:18+09:00",
+  "updated_at": "2026-12-09T20:58:43+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "ef2c992d63d8b82ee65d65d0cb409e0ebe39085ce3af0003cbbccea972cf68ae",
+      "approved_at": "2026-12-09",
+      "user_decision": "2026-12-09 利用者がv0.1.0の承認資料に記載した範囲を正式承認。",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content at the reviewed commit",
+      "artifact_commit": "05863e8d15fdab343a6d2307b7a5a6a96ba46213"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "cac6591a545648351a233a1b5a05e1163931c94ae21d817ea29d3d9a675dbd80",
+      "approved_at": "2026-12-09",
+      "user_decision": "2026-12-09 利用者がv0.1.0の承認資料に記載した範囲を正式承認。",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content at the reviewed commit",
+      "artifact_commit": "05863e8d15fdab343a6d2307b7a5a6a96ba46213"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "563a8a7cc4674977d4a6c65ce728e55f66c6f0633369a1e2e99a21651062fe3c",
+      "approved_at": "2026-12-09",
+      "user_decision": "2026-12-09 利用者がv0.1.0の承認資料に記載した範囲を正式承認。",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content at the reviewed commit",
+      "artifact_commit": "05863e8d15fdab343a6d2307b7a5a6a96ba46213"
+    }
+  },
+  "ready_for_implementation": true,
+  "approval_history": [
+    {
+      "phase": "requirements",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "ef2c992d63d8b82ee65d65d0cb409e0ebe39085ce3af0003cbbccea972cf68ae",
+      "approved_at": "2026-12-08"
+    },
+    {
+      "phase": "design",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "cac6591a545648351a233a1b5a05e1163931c94ae21d817ea29d3d9a675dbd80",
+      "approved_at": "2026-12-08"
+    },
+    {
+      "phase": "tasks",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "19ca783969f3bf3b1e1dc9a2722ca30f4a228e859eb2175fca7eb1bcac3d0798",
+      "approved_at": "2026-12-08"
+    }
+  ]
+}

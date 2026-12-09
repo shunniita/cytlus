@@ -1,0 +1,54 @@
+import std;
+extern "C" fn record(n: i32);
+
+fn read_step(tag: i32, fails: bool) -> std.Result<i32, i32> {
+    record(tag);
+    if fails { return std.Result::<i32, i32>::Err(40 + tag); }
+    return std.Result::<i32, i32>::Ok(tag);
+}
+
+fn join_values(first: i32, second: i32) -> bool {
+    record(30);
+    return first + second == 3;
+}
+
+fn evaluate(mode: i32) -> std.Result<bool, i32> {
+    defer record(8);
+    errdefer record(9);
+    if mode == 3 { return std.Result::<bool, i32>::Ok(false); }
+    match(read_step(1, mode == 1)) {
+        std.Result::Err(e) => { return std.Result::<bool, i32>::Err(e); },
+        std.Result::Ok(first) => {
+            match(read_step(2, mode == 2 || mode == 4)) {
+                std.Result::Err(e) => { return std.Result::<bool, i32>::Err(e); },
+                std.Result::Ok(second) => {
+                    return std.Result::<bool, i32>::Ok(join_values(first, second));
+                }
+            }
+        }
+    }
+}
+
+#[export] fn run_case(mode: i32) -> i32 {
+    defer record(7);
+    let inner = fn() -> std.Result<i32, i32> {
+        defer record(6);
+        errdefer record(5);
+        match(evaluate(mode)) {
+            std.Result::Ok(value) => {
+                if value { return std.Result::<i32, i32>::Ok(10); }
+                return std.Result::<i32, i32>::Ok(0);
+            },
+            std.Result::Err(e) => {
+                if mode == 4 { return std.Result::<i32, i32>::Ok(e); }
+                return std.Result::<i32, i32>::Err(e);
+            }
+        }
+    };
+    let value = match(inner()) {
+        std.Result::Ok(v) => v,
+        std.Result::Err(e) => -e
+    };
+    record(4);
+    return value;
+}

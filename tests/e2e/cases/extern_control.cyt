@@ -1,0 +1,27 @@
+// expect: 0
+extern "C" fn c_touch(value: bool) -> bool;
+extern "C" fn c_next() -> bool;
+extern "C" fn c_body();
+extern "C" fn c_count() -> i32;
+extern "C" fn c_bodies() -> i32;
+extern "C" fn c_reset();
+fn main() -> i32 {
+    if c_touch(false) && c_touch(true) { return 1; }
+    if !(c_touch(true) || c_touch(false)) { return 2; }
+    if true && c_touch(false) { return 3; }
+    if !(false || c_touch(true)) { return 4; }
+    if c_count() != 4 { return 5; }
+    c_reset();
+    if c_touch(false) { c_touch(true); } else { c_touch(false); }
+    if c_count() != 2 { return 6; }
+    c_reset();
+    while c_next() { c_body(); }
+    if c_count() != 4 || c_bodies() != 3 { return 7; }
+    c_reset();
+    for (; c_next(); c_body()) {}
+    if c_count() != 4 || c_bodies() != 3 { return 8; }
+    c_reset();
+    while false && c_touch(true) { return 9; }
+    if c_count() != 0 { return 10; }
+    return 0;
+}

@@ -1,0 +1,11 @@
+import library;
+
+extern "C" fn record(value: i32);
+
+#[export]
+pub fn cytlus_entry() -> i32 {
+    record(10);
+    let value = library.checked(2147483647);
+    record(30);
+    return value;
+}

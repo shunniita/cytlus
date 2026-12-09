@@ -1,0 +1,2 @@
+pub enum Reading { Code(i32, bool), Alias(i32, bool) }
+pub enum Packet { Data(Reading), Other(Reading) }

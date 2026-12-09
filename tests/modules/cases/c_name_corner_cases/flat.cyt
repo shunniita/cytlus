@@ -1,0 +1,35 @@
+// expect: 50
+struct GeometryPoint {
+    x: i32,
+    y: i32,
+}
+
+fn geometry_area() -> i32 {
+    return 42;
+}
+
+#[export]
+fn service_ping() -> i32 {
+    return 1;
+}
+
+#[repr(C)]
+struct ServiceStatus {
+    code: i32,
+}
+
+fn service_make_status(code: i32) -> ServiceStatus {
+    return ServiceStatus { code: code };
+}
+
+fn main() -> i32 {
+    let area = 2;
+    let Point = 3;
+    let ping = 4;
+    let Status = 5;
+
+    let p = GeometryPoint { x: Point, y: area };
+    let s = service_make_status(Status);
+
+    return geometry_area() + service_ping() + p.x + p.y + s.code - (ping - 1);
+}

@@ -1,0 +1,7 @@
+struct Cursor {}
+
+fn main() -> i32 {
+    let mut cursor = Cursor {};
+    for (a, b) in cursor step 2 {}
+    return 0;
+}

@@ -1,0 +1,6 @@
+
+import std;
+fn difference(a: u8, b: u8) -> std.Option<u8> { return checked_sub(a, b); }
+fn main() -> i32 {
+    return match(difference(50, 8)) { std.Option::Some(value) => value as i32, std.Option::None() => 0 };
+}

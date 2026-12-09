@@ -1,0 +1,1 @@
+enum E { A, B } fn f(e: E, other: E) -> i32 { match (e) { E::A() => { match (other) { E::A() => { return 1; }, E::B() => { return 2; }, } }, _ => { return 3; }, } }

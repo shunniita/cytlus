@@ -1,0 +1,1 @@
+#[move] enum Flag { On, Off } fn eat(f: Flag) -> i32 { return 1; } fn ok(f: Flag) -> i32 { let n = match (&f) { Flag::On() => 1, Flag::Off() => 0 }; return n + eat(f); }

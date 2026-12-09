@@ -1,0 +1,6 @@
+struct Box<T> { value: T }
+pub fn value() -> i32 {
+    let boxed = Box::<i32> { value: 9 };
+    return boxed.value;
+}
+fn unused() { let boxed = Box::<bool> { value: true }; }

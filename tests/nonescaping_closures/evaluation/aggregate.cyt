@@ -1,0 +1,23 @@
+import lib;
+extern "C" fn note(n:i32);
+#[export] fn evaluate(k:i32)->i32 {
+    let mut bag:[i32;2]=[2,5];
+    let mut delta=lib.Offset::Shift(3);
+    let mut extra=(1i32,2i32);
+    let a=fn(p:lib.Packet)->lib.Packet {
+    note(1); defer note(3);
+    let shift=match(delta) {lib.Offset::Shift(q)=>q,lib.Offset::Zero()=>0};
+    let v=bag[0]*p.cells[0]+bag[1]+shift+extra.0+extra.1;
+    return lib.Packet{cells:[v,p.cells[1]]};
+};
+    bag[0]=9; delta=lib.Offset::Shift(1); extra=(5i32,1i32);
+    let b=fn(p:lib.Packet)->lib.Packet {
+    note(2); defer note(4);
+    let shift=match(delta) {lib.Offset::Shift(q)=>q,lib.Offset::Zero()=>0};
+    let v=bag[0]*p.cells[0]+bag[1]+shift+extra.0+extra.1;
+    return lib.Packet{cells:[v,p.cells[1]]};
+};
+    bag[0]=15; delta=lib.Offset::Zero(); extra=(0i32,0i32);
+    let p=lib.Packet{cells:[3i32,40i32]};
+    return lib.route(a,b,p,k).cells[0];
+}

@@ -1,0 +1,2 @@
+gcc.exe (Rev3, Built by MSYS2 project) 16.2.0
+clang version 22.1.8 (https://github.com/msys2/MINGW-packages 6e4e79c2f86eeb534e324e583f2057dc9fd5ecab)

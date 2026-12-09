@@ -1,0 +1,45 @@
+{
+  "feature_name": "readonly-array-slices",
+  "created_at": "2026-11-28T00:37:19+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "2026-11-28 利用者が版 9cf551c1 について「仮承認し、設計へ進む」を選択",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "9cf551c1dba9414e70059424cb3d1334a9f784617d763b84d37ec98c4409182e",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent-subagent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "923074db2a0edbf867299e3217ade17223b47465b5aeaab08c617c073bc19d30",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent-subagent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "6f4fd76a1158d0f548ebafd0adf7f4ffaed9a08b12e59cabf2cbc082a2075da9",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "ready_for_implementation": true
+}

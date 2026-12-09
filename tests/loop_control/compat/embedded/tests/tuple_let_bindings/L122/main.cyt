@@ -1,0 +1,1 @@
+extern "C" fn mark() -> i32; extern "C" fn zero() -> i32; fn main() -> i32 { let (value, ok) = (1 / zero(), mark()); mark(); return value + ok; }

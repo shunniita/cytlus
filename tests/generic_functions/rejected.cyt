@@ -1,0 +1,10 @@
+import std;
+
+struct Box<T> { value: T }
+
+fn broken() -> i32 {
+    let a: Box<i32> = Box::<i32>{ value: false };
+    let b: i32 = 1 << false;
+    let c: std.Option<i32> = checked_add(1, false);
+    return b > 0;
+}

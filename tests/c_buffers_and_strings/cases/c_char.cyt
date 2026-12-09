@@ -1,0 +1,25 @@
+extern "C" fn cbs_fill_chars(out: &mut [c_char], #[length_of(out)] length: size_t) -> c_int;
+extern "C" fn cbs_read_char(value: &c_char, expected: c_int) -> c_int;
+extern "C" fn cbs_write_char(value: &mut c_char);
+
+#[export] fn cbs_run() -> i32 {
+    let marker = b'?' as c_char;
+    let mut frame: [c_char; 6] = [marker, marker, marker, marker, marker, marker];
+    if cbs_fill_chars(&mut frame[1..5]) as i32 != 1 { return 1; }
+    if frame[1] as u8 != b'a' || frame[2] as u8 != b'b' { return 2; }
+    if frame[3] as u8 != b'c' || frame[4] as u8 != b'd' { return 3; }
+    if frame[0] as u8 != b'?' || frame[5] as u8 != b'?' { return 4; }
+    if cbs_read_char(&frame[2], b'b' as c_int) as i32 != 1 { return 5; }
+    cbs_write_char(&mut frame[2]);
+    if frame[2] as u8 != 127u8 { return 6; }
+    for code in 0..128 {
+        let byte_unsigned = code as u8;
+        let byte_signed = code as i8;
+        frame[2] = byte_unsigned as c_char;
+        if frame[2] as u8 != byte_unsigned { return 7; }
+        frame[2] = byte_signed as c_char;
+        if frame[2] as i8 != byte_signed { return 8; }
+        if cbs_read_char(&frame[2], code as c_int) as i32 != 1 { return 9; }
+    }
+    return 0;
+}

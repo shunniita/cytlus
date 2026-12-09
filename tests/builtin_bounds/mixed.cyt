@@ -1,0 +1,12 @@
+trait Score { fn score(x: Self) -> i32; }
+struct Point { value: i32 }
+impl Point { fn score(x: Self) -> i32 { return x.value + 100; } }
+impl Score for Point { fn score(x: Self) -> i32 { return x.value; } }
+fn combined<T: Copy + Score>(shared: &T, unique: &mut T) -> i32 {
+    return Score::<T>::score(shared) + shared.score() + Score::<T>::score(unique) + unique.score();
+}
+fn main() -> i32 {
+    let shared = Point { value: 10 };
+    let mut unique = Point { value: 11 };
+    return combined::<Point>(&shared, &mut unique);
+}

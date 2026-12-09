@@ -1,0 +1,131 @@
+// expect: 85
+// 配列を返すreturnと呼出し結果の利用は値のコピーであり、返却元や実引数の後の書き換えに影響されない。
+struct Box {
+    values: [i32; 2],
+}
+
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+struct Shelf {
+    rows: [i32; 2],
+    tag: i32,
+}
+
+fn make() -> [i32; 2] {
+    return [1, 2];
+}
+
+fn from_local() -> [i32; 2] {
+    let mut a: [i32; 2] = [3, 4];
+    let r = a;
+    a[0] = 0;
+    return r;
+}
+
+fn echo(a: [i32; 2]) -> [i32; 2] {
+    return a;
+}
+
+fn from_field(b: Box) -> [i32; 2] {
+    return b.values;
+}
+
+fn from_row(m: [[i32; 2]; 2]) -> [i32; 2] {
+    return m[0];
+}
+
+fn grid() -> [[i32; 2]; 2] {
+    return [[10, 11], [12, 13]];
+}
+
+fn points() -> [Point; 2] {
+    return [Point { x: 21, y: 22 }, Point { x: 23, y: 24 }];
+}
+
+fn sum(a: [i32; 2]) -> i32 {
+    return a[0] * 10 + a[1];
+}
+
+fn forward() -> [i32; 2] {
+    return make();
+}
+
+fn main() -> i32 {
+    let mut src: [i32; 2] = [5, 6];
+    let got = echo(src);
+    src[0] = 50;
+    if (got[0] != 5 || got[1] != 6) {
+        return 1;
+    }
+    src[0] = 7;
+    let again = echo(src);
+    src[1] = 60;
+    if (again[0] != 7 || again[1] != 6) {
+        return 2;
+    }
+
+    let lit = make();
+    if (lit[0] != 1 || lit[1] != 2) {
+        return 3;
+    }
+    let loc = from_local();
+    if (loc[0] != 3 || loc[1] != 4) {
+        return 4;
+    }
+
+    let mut b = Box { values: [8, 9] };
+    let mut from_f = from_field(b);
+    b.values[0] = 80;
+    if (from_f[0] != 8 || from_f[1] != 9) {
+        return 5;
+    }
+    from_f[1] = 90;
+    if (b.values[1] != 9) {
+        return 6;
+    }
+
+    let mut m: [[i32; 2]; 2] = [[14, 15], [16, 17]];
+    let row = from_row(m);
+    m[0][0] = 140;
+    if (row[0] != 14 || row[1] != 15) {
+        return 7;
+    }
+
+    let typed: [i32; 2] = make();
+    let mut target: [i32; 2] = [0, 0];
+    target = make();
+    if (typed[1] != 2 || target[0] != 1 || target[1] != 2) {
+        return 8;
+    }
+
+    let nested: [[i32; 2]; 2] = [make(), [3, 4]];
+    if (nested[0][1] != 2 || nested[1][0] != 3) {
+        return 9;
+    }
+    let shelf = Shelf { rows: make(), tag: 1 };
+    if (shelf.rows[1] != 2 || shelf.tag != 1) {
+        return 10;
+    }
+    if (sum(make()) != 12) {
+        return 11;
+    }
+    let fwd = forward();
+    if (fwd[0] != 1 || fwd[1] != 2) {
+        return 12;
+    }
+
+    if (make()[0] != 1 || make()[1] != 2) {
+        return 13;
+    }
+    if (grid()[1][0] != 12 || grid()[0][1] != 11) {
+        return 14;
+    }
+    if (points()[0].x != 21 || points()[1].y != 24) {
+        return 15;
+    }
+
+    return 85;
+}

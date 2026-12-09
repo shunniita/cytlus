@@ -1,0 +1,34 @@
+[
+  {
+    "mode": 0,
+    "name": "success",
+    "stdout": "60 1 2 3 6 8 9 10 20 11 21 8 79 => 9\n"
+  },
+  {
+    "mode": 1,
+    "name": "else-if",
+    "stdout": "60 1 2 4 5 8 9 10 20 11 21 12 79 => 13\n"
+  },
+  {
+    "mode": 2,
+    "name": "err-skips-argument-and-write",
+    "stdout": "60 1 2 3 6 50 79 => -42\n"
+  },
+  {
+    "mode": 3,
+    "name": "operand-stops",
+    "stdout": "60 1 2 3 6 99 ",
+    "exit": 44
+  },
+  {
+    "mode": 4,
+    "name": "short-circuit",
+    "stdout": "60 1 2 3 6 8 9 8 79 => 8\n"
+  },
+  {
+    "mode": 5,
+    "name": "operand-traps",
+    "stdout": "60 1 2 3 6 55 ",
+    "exit": {"hosted": 43, "freestanding": 42}
+  }
+]

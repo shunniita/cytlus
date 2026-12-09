@@ -1,0 +1,17 @@
+import std;
+
+struct Slot<T> { value: T }
+
+fn read(slot: Slot<i32>) -> i32 {
+    return slot.value;
+}
+
+fn main() -> i32 {
+    let narrow = Slot::<i16> { value: 21i16 };
+    let flags: [bool; 2] = [true, false];
+    let local = Slot::<[bool; 2]> { value: flags };
+    if local.value[0] {
+        return read(Slot::<i32> { value: 21 }) + narrow.value as i32;
+    }
+    return 0;
+}

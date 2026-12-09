@@ -1,0 +1,31 @@
+// expect: 15
+// テスト: 論理演算子 (&&, ||, !) と優先順位
+fn main() -> i32 {
+    let a = 1;
+    let b = 0;
+    let mut total = 0;
+
+    if (a == 1 && b == 0) {
+        total = total + 1;
+    }
+
+    if (a == 0 || b == 0) {
+        total = total + 2;
+    }
+
+    if (!(a == 0)) {
+        total = total + 4;
+    }
+
+    // && が || より強く結合すれば 1==1 || (...) となり真
+    if (a == 1 || a == 0 && b == 1) {
+        total = total + 8;
+    }
+
+    // 左辺が偽なので && 全体が偽
+    if (a == 0 && b == 0) {
+        total = total + 16;
+    }
+
+    return total;
+}

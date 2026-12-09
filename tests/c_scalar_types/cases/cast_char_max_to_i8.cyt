@@ -1,0 +1,14 @@
+// exit: 0
+// trap-if: CHAR_MAX > INT8_MAX
+
+extern "C" fn vendor_char_max() -> c_char;
+extern "C" fn vendor_char_is_max(value: c_char) -> i32;
+
+#[export]
+fn cst_run() -> i32 {
+    let max_val: c_char = vendor_char_max();
+    if vendor_char_is_max(max_val) != 1 { return 1; }
+    let converted: i8 = max_val as i8;
+    if vendor_char_is_max(converted as c_char) != 1 { return 2; }
+    return 0;
+}

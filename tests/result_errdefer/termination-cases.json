@@ -1,0 +1,44 @@
+[
+  {
+    "mode": 0,
+    "name": "ok",
+    "exit": 0,
+    "stdout": "10 30 60 R=11"
+  },
+  {
+    "mode": 1,
+    "name": "err",
+    "exit": 0,
+    "stdout": "10 30 41 42 60 70 R=-13"
+  },
+  {
+    "mode": 2,
+    "name": "return-trap",
+    "exit": {
+      "hosted": 43,
+      "freestanding": 42
+    },
+    "stdout": "10 "
+  },
+  {
+    "mode": 3,
+    "name": "cleanup-trap",
+    "exit": {
+      "hosted": 43,
+      "freestanding": 42
+    },
+    "stdout": "10 30 41 "
+  },
+  {
+    "mode": 4,
+    "name": "return-external-nonreturn",
+    "exit": 44,
+    "stdout": "10 "
+  },
+  {
+    "mode": 5,
+    "name": "cleanup-external-nonreturn",
+    "exit": 44,
+    "stdout": "10 30 41 "
+  }
+]

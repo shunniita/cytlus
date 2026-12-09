@@ -1,0 +1,11 @@
+import std;
+
+struct Box<T> { value: T }
+
+fn main() -> i32 {
+    let a: Box<i32> = Box::<i32>{ value: 3 };
+    let b: i32 = a.value << 1;
+    let c: std.Option<i32> = checked_add(b, 1);
+    if b > 5 { return 7; }
+    return 0;
+}

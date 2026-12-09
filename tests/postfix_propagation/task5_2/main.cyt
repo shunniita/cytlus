@@ -1,0 +1,104 @@
+import std;
+extern "C" fn record(n:i32);
+fn tick(n:i32)->i32 { record(n); return n; }
+fn read(n:i32,mode:i32)->std.Result<i32,i32> {
+    record(n);
+    if mode==n { return std.Result::<i32,i32>::Err(40+n); }
+    return std.Result::<i32,i32>::Ok(n);
+}
+fn bump(x:&mut i32,mode:i32)->std.Result<i32,i32> {
+    record(5); x=9;
+    if mode==5 { return std.Result::<i32,i32>::Err(45); }
+    return std.Result::<i32,i32>::Ok(x);
+}
+fn join(a:i32,b:i32,c:i32)->i32 { record(6); return a*100+b*10+c; }
+fn binary(mode:i32)->std.Result<i32,i32> {
+    let n=tick(1)+read(2,mode)?;
+    return std.Result::<i32,i32>::Ok(n+tick(3));
+}
+fn snapshot(mode:i32)->std.Result<i32,i32> {
+    let mut x=3;
+    defer record(x);
+    let (old,newer)=(x,bump(&mut x,mode)?);
+    return std.Result::<i32,i32>::Ok(old*10+newer);
+}
+fn calls(mode:i32)->std.Result<i32,i32> {
+    let n=join(read(1,mode)?,read(2,mode)?,tick(3));
+    let f=fn(a:i32,b:i32)->i32 { record(7); return a+b; };
+    return std.Result::<i32,i32>::Ok(f(n,read(4,mode)?));
+}
+struct Bundle { row:[i32;2], tail:i32 }
+enum Packet { Data(i32,[i32;2]) }
+fn bundle(a:i32)->Bundle { record(7); return Bundle {row:[a,8],tail:9}; }
+fn aggregates(mode:i32)->std.Result<i32,i32> {
+    let rows:[[i32;2];2]=[[read(1,mode)?,2],[3,read(4,mode)?]];
+    let b=Bundle {row:[rows[0][0],read(2,mode)?],tail:read(3,mode)?};
+    let packet=Packet::Data(b.tail,[read(5,mode)?,b.row[1]]);
+    let extra=match(packet) {Packet::Data(a,row)=>a+row[0]+row[1]};
+    return std.Result::<i32,i32>::Ok(extra+bundle(read(6,mode)?).row[tick(0)]);
+}
+fn assignment(mode:i32)->std.Result<i32,i32> {
+    let mut rows:[[i32;2];2]=[[10,20],[30,40]];
+    defer { record(rows[0][0]); record(rows[1][0]); }
+    rows[read(0,mode)?][tick(0)]=read(2,mode)?;
+    rows[tick(1)]=[read(3,mode)?,read(4,mode)?];
+    rows[read(0,mode)?][tick(0)]+=read(5,mode)?;
+    return std.Result::<i32,i32>::Ok(rows[0][0]+rows[1][0]);
+}
+fn indexes(mode:i32)->std.Result<i32,i32> {
+    let rows:[[i32;2];2]=[[10,20],[30,40]];
+    return std.Result::<i32,i32>::Ok(rows[read(0,mode)?][read(1,mode)?]);
+}
+fn use_ref(a:&i32,b:i32)->i32 { record(6); return a+b; }
+fn use_slice(a:&[i32],b:i32)->i32 { record(7); return a[0]+b; }
+fn write_ref(a:&mut i32,b:i32) { record(8); a=b; }
+fn references(mode:i32)->std.Result<i32,i32> {
+    let mut rows:[[i32;2];2]=[[10,20],[30,40]];
+    let a=use_ref(&rows[read(0,mode)?][tick(1)],read(2,mode)?);
+    let b=use_slice(&rows[read(1,mode)?],read(3,mode)?);
+    write_ref(&mut rows[read(0,mode)?][tick(0)],read(4,mode)?);
+    return std.Result::<i32,i32>::Ok(a+b+rows[0][0]);
+}
+fn compound(mode:i32)->std.Result<i32,i32> {
+    let mut x=3;
+    defer record(x);
+    x+=read(5,mode)?;
+    return std.Result::<i32,i32>::Ok(x);
+}
+fn deep_index(mode:i32)->std.Result<i32,i32> {
+    let rows:[[[[i32;2];2];2];1]=[[[[10,11],[12,13]],[[20,21],[22,23]]]];
+    let mut first=0;
+    if mode==2 { first=2; }
+    return std.Result::<i32,i32>::Ok(rows[tick(first)][tick(1)][read(0,mode)?][tick(1)]);
+}
+fn operators(mode:i32)->std.Result<i32,i32> {
+    let n=-(read(2,mode)? as i64);
+    return std.Result::<i32,i32>::Ok((n & (read(3,mode)? as i64)) as i32);
+}
+fn deep_place(mode:i32)->std.Result<i32,i32> {
+    let mut rows:[[[[i32;2];2];2];1]=[[[[10,11],[12,13]],[[20,21],[22,23]]]];
+    defer record(rows[0][1][0][1]);
+    rows[tick(0)][tick(1)][read(0,mode)?][tick(1)]=read(2,mode)?;
+    let n=use_ref(&rows[tick(0)][tick(1)][read(0,mode)?][tick(1)],read(3,mode)?);
+    return std.Result::<i32,i32>::Ok(n);
+}
+fn mixed_arrays(mode:i32)->std.Result<i32,i32> {
+    let rows:[[i32;2];2]=[[tick(1),2],[read(3,mode)?,4]];
+    let mut destination:[[i32;2];2]=[[0,0],[0,0]];
+    destination[read(0,mode)?]=[9,8];
+    return std.Result::<i32,i32>::Ok(rows[0][0]*100+rows[1][0]*10+destination[0][0]);
+}
+#[export] fn run_case(mode:i32)->i32 {
+    if mode<10 { let r=binary(mode); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<20 { let r=snapshot(mode-10); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<30 { let r=calls(mode-20); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<40 { let r=aggregates(mode-30); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<50 { let r=assignment(mode-40); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<60 { let r=indexes(mode-50); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<70 { let r=references(mode-60); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<80 { let r=compound(mode-70); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<90 { let r=deep_index(mode-80); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<100 { let r=operators(mode-90); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    if mode<110 { let r=deep_place(mode-100); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e}; }
+    let r=mixed_arrays(mode-110); return match(r) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e};
+}

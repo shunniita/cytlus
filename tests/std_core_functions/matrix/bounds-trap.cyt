@@ -1,0 +1,24 @@
+import std;
+
+extern "C" fn record(event: i32);
+
+fn index() -> i32 {
+    record(73);
+    return 1;
+}
+
+fn lo() -> i32 {
+    record(76);
+    return 2;
+}
+
+fn hi() -> i32 {
+    record(72);
+    return 7;
+}
+
+fn main() -> i32 {
+    let xs: [i32; 1] = [4];
+    let i = index();
+    return std.clamp::<i32>(xs[i], lo(), hi());
+}

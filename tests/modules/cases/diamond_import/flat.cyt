@@ -1,0 +1,27 @@
+// expect: 35
+struct Accumulator {
+    total: i32,
+}
+
+fn make_acc(init: i32) -> Accumulator {
+    return Accumulator { total: init };
+}
+
+fn add_val(acc: Accumulator, val: i32) -> Accumulator {
+    return Accumulator { total: acc.total + val };
+}
+
+fn step_left(acc: Accumulator) -> Accumulator {
+    return add_val(acc, 10);
+}
+
+fn step_right(acc: Accumulator) -> Accumulator {
+    return add_val(acc, 20);
+}
+
+fn main() -> i32 {
+    let a0 = make_acc(5);
+    let a1 = step_left(a0);
+    let a2 = step_right(a1);
+    return a2.total;
+}

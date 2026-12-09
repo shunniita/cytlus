@@ -1,0 +1,12 @@
+
+fn bump(r: &mut i32) {
+    r += 1;
+}
+fn main() -> i32 {
+    let mut x: i32 = 41;
+    bump(&mut x);
+    if x == 42 {
+        return 0;
+    }
+    return 1;
+}

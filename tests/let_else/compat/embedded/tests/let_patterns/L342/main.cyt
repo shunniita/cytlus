@@ -1,0 +1,1 @@
+#[move] struct Resource { id: i32 } fn consume(r: Resource) {} struct Wrapper { r: Resource, n: i32 } fn f(Wrapper { r: r, n: n }: Wrapper) { consume(r); }

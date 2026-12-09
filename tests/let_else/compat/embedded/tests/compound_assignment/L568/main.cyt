@@ -1,0 +1,18 @@
+
+extern "C" fn record(n: i32);
+extern "C" fn get_record() -> i32;
+fn work() -> i32 {
+    let mut x: i32 = 10;
+    defer {
+        record(x);
+    }
+    x += 5;
+    return x;
+}
+fn main() -> i32 {
+    let res = work();
+    if res == 15 && get_record() == 15 {
+        return 0;
+    }
+    return 1;
+}

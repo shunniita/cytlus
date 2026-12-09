@@ -1,0 +1,6 @@
+id,function,value,expect,trace
+option_some,std_result_run,0,77,11;12;13
+option_none,std_result_run,1,23,21
+result_ok,std_result_run,2,42,31
+result_err,std_result_run,3,14,41
+defer_move,std_result_run,4,7,51;52;99

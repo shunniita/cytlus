@@ -1,0 +1,6 @@
+
+import std;
+pub fn reflect(value: i8) -> i32 {
+    let result: std.Option<i8> = checked_neg(value);
+    return match(result) { std.Option::Some(number) => number as i32, std.Option::None() => 0 };
+}

@@ -1,0 +1,10 @@
+struct Point { x: i32 }
+enum E { V(i32) }
+fn main() {
+    Point::new();
+    Point /* type */ :: /* member */ new (42,);
+    E::f();
+    E::V();
+    E::V(true);
+    let E::V(n) = E::V(42);
+}

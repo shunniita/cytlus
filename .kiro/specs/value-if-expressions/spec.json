@@ -1,0 +1,65 @@
+{
+  "feature_name": "value-if-expressions",
+  "created_at": "2026-11-28T12:42:06+00:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "review_note": "作成者と別の担当者が新版24項目を照合し、ResultとOptionの参照元を修正。正式な人間確認は保留。記法は提案。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "103e377efe470144f2ded13f46629d1824a2287fd027d6d997e329f86d071c72",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "review_mode": "self",
+      "review_verdict": "PASS",
+      "artifact_path": "design.md",
+      "artifact_sha256": "07bdf0980e6c831938145ab2b1836a3af9baa0ac7692e396c5cae947cdfc9363",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "2d4328c686457a03d2e2dd234b8f7c199ccd663c9fa7e0a2e5c8c68a8b92451a",
+      "authorization_basis": "workflow-delegation.md",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "approval_history": [
+    {
+      "phase": "requirements",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "b186daf2d7db820471eb65c82028d2c10156c5fc011c38900e2133671ec1e135",
+      "artifact_commit": "5f4d187f473c7181b95a70758c9d63c9809d9c68",
+      "superseded_reason": "利用者が枝内の通常文列を含む案を訂正し、局所不変束縛を含む単一式の案へ変更したため。旧仮承認は新版に適用しない。"
+    }
+  ],
+  "artifact_hash_basis": "UTF-8 LF, task completion checkboxes normalized to unchecked"
+}

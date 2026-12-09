@@ -1,0 +1,14 @@
+// expect: 7
+// テスト: ヘルパ名がソース中の識別子と衝突したときの改名
+//
+// 同名の関数とローカルの両方を置くので、i32 → u8 のヘルパは `_` を2つ付けた名前になる。
+fn cytlus_cast_i32_to_u8(v: i32) -> i32 {
+    return v;
+}
+
+fn main() -> i32 {
+    let cytlus_cast_i32_to_u8_: i32 = 0;
+    let n: i32 = 7 + cytlus_cast_i32_to_u8_;
+    let small: u8 = n as u8;
+    return small as i32;
+}

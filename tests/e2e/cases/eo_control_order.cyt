@@ -1,0 +1,77 @@
+// expect: 0
+fn cf_left() -> i32 { return 1; }
+fn cf_right() -> i32 { return 2; }
+fn cf_yes() -> bool { return true; }
+fn cf_no() -> bool { return false; }
+fn cf_pair(a: i32, b: i32) -> i32 { return a * 10 + b; }
+fn cf_less(a: i32, b: i32) -> bool { return a < b; }
+fn cf_index(n: i32) -> i32 { return n; }
+fn cf_limit() -> i32 { return 3; }
+fn cf_step(n: i32) -> i32 { return n + 1; }
+fn cf_after() -> i32 { return 9; }
+fn cf_boom() -> bool { let max: i32 = 2147483647; return max + 1 == 0; }
+fn cf_spin(flag: bool) -> bool { while (flag) {} return false; }
+fn cf_dynamic(flag: bool) -> i32 { while (flag) {} return cf_after(); }
+fn cf_toggle(flag: bool) -> i32 {
+    let mut active = flag;
+    let mut n = 0;
+    while (active) { n = cf_step(n); active = false; }
+    return n;
+}
+fn cf_finite() -> i32 {
+    let mut n = 0;
+    while cf_less(cf_index(n), cf_limit()) { n = cf_step(n); }
+    return n;
+}
+fn cf_nested_loops() -> i32 {
+    let mut outer = 0;
+    let mut total = 0;
+    while cf_less(cf_index(outer), cf_right()) {
+        let mut inner = 0;
+        while cf_less(cf_index(inner), cf_right()) {
+            total = cf_step(total);
+            inner = inner + 1;
+        }
+        outer = outer + 1;
+    }
+    return total;
+}
+fn cf_short_and() -> bool { return cf_no() && cf_less(cf_left(), cf_right()); }
+fn cf_short_or() -> bool { return cf_yes() || cf_less(cf_left(), cf_right()); }
+fn cf_short_nested() -> bool { return cf_yes() && (cf_no() || cf_left() < cf_right()); }
+fn cf_short_traps() -> bool { return (cf_no() && cf_boom()) || (cf_yes() || cf_boom()); }
+fn cf_branch(which: i32) -> i32 {
+    if cf_left() == which { return cf_after(); }
+    else if cf_less(cf_left(), cf_right()) { return cf_pair(cf_left(), cf_right()); }
+    else { if cf_boom() { return 0; } }
+    return 0;
+}
+fn cf_else() -> i32 {
+    if cf_no() && cf_less(cf_left(), cf_right()) { return cf_after(); }
+    else if cf_no() { return cf_after(); }
+    else { return cf_pair(cf_left(), cf_right()); }
+}
+fn cf_recursive(n: i32) -> i32 {
+    if n == 0 { return cf_left(); }
+    return cf_pair(cf_index(n), cf_recursive(n - 1));
+}
+fn cf_loop_trap() -> i32 { while cf_boom() && cf_spin(true) { return cf_after(); } return cf_after(); }
+fn cf_loop_spin() -> i32 { while cf_spin(true) && cf_boom() { return cf_after(); } return cf_after(); }
+fn cf_loop_short() -> i32 { while cf_no() && cf_less(cf_left(), cf_right()) { return cf_after(); } return 4; }
+fn main() -> i32 {
+    if cf_dynamic(false) != 9 { return 1; }
+    if cf_toggle(false) != 0 { return 2; }
+    if cf_toggle(true) != 1 { return 3; }
+    if cf_finite() != 3 { return 4; }
+    if cf_nested_loops() != 4 { return 5; }
+    if cf_short_and() { return 6; }
+    if !cf_short_or() { return 7; }
+    if !cf_short_nested() { return 8; }
+    if !cf_short_traps() { return 9; }
+    if cf_branch(1) != 9 { return 10; }
+    if cf_branch(0) != 12 { return 11; }
+    if cf_else() != 12 { return 12; }
+    if cf_recursive(2) != 31 { return 13; }
+    if cf_loop_short() != 4 { return 14; }
+    return 0;
+}

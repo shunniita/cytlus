@@ -1,0 +1,5 @@
+fn visit(values: &[i32]) {
+    for item in values {}
+}
+
+fn main() -> i32 { return 0; }

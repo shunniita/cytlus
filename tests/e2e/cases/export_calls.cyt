@@ -1,0 +1,44 @@
+// expect: 0
+extern "C" fn c_step(expected: i32) -> i32;
+extern "C" fn c_pack(a: i32, b: i32, c: i32) -> i32;
+extern "C" fn c_bool(expected: i32, value: bool) -> bool;
+extern "C" fn c_loop_condition() -> bool;
+extern "C" fn c_loop_body();
+extern "C" fn c_for(value: i32);
+extern "C" fn c_next() -> i32;
+extern "C" fn c_sum(a: i32, b: i32) -> i32;
+struct LocalBox { value: f32 }
+fn forward_call(n: i32) -> i32 { return export_factorial(n); }
+fn normal_step(expected: i32) -> i32 { return c_step(expected); }
+#[export] fn export_calls() -> i32 {
+    if c_pack(c_step(1), normal_step(2), c_step(3)) != 4 { return 1; }
+    if false && c_bool(99, true) { return 2; }
+    if !(true || c_bool(99, false)) { return 3; }
+    if !(true && c_bool(5, true)) { return 4; }
+    if !(false || c_bool(6, true)) { return 5; }
+    if c_bool(7, true) { c_step(8); } else { c_step(99); }
+    while c_loop_condition() { c_loop_body(); }
+    for (let mut i: i32 = 0; i < 3; i = i + 1) { c_for(i); }
+    let values: [f32; 2] = [1.5, 2.5];
+    let box: LocalBox = LocalBox { value: values[0] + values[1] };
+    if box.value != 4.0 { return 6; }
+    let export: i32 = forward_call(5);
+    if export != 120 || !export_even(8) || export_even(7) { return 7; }
+    return export_capture(4);
+}
+#[export] fn export_factorial(n: i32) -> i32 {
+    if n <= 1 { return 1; }
+    return n * export_factorial(n - 1);
+}
+#[export] fn export_even(n: i32) -> bool {
+    if n == 0 { return true; }
+    return export_odd(n - 1);
+}
+#[export] fn export_odd(n: i32) -> bool {
+    if n == 0 { return false; }
+    return export_even(n - 1);
+}
+#[export] fn export_capture(n: i32) -> i32 {
+    if n == 0 { return 0; }
+    return c_sum(c_next(), export_capture(n - 1));
+}

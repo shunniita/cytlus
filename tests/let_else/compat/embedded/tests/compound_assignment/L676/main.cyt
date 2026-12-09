@@ -1,0 +1,1 @@
+fn main() -> i32 { let mut a: [i32; 3] = [1, 2, 3]; let i: i32 = 1; a[i] += 5; let mut f: f32 = 1.0; f *= 2.0; return a[1]; }

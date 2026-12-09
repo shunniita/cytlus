@@ -1,0 +1,13 @@
+extern "C" fn mark(value: i32);
+extern "C" fn next_value() -> i32;
+#[export] fn call_entry() -> i32 { return main(); }
+fn main() -> i32 {
+    if next_value() == 0 {
+        mark(1);
+        let value = main();
+        mark(2);
+        return value;
+    }
+    mark(3);
+    return 65536;
+}

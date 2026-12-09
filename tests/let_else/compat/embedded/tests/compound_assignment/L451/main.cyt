@@ -1,0 +1,14 @@
+
+extern "C" fn g() -> i32;
+extern "C" fn get_g_count() -> i32;
+fn main() -> i32 {
+    let mut a: [i32; 3] = [10, 20, 30];
+    a[g()] += 1;
+    if get_g_count() != 1 {
+        return 1;
+    }
+    if a[1] != 21 {
+        return 2;
+    }
+    return 0;
+}

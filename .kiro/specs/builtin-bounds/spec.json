@@ -1,0 +1,45 @@
+{
+  "feature_name": "builtin-bounds",
+  "created_at": "2026-11-30T17:40:00+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "NEEDS_FIX (4 majors, 5 minors) applied; design review settled the scope of 4.3 vs 6.1; implementation review: 2.1 no longer lists tuples as type arguments (existing rule kept)",
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "ff7bf20ec2ec2f548b37b040313ba5407cddfd52df91496d95944edea2b8abef",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "drafted by Codex; NO-GO with 2 majors (4.3/6.1 scope, closed-type size checks before bound checks) and 3 minors, applied, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "e87fc19a039b763221d44d86f0d0a357b02f314c8539ebe159abf2e412c52c04",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "drafted by Codex; sanity review NEEDS_FIXES (6 findings) applied, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "d47c4bf3441e11b4807d8f1cf7e6a6cef49519ee9692be768613ac17ef40b035",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "authorization_basis": "workflow-delegation.md"
+}

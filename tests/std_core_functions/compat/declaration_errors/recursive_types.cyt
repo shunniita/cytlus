@@ -1,0 +1,3 @@
+import std;
+struct A { a: B } struct B { b: A }
+fn main() -> i32 { return missing(); }

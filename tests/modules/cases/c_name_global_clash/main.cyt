@@ -1,0 +1,17 @@
+// expect: 37
+import mod_fixed;
+
+struct ClashData {
+    tag: i32,
+}
+
+fn clash_func() -> i32 {
+    return 10;
+}
+
+fn main() -> i32 {
+    let local_data = ClashData { tag: 7 };
+    let mod_data = mod_fixed.make_clash(20);
+    let val = clash_func() + mod_fixed.clash_func() + local_data.tag + mod_data.tag;
+    return val - 100;
+}

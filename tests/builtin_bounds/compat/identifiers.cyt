@@ -1,0 +1,9 @@
+enum Copy<T> { Make(T) }
+struct Eq { Ord: i32 }
+fn Ord(Copy: i32) -> i32 { return Copy; }
+
+fn main() -> i32 {
+    let item = Eq { Ord: Ord(42) };
+    let value = Copy::<i32>::Make(item.Ord);
+    return match (value) { Copy::Make(x) => x };
+}

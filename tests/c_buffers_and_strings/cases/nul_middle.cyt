@@ -1,0 +1,10 @@
+import std;
+extern "C" fn cbs_mark(value: i32) -> i32;
+extern "C" fn cbs_watch_text(first: i32, text: str, last: i32) -> i32;
+
+fn later() -> std.Option<i32> { return std.Option::<i32>::Some(cbs_mark(2)); }
+fn probe() -> std.Option<i32> {
+    return std.Option::<i32>::Some(cbs_watch_text(cbs_mark(1), "a\0b", later()?));
+}
+
+#[export] fn cbs_run() -> i32 { return std.unwrap_or::<i32>(probe(), 9); }

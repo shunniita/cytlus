@@ -1,0 +1,1 @@
+extern "C" fn mark() -> i32; fn reading() -> (i32, bool) { return (mark(), true); } fn main() -> i32 { let (value, ok) = reading(); if ok { return value + value; } return 0; }

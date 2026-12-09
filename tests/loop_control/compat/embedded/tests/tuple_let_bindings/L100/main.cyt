@@ -1,0 +1,1 @@
+fn id<T>(x: T) -> T { let (tag, ok) = (1, true); if ok && tag == 1 { return x; } return x; } fn main() -> i32 { let (value, ok) = (id::<i32>(41), true); let (extra, valid) = (id::<u8>(1u8), true); if ok && valid { return value + (extra as i32); } return 0; }

@@ -1,0 +1,1 @@
+#[move] struct Handle { n: i32 } enum Flag { On, Off } fn read(h: &Handle) {} fn pass(h: Handle) -> Handle { return h; } fn eat(h: Handle) {} fn ok(flag: Flag, h: Handle) { defer { let k = match (&flag) { Flag::On() => Handle { n: 1 }, Flag::Off() => Handle { n: 2 } }; eat(k); } eat(h); }

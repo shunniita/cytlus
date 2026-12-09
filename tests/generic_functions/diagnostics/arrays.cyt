@@ -1,0 +1,5 @@
+struct Storage<T> { values: [T; 1] }
+
+pub fn make<T, U>(value: T) {
+    let x = Storage::<T> { values: [value] };
+}

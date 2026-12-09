@@ -1,0 +1,1 @@
+#[move] struct Handle { n: i32 } enum Boxed { Some(Handle), Empty } fn f(b: Boxed) { match (b) { Boxed::Some(h) => h, Boxed::Empty() => Handle { n: 0 } }; }

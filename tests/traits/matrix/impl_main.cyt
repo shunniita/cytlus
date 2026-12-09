@@ -1,0 +1,14 @@
+trait Score {
+    fn main(n: Self) -> bool;
+    fn unused() -> i32;
+}
+
+impl Score for i32 {
+    fn main(n: Self) -> bool { return n == 42; }
+    fn unused() -> i32 { return 987654321; }
+}
+
+fn main() -> i32 {
+    if Score::<i32>::main(42) { return 23; }
+    return 1;
+}

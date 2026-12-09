@@ -1,0 +1,13 @@
+
+struct S {
+    v: [i32; 4],
+}
+fn main() -> i32 {
+    let mut s = S { v: [1, 2, 3, 4] };
+    let i: i32 = 2;
+    s.v[i] <<= 2;
+    if s.v[2] == 12 {
+        return 0;
+    }
+    return 1;
+}

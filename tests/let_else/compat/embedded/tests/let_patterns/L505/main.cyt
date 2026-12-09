@@ -1,0 +1,1 @@
+struct Coord { x: i32, y: i32 } fn add_coord(Coord { x: a, y: b, .. }: Coord) -> i32 { return a + b; } fn add_tuple((a, b): (i32, i32)) -> i32 { return a + b; } fn main() -> i32 { let c = Coord { x: 20, y: 10 }; return add_coord(c) + add_tuple((5, 7)); }

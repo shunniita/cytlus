@@ -1,0 +1,69 @@
+{
+  "start_commit": "0ef51c8f2b240a118cbd718d808b0d52c53fa862",
+  "profiles": [
+    "hosted",
+    "freestanding"
+  ],
+  "imports": [
+    "tests/match_patterns/compat/inventory.json",
+    "tests/method_syntax/compat/inventory.json"
+  ],
+  "entries": {
+    "tests/arithmetic_bounds/compat/cases/concrete_arithmetic.cyt": [],
+    "tests/arithmetic_bounds/compat/cases/explicit_impl.cyt": [],
+    "tests/arithmetic_bounds/compat/cases/fallback.cyt": [],
+    "tests/arithmetic_bounds/compat/cases/legacy_builtin_bounds.cyt": [],
+    "tests/arithmetic_bounds/compat/cases/legacy_nested_failure.cyt": [],
+    "tests/arithmetic_bounds/compat/cases/reject_copy_only.cyt": [],
+    "tests/arithmetic_bounds/compat/cases/reject_unbounded.cyt": [],
+    "tests/arithmetic_bounds/compat/cases/reject_user_add.cyt": [],
+    "tests/arithmetic_bounds/compat/cases/same_named_paths.cyt": [],
+    "tests/arithmetic_bounds/compat/cases/user_trait_only.cyt": []
+  },
+  "files": {
+    "tests/arithmetic_bounds/compat/cases/concrete_arithmetic.cyt": [
+      "507384a83de355c0404a7a264068f9c6e0ae19cbc99e46aa7647612bd2e0a27e",
+      "1a0ab09b1590e3e404b811d584c93672aa447697ca619d47097b2f603a6ea1fb"
+    ],
+    "tests/arithmetic_bounds/compat/cases/explicit_impl.cyt": [
+      "e87344260b153eb7d734c2858bd0827989d0c34fcceba36e214a0a97ef4459fc",
+      "58e70cce623913f5e07b0d0544f73e83c9b8ea6226e3b3653a75a3415c289c23"
+    ],
+    "tests/arithmetic_bounds/compat/cases/fallback.cyt": [
+      "fa18b1bfcb5d5453a1d2ad7962b3f925ea5cea94e9311b97eb6f351694eb5a94",
+      "20f143d8c1def31d7dbf381987e3cd8d531f3bcf79f9653916a51c5c780805ff"
+    ],
+    "tests/arithmetic_bounds/compat/cases/legacy_builtin_bounds.cyt": [
+      "7261f1f15aa051a51aa042aeca51feb6c44b076e691f9392156ccb8385373d60",
+      "74c45f0fa5b4fd7322301d849498c5654989a90b2ed6ac21d5f769119880763f"
+    ],
+    "tests/arithmetic_bounds/compat/cases/legacy_nested_failure.cyt": [
+      "b808777b2f1968f06e87731cfdfd4b508a02891bf6fe90e30b769263518d1d8b",
+      "3b6334870c02af8d929399b9d2319dace073428a821ae672a480853b20103707"
+    ],
+    "tests/arithmetic_bounds/compat/cases/reject_copy_only.cyt": [
+      "9372e3cb1a1c408fe08cda56e8ae408c8c350df2f19c0adffb4350264522705e",
+      "53cf3f28cab310096fcdba26eb3bd003bdc24b6728be7bf447e50526b75147f9"
+    ],
+    "tests/arithmetic_bounds/compat/cases/reject_unbounded.cyt": [
+      "8694bac59a22d85c2abc4cabab3d133c4442aaa82b5c0439ce6baacdb2c74db7",
+      "25bedea73291c98955674974b087375c00bc75e5726ffadb12ec257b092a6715"
+    ],
+    "tests/arithmetic_bounds/compat/cases/reject_user_add.cyt": [
+      "4b6aa3f6f43c699c8d7292dd3fe6d85d695c405a958fa7cb4138a448d940a3f6",
+      "bc87b48b658861d710caceb105da723eac4fa533e618eccfe207ac711b8d354f"
+    ],
+    "tests/arithmetic_bounds/compat/cases/same_named_paths.cyt": [
+      "05e4f8a554d9866cedc8f2aee8bdfee38d05bb3a7f5a176c9c9cab754a6cb264",
+      "f1436c2e1a9aed5069f76aefd63fa80dcc47716f9b1b01427580eca15bf6b996"
+    ],
+    "tests/arithmetic_bounds/compat/cases/user_trait_only.cyt": [
+      "7b8cf901f03dfbccf042f9f3123c8ba4938b4349df730cdc6a8a811031396d43",
+      "ffeccada8ca4890790e24cad42c70c3c917653e61d58c27d08cbf89e18fe1ef3"
+    ]
+  },
+  "versioned": [
+    "tests/arithmetic_bounds/compat/cases/explicit_impl.cyt",
+    "tests/arithmetic_bounds/compat/cases/fallback.cyt"
+  ]
+}

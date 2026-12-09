@@ -1,0 +1,6 @@
+fn f() -> i32 { return 1; }
+
+fn main() -> i32 {
+    let f = 42;
+    return f();
+}

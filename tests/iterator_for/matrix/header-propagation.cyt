@@ -1,0 +1,57 @@
+import std;
+
+extern "C" fn record(event: i32);
+
+struct Cursor { value: i32 }
+struct Cell { cursor: Cursor }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<i32> {
+        record(78);
+        if cursor.value == 0 { return std.Option::<i32>::None(); }
+        cursor.value -= 1;
+        return std.Option::<i32>::Some(3);
+    }
+}
+
+fn first() -> i32 {
+    record(65);
+    return 1;
+}
+
+fn later(fail: bool) -> std.Result<i32, i32> {
+    record(66);
+    if fail { return std.Result::<i32, i32>::Err(7); }
+    return std.Result::<i32, i32>::Ok(0);
+}
+
+fn scan(fail: bool) -> std.Result<i32, i32> {
+    defer record(79);
+    errdefer record(69);
+    let cell = Cell { cursor: Cursor { value: 1 } };
+    let mut grid: [[Cell; 2]; 2] = [[cell, cell], [cell, cell]];
+    let mut total = 0;
+    for n in grid[first()][later(fail)?].cursor {
+        record(73);
+        total += n;
+    }
+    if grid[1][0].cursor.value != 0 || grid[0][0].cursor.value != 1 ||
+        grid[0][1].cursor.value != 1 || grid[1][1].cursor.value != 1 {
+        return std.Result::<i32, i32>::Err(9);
+    }
+    return std.Result::<i32, i32>::Ok(total);
+}
+
+fn main() -> i32 {
+    let failed = match (scan(true)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(error) => error,
+    };
+    if failed != 7 { return 1; }
+    let completed = match (scan(false)) {
+        std.Result::Ok(value) => value,
+        std.Result::Err(_) => 0,
+    };
+    if completed != 3 { return 2; }
+    return 42;
+}

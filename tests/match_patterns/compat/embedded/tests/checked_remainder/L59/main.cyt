@@ -1,0 +1,18 @@
+
+import std;
+fn take_u8(value: std.Option<u8>) -> i32 {
+    return match(value) { std.Option::Some(n) => n as i32, std.Option::None() => 0 };
+}
+fn take_i32(value: std.Option<i32>) -> i32 {
+    return match(value) { std.Option::Some(n) => n, std.Option::None() => 0 };
+}
+fn main() -> i32 {
+    let annotated: std.Option<u8> = checked_rem(84, 2);
+    let inferred = checked_rem(85, 2);
+    take_u8(annotated);
+    take_u8(checked_rem(84u8, 2));
+    take_u8(checked_rem(84, 2u8));
+    take_u8(checked_rem(wrapping_sub(250, 166), 2u8));
+    take_u8(checked_rem(84, 2));
+    return take_i32(inferred);
+}

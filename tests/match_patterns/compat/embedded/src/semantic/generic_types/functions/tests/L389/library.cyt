@@ -1,0 +1,1 @@
+pub struct A {} pub fn id<T>(t: T) -> T { return t; }

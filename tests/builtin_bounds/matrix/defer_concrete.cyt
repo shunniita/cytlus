@@ -1,0 +1,16 @@
+fn delayed(initial: i32, next: i32, output: &mut i32) -> i32 {
+    let mut current = initial;
+    defer {
+        output = current;
+        current = initial;
+    }
+    current = next;
+    return current;
+}
+
+fn main() -> i32 {
+    let mut observed = 0;
+    let result = delayed(10, 42, &mut observed);
+    if observed != 42 { return 1; }
+    return result;
+}

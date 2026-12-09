@@ -1,0 +1,45 @@
+{
+  "feature_name": "method-syntax",
+  "created_at": "2026-11-30T11:00:00+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "one pass, 7 majors and 3 minors (dot-syntax compatibility scope, exact legacy diagnostics, candidate precedence and visibility, reference reborrow vs by-value receivers, enum/temporary/chained/field/index receivers, defer and generic bodies, replacing trait-bounds 6.2) applied in main context, not re-reviewed; design review then reordered 2.6/2.7/4.3 (legacy field diagnostics only with zero candidates, before the Box<T> rule); task review aligned 5.2 with the zero-candidate condition; Introduction renamed double to double_score because double is rejected as a C keyword",
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "bd91ac72a508ee96948602da85a4f978fbf421c92103b884dc4d1669669f1344",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "drafted by Codex from fixed decisions; NO-GO twice (6 then 3 majors: selection order, legacy diagnostic entries and height limit, implicit receiver keyed by call operand, indexed receiver address in sequencing and ? propagation, generic selection record, recovery; then validate_blocks panic, impl recovery order, array length diagnostics in bad headers); last fixes applied in main context, not re-reviewed; task review updated the implementation-order section",
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "da5b9091227fee5ed4251832e142d4922db7edc1007a6ce433518e7ef211d175",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "drafted by Codex; sanity review RETURN_TO_DESIGN (9 findings, fixed incl. 5.2 and design order) then NEEDS_FIXES (6 local findings). Deviation from the kiro-spec-tasks rule (stop when the second verdict is not PASS): the 6 findings were applied without a third review, recorded in workflow-delegation.md",
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "964920b613a493901fa30bf1b7f9bc0d0d7111826942dd48572bb2b5320ef75f",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "authorization_basis": "workflow-delegation.md"
+}

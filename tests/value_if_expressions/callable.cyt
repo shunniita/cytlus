@@ -1,0 +1,12 @@
+extern "C" fn record(n: i32);
+fn invoke(f: fn() -> i32) -> i32 { return f(); }
+#[export] fn run_case(mode: i32) -> i32 {
+    let __local = 4;
+    let result = if mode == 0 {
+        let __local = fn() -> i32 { record(1); return __local + 3; } in invoke(__local)
+    } else {
+        let __local = __local + 2 in
+        let f = fn() -> i32 { record(2); return __local; } in f() + f()
+    };
+    return result + __local;
+}

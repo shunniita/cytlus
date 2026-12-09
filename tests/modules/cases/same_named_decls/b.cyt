@@ -1,0 +1,12 @@
+pub struct Item {
+    id: i32,
+    value: i32,
+}
+
+pub fn make_item(id: i32, value: i32) -> Item {
+    return Item { id: id, value: value };
+}
+
+pub fn compute(item: Item) -> i32 {
+    return item.id * 3 + item.value;
+}

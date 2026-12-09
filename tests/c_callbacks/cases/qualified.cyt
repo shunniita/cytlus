@@ -1,0 +1,5 @@
+#[callback] pub fn affine(value: i32) -> i32 { return value * 3 + 3; }
+extern "C" fn cbc_unit(callback: fn() -> Unit);
+extern "C" fn cbc_unit_mark();
+#[callback] fn unreachable() { cbc_unit_mark(); }
+fn dead() { cbc_unit(unreachable); }

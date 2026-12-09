@@ -1,0 +1,17 @@
+extern "C" fn note(n: i32);
+extern "C" fn history() -> i32;
+fn go() -> i32 {
+    let x = 3;
+    defer {
+        let finish = fn() -> i32 { defer note(x); return x; };
+        finish();
+    }
+    let f = fn(cytlus_closure_temp_0_0: i32) -> i32 {
+        let cytlus_closure_return = 4;
+        let cytlus_environment = 5;
+        let cytlus_closure_storage_0 = 6;
+        return x * cytlus_closure_temp_0_0 + cytlus_closure_return + cytlus_environment + cytlus_closure_storage_0;
+    };
+    return f(7);
+}
+fn main() -> i32 { let r = go(); return r + history(); }

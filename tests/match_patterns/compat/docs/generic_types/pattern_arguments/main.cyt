@@ -1,0 +1,4 @@
+enum Maybe<T> { None, Some(T) }
+fn main() -> i32 {
+    return match(Maybe::<i32>::Some(1)) { Maybe::<i32>::Some(n) => n, Maybe::None() => 0 };
+}

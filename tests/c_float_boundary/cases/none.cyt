@@ -1,0 +1,2 @@
+#[export]
+fn format_integer(value: i32) -> i32 { return value; }

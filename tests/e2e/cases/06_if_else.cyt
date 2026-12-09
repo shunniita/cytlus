@@ -1,0 +1,20 @@
+// expect: 1
+// テスト: if/else 条件分岐
+fn abs(x: i32) -> i32 {
+    if (x < 0) {
+        return 0 - x;
+    } else {
+        return x;
+    }
+}
+
+fn main() -> i32 {
+    let a = abs(1);
+    let b = abs(0 - 1);
+    // 両方とも1なら等しい → 1を返す
+    if (a == b) {
+        return 1;
+    } else {
+        return 0;
+    }
+}

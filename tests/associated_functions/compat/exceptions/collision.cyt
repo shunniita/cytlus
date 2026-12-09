@@ -1,0 +1,2 @@
+enum E { V } impl E { fn V(e: Self) {} }
+fn main() {}

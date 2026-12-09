@@ -1,0 +1,5 @@
+pub trait Score { fn score(p: Self) -> i32; }
+
+pub fn total<T: Score>(a: T, b: T) -> i32 {
+    return Score::<T>::score(a) + Score::<T>::score(b);
+}

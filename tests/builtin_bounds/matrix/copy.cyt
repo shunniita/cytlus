@@ -1,0 +1,26 @@
+struct Cell<T> { value: T }
+
+fn replace_elements<T: Copy>(row: &mut [T; 2], next: T) -> [T; 2] {
+    let saved = row;
+    let first = row[0];
+    row[0] = next;
+    row[1] = first;
+    return saved;
+}
+
+fn replace_cell<T: Copy>(cell: &mut Cell<T>, next: T) -> Cell<T> {
+    let saved = cell;
+    cell = Cell::<T> { value: next };
+    return saved;
+}
+
+fn main() -> i32 {
+    let mut row: [i32; 2] = [10, 20];
+    let old_row = replace_elements::<i32>(&mut row, 30);
+    if old_row[0] != 10 || old_row[1] != 20 || row[0] != 30 || row[1] != 10 { return 1; }
+
+    let mut cell = Cell::<i32> { value: 40 };
+    let old_cell = replace_cell::<i32>(&mut cell, 42);
+    if old_cell.value != 40 { return 2; }
+    return cell.value;
+}

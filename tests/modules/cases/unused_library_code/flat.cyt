@@ -1,0 +1,16 @@
+// expect: 23
+extern "C" fn record(value: i32);
+
+fn value() -> i32 {
+    return identity(23);
+}
+
+fn identity(value: i32) -> i32 {
+    return value;
+}
+
+fn main() -> i32 {
+    let result = value();
+    record(result);
+    return result;
+}

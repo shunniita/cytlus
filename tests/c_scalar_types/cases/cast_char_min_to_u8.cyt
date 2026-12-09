@@ -1,0 +1,15 @@
+// exit: 0
+// trap-if: CHAR_SIGNED == 1
+
+extern "C" fn vendor_char_min() -> c_char;
+extern "C" fn vendor_char_is_min(value: c_char) -> i32;
+
+#[export]
+fn cst_run() -> i32 {
+    let min_val: c_char = vendor_char_min();
+    if vendor_char_is_min(min_val) != 1 { return 1; }
+    let converted: u8 = min_val as u8;
+    if converted != 0 { return 2; }
+    if vendor_char_is_min(converted as c_char) != 1 { return 3; }
+    return 0;
+}

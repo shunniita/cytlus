@@ -1,0 +1,93 @@
+{
+  "feature_name": "float-literal-patterns",
+  "created_at": "2026-11-26T12:45:54+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "superseded",
+  "superseded_by": "float-pattern-approx",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": false,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "32e21a340db089e6625b76968d86d9f58cf9f0e1e95ee8901f43eb26f7fafb3f",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "authorization_basis": "Provisional approval under the existing delegation for deferred match features and the instruction to resume."
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": false,
+      "artifact_path": "design.md",
+      "artifact_sha256": "1047d47d4ad70945c872c38691fc33cdcbded435475b85e82a540402fc80ea5f",
+      "review_mode": "independent",
+      "review_verdict": "PASS"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": false,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "d1bcb1aea1c3002983b5acb34905ac13bd1253ea7151384987608d02a8dac34c",
+      "review_mode": "independent",
+      "review_verdict": "PASS"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "evidence": "research.md",
+        "task_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "2": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/float-literal-patterns/task-2/commands.md",
+        "task_diff_sha256": "94dab1555923ae8b3b8a6c5dfa07897b70ff092964a20d9890f5e23c5764d97e"
+      },
+      "3": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/float-literal-patterns/task-3/commands.md",
+        "task_diff_sha256": "507b4ab651f120d86f126b835f2a5f24f39bd80ab2a94dede3c6fecb11530c31"
+      },
+      "4": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/float-literal-patterns/task-4/commands.md",
+        "task_diff_sha256": "3e72d8af4134270ff1bd024ca2d155dad008064e4a211eddad9073aa2adad3e3"
+      },
+      "5": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/float-literal-patterns/task-5/commands.md",
+        "task_diff_sha256": "092d46db5e239fb3dac7cf37d69cfe58f3163f6827316312afe32bcb0f18f9f9"
+      },
+      "6": {
+        "verdict": "APPROVED",
+        "evidence": "target/test-logs/float-literal-patterns/task-6/commands.md",
+        "task_diff_sha256": "5421d2e4556614ef114580986e7fe1f7212bb9b6031929eaa67d00d476ed1214"
+      },
+      "7": {
+        "verdict": "APPROVED",
+        "evidence": "validation.md",
+        "task_diff_sha256": "311c780e500e021669fb94707d6c17fe6d3e0ac6187b5713db8d2c22cf208652"
+      }
+    },
+    "feature_go": true,
+    "feature_go_scope": "Windows x64 local technical verification",
+    "human_reviewed": false,
+    "verification_record": "validation.md"
+  },
+  "user_decision": "2026-12-03 利用者が小数リテラルパターンの廃止を決定。承認対象から外し、float-pattern-approx で置き換える。"
+}

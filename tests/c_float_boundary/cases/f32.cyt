@@ -1,0 +1,2 @@
+#[export]
+fn format_f32(value: f32) -> f32 { return value; }

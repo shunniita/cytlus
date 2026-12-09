@@ -1,0 +1,1 @@
+fn main() -> i32 { let _ = 1; let a__b: i32 = 2; let mut sum = 0; for (let mut i = 0; i < 2; i = i + 1) { let (n, ok) = (19, true); if ok { sum = sum + n; } } return sum + a__b + _ + 1; }

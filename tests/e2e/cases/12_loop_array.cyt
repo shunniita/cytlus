@@ -1,0 +1,12 @@
+// expect: 10
+// テスト: whileループで配列の合計を計算
+fn main() -> i32 {
+    let arr: [i32; 4] = [1, 2, 3, 4];
+    let mut sum = 0;
+    let mut i = 0;
+    while (i < 4) {
+        sum = sum + arr[i];
+        i = i + 1;
+    }
+    return sum;
+}

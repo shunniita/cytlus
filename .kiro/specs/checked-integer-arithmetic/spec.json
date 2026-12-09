@@ -1,0 +1,54 @@
+{
+  "feature_name": "checked-integer-arithmetic",
+  "created_at": "2026-09-01T00:00:00Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "shunniita",
+      "approved_at": "2026-09-01T09:32:18Z",
+      "approved_via": "Chat approval: 承認。tasks生成に進んでください（tasks レビューでの修正後、「Chat approval: ここだけ直した後、承認です。次にすすんでください」で再承認）",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-2「整数の演算」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例と、あふれ・シフト量・0除算の停止）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "revised_at": "2026-09-08T00:00:00Z",
+      "revision_note": "統合レビュー後の追補。一時変数名を 63 文字以内の数値添字へ変更し、拡大変換だけでは trap entry を出さず、評価順序の実行オラクル、符号付き乗算 4 象限、gcc / clang の -O2 ローカルレーンを追加した。既存の承認済み意図を変えない後追い修正として再承認済み。",
+      "approved_by": "shunniita",
+      "approved_at": "2026-09-01T09:32:18Z",
+      "approved_via": "Chat approval: 承認。tasks生成に進んでください（tasks レビューでの修正後、「Chat approval: ここだけ直した後、承認です。次にすすんでください」で再承認）",
+      "reapproved_at": "2026-09-08T00:00:00Z",
+      "reapproved_via": "Chat direction after integrated review: 諸々踏まえて、修正よろしく",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-2「整数の演算」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例と、あふれ・シフト量・0除算の停止）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "revised_at": "2026-09-08T00:00:00Z",
+      "revision_note": "統合レビューの Act On 3 件を既存タスクの後追い修正として反映。一時変数名、trap entry の出力条件、符号付き乗算 harness の分岐網羅に加え、評価順序オラクルと -O2 ローカル検証を受入確認へ組み込んだ。現行版を再承認済み。",
+      "approved_by": "shunniita",
+      "approved_at": "2026-09-01T09:32:18Z",
+      "approved_via": "Chat approval: ここだけ直した後、承認です。次にすすんでください",
+      "reapproved_at": "2026-09-08T00:00:00Z",
+      "reapproved_via": "Chat direction after integrated review: 諸々踏まえて、修正よろしく",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-2「整数の演算」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例と、あふれ・シフト量・0除算の停止）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-09-08T00:00:00Z",
+    "validated_commit": "733b40a",
+    "note": "全 14 サブタスクと統合レビューの Act On 3 件を完了。修正内容は、一時変数名の 63 文字以内の数値添字化、拡大変換だけのプログラムにおける未使用 trap entry の抑止、符号付き乗算 4 象限とゼロ左辺の harness 網羅。評価順序は左辺 trap・右辺 spin の実行オラクルで確認し、ローカル入口へ gcc / clang の -O2 レーンを追加した。独立レビューは APPROVED。run_compact 10 レーンは rust 570 / snapshot 55 / arith 544 / gcc・clang E2E -O0 各 55 / gcc・clang E2E -O2 各 55 / C23 各 1 / contract 1 が全て exit 0。cargo build --locked、cargo fmt --check、cargo clippy --all-targets --locked -- -D warnings、C99 / C11 / C17 / C23 の対象レーンも成功した。"
+  }
+}

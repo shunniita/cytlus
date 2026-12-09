@@ -1,0 +1,114 @@
+// exit: 0
+
+extern "C" fn vendor_schar_min() -> c_schar;
+extern "C" fn vendor_schar_max() -> c_schar;
+extern "C" fn vendor_schar_is_min(value: c_schar) -> i32;
+extern "C" fn vendor_schar_is_max(value: c_schar) -> i32;
+
+extern "C" fn vendor_uchar_min() -> c_uchar;
+extern "C" fn vendor_uchar_max() -> c_uchar;
+extern "C" fn vendor_uchar_is_min(value: c_uchar) -> i32;
+extern "C" fn vendor_uchar_is_max(value: c_uchar) -> i32;
+
+extern "C" fn vendor_short_min() -> c_short;
+extern "C" fn vendor_short_max() -> c_short;
+extern "C" fn vendor_short_is_min(value: c_short) -> i32;
+extern "C" fn vendor_short_is_max(value: c_short) -> i32;
+
+extern "C" fn vendor_ushort_min() -> c_ushort;
+extern "C" fn vendor_ushort_max() -> c_ushort;
+extern "C" fn vendor_ushort_is_min(value: c_ushort) -> i32;
+extern "C" fn vendor_ushort_is_max(value: c_ushort) -> i32;
+
+extern "C" fn vendor_int_min() -> c_int;
+extern "C" fn vendor_int_max() -> c_int;
+extern "C" fn vendor_int_is_min(value: c_int) -> i32;
+extern "C" fn vendor_int_is_max(value: c_int) -> i32;
+
+extern "C" fn vendor_uint_min() -> c_uint;
+extern "C" fn vendor_uint_max() -> c_uint;
+extern "C" fn vendor_uint_is_min(value: c_uint) -> i32;
+extern "C" fn vendor_uint_is_max(value: c_uint) -> i32;
+
+extern "C" fn vendor_long_min() -> c_long;
+extern "C" fn vendor_long_max() -> c_long;
+extern "C" fn vendor_long_is_min(value: c_long) -> i32;
+extern "C" fn vendor_long_is_max(value: c_long) -> i32;
+
+extern "C" fn vendor_ulong_min() -> c_ulong;
+extern "C" fn vendor_ulong_max() -> c_ulong;
+extern "C" fn vendor_ulong_is_min(value: c_ulong) -> i32;
+extern "C" fn vendor_ulong_is_max(value: c_ulong) -> i32;
+
+extern "C" fn vendor_longlong_min() -> c_longlong;
+extern "C" fn vendor_longlong_max() -> c_longlong;
+extern "C" fn vendor_longlong_is_min(value: c_longlong) -> i32;
+extern "C" fn vendor_longlong_is_max(value: c_longlong) -> i32;
+
+extern "C" fn vendor_ulonglong_min() -> c_ulonglong;
+extern "C" fn vendor_ulonglong_max() -> c_ulonglong;
+extern "C" fn vendor_ulonglong_is_min(value: c_ulonglong) -> i32;
+extern "C" fn vendor_ulonglong_is_max(value: c_ulonglong) -> i32;
+
+extern "C" fn vendor_size_t_min() -> size_t;
+extern "C" fn vendor_size_t_max() -> size_t;
+extern "C" fn vendor_size_t_is_min(value: size_t) -> i32;
+extern "C" fn vendor_size_t_is_max(value: size_t) -> i32;
+
+#[export]
+fn cst_run() -> i32 {
+    // Fixed-width <-> CInt round-trips verified on the C side.
+    if vendor_schar_is_min((vendor_schar_min() as i8) as c_schar) != 1 { return 1; }
+    if vendor_schar_is_max((vendor_schar_max() as i8) as c_schar) != 1 { return 2; }
+    if vendor_uchar_is_min((vendor_uchar_min() as u8) as c_uchar) != 1 { return 3; }
+    if vendor_uchar_is_max((vendor_uchar_max() as u8) as c_uchar) != 1 { return 4; }
+
+    if vendor_short_is_min((vendor_short_min() as i32) as c_short) != 1 { return 5; }
+    if vendor_short_is_max((vendor_short_max() as i32) as c_short) != 1 { return 6; }
+    if vendor_ushort_is_min((vendor_ushort_min() as u32) as c_ushort) != 1 { return 7; }
+    if vendor_ushort_is_max((vendor_ushort_max() as u32) as c_ushort) != 1 { return 8; }
+
+    if vendor_int_is_min((vendor_int_min() as i64) as c_int) != 1 { return 9; }
+    if vendor_int_is_max((vendor_int_max() as i64) as c_int) != 1 { return 10; }
+    if vendor_uint_is_min((vendor_uint_min() as u64) as c_uint) != 1 { return 11; }
+    if vendor_uint_is_max((vendor_uint_max() as u64) as c_uint) != 1 { return 12; }
+
+    if vendor_long_is_min((vendor_long_min() as i64) as c_long) != 1 { return 13; }
+    if vendor_long_is_max((vendor_long_max() as i64) as c_long) != 1 { return 14; }
+    if vendor_ulong_is_min((vendor_ulong_min() as u64) as c_ulong) != 1 { return 15; }
+    if vendor_ulong_is_max((vendor_ulong_max() as u64) as c_ulong) != 1 { return 16; }
+
+    if vendor_longlong_is_min((vendor_longlong_min() as i64) as c_longlong) != 1 { return 17; }
+    if vendor_longlong_is_max((vendor_longlong_max() as i64) as c_longlong) != 1 { return 18; }
+    if vendor_ulonglong_is_min((vendor_ulonglong_min() as u64) as c_ulonglong) != 1 { return 19; }
+    if vendor_ulonglong_is_max((vendor_ulonglong_max() as u64) as c_ulonglong) != 1 { return 20; }
+
+    if vendor_size_t_is_min((vendor_size_t_min() as u64) as size_t) != 1 { return 21; }
+    if vendor_size_t_is_max((vendor_size_t_max() as u64) as size_t) != 1 { return 22; }
+
+    // Direct fixed-width values converted to CInt and verified on the C side.
+    let i8_min: i8 = -128;
+    let i8_max: i8 = 127;
+    let u8_max: u8 = 255;
+    let zero_u64: u64 = 0;
+    if vendor_schar_is_min(i8_min as c_schar) != 1 { return 23; }
+    if vendor_schar_is_max(i8_max as c_schar) != 1 { return 24; }
+    if vendor_uchar_is_max(u8_max as c_uchar) != 1 { return 25; }
+    if vendor_size_t_is_min(zero_u64 as size_t) != 1 { return 26; }
+
+    // CInt <-> CInt round-trips verified on the C side.
+    if vendor_schar_is_min((vendor_schar_min() as c_int) as c_schar) != 1 { return 27; }
+    if vendor_schar_is_max((vendor_schar_max() as c_long) as c_schar) != 1 { return 28; }
+    if vendor_uchar_is_max((vendor_uchar_max() as c_uint) as c_uchar) != 1 { return 29; }
+    if vendor_short_is_min((vendor_short_min() as c_long) as c_short) != 1 { return 30; }
+    if vendor_ushort_is_max((vendor_ushort_max() as c_ulong) as c_ushort) != 1 { return 31; }
+    if vendor_int_is_min(((vendor_int_min() as c_long) as c_longlong) as c_int) != 1 { return 32; }
+    if vendor_int_is_max((vendor_int_max() as c_uint) as c_int) != 1 { return 33; }
+    if vendor_uint_is_min((vendor_uint_min() as c_int) as c_uint) != 1 { return 34; }
+    if vendor_uint_is_max((vendor_uint_max() as c_ulong) as c_uint) != 1 { return 35; }
+    if vendor_long_is_min((vendor_long_min() as c_longlong) as c_long) != 1 { return 36; }
+    if vendor_ulong_is_max((vendor_ulong_max() as c_ulonglong) as c_ulong) != 1 { return 37; }
+    if vendor_uchar_is_max((vendor_uchar_max() as size_t) as c_uchar) != 1 { return 38; }
+
+    return 0;
+}

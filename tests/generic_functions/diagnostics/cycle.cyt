@@ -1,0 +1,7 @@
+pub fn start<T>() {
+    bridge();
+}
+
+fn bridge() {
+    start::<bool>();
+}

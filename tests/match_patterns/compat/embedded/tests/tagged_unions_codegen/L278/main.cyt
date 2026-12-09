@@ -1,0 +1,45 @@
+
+#[move] struct Token { val: i32 }
+enum CopyBag {
+    One(i32),
+    Two(i32, i32),
+}
+#[move] enum MoveBag {
+    One(Token),
+    Two(i32, i32),
+}
+
+struct Counter {
+    n: i32,
+}
+
+fn inspect_param(b: &MoveBag) -> i32 {
+    return match (b) {
+        MoveBag::One(_) => 77,
+        MoveBag::Two(x, y) => x + y,
+    };
+}
+
+fn bump_idx(counter: &mut Counter) -> i64 {
+    counter.n = counter.n + 1;
+    return 1;
+}
+
+fn main() -> i32 {
+    let items: [CopyBag; 2] = [CopyBag::Two(10, 20), CopyBag::Two(3, 4)];
+    let mut counter: Counter = Counter { n: 0 };
+    let total: i32 = match (&items[bump_idx(&mut counter)]) {
+        CopyBag::One(v) => v,
+        CopyBag::Two(a, b) => a * 10 + b,
+    };
+    let held: MoveBag = MoveBag::One(Token { val: 42 });
+    let inspected: i32 = inspect_param(&held);
+    let consumed: i32 = match (held) {
+        MoveBag::One(t) => t.val,
+        MoveBag::Two(x, _) => x,
+    };
+    if (counter.n != 1 || total != 34 || inspected != 77 || consumed != 42) {
+        return 1;
+    }
+    return 0;
+}

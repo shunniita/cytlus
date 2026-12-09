@@ -1,0 +1,5 @@
+fn main() -> i32 {
+    let impl = 2;
+    let Self = 3;
+    return impl + Self;
+}

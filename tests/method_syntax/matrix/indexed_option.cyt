@@ -1,0 +1,26 @@
+import std;
+
+struct Counter { value: i32 }
+struct Row { counters: [Counter; 2] }
+
+impl Counter {
+    fn add(counter: &mut Self, amount: i32) { counter.value += amount; }
+    fn get(counter: &Self) -> i32 { return counter.value; }
+}
+
+fn row() -> i32 { return 0; }
+fn column() -> std.Option<i32> { return std.Option::<i32>::Some(1); }
+fn amount() -> i32 { return 12; }
+
+fn read() -> std.Option<i32> {
+    let mut rows: [Row; 1] = [Row { counters: [Counter { value: 10 }, Counter { value: 30 }] }];
+    rows[row()].counters[column()?].add(amount());
+    return std.Option::<i32>::Some(rows[row()].counters[column()?].get());
+}
+
+fn main() -> i32 {
+    return match (read()) {
+        std.Option::Some(value) => value,
+        std.Option::None() => 0
+    };
+}

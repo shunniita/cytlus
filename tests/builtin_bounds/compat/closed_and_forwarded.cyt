@@ -1,0 +1,3 @@
+trait Score {}
+fn leaf<T: Score, U: Score>() {}
+fn outer<T>() { leaf::<T, bool>(); }

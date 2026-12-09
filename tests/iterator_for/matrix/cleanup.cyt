@@ -1,0 +1,48 @@
+import std;
+
+extern "C" fn record(event: i32);
+
+struct Cursor { value: i32 }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<i32> {
+        record(78);
+        if cursor.value == 3 { return std.Option::<i32>::None(); }
+        cursor.value += 1;
+        return std.Option::<i32>::Some(cursor.value);
+    }
+}
+
+fn with_deferred_loop(early: bool) -> i32 {
+    defer {
+        let mut cursor = Cursor { value: 2 };
+        for _ in cursor { record(68); }
+    }
+    if early { return 1; }
+    return 2;
+}
+
+fn main() -> i32 {
+    let mut cursor = Cursor { value: 0 };
+    for n in cursor {
+        defer record(79);
+        if n > 0 {
+            defer record(73);
+            if n == 2 {
+                record(67);
+                continue;
+            }
+            if n == 3 {
+                record(66);
+                break;
+            }
+            record(70);
+        }
+    }
+    if cursor.value != 3 { return 3; }
+    record(69);
+    if with_deferred_loop(true) != 1 { return 4; }
+    record(76);
+    if with_deferred_loop(false) != 2 { return 5; }
+    return 42;
+}

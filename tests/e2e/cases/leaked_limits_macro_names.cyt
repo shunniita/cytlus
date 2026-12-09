@@ -1,0 +1,10 @@
+// expect: 0
+struct CHAR_BIT { SHRT_MAX: i32 }
+
+fn increment(SCHAR_MIN: i32) -> i32 { return SCHAR_MIN + 1; }
+
+fn main() {
+    let LONG_MAX = CHAR_BIT { SHRT_MAX: increment(41) };
+    let divisor: i32 = if LONG_MAX.SHRT_MAX == 42 { 1 } else { 0 };
+    1 / divisor;
+}

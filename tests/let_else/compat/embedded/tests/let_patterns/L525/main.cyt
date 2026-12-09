@@ -1,0 +1,1 @@
+extern "C" fn tick() -> i32; struct Pair { a: i32, b: i32 } fn make_pair() -> Pair { let t = tick(); return Pair { a: t, b: t * 10 }; } fn main() -> i32 { let Pair { a: x, b: y } = make_pair(); return tick() * 100 + x * 10 + y; }

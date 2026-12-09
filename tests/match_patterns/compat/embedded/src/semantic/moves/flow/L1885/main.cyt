@@ -1,0 +1,1 @@
+#[move] enum Flag { On, Off } fn read(f: &Flag) -> i32 { return 1; } fn pair(a: i32, b: i32) -> i32 { return a + b; } fn ok(f: Flag) -> i32 { return pair(read(&f), match (&f) { Flag::On() => 1, Flag::Off() => 0 }); }

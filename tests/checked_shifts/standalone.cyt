@@ -1,0 +1,22 @@
+import std;
+import support;
+
+fn main() -> i32 {
+    if !match(checked_shl(1i8, 7)) {
+        std.Option::Some(value) => value == -128i8,
+        std.Option::None() => false
+    } { return 1; }
+    if !match(checked_shr(-5i8, 1)) {
+        std.Option::Some(value) => value == -3i8,
+        std.Option::None() => false
+    } { return 2; }
+    if !match(checked_shl(1i8, 8)) {
+        std.Option::Some(_) => false,
+        std.Option::None() => true
+    } { return 3; }
+    if !match(checked_shr(-5i8, -1)) {
+        std.Option::Some(_) => false,
+        std.Option::None() => true
+    } { return 4; }
+    return 42;
+}

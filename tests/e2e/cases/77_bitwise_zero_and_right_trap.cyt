@@ -1,0 +1,12 @@
+// expect: trap
+// The right operand must still be evaluated even though 0 & x is always 0: & does not short-circuit.
+fn boom() -> i32 {
+    let value: i32 = 1i32;
+    let count: i32 = -1i32;
+    return value << count;
+}
+
+fn main() -> i32 {
+    let result: i32 = 0 & boom();
+    return 0;
+}

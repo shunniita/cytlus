@@ -1,0 +1,6 @@
+trait Score { fn score(x: Self) -> i32; }
+impl Score for i32 { fn score(x: Self) -> i32 { return x; } }
+
+fn leaf<T: Score>(x: T) -> i32 { return Score::<T>::score(x); }
+fn forward<T: Score>(x: T) -> i32 { return leaf::<T>(x); }
+fn main() -> i32 { return forward::<i32>(42); }

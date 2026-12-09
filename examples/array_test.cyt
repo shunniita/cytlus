@@ -1,0 +1,14 @@
+fn main() -> i32 {
+    let arr: [i32; 5] = [10, 20, 30, 40, 50];
+    let first = arr[0];
+    let last = arr[4];
+
+    let mut sum: i32 = 0;
+    let mut i: i32 = 0;
+    while (i < 5) {
+        sum = sum + arr[i];
+        i = i + 1;
+    }
+
+    return sum - first - last;
+}

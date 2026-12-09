@@ -1,0 +1,12 @@
+extern "C" fn cbs_empty(base: &[u8], #[length_of(base)] length: size_t, empty: &[u8], #[length_of(empty)] n: i64, offset: c_int) -> c_int;
+
+fn relay(data: &[u8]) -> i32 {
+    if cbs_empty(&data, &data[4..4], 4 as c_int) as i32 != 1 { return 2; }
+    return 0;
+}
+
+#[export] fn cbs_run() -> i32 {
+    let data: [u8; 4] = [10, 11, 12, 13];
+    if cbs_empty(&data, &data[2..2], 2 as c_int) as i32 != 1 { return 1; }
+    return relay(&data);
+}

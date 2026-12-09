@@ -1,0 +1,8 @@
+import std;
+
+fn min(a: i32, b: i32) -> i32 { return a - b; }
+fn max(a: i32, b: i32) -> i32 { return a + b; }
+
+fn main() -> i32 {
+    return min(50, max(3, 5));
+}

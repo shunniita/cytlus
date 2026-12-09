@@ -1,0 +1,1082 @@
+use super::*;
+
+mod arithmetic_bounds;
+use crate::diagnostic::{Diagnostic, SemanticDiagnostic};
+use crate::lexer::Lexer;
+use crate::parser::Parser;
+use std::fmt::Write;
+use std::time::{Duration, Instant};
+
+fn parse(source: &str) -> Program {
+    let mut parser = Parser::new(Lexer::new(source.into()));
+    let program = parser.parse_program();
+    assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+    program
+}
+
+fn analyze(program: &Program) -> InstanceAnalysis {
+    let (bodies, mut diagnostics, signature_errors) = check_function_bodies(program, None);
+    let mut result = check_instances(
+        program,
+        None,
+        &bodies,
+        &diagnostics,
+        &signature_errors,
+        None,
+    );
+    diagnostics.append(&mut result.diagnostics);
+    result.diagnostics = diagnostics;
+    result
+}
+
+#[test]
+fn generic_associated_calls_record_only_successful_edges_including_literals() {
+    let declaration = concat!(
+        "struct Point {} impl Point { fn take(x: i32) -> i32 { return x; } } ",
+        "fn take(x: i32) -> i32 { return 0; } ",
+        "fn g<T>() { Point::take(1); Point::take(missing); ",
+        "let f = fn() -> i32 { Point::take(other); return Point::take(2); }; }",
+    );
+    for invocation in ["", "fn main() { g::<bool>(); }"] {
+        let source = format!("{declaration}{invocation}");
+        let mut program = parse(&source);
+        associated_paths::classify(&mut program, &Default::default());
+        let facts = const_eval::prepare(&program).facts;
+        let (bodies, diagnostics, signatures) =
+            check_function_bodies_with_constants(&program, None, &facts);
+        let span = |text: &str| {
+            let start = source.find(text).unwrap();
+            Span::new(start, start + text.len())
+        };
+        assert_eq!(
+            diagnostics
+                .iter()
+                .map(|d| &d.diagnostic)
+                .collect::<Vec<_>>(),
+            [
+                &Diagnostic::new("undefined variable `missing`", span("missing")),
+                &Diagnostic::new("undefined variable `other`", span("other")),
+            ]
+        );
+        let targets = bodies.direct_call_targets();
+        let target = FunctionId(0);
+        for call in ["Point::take(1)", "Point::take(2)"] {
+            assert_eq!(targets.get(&span(call)), Some(&target));
+        }
+        for call in ["Point::take(missing)", "Point::take(other)"] {
+            assert!(!targets.contains_key(&span(call)));
+        }
+        let result = check_instances_with_constants(
+            &program,
+            None,
+            &bodies,
+            &diagnostics,
+            &signatures,
+            None,
+            &facts,
+        );
+        assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+        assert_eq!(result.edges, if invocation.is_empty() { 0 } else { 3 });
+        if !invocation.is_empty() {
+            let instance = FunctionId(program.functions.len());
+            let facts = result
+                .body_analyses
+                .get(crate::types::BodyId::Function(
+                    crate::types::BodyOwner::Concrete(instance),
+                ))
+                .unwrap();
+            assert_eq!(
+                facts.calls,
+                [(
+                    span("Point::take(1)"),
+                    crate::types::CallTarget::Direct(target)
+                )]
+            );
+            let literal = result.body_analyses.get(facts.children[0].1).unwrap();
+            assert_eq!(
+                literal.calls,
+                [(
+                    span("Point::take(2)"),
+                    crate::types::CallTarget::Direct(target)
+                )]
+            );
+        }
+    }
+}
+
+#[test]
+fn associated_call_reentry_uses_the_path_span_and_keeps_same_type_recursion() {
+    for argument in ["bool", "i32"] {
+        for body in [
+            "return Point::hop();",
+            "let hop = fn() -> i32 { return Point::hop(); }; return hop();",
+        ] {
+            let source = format!(
+                "struct Point {{}}\n\
+                 impl Point {{ fn hop() -> i32 {{ return g::<{argument}>(); }} }}\n\
+                 fn g<T>() -> i32 {{ {body} }}\n\
+                 fn main() -> i32 {{ return g::<bool>(); }}"
+            );
+            let mut program = parse(&source);
+            associated_paths::classify(&mut program, &Default::default());
+            let preparation = const_eval::prepare(&program);
+            let locate = |span| crate::diagnostic::source_position(&source, "reentry.cyt", span);
+            let result = analyze_prepared_function_instances(
+                &program,
+                None,
+                Some(&locate),
+                &preparation.facts,
+                &preparation.diagnostics,
+                Default::default(),
+                false,
+            );
+            if argument == "bool" {
+                let analysis = result.unwrap_or_else(|errors| panic!("{errors:?}"));
+                assert_eq!(analysis.declarations, [FunctionId(1)]);
+            } else {
+                let diagnostics = result.err().unwrap();
+                let start = source.find("g::<i32>()").unwrap();
+                let call_column = if body.starts_with("return") { 27 } else { 51 };
+                assert_eq!(
+                    diagnostics,
+                    [Diagnostic::new(
+                        format!(
+                            "generic function re-entry with different type arguments: g::<bool> (requested at reentry.cyt:4:27) --[Point::hop(...) at reentry.cyt:3:{call_column}] -> Point.hop --[reentry.cyt:2:39] -> g::<i32>"
+                        ),
+                        Span::new(start, start + "g::<i32>()".len()),
+                    )]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn associated_call_reentry_keeps_qualified_and_self_spellings() {
+    let root = concat!(
+        "import support;\n",
+        "struct Hook {}\n",
+        "impl support.Mark for Hook {\n",
+        "    fn mark(p: Self) -> i32 { return support.Point::via(); }\n",
+        "}\n",
+        "fn main() -> i32 { return support.g::<Hook>(Hook {}); }",
+    );
+    let support = concat!(
+        "pub trait Mark { fn mark(p: Self) -> i32; }\n",
+        "pub struct Point {}\n",
+        "impl Point {\n",
+        "    pub fn via() -> i32 { return Self::hop(); }\n",
+        "    fn hop() -> i32 { return g::<Point>(Point {}); }\n",
+        "}\n",
+        "impl Mark for Point { fn mark(p: Self) -> i32 { return 0; } }\n",
+        "pub fn g<T: Mark>(p: T) -> i32 { return Mark::<T>::mark(p); }",
+    );
+    let mut sources = crate::modules::InMemoryModuleSource::new();
+    sources.add_file("root.cyt", root);
+    sources.add_file("support.cyt", support);
+    let (loaded, _) = crate::modules::load_for_compilation("root.cyt", &sources).unwrap();
+    let locate = |span| {
+        let (file, local) = loaded.sources.locate(span);
+        crate::diagnostic::source_position(&file.source, &file.display_path, local)
+    };
+    let diagnostics = analyze_function_instances(&loaded.program, None, Some(&locate))
+        .err()
+        .unwrap();
+    let [diagnostic] = diagnostics.as_slice() else {
+        panic!("{diagnostics:?}");
+    };
+    assert_eq!(
+        diagnostic.message,
+        concat!(
+            "generic function re-entry with different type arguments: ",
+            "g::<Hook> (requested at root.cyt:6:27) --[support.cyt:8:41] ",
+            "-> Mark::<Hook>::mark --[support.Point::via(...) at root.cyt:4:38] ",
+            "-> support.Point.via --[Self::hop(...) at support.cyt:4:34] ",
+            "-> support.Point.hop --[support.cyt:5:30] -> g::<support.Point>"
+        )
+    );
+    let (file, local) = loaded.sources.locate(diagnostic.span);
+    assert_eq!(file.display_path, "support.cyt");
+    assert_eq!(&file.source[local.start..local.end], "g::<Point>(Point {})");
+}
+
+#[test]
+fn concrete_match_patterns_keep_type_parameter_shadowing() {
+    let source = concat!(
+        "enum Other { W } enum E { V } ",
+        "fn f<E>(x: Other) { match (x) { E::V() => {} } } ",
+        "fn main() { f::<i32>(Other::W()); }",
+    );
+    let pattern = source.find("E::V").unwrap();
+    assert_eq!(
+        check_generic_function_declarations(&parse(source), None),
+        [Diagnostic::new(
+            "opaque type parameter `E` cannot name a match pattern",
+            Span::new(pattern, pattern + 1),
+        )]
+    );
+}
+
+#[test]
+fn opaque_match_scrutinee_is_diagnosed_at_declaration_only() {
+    let source = concat!(
+        "enum E { V } fn f<E>(x: E) { match (x) { E::V() => {} } } ",
+        "fn main() { f::<i32>(1); }",
+    );
+    let scrutinee = source.find("match (x)").unwrap() + "match (".len();
+    let pattern = source.find("E::V").unwrap();
+    assert_eq!(
+        check_generic_function_declarations(&parse(source), None),
+        [
+            Diagnostic::new(
+                "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `E`",
+                Span::new(scrutinee, scrutinee + 1),
+            ),
+            Diagnostic::new(
+                "opaque type parameter `E` cannot name a match pattern",
+                Span::new(pattern, pattern + 1),
+            ),
+        ]
+    );
+}
+
+#[test]
+fn opaque_literal_patterns_are_diagnosed_at_declaration_only() {
+    let source = concat!(
+        "enum Box<T> { Some(T), None } ",
+        "fn f<T>(b: Box<T>) -> i32 { match (b) { Box::Some(0) => {}, Box::None() => {} } return 0; } ",
+        "fn main() -> i32 { return f::<i32>(Box::<i32>::Some(1)); }",
+    );
+    let literal = source.find("0").unwrap();
+    assert_eq!(
+        check_generic_function_declarations(&parse(source), None),
+        [Diagnostic::new(
+            "an integer literal pattern cannot match `T`",
+            Span::new(literal, literal + 1),
+        )]
+    );
+}
+
+#[test]
+fn observed_generic_payload_bindings_are_diagnosed_at_declaration_only() {
+    let declaration = concat!(
+        "enum Box<T> { Some(T), None } #[move] struct Owned {} ",
+        "fn f<T>(b: Box<T>, fallback: T) -> T { ",
+        "return match (&b) { Box::Some(captured) => captured, Box::None() => fallback }; } ",
+    );
+    let binding = declaration.find("captured").unwrap();
+    let expected = Diagnostic::new(
+        "cannot bind a move payload in an observed `match`; use `_` to ignore it",
+        Span::new(binding, binding + "captured".len()),
+    );
+    for call in [
+        "",
+        "fn main() -> i32 { return f::<i32>(Box::<i32>::Some(1), 0); }",
+        "fn use_owned() -> Owned { return f::<Owned>(Box::<Owned>::Some(Owned {}), Owned {}); }",
+    ] {
+        let program = parse(&format!("{declaration}{call}"));
+        let result = analyze(&program);
+        assert_eq!(
+            result
+                .diagnostics
+                .iter()
+                .map(|d| &d.diagnostic)
+                .collect::<Vec<_>>(),
+            [&expected],
+            "{call}"
+        );
+        assert_eq!(
+            result.instance_declarations.len(),
+            usize::from(!call.is_empty())
+        );
+        assert!(
+            result
+                .bodies
+                .values()
+                .flatten()
+                .all(|model| model.match_sites().is_empty()),
+            "{call}"
+        );
+    }
+}
+
+#[test]
+fn nonexhaustive_match_still_checks_ownership_in_a_generic_instance() {
+    let program = parse(concat!(
+        "enum Flag { On, Off } #[move] struct Handle {} ",
+        "fn f<T>(value: T) { match (Flag::On()) { Flag::On() => {} } let a = value; let b = value; } ",
+        "fn main() { f::<Handle>(Handle {}); }",
+    ));
+    let (bodies, _, signature_errors) = check_function_bodies(&program, None);
+    // 宣言時と同じ診断を除く処理を通さず、具体化した本体で検出した診断を確かめる。
+    let result = check_instances(&program, None, &bodies, &[], &signature_errors, None);
+    let messages: Vec<_> = result
+        .diagnostics
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "use of moved value (in f::<Handle>)",
+            "non-exhaustive `match` on enum `Flag`: missing variant(s): Off; `Flag::Off()` is not covered (in f::<Handle>)",
+        ]
+    );
+}
+
+#[test]
+fn invalid_array_signatures_report_once_per_instance() {
+    for (source, type_arguments) in [
+        (
+            concat!(
+                "#[move] struct Owned {} fn t<U>(x: [U; 1]) {} ",
+                "fn main() { t::<Owned>([Owned {}]); t::<Owned>([Owned {}]); }",
+            ),
+            "<Owned>",
+        ),
+        (
+            concat!(
+                "#[move] struct Owned {} fn t<U>(x: [U; 1]) {} ",
+                "fn f<U>(x: U, y: U) { t::<U>([x]); t::<U>([y]); } ",
+                "fn main() { f::<Owned>(Owned {}, Owned {}); }",
+            ),
+            "<U>",
+        ),
+    ] {
+        let call_prefix = format!("t::{type_arguments}");
+        assert_eq!(source.matches(&call_prefix).count(), 2);
+        let cause = source.find("[U; 1]").unwrap();
+        let expected = [Diagnostic::new(
+            "array element types cannot contain move types (in t::<Owned>)",
+            Span::new(cause, cause + "[U; 1]".len()),
+        )];
+        assert_eq!(
+            check_generic_function_declarations(&parse(source), None),
+            expected,
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn invalid_array_signature_preserves_independent_element_diagnostics() {
+    let source = concat!(
+        "#[move] struct Owned {} fn t<U>(x: [U; 1]) {} ",
+        "fn main() { t::<Owned>([missing]); }",
+    );
+    let cause = source.find("[U; 1]").unwrap();
+    let missing = source.find("missing").unwrap();
+    assert_eq!(
+        check_generic_function_declarations(&parse(source), None),
+        [
+            Diagnostic::new(
+                "array element types cannot contain move types (in t::<Owned>)",
+                Span::new(cause, cause + "[U; 1]".len()),
+            ),
+            Diagnostic::new(
+                "undefined variable `missing`",
+                Span::new(missing, missing + "missing".len()),
+            ),
+        ]
+    );
+}
+
+fn target(model: &SemanticModel, site: Span) -> FunctionId {
+    model.call_function_at(site).unwrap()
+}
+
+fn calls(function: &crate::ast::FunctionDef) -> Vec<Span> {
+    let mut spans: Vec<_> = body_expressions(&function.body)
+        .iter()
+        .filter(|expr| matches!(expr, Expression::Call { .. }))
+        .map(|expr| expr.span())
+        .collect();
+    spans.sort_by_key(|span| (span.start, span.end));
+    spans
+}
+
+#[test]
+fn keys_share_across_roots_and_include_declaration_order_and_phantom_arguments() {
+    let program = parse(concat!(
+        "struct Ph<T> {} extern \"C\" fn external(); ",
+        "fn a<T,U>() {} fn b<T,U>() {} ",
+        "fn roots() { if false { a::<i32,bool>(); } a::<bool,i32>(); b::<i32,bool>(); ",
+        "a::<[i32;2],bool>(); a::<[i32;3],bool>(); a::<Ph<i32>,bool>(); a::<Ph<bool>,bool>(); } ",
+        "fn unused() { defer a::<i32,bool>(); }",
+    ));
+    let result = analyze(&program);
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    let roots = result.bodies[&FunctionId(2)].as_ref().unwrap();
+    let targets: HashSet<_> = calls(&program.functions[2])
+        .into_iter()
+        .map(|span| target(roots, span))
+        .collect();
+    let first = target(roots, calls(&program.functions[2])[0]);
+    assert!(
+        targets
+            .iter()
+            .all(|id| id.0 >= 5 && result.bodies[id].is_some())
+    );
+    assert_eq!(targets.len(), 7);
+    assert_eq!(result.bodies.len(), 9);
+    assert_eq!(
+        first,
+        target(
+            result.bodies[&FunctionId(3)].as_ref().unwrap(),
+            calls(&program.functions[3])[0]
+        )
+    );
+}
+
+#[test]
+fn same_key_self_and_mutual_recursion_use_reserved_function_ids() {
+    let program = parse(concat!(
+        "fn f<T>(x:T) -> T { if false { return f::<T>(x); } return g::<T>(x); } ",
+        "fn g<T>(x:T) -> T { return f::<T>(x); } fn main() -> i32 { return f::<i32>(1); }",
+    ));
+    let result = analyze(&program);
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    let f = FunctionId(3);
+    let g = FunctionId(4);
+    assert_eq!(result.bodies.len(), 3);
+    let model = result.bodies[&f].as_ref().unwrap();
+    assert_eq!(target(model, calls(&program.functions[0])[0]), f);
+    assert_eq!(target(model, calls(&program.functions[0])[1]), g);
+    assert_eq!(
+        target(
+            result.bodies[&g].as_ref().unwrap(),
+            calls(&program.functions[1])[0]
+        ),
+        f
+    );
+}
+
+#[test]
+fn first_parent_stops_unbounded_growth_and_reports_the_source_edge() {
+    let source = "struct Wrap<T> {} fn f<T>() { f::<Wrap<T>>(); } fn main() { f::<i32>(); }";
+    let program = parse(source);
+    let result = analyze(&program);
+    assert_eq!(result.bodies.len(), 2);
+    assert_eq!(result.diagnostics.len(), 1, "{:?}", result.diagnostics);
+    let diagnostic = &result.diagnostics[0];
+    assert_eq!(
+        &source[diagnostic.span.start..diagnostic.span.end],
+        "f::<Wrap<T>>()"
+    );
+    assert!(
+        diagnostic.message.ends_with("f::<i32> -> f::<Wrap<i32>>"),
+        "{diagnostic:?}"
+    );
+}
+
+#[test]
+fn joins_preserve_independent_facts_and_reject_a_cached_target_through_an_ordinary_function() {
+    let generic = "fn f<T>() { bridge(); } fn join<T>() { f::<bool>(); }";
+    let roots = "fn bridge() { join::<bool>(); } fn seed() { f::<i32>(); }";
+    let reverse = "fn seed() { f::<i32>(); } fn bridge() { join::<bool>(); }";
+    for order in [roots, reverse] {
+        let program = parse(&format!("{generic} {order}"));
+        let first = analyze(&program).diagnostics;
+        assert_eq!(analyze(&program).diagnostics, first);
+        assert_eq!(first.len(), 1, "{first:?}");
+        assert!(
+            first[0]
+                .message
+                .ends_with("f::<i32> -> bridge -> join::<bool> -> f::<bool>"),
+            "{first:?}"
+        );
+    }
+
+    for branches in [
+        "join::<i32>(); join::<bool>();",
+        "join::<bool>(); join::<i32>();",
+    ] {
+        let program = parse(&format!(
+            "fn join<T>() {{ end::<i32>(); }} fn end<T>() {{}} fn main() {{ {branches} }}"
+        ));
+        let result = analyze(&program);
+        assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+        assert_eq!(result.bodies.len(), 4);
+    }
+}
+
+#[test]
+fn thirty_joining_stages_prepare_each_key_once_with_bounded_fact_scans() {
+    let n = 30;
+    let mut source = String::from("fn main() { g1::<i32>(); }");
+    for i in 1..n {
+        let next = i + 1;
+        write!(
+            source,
+            "fn g{i}<T>() {{ g{next}::<i32>(); g{next}::<bool>(); }}"
+        )
+        .unwrap();
+    }
+    write!(source, "fn g{n}<T>() {{}}").unwrap();
+    let program = parse(&source);
+    let start = Instant::now();
+    let result = analyze(&program);
+    let elapsed = start.elapsed();
+    assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    let instances = 2 * n - 1;
+    assert_eq!(result.bodies.len(), 1 + instances);
+    assert!(result.bodies.values().all(Option::is_some));
+    assert_eq!(result.facts, 1 + 2 * (n - 1) * (n - 1) + 2 * (n - 1));
+    assert!(result.scans <= result.bodies.len() * result.edges);
+    eprintln!(
+        "instances={instances} facts={} edges={} scans={} elapsed={elapsed:?}",
+        result.facts, result.edges, result.scans
+    );
+}
+
+#[test]
+fn named_types_from_instance_bodies_are_shared_but_plans_are_per_function() {
+    let program = parse(concat!(
+        "#[move] struct Owned {} enum Option<T> { None, Some(T, i32) } ",
+        "fn wrap<T>(value:T, tag:i32) -> Option<T> { let local: Option<T> = Option::<T>::Some(pass::<T>(value), stamp()); return local; } ",
+        "fn pass<T>(value:T) -> T { return value; } fn stamp() -> i32 { return 1; } ",
+        "fn copy() { let value = wrap::<i32>(pass::<i32>(42), stamp()); let a = value; let b = value; } ",
+        "fn take() { let value = wrap::<Owned>(Owned {}, 0); let a = value; }",
+    ));
+    let result = analyze(&program);
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    let result = result.into_codegen(&program);
+    let copy = &result.bodies[&FunctionId(3)];
+    let take = &result.bodies[&FunctionId(4)];
+    let copy_id = target(copy, calls(&program.functions[3])[0]);
+    let take_id = target(take, calls(&program.functions[4])[0]);
+    let a = &result.bodies[&copy_id];
+    let b = &result.bodies[&take_id];
+    assert_ne!(
+        a.signatures[copy_id.0].return_type,
+        b.signatures[take_id.0].return_type
+    );
+    assert!(
+        copy.used_types_of_id(FunctionId(3))
+            .contains(&a.signatures[copy_id.0].return_type)
+    );
+    assert!(
+        take.used_types_of_id(FunctionId(4))
+            .contains(&b.signatures[take_id.0].return_type)
+    );
+    let constructor_site = body_expressions(&program.functions[0].body)
+        .into_iter()
+        .find(|expression| matches!(expression, Expression::Constructor { .. }))
+        .unwrap()
+        .span();
+    let concrete_a = a.constructors.constructor_at(constructor_site).unwrap();
+    let concrete_b = b.constructors.constructor_at(constructor_site).unwrap();
+    assert_ne!(concrete_a.enum_id, concrete_b.enum_id);
+    assert!(
+        !copy
+            .evaluation
+            .plans_at(calls(&program.functions[3])[0])
+            .is_empty()
+    );
+    assert_ne!(
+        a.evaluation.plans_at(constructor_site),
+        b.evaluation.plans_at(constructor_site)
+    );
+    assert_ne!(a.evaluation.temp_requests(), b.evaluation.temp_requests());
+
+    let source = concat!(
+        "#[move] struct Owned {} enum Option<T> { None, Some(T) } ",
+        "fn wrap<T>(x:T) -> Option<T> { return Option::<T>::Some(x); } ",
+        "fn bad() { let value = wrap::<Owned>(Owned {}); let a = value; let b = value; }",
+    );
+    let diagnostics = check_generic_function_declarations(&parse(source), None);
+    assert!(
+        diagnostics
+            .iter()
+            .any(|error| error.message.contains("move")),
+        "{diagnostics:?}"
+    );
+}
+
+#[test]
+fn type_use_failures_preserve_other_instances_and_symbolic_types_do_not_leak() {
+    let program = parse(concat!(
+        "#[move] struct Owned {} struct Box<T> {} struct Phantom<T> {} ",
+        "fn unused<T>() { let p = Phantom::<T> {}; let a: [Owned;1] = []; } ",
+        "fn invalid_size() { size::<i64>(); } fn size<T>() { let x: [T; 9223372036854775807] = []; } ",
+        "fn invalid_array() { sink::<[Owned;1]>(); } fn sink<T>() {} ",
+        "fn bad() { missing(); } fn valid() { sink::<Box<i32>>(); }",
+    ));
+    let result = analyze(&program);
+    for message in [
+        "array element types",
+        "object size exceeds",
+        "undefined function `missing`",
+    ] {
+        assert!(
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.message.contains(message)),
+            "{message}: {:?}",
+            result.diagnostics
+        );
+    }
+    let good = result.bodies[&FunctionId(6)].as_ref().unwrap();
+    assert!(good.structs.iter().all(|schema| schema.name != "Phantom"));
+    assert!(good.structs.iter().any(|schema| schema.name == "Box"));
+}
+
+#[test]
+fn substitutions_can_create_a_type_used_only_in_the_body() {
+    let program = parse(concat!(
+        "struct Box<T> { value: T } ",
+        "fn store<T>(value:T) { let boxed = Box::<T> { value: value }; } ",
+        "fn first() { store::<[i32;2]>([1,2]); } ",
+        "fn second() { store::<[i32;2]>([3,4]); }",
+    ));
+    let result = analyze(&program);
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    let instance = FunctionId(3);
+    let model = result.bodies[&instance].as_ref().unwrap();
+    assert_eq!(model.structs.len(), 1);
+    let ResolvedType::Array { length, .. } = model.structs[0].fields[0].ty else {
+        panic!("expected substituted array field");
+    };
+    assert_eq!(length, 2);
+    assert!(
+        model
+            .used_types_of_id(instance)
+            .contains(&ResolvedType::Struct(StructId(0)))
+    );
+    for index in [1, 2] {
+        assert_eq!(
+            target(
+                result.bodies[&FunctionId(index)].as_ref().unwrap(),
+                calls(&program.functions[index])[0]
+            ),
+            instance
+        );
+    }
+}
+
+#[test]
+fn public_compilation_returns_concrete_diagnostics() {
+    for (source, expected) in [
+        (
+            "fn grow<T>() { grow::<[T;1]>(); } fn main() { grow::<i32>(); }",
+            "--[main.cyt:1:16] -> grow::<[i32; 1]>",
+        ),
+        (
+            "fn wrap<T>() { let a: [T; 9223372036854775807] = [0]; } fn dead() { wrap::<i64>(); }",
+            "object size exceeds",
+        ),
+    ] {
+        let failure = crate::compile(crate::CompileInput {
+            source_name: "main.cyt",
+            source,
+        })
+        .unwrap_err();
+        assert!(
+            failure
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.message.contains(expected)),
+            "{expected}: {:?}",
+            failure.diagnostics
+        );
+    }
+}
+
+#[test]
+fn a_failed_instance_keeps_a_successful_sibling_at_the_same_source_span() {
+    let program = parse(concat!(
+        "struct Big<T> { items: [T; 4611686018427387904] } ",
+        "fn f<T>(value:T) { let empty = Marker::<Big<T>> {}; } ",
+        "struct Marker<T> {} ",
+        "fn dead() { f::<i64>(0); f::<bool>(false); }",
+    ));
+    let result = analyze(&program);
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("object size exceeds")),
+        "{:?}",
+        result.diagnostics
+    );
+    assert!(result.bodies[&FunctionId(2)].is_none());
+    assert!(result.bodies[&FunctionId(3)].is_some());
+}
+
+#[test]
+fn concrete_slice_bodies_plan_and_generate_borrows_reads_and_defer() {
+    use crate::types::{EvaluationPlan, OperandCapture, ReferenceArgumentKind, TempRole};
+    let source = "fn tick() -> i32 { return 0; } fn take(xs: &[i32], n: i32) {} fn use_slice<T>(xs: &[[i32; 2]], v: T) { take(&xs[0], tick()); let a = xs[0][tick()]; defer take(&xs[0], tick()); } fn main() { let a: [[i32; 2]; 1] = [[1, 2]]; use_slice::<bool>(&a, true); }";
+    let program = parse(source);
+    let mut instances = analyze(&program);
+    assert!(
+        instances.diagnostics.is_empty(),
+        "{:?}",
+        instances.diagnostics
+    );
+    instances.plan_evaluations(&program);
+    let body = instances
+        .bodies
+        .values()
+        .filter_map(Option::as_ref)
+        .find(|body| {
+            body.evaluation_temp_requests()
+                .iter()
+                .any(|request| request.key.role == TempRole::SliceDescriptor)
+        })
+        .unwrap();
+    let calls: Vec<_> = body
+        .evaluation_plan_sites()
+        .filter(|(_, kind)| *kind == crate::types::EvaluationPlanKind::OrderedValues)
+        .collect();
+    assert_eq!(calls.len(), 2);
+    for (site, _) in calls {
+        assert!(
+            matches!(body.evaluation_plans_at(site), [EvaluationPlan::OrderedValues { captures }] if matches!(captures.as_slice(), [OperandCapture::SliceDescriptor { kind: ReferenceArgumentKind::ArraySlice { length: 2 }, .. }]))
+        );
+    }
+    assert!(
+        body.evaluation_temp_requests()
+            .iter()
+            .any(|request| request.key.role == TempRole::AccessIndex)
+    );
+    instances.into_codegen(&program);
+    crate::compile(crate::CompileInput {
+        source_name: "slices.cyt",
+        source,
+    })
+    .unwrap();
+}
+
+fn analyze_with_builtin_bounds(source: &str) -> (Vec<SemanticDiagnostic>, InstanceAnalysis) {
+    let mut program = parse(source);
+    crate::trait_paths::rewrite(&mut program);
+    let prepared = const_eval::prepare(&program);
+    assert_eq!(prepared.diagnostics, []);
+    let (bodies, declared, signature_errors) =
+        check_function_bodies_with_constants(&program, None, &prepared.facts);
+    let locate = |span| crate::diagnostic::source_position(source, "main.cyt", span);
+    let instances = check_instances_with_constants(
+        &program,
+        None,
+        &bodies,
+        &declared,
+        &signature_errors,
+        Some(&locate),
+        &prepared.facts,
+    );
+    (declared, instances)
+}
+
+fn site(source: &str, text: &str) -> Span {
+    let start = source.rfind(text).unwrap();
+    Span::new(start, start + text.len())
+}
+
+#[test]
+fn concrete_argument_snapshot_includes_new_types_in_the_body_and_literals() {
+    use TypeArgumentState::{Invalid, Valid};
+
+    let source = "#[move] struct Owned {}
+struct Stored<T> { items: [T; 1] }
+struct Tag<T> {}
+fn keep<A: Copy, B: Eq>() {}
+fn outer<T>() {
+    keep::<Stored<T>, bool>();
+    keep::<[T; 1], bool>();
+    keep::<[T; 1152921504606846976], bool>();
+    let later = fn() -> Unit { keep::<Tag<T>, bool>(); };
+}
+fn main() { outer::<i64>(); outer::<Owned>(); }";
+    let (declared, result) = analyze_with_builtin_bounds(source);
+    assert_eq!(declared, []);
+    let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+    let outer_i64 = sources.calls[&site(source, "outer::<i64>()")]
+        .instance
+        .unwrap();
+    let outer_owned = sources.calls[&site(source, "outer::<Owned>()")]
+        .instance
+        .unwrap();
+    for (text, states) in [
+        ("keep::<Stored<T>, bool>()", [Valid, Invalid]),
+        ("keep::<[T; 1], bool>()", [Valid, Invalid]),
+        (
+            "keep::<[T; 1152921504606846976], bool>()",
+            [Invalid, Invalid],
+        ),
+        ("keep::<Tag<T>, bool>()", [Valid, Valid]),
+    ] {
+        for (id, state) in [outer_i64, outer_owned].into_iter().zip(states) {
+            let call = &sources.instance_calls[&id][&site(source, text)];
+            assert_eq!(
+                call.argument_states.as_deref(),
+                Some([state, Valid].as_slice()),
+                "{text}"
+            );
+        }
+    }
+    for (message, expected) in [
+        ("object size exceeds", 1),
+        ("array element types cannot contain move types", 3),
+    ] {
+        assert_eq!(
+            result
+                .diagnostics
+                .iter()
+                .filter(|error| error.message.starts_with(message))
+                .count(),
+            expected,
+            "{:?}",
+            result.diagnostics,
+        );
+    }
+}
+
+#[test]
+fn concrete_bound_and_formation_failures_prevent_instance_registration() {
+    let source = "#[move] struct Owned {}
+struct Box<T> { item: T }
+fn leaf<T: Copy>() {}
+fn outer<T>() { leaf::<Box<T>>(); leaf::<[T; 1]>(); }
+fn main() { outer::<i64>(); outer::<Owned>(); }";
+    let (declared, result) = analyze_with_builtin_bounds(source);
+    assert_eq!(declared, []);
+    let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+    let i64_id = sources.calls[&site(source, "outer::<i64>()")]
+        .instance
+        .unwrap();
+    let owned_id = sources.calls[&site(source, "outer::<Owned>()")]
+        .instance
+        .unwrap();
+
+    for expression in ["leaf::<Box<T>>()", "leaf::<[T; 1]>()"] {
+        let span = site(source, expression);
+        assert!(sources.instance_calls[&i64_id][&span].instance.is_some());
+        assert!(sources.instance_calls[&owned_id][&span].instance.is_none());
+    }
+    let calls = &sources.instance_calls[&owned_id];
+    let boxed = &calls[&site(source, "leaf::<Box<T>>()")];
+    assert!(boxed.bound_failed);
+    assert!(boxed.arguments_ready());
+    let array = &calls[&site(source, "leaf::<[T; 1]>()")];
+    assert!(!array.bound_failed);
+    assert!(!array.arguments_ready());
+    assert_eq!(result.edges, 4);
+}
+
+#[test]
+fn concrete_check_skips_invalid_first_argument_and_records_the_second_failure() {
+    let source = "fn leaf<U: Eq, V: Ord>() {}
+fn outer<T: Copy>() { leaf::<[T; 1152921504606846976], [T; 1]>(); }
+fn main() { outer::<i64>(); }";
+    let (declared, result) = analyze_with_builtin_bounds(source);
+    assert_eq!(declared, []);
+    let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+    let outer = sources.calls[&site(source, "outer::<i64>()")]
+        .instance
+        .unwrap();
+    let call = &sources.instance_calls[&outer]
+        [&site(source, "leaf::<[T; 1152921504606846976], [T; 1]>()")];
+    assert_eq!(
+        call.argument_states.as_deref(),
+        Some([TypeArgumentState::Invalid, TypeArgumentState::Valid].as_slice())
+    );
+    assert!(call.bound_failed);
+    assert!(call.instance.is_none());
+    assert_eq!(result.edges, 1);
+}
+
+#[test]
+fn concrete_call_uses_formation_checks_when_only_the_caller_has_builtin_bounds() {
+    let source = "#[move] struct Owned {}
+trait Score {}
+fn leaf<U: Score>() {}
+fn outer<T, V: Copy>() { leaf::<[T; 1]>(); }
+fn main() { outer::<Owned, i32>(); }";
+    let (declared, result) = analyze_with_builtin_bounds(source);
+    assert_eq!(declared, []);
+    let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+    let outer = sources.calls[&site(source, "outer::<Owned, i32>()")]
+        .instance
+        .unwrap();
+    let call = &sources.instance_calls[&outer][&site(source, "leaf::<[T; 1]>()")];
+    assert_eq!(
+        call.argument_states.as_deref(),
+        Some([TypeArgumentState::Invalid].as_slice())
+    );
+    assert!(!call.bound_failed);
+    assert!(call.instance.is_none());
+    assert_eq!(result.edges, 1);
+}
+
+#[test]
+fn enabled_mode_preserves_the_user_trait_only_compatibility_cases() {
+    let source =
+        include_str!("../../../../../tests/builtin_bounds/compat/closed_and_forwarded.cyt");
+    let (declared, result) = analyze_with_builtin_bounds(source);
+    assert_eq!(
+        declared,
+        [SemanticDiagnostic::new(
+            "`bool` does not implement `Score`",
+            site(source, "leaf::<T, bool>()")
+        )]
+    );
+    assert_eq!(result.diagnostics, []);
+
+    let source =
+        include_str!("../../../../../tests/builtin_bounds/compat/move_array_and_trait.cyt");
+    let (declared, result) = analyze_with_builtin_bounds(source);
+    assert_eq!(declared, []);
+    assert_eq!(
+        result.diagnostics,
+        [
+            SemanticDiagnostic::new(
+                "`[Owned; 1]` does not implement `Score` (in outer::<Owned>, requested at main.cyt:6:13)",
+                site(source, "leaf::<[T; 1]>()"),
+            ),
+            SemanticDiagnostic::new(
+                "array element types cannot contain move types (in outer::<Owned>, requested at main.cyt:6:13)",
+                site(source, "[T; 1]"),
+            ),
+        ]
+    );
+}
+
+#[test]
+fn concrete_size_and_bound_diagnostics_keep_their_origins_and_request_context() {
+    let huge = "[T; 1152921504606846976]";
+    for (parameters, tail) in [("U: Eq", ""), ("U: Eq, V: Ord", ", [T; 1]")] {
+        let call = format!("leaf::<{huge}{tail}>()");
+        let source = format!(
+            "fn leaf<{parameters}>() {{}}\nfn outer<T: Copy>() {{ {call}; }}\nfn main() {{ outer::<i64>(); }}"
+        );
+        let (declared, result) = analyze_with_builtin_bounds(&source);
+        assert_eq!(declared, []);
+        let mut errors = result.diagnostics;
+        errors.sort_by_key(|error| error.span.start);
+        let context = " (in outer::<i64>, requested at main.cyt:3:13)";
+        let mut expected = Vec::new();
+        if !tail.is_empty() {
+            expected.push(SemanticDiagnostic::new(
+                format!("`[i64; 1]` does not satisfy built-in bound `Ord`{context}"),
+                site(&source, &call),
+            ));
+        }
+        expected.push(SemanticDiagnostic::new(
+            format!("object size exceeds the Cytlus limit of 9223372036854775807 bytes{context}"),
+            site(&source, huge),
+        ));
+        assert_eq!(errors, expected);
+    }
+}
+
+#[test]
+fn closed_diagnostics_are_reported_only_at_declaration() {
+    for (argument, text, message) in [
+        (
+            "Unit",
+            "Unit",
+            "`Unit` holds no value, so it cannot be used here",
+        ),
+        (
+            "bool",
+            "leaf::<bool>()",
+            "`bool` does not satisfy built-in bound `Ord`",
+        ),
+        (
+            "[i64; 1152921504606846976]",
+            "[i64; 1152921504606846976]",
+            "object size exceeds the Cytlus limit of 9223372036854775807 bytes",
+        ),
+    ] {
+        let source = format!(
+            "fn leaf<U: Ord>() {{}} fn outer<T: Copy>() {{ leaf::<{argument}>(); }}
+             fn main() {{ outer::<i32>(); }}"
+        );
+        let (declared, result) = analyze_with_builtin_bounds(&source);
+        assert_eq!(
+            declared,
+            [SemanticDiagnostic::new(message, site(&source, text))]
+        );
+        assert_eq!(result.diagnostics, []);
+    }
+}
+
+#[test]
+fn builtin_and_trait_bounds_keep_same_key_recursion_through_both_call_forms() {
+    for call in ["Score::<T>::score(value)", "value.score()"] {
+        let source = format!(
+            "trait Score {{ fn score(x: Self) -> i32; }}
+             impl Score for i32 {{ fn score(x: Self) -> i32 {{ return total::<i32>(&x); }} }}
+             fn total<T: Copy + Score>(value: &T) -> i32 {{ return {call}; }}
+             fn main() -> i32 {{ let seed: i32 = 42; return total::<i32>(&seed); }}"
+        );
+        let (declared, result) = analyze_with_builtin_bounds(&source);
+        assert_eq!(declared, [], "{source}");
+        assert_eq!(result.diagnostics, [], "{source}");
+        assert_eq!(result.instance_declarations.len(), 1);
+        assert_eq!(result.edges, 3);
+        assert!(result.bodies.values().all(Option::is_some));
+    }
+}
+
+#[test]
+fn builtin_and_trait_bounds_report_different_key_reentry_through_both_call_forms() {
+    for call in ["Score::<T>::score(value)", "value.score()"] {
+        let source = format!(
+            "trait Score {{ fn score(x: Self) -> i32; }}
+             struct W {{}}
+             impl Score for i32 {{ fn score(x: Self) -> i32 {{ return x; }} }}
+             impl Score for W {{ fn score(x: Self) -> i32 {{
+                 let seed: i32 = 42; return total::<i32>(&seed);
+             }} }}
+             fn total<T: Copy + Score>(value: &T) -> i32 {{ return {call}; }}
+             fn main() -> i32 {{ let value = W {{}}; return total::<W>(&value); }}"
+        );
+        let (declared, result) = analyze_with_builtin_bounds(&source);
+        assert_eq!(declared, [], "{source}");
+        let position =
+            |text| crate::diagnostic::source_position(&source, "main.cyt", site(&source, text));
+        let request = position("total::<W>(&value)");
+        let step = position(call);
+        let step = if call == "value.score()" {
+            format!(".score(...) at {step}")
+        } else {
+            step
+        };
+        let reentry = position("total::<i32>(&seed)");
+        assert_eq!(
+            result.diagnostics,
+            [SemanticDiagnostic::new(
+                format!(
+                    "generic function re-entry with different type arguments: total::<W> \
+                     (requested at {request}) --[{step}] -> Score::<W>::score --[{reentry}] -> total::<i32>"
+                ),
+                site(&source, "total::<i32>(&seed)"),
+            )],
+            "{source}",
+        );
+    }
+}
+
+#[test]
+fn failed_bound_does_not_extend_a_trait_reentry_path() {
+    let source = "trait Bounce { fn bounce(x: Self); }
+struct W {}
+impl Bounce for W { fn bounce(x: Self) { helper::<W>(x); } }
+fn helper<T: Copy>(x: T) { outer::<[T; 1]>([x]); }
+fn outer<T: Copy + Bounce>(x: T) { x.bounce(); }
+fn main() { outer::<W>(W {}); }";
+    let (declared, result) = analyze_with_builtin_bounds(source);
+    assert_eq!(declared, []);
+    assert_eq!(result.edges, 3);
+    assert_eq!(
+        result.diagnostics,
+        [SemanticDiagnostic::new(
+            "`[W; 1]` does not implement `Bounce` (in helper::<W>, requested at main.cyt:3:42)",
+            site(source, "outer::<[T; 1]>([x])"),
+        )],
+    );
+}

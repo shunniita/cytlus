@@ -1,0 +1,32 @@
+// expect: 13
+// テスト: 生成Cへ字面のまま出る経路が残っていないこと。
+// 5つの宣言位置すべてに二重下線名を置き、ファイルスコープに改名対象の関数名を並べ、
+// 変換ヘルパの仮引数の候補名と同じ字面をローカルに置く。
+struct __Point {
+    __x: i32,
+    __y: i32,
+}
+
+fn __sum(__a: i32, __b: i32) -> i32 {
+    let __total: i32 = __a + __b;
+    return __total;
+}
+
+fn remove(__n: i32) -> i32 {
+    return __n;
+}
+
+fn size_t(__n: i32) -> i32 {
+    return __n;
+}
+
+fn main() -> i32 {
+    let cytlus_value: i32 = 1;
+    let __p: __Point = __Point { __x: 2, __y: 3 };
+
+    let __wide: i64 = 4;
+    let __narrow: i32 = __wide as i32;
+
+    // 5 + 1 + 2 + 4 + 1 = 13
+    return __sum(__p.__x, __p.__y) + remove(1) + size_t(2) + __narrow + cytlus_value;
+}

@@ -1,0 +1,6 @@
+extern "C" fn record(value: i32);
+
+pub fn checked(value: i32) -> i32 {
+    record(20);
+    return value + 1;
+}

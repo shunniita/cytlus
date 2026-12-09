@@ -1,0 +1,7 @@
+import std;
+
+fn main() -> i32 {
+    let value = true;
+    value += 1;
+    return 0;
+}

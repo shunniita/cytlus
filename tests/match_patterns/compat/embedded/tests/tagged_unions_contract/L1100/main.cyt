@@ -1,0 +1,1 @@
+pub fn match(v: i32) -> bool { return v != 0; }

@@ -1,0 +1,8 @@
+fn f((x, "a" | _): (i32, str)) {}
+fn main() -> i32 {
+    let s = "hello";
+    let "a" | _ = s;
+    let (x, "a" | _) = (1, "b");
+    f((x, s));
+    return 0;
+}

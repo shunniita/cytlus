@@ -1,0 +1,76 @@
+import std;
+extern "C" fn record(n:i32);
+extern "C" fn stop_value()->i32;
+
+fn read(n:i32,mode:i32)->std.Result<i32,i32> {
+    record(n);
+    if mode==n { return std.Result::<i32,i32>::Err(40+n); }
+    return std.Result::<i32,i32>::Ok(n);
+}
+
+fn registrations(mode:i32)->std.Result<i32,i32> {
+    record(100);
+    defer record(108);
+    errdefer record(109);
+    let first=read(1,mode)?;
+    defer record(107);
+    if first==1 {
+        defer record(208);
+        let inner=fn()->std.Result<i32,i32> {
+            defer record(308);
+            errdefer record(309);
+            let second=read(2,mode)?;
+            defer record(307);
+            let third=read(3,mode)?;
+            return std.Result::<i32,i32>::Ok(second+third);
+        };
+        let value=inner()?;
+        return std.Result::<i32,i32>::Ok(first+value);
+    }
+    return std.Result::<i32,i32>::Ok(0);
+}
+
+fn snapshot(mode:i32)->std.Result<i32,i32> {
+    let mut result=read(1,mode);
+    defer {
+        result=std.Result::<i32,i32>::Err(99);
+        match(result) { std.Result::Ok(n)=>{record(n);},std.Result::Err(e)=>{record(e);} }
+    }
+    errdefer record(9);
+    let value=result?;
+    return std.Result::<i32,i32>::Ok(value);
+}
+
+fn index()->i32 { record(50); return 0; }
+fn tick(n:i32)->i32 { record(n); return n; }
+fn unfinished(mode:i32)->std.Result<i32,i32> {
+    let mut rows:[i32;1]=[70];
+    defer record(rows[0]);
+    rows[index()]=read(1,mode)?;
+    return std.Result::<i32,i32>::Ok(rows[0]);
+}
+
+fn stopping_input(mode:i32)->i32 {
+    let rows:[i32;1]=[0];
+    if mode==8 { return rows[tick(4)]; }
+    return stop_value();
+}
+fn stopped(mode:i32)->std.Result<i32,i32> {
+    defer record(8);
+    errdefer record(9);
+    record(60);
+    let value=read(stopping_input(mode),mode)?;
+    record(61);
+    return std.Result::<i32,i32>::Ok(value);
+}
+
+fn select(mode:i32)->std.Result<i32,i32> {
+    if mode<4 { return registrations(mode); }
+    if mode<6 { return snapshot(mode-4); }
+    if mode<8 { return unfinished(mode-6); }
+    return stopped(mode);
+}
+#[export] fn run_case(mode:i32)->i32 {
+    let result=select(mode);
+    return match(result) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e};
+}

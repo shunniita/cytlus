@@ -1,0 +1,3 @@
+fn main() {
+    let (last_name, first_name, ok) = (1u8, 30, true);
+}

@@ -1,0 +1,13 @@
+// expect: 0
+extern "C" fn c_step(expected: i32) -> i32;
+extern "C" fn c_pack(a: i32, b: i32, c: i32) -> i32;
+extern "C" fn c_count() -> i32;
+fn normal_step(expected: i32) -> i32 { return c_step(expected); }
+fn normal_pack(a: i32, b: i32, c: i32) -> i32 { return c_pack(a, b, c); }
+fn main() -> i32 {
+    if c_pack(c_step(1), normal_step(2), c_step(3)) != 4 { return 1; }
+    if c_count() != 4 { return 2; }
+    if normal_pack(normal_step(5), c_step(6), normal_step(7)) != 8 { return 3; }
+    if c_count() != 8 { return 4; }
+    return 0;
+}

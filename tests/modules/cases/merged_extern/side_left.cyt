@@ -1,0 +1,5 @@
+extern "C" fn external_sum(a: i32, b: i32) -> i32;
+
+pub fn left_sum(x: i32) -> i32 {
+    return external_sum(x, 100);
+}

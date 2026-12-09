@@ -1,0 +1,22 @@
+extern "C" fn mark(value: i32) -> i32;
+
+fn first<T>(a: T, b: T) -> T { return a; }
+fn id<T>(value: T) -> T { return value; }
+
+fn observe<T>(value: T, borrowed: &T) -> T {
+    defer { mark(7); }
+    defer { mark(6); }
+    return mark_and_pass::<T>(value, &borrowed);
+}
+
+fn mark_and_pass<T>(value: T, borrowed: &T) -> T {
+    mark(5);
+    return value;
+}
+
+#[export]
+fn run_generic() -> i32 {
+    let a = first::<i32>(mark(1), mark(2));
+    let xs = id::<[i32; 2]>([mark(3), mark(4)]);
+    return observe::<i32>(a + xs[0], &a);
+}

@@ -1,0 +1,391 @@
+{
+  "iterator_inventory_sha256": "fdb3a87bc7ed05e1f2b886a1dc65d2ca971914957ef88161171aaac565d9708b",
+  "entries": {
+    "tests/std_core_functions/compat/after_std/main.cyt": [
+      "tests/std_core_functions/compat/after_std/other.cyt"
+    ],
+    "tests/std_core_functions/compat/bare_names.cyt": [],
+    "tests/std_core_functions/compat/bundled_dependencies.cyt": [],
+    "tests/std_core_functions/compat/bytes_only.cyt": [],
+    "tests/std_core_functions/compat/case_mismatch/main.cyt": [
+      "tests/std_core_functions/compat/case_mismatch/Std.cyt"
+    ],
+    "tests/std_core_functions/compat/declaration_errors/const_overflow.cyt": [],
+    "tests/std_core_functions/compat/declaration_errors/recursive_types.cyt": [],
+    "tests/std_core_functions/compat/declaration_errors/undefined_const.cyt": [],
+    "tests/std_core_functions/compat/declaration_errors/unknown_field_type.cyt": [],
+    "tests/std_core_functions/compat/declaration_errors/unknown_parameter_type.cyt": [],
+    "tests/std_core_functions/compat/declaration_errors/unsupported_const_type.cyt": [],
+    "tests/std_core_functions/compat/local_absent/main.cyt": [
+      "tests/std_core_functions/compat/local_absent/std.cyt"
+    ],
+    "tests/std_core_functions/compat/local_present/indirect.cyt": [
+      "tests/std_core_functions/compat/local_present/other.cyt",
+      "tests/std_core_functions/compat/local_present/std.cyt"
+    ],
+    "tests/std_core_functions/compat/local_present/main.cyt": [
+      "tests/std_core_functions/compat/local_present/std.cyt"
+    ],
+    "tests/std_core_functions/compat/qualified/const_call.cyt": [],
+    "tests/std_core_functions/compat/qualified/explicit_type.cyt": [],
+    "tests/std_core_functions/compat/qualified/implicit_type.cyt": [],
+    "tests/std_core_functions/compat/qualified/mixed.cyt": [],
+    "tests/std_core_functions/compat/qualified/value.cyt": [],
+    "tests/std_core_functions/compat/size_overflow.cyt": [],
+    "tests/std_core_functions/compat/switch_accepted.cyt": [],
+    "tests/std_core_functions/compat/switch_rejected.cyt": []
+  },
+  "expected_exits": {
+    "tests/std_core_functions/compat/after_std/main.cyt": 1,
+    "tests/std_core_functions/compat/bare_names.cyt": 0,
+    "tests/std_core_functions/compat/bundled_dependencies.cyt": 0,
+    "tests/std_core_functions/compat/bytes_only.cyt": 0,
+    "tests/std_core_functions/compat/case_mismatch/main.cyt": 0,
+    "tests/std_core_functions/compat/declaration_errors/const_overflow.cyt": 1,
+    "tests/std_core_functions/compat/declaration_errors/recursive_types.cyt": 1,
+    "tests/std_core_functions/compat/declaration_errors/undefined_const.cyt": 1,
+    "tests/std_core_functions/compat/declaration_errors/unknown_field_type.cyt": 1,
+    "tests/std_core_functions/compat/declaration_errors/unknown_parameter_type.cyt": 1,
+    "tests/std_core_functions/compat/declaration_errors/unsupported_const_type.cyt": 1,
+    "tests/std_core_functions/compat/local_absent/main.cyt": 1,
+    "tests/std_core_functions/compat/local_present/indirect.cyt": 1,
+    "tests/std_core_functions/compat/local_present/main.cyt": 0,
+    "tests/std_core_functions/compat/size_overflow.cyt": 1,
+    "tests/std_core_functions/compat/switch_accepted.cyt": 0,
+    "tests/std_core_functions/compat/switch_rejected.cyt": 1
+  },
+  "files": {
+    "tests/std_core_functions/compat/after_std/main.cyt": [
+      "055f3121e647b6ee6248a79b51a825d062e1aa89af94b0eb870e0a9b7212951f",
+      "82b40535ba116a3ca219317c62f041e7dead33d788dfc2a9f71e5bc24a8b7d09"
+    ],
+    "tests/std_core_functions/compat/after_std/other.cyt": [
+      "144dcdfb11b3c05bc32535382146d4aca18b1d68fe933beb8f1997cac8f66b02",
+      "276234fc9403cf82ffbe6585829fb551a842eb54772562a1be99b6a23ed0756f"
+    ],
+    "tests/std_core_functions/compat/bare_names.cyt": [
+      "74fac7dc0c4b8dd31944bbc0b9f090f43e30ce0e2139a7e197b6f1b86feef915",
+      "d8027d5ddf738b0e4b4f09a20bc33e6fdc2d6f213326976bc686632bd11934d9"
+    ],
+    "tests/std_core_functions/compat/bundled_dependencies.cyt": [
+      "9065b2312ddb68b3db4c55e99d63738ff694fb66b5ce669afb2088e4a7fd9416",
+      "59e1fbfe416332ecc2cde70c2c17c6728c5954a9ef385db3ec7478c81c6840b6"
+    ],
+    "tests/std_core_functions/compat/bytes_only.cyt": [
+      "4f46556e0d14eb3c16f740acc243ec456b89e87e5bd469e0450ec49d6223cc54",
+      "5540072609a44db024dac434afaaf79ffbc530a703508b3daadf3f448ce79fed"
+    ],
+    "tests/std_core_functions/compat/case_mismatch/Std.cyt": [
+      "6c3136d4ada7d44973de7f31aed3ee3f75a3f36bcd32c43aa49321063e94ceb8",
+      "de94d213ca8a0d0fbda36b990bfacb0144ae587b8e9af88092598a72f388954b"
+    ],
+    "tests/std_core_functions/compat/case_mismatch/main.cyt": [
+      "70628e650e26c85f7502859ea7c254eea25d8dd2ddfdca9dc1d85876de434db2",
+      "99ac391e092f7f93aac5fc4714d1c97b8bd10acb35b179470a7d2d6168ec3e0b"
+    ],
+    "tests/std_core_functions/compat/declaration_errors/const_overflow.cyt": [
+      "f3e32eb4c5f06fd0c2ae1e12fd0fa2a102a6a54e4782460193465b7024f25b84",
+      "c927721c35a9afe8fc117d7cd4bfba068767180361a46082413ceabff62a294f"
+    ],
+    "tests/std_core_functions/compat/declaration_errors/recursive_types.cyt": [
+      "73f0b00b217e96c6c438a5331f87da8067a1f69a43a2d2f279b9f202a425e0c1",
+      "ee075d1eb55caf302e64062d05d7d3e941708c423134b1b1188acee2eedbf8fc"
+    ],
+    "tests/std_core_functions/compat/declaration_errors/undefined_const.cyt": [
+      "e02430855159c23baf5deb2af16b3e54a4c1fb803cb7b66b73a85f0c2c41fd41",
+      "4b878d0426191e3a424114d9a7eb610ae84f06d47c302255429cc6262ac5bf55"
+    ],
+    "tests/std_core_functions/compat/declaration_errors/unknown_field_type.cyt": [
+      "6f8266f5ae919e38ffe0c701309f6d5a628b9b2238ed445910b884bfca1f86ef",
+      "0a2143696c20b3744e99bef6fc44ff0786b0a316644f1f54b1824ed4176747a4"
+    ],
+    "tests/std_core_functions/compat/declaration_errors/unknown_parameter_type.cyt": [
+      "d25f7759b04cbb16732a393fa5179e943917ffa5f78916a5b1d836741a015e85",
+      "28d362873657a033ebc6c4988ef37034bd3c9dc1d0329c8dfa4eec8b33bc516e"
+    ],
+    "tests/std_core_functions/compat/declaration_errors/unsupported_const_type.cyt": [
+      "13e5ea2b4f44ee0cbe4f67525b6079edcf585fc3b59a69a640f97ee202bbda84",
+      "53c61d1eb75f14cc441e945df60a47efafcc68b937b15da589f8bed228b31967"
+    ],
+    "tests/std_core_functions/compat/local_absent/main.cyt": [
+      "6b0f1e742956847a14f9fc2e008e48a66456fe77753d844c64d88d3bdf4d0135",
+      "822d6f1ad19ecdccdabdbbc4d841ea9d0f1534af15c615dfe81c45fd5769ed96"
+    ],
+    "tests/std_core_functions/compat/local_absent/std.cyt": [
+      "da94a5c0ad9c6ed44ae32b3bc138c0d2391886e3aa30510b9f42a7f5a93df8d2",
+      "2b065e4caae5428ece96553b347098909e935eb4d325863994811b5cd48fd0c3"
+    ],
+    "tests/std_core_functions/compat/local_present/indirect.cyt": [
+      "055f3121e647b6ee6248a79b51a825d062e1aa89af94b0eb870e0a9b7212951f",
+      "82b40535ba116a3ca219317c62f041e7dead33d788dfc2a9f71e5bc24a8b7d09"
+    ],
+    "tests/std_core_functions/compat/local_present/main.cyt": [
+      "6b0f1e742956847a14f9fc2e008e48a66456fe77753d844c64d88d3bdf4d0135",
+      "822d6f1ad19ecdccdabdbbc4d841ea9d0f1534af15c615dfe81c45fd5769ed96"
+    ],
+    "tests/std_core_functions/compat/local_present/other.cyt": [
+      "268897ae9b2f2d4c9c01899281592ebcc73221488d9d5b9c1b8c91c9706ceba6",
+      "6ae200583904df007efca429b4ad500c08b49c16ece1c0f0b58b580b490c11ba"
+    ],
+    "tests/std_core_functions/compat/local_present/std.cyt": [
+      "1ebbb7f0b1654b9ae297772d8f3d22eea25cb81bbcc3623417d59f9d65d3d64b",
+      "09aead7832608b59ffd77f10a4ead38d2117c43e84d34fa8715bee770b1f08b5"
+    ],
+    "tests/std_core_functions/compat/qualified/const_call.cyt": [
+      "ba137236945623f59896dda98aa859a8dc9aad49c88ef391a8b5fa4ba71c13d6",
+      "6af8b8c398801c2cfc28c3f62acaa97c1bacc88b973c95570eedd3507ffe69f2"
+    ],
+    "tests/std_core_functions/compat/qualified/explicit_type.cyt": [
+      "16ee8e29332e6778dce661a5e2ca36bc6a845009aeded729a29a98d4102da940",
+      "253eb6073ce045c271ca9cceef5e0ab24997d32bfe1c3fe746a3737eb3dc68dd"
+    ],
+    "tests/std_core_functions/compat/qualified/implicit_type.cyt": [
+      "abbcee22dd1cb997a8b56e82a12e3e1429ea2a6bdd72f5426b122a4c558a29ec",
+      "35e3b78c7f22f7ec7f50bb9d932cd6b7b92f0aa5b9e871358c8a29552f8982c2"
+    ],
+    "tests/std_core_functions/compat/qualified/mixed.cyt": [
+      "86ed9e1804540ffc0e6b7a820d2e6832a9aefb76866187a6a8ae058820ec8e65",
+      "bccb545871ca33077599c131c75f930076fb332e1fd310523268bdb556c9903a"
+    ],
+    "tests/std_core_functions/compat/qualified/value.cyt": [
+      "e74bad916d9f4124ac3d2417b1e4291f44a9dcfec7041928d87526abed3417a2",
+      "5f76b41e23c1ac52cb82903f66bf329806a950a3f76c17452d3a011e11aa1093"
+    ],
+    "tests/std_core_functions/compat/size_overflow.cyt": [
+      "501eaf335d4bc1151481b72a378ceddc2753dc3154f7da45695af4e6e6b3fd64",
+      "db804881cfc759d1a9f80e42e7370c1fa0326d9e1b3618067d6001feb6c1b350"
+    ],
+    "tests/std_core_functions/compat/switch_accepted.cyt": [
+      "30e93d2236465033d01bef4c388d5a3470cb1b23406533cd7a779f790b9adace",
+      "213c2f01ece0f726f7d023b6c377f54807e95571cbc61cacb95c89e81ad1af8f"
+    ],
+    "tests/std_core_functions/compat/switch_rejected.cyt": [
+      "7d1826f2075654b522f91b45371d6fdf76205f0bf67a483024c91624940a24c5",
+      "7e67f82de0f9ef27a55b26a07c65a90b169d1a9e41682ff4cdc96aac9aa3a973"
+    ]
+  },
+  "versioned_expectations": {
+    "tests/std_core_functions/compat/qualified/const_call.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined const function `min`\n --> tests/std_core_functions/compat/qualified/const_call.cyt:3:20\n  |\n3 | const N: i32 = std.min(1, 2);\n  |                    ^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined const function `min`",
+              "tests/std_core_functions/compat/qualified/const_call.cyt",
+              32,
+              35
+            ]
+          ]
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined const function `min`\n --> tests/std_core_functions/compat/qualified/const_call.cyt:3:20\n  |\n3 | const N: i32 = std.min(1, 2);\n  |                    ^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined const function `min`",
+              "tests/std_core_functions/compat/qualified/const_call.cyt",
+              32,
+              35
+            ]
+          ]
+        }
+      }
+    },
+    "tests/std_core_functions/compat/qualified/explicit_type.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined function `min`\n --> tests/std_core_functions/compat/qualified/explicit_type.cyt:4:16\n  |\n4 |     return std.min::<i32>(1, 2);\n  |                ^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined function `min`",
+              "tests/std_core_functions/compat/qualified/explicit_type.cyt",
+              47,
+              50
+            ]
+          ]
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "9e34484d36675ac436c3f6f27b227e0073bac091b665814331338bd76daeeb63",
+          "call_target": "cytlus_generic_fn_1",
+          "expected_exit": 1
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined function `min`\n --> tests/std_core_functions/compat/qualified/explicit_type.cyt:4:16\n  |\n4 |     return std.min::<i32>(1, 2);\n  |                ^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined function `min`",
+              "tests/std_core_functions/compat/qualified/explicit_type.cyt",
+              47,
+              50
+            ]
+          ]
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "145c0327f0260461325380ede8436591f805afcc8205db1f875a5abfefc9b091",
+          "call_target": "cytlus_generic_fn_1",
+          "expected_exit": 1
+        }
+      }
+    },
+    "tests/std_core_functions/compat/qualified/implicit_type.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined function `min`\n --> tests/std_core_functions/compat/qualified/implicit_type.cyt:4:16\n  |\n4 |     return std.min(1, 2);\n  |                ^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined function `min`",
+              "tests/std_core_functions/compat/qualified/implicit_type.cyt",
+              47,
+              50
+            ]
+          ]
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: generic function requires explicit type arguments\n --> tests/std_core_functions/compat/qualified/implicit_type.cyt:4:12\n  |\n4 |     return std.min(1, 2);\n  |            ^^^^^^^\n\n",
+          "diagnostics": [
+            [
+              "generic function requires explicit type arguments",
+              "tests/std_core_functions/compat/qualified/implicit_type.cyt",
+              43,
+              50
+            ]
+          ]
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined function `min`\n --> tests/std_core_functions/compat/qualified/implicit_type.cyt:4:16\n  |\n4 |     return std.min(1, 2);\n  |                ^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined function `min`",
+              "tests/std_core_functions/compat/qualified/implicit_type.cyt",
+              47,
+              50
+            ]
+          ]
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: generic function requires explicit type arguments\n --> tests/std_core_functions/compat/qualified/implicit_type.cyt:4:12\n  |\n4 |     return std.min(1, 2);\n  |            ^^^^^^^\n\n",
+          "diagnostics": [
+            [
+              "generic function requires explicit type arguments",
+              "tests/std_core_functions/compat/qualified/implicit_type.cyt",
+              43,
+              50
+            ]
+          ]
+        }
+      }
+    },
+    "tests/std_core_functions/compat/qualified/mixed.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined function `min`\n --> tests/std_core_functions/compat/qualified/mixed.cyt:4:9\n  |\n4 |     std.min(1, 2);\n  |         ^^^\n\nerror: undefined function `missing`\n --> tests/std_core_functions/compat/qualified/mixed.cyt:5:5\n  |\n5 |     missing();\n  |     ^^^^^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined function `min`",
+              "tests/std_core_functions/compat/qualified/mixed.cyt",
+              40,
+              43
+            ],
+            [
+              "undefined function `missing`",
+              "tests/std_core_functions/compat/qualified/mixed.cyt",
+              55,
+              62
+            ]
+          ]
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined function `min`\n --> tests/std_core_functions/compat/qualified/mixed.cyt:4:9\n  |\n4 |     std.min(1, 2);\n  |         ^^^\n\nerror: undefined function `missing`\n --> tests/std_core_functions/compat/qualified/mixed.cyt:5:5\n  |\n5 |     missing();\n  |     ^^^^^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined function `min`",
+              "tests/std_core_functions/compat/qualified/mixed.cyt",
+              40,
+              43
+            ],
+            [
+              "undefined function `missing`",
+              "tests/std_core_functions/compat/qualified/mixed.cyt",
+              55,
+              62
+            ]
+          ]
+        }
+      }
+    },
+    "tests/std_core_functions/compat/qualified/value.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined name `min` in module `std`\n --> tests/std_core_functions/compat/qualified/value.cyt:4:5\n  |\n4 |     std.min;\n  |     ^^^^^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined name `min` in module `std`",
+              "tests/std_core_functions/compat/qualified/value.cyt",
+              36,
+              43
+            ]
+          ]
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: `min` is a function, not a value\n --> tests/std_core_functions/compat/qualified/value.cyt:4:5\n  |\n4 |     std.min;\n  |     ^^^^^^^\n\n",
+          "diagnostics": [
+            [
+              "`min` is a function, not a value",
+              "tests/std_core_functions/compat/qualified/value.cyt",
+              36,
+              43
+            ]
+          ]
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: undefined name `min` in module `std`\n --> tests/std_core_functions/compat/qualified/value.cyt:4:5\n  |\n4 |     std.min;\n  |     ^^^^^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined name `min` in module `std`",
+              "tests/std_core_functions/compat/qualified/value.cyt",
+              36,
+              43
+            ]
+          ]
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: `min` is a function, not a value\n --> tests/std_core_functions/compat/qualified/value.cyt:4:5\n  |\n4 |     std.min;\n  |     ^^^^^^^\n\n",
+          "diagnostics": [
+            [
+              "`min` is a function, not a value",
+              "tests/std_core_functions/compat/qualified/value.cyt",
+              36,
+              43
+            ]
+          ]
+        }
+      }
+    }
+  }
+}

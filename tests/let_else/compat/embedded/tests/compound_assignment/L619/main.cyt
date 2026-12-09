@@ -1,0 +1,11 @@
+
+extern "C" fn record(n: i32);
+fn main() -> i32 {
+    let mut arr: [i32; 2] = [1, 2];
+    defer {
+        record(99);
+    }
+    let mut idx: i32 = 5;
+    arr[idx] += 1;
+    return 0;
+}

@@ -1,0 +1,1 @@
+fn reading() -> (i32, bool) { return (42, true); } fn main() -> i32 { let cytlus_temp0 = 2; let (value, valid) = reading(); let (first, ok, last) = (1u8, true, 30); if valid && ok { return value + (first as i32) + last + cytlus_temp0 - 33; } return 0; }

@@ -1,0 +1,22 @@
+// expect: trap
+// The destination index must trap before the nonterminating array-valued RHS starts.
+struct RowResult {
+    values: [i32; 2],
+}
+
+fn boom() -> i32 {
+    let maximum: i32 = 2147483647;
+    return maximum + 1;
+}
+
+fn spin() -> RowResult {
+    while (true) {
+    }
+    return RowResult { values: [0, 0] };
+}
+
+fn main() -> i32 {
+    let mut matrix: [[i32; 2]; 2] = [[1, 2], [3, 4]];
+    matrix[boom()] = spin().values;
+    return 0;
+}

@@ -1,0 +1,2 @@
+extern "C" fn CHAR_BIT() -> i32;
+fn main() { let value = CHAR_BIT(); }

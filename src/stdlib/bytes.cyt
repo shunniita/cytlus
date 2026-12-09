@@ -1,0 +1,14 @@
+import std;
+
+pub fn find(data: &[u8], needle: u8) -> std.Option<i64> {
+    for i in 0..data.len {
+        if data[i] == needle { return std.Option::<i64>::Some(i); }
+    }
+    return std.Option::<i64>::None();
+}
+
+pub fn fill(data: &mut [u8], value: u8) {
+    for i in 0..data.len {
+        data[i] = value;
+    }
+}

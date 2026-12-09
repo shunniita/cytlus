@@ -1,0 +1,150 @@
+{
+  "feature_name": "match-patterns",
+  "created_at": "2026-11-25T12:09:31+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "9e1cbbaf05087b977980cb5eed4270c408bebe47add1d28bea267c0346a8dff4",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "design.md",
+      "artifact_sha256": "08072d7b4bb21898d22acdbf36f6205e1f5df348895ff622cdd5f1738dc24f69",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "90aa9a557cf4ff8f5df9e7752ff8a7e10b32f137283bb4fbfd8501234a6cfc6b",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "authorization_basis": "利用者は要件の要約と経緯の説明に基づき要件を承認し、設計・タスクのレビュー合格版の仮承認と実装・検証までを委任した。正式承認は後日。workflow-delegation.mdを参照。",
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2.1",
+      "2.2",
+      "3.1",
+      "3.2",
+      "3.3",
+      "4.1",
+      "4.2",
+      "5.1",
+      "4.3",
+      "5.2",
+      "5.3",
+      "6",
+      "7.1",
+      "7.2",
+      "7.3",
+      "8",
+      "9",
+      "10"
+    ],
+    "task_review": {
+      "1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "e385e5c6cdf6f592f8a6664b59c3d43b3b0eca8871d075d7ef1c5cf9c979a60d"
+      },
+      "6": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "8d7343756689beb73d93e2a6bcdc4b1ac055c03f0db10be59a8c5b61c00918a5"
+      },
+      "8": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "1ef6e911bd0df9acf6796f2b367d295a48b25e56d2ee7c4ba3b463d8843f1384"
+      },
+      "9": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "7a6086d8a4e42cc996faadafa0ccb5665e811f21f9b151ac8c47b6d92c929df8"
+      },
+      "10": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "62e8e67c639b9a2162d06b8e11cbc50bb2b5ac66c8de9aa7b129006fc7e9028b"
+      },
+      "2.1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "639c72e8f39294545c4c7551fcda72a96b9151bfbfe6d4167b0eda89e90a4b98"
+      },
+      "2.2": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "309032257a0987c9588b8bd06f52d1e11e1c1ce4d348c2f799c9aadf04ec6233"
+      },
+      "3.1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "4296be6c61066563968f700cb8cb42cd8e4cb22fe29510b640f7244301eee721"
+      },
+      "3.2": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "5c2ecb11e937db924d98d769bb14ba2838454d94d8ef6be9f20f819210bb90ba"
+      },
+      "3.3": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "8de770d7e14ff29c0fdbb55fd8f62308e2ff00f00496caa5303437764f4daea0"
+      },
+      "4.1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "d1f03f0efa115db0645c6918e0d11ebb26a03d604ad8e75ab5c1370aeff3b48d"
+      },
+      "4.2": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "c8632591e37080021586b2d11fd4adcffa509e419ffddc17caf5f0e5e96b22d5"
+      },
+      "5.1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "8b74604bb733238888c993f8aa44def1213fc454154380894bbe185f0d9d530a"
+      },
+      "4.3": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "f0d7a529feffd210478322ff8c9dcf3a5ab5d97e11cef4b1b368969ebbf34750"
+      },
+      "5.2": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "17ab016eacb4e1fc02b8107f93a7841df0cef0a1180bb637aa7f7234283a3916"
+      },
+      "5.3": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "d418c6cb8eb8595800091ea755548054553718588f3615f116bbe52ccb0aea3c"
+      },
+      "7.1": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "f9c58a15bab6901b0fc7eececf03d113e97e8f788a8cef3904437b898f93aded"
+      },
+      "7.2": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "3ad66849a47354b2860c60e1eabec4e8a593a13d42c0ebdd0df873b82d77517b"
+      },
+      "7.3": {
+        "verdict": "APPROVED",
+        "task_diff_sha256": "333e1abad0af70c2456c28370cf12b9b0f571f81a482eed4a2eece61bc06bf6a"
+      }
+    },
+    "feature_go": true,
+    "feature_go_scope": "Windows x64 ローカル技術検証",
+    "human_reviewed": false,
+    "verification_record": "validation.md"
+  }
+}

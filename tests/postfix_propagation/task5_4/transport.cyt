@@ -1,0 +1,8 @@
+import std;
+extern "C" fn record(n:i32);
+pub fn relay<T,E>(input:std.Result<T,E>)->std.Result<T,E> {
+    defer record(70);
+    errdefer record(71);
+    let value=input?;
+    return std.Result::<T,E>::Ok(value);
+}

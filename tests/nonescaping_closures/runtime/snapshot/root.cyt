@@ -1,0 +1,1 @@
+fn check(cb:fn(i32)->bool,x:i32)->i32 {let mut n=0;if cb(x){n=n+1;}if cb(x+2){n=n+1;}return n;} fn main()->i32 {let mut limit=3;let above=fn(x:i32)->bool{return x>limit;};limit=9;return 10*check(above,5)+limit;}

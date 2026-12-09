@@ -1,0 +1,7 @@
+// expect: 0
+import lib_a;
+
+#[export]
+pub fn cytlus_root_compute(x: i32) -> i32 {
+    return lib_a.cytlus_lib_add(x, 42);
+}

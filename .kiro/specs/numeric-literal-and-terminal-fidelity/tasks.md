@@ -1,0 +1,152 @@
+# Implementation Plan
+
+- [x] 1. 検証前提と失敗する受入テストを固定する
+- [x] 1.1 最終検証に必要なtoolchainを事前確認する
+  - `cargo`、`pwsh`、`gcc`、`clang`のcommand解決とversionを確認し、同じshellから各runnerを呼べる状態にする。
+  - 現在PATH上にない`clang`は、repository変更と分離して導入またはPATH設定を行い、環境変更が必要なら実行前にユーザー承認を得る。
+  - 4種類のcommandが解決され、未実行compilerを成功扱いしない検証前提が観測できる。
+  - _Requirements: 2.2, 4.1_
+- [x] 1.2 数値の分類・値域・値保存をREDテストで固定する
+  - 16進の`e/E`、各基数の正常値、不正桁、桁欠落、非有限浮動小数を成功・失敗の対で固定する。
+  - `i64`最大値、`u64`最大値、その直上について、数学的値、全字面Span、1件の診断、コード生成抑止を観測する。
+  - 実装前には新しい受入caseだけが既知理由で失敗し、既存の有効数値caseはGREENのままであることを確認する。
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.3, 2.4, 2.5, 4.1, 4.2_
+- [x] 1.3 wide integerの許可文脈と走査漏れをREDテストで固定する
+  - 明示的`u64`の直接・括弧付き初期値と、無注釈、他型、return、中置式、call、array literal、struct fieldを成功・失敗の対にする。
+  - 式ASTへ残らない配列sizeでは`i64`最大値を維持し、その直上を全字面Spanの1診断にする。
+  - 実装前にはdirect `u64`だけが既知の範囲不足で失敗し、非許可文脈が無診断で通らないことを観測する。
+  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 4.2, 4.3_
+- [x] 1.4 引用行の表示投影をRED単体テストで固定する
+  - C0、DEL、C1を対象前・中・後へ置き、安全なtext、caret offset、caret widthを期待値にする。
+  - LF、CRLF、行中CR、EOF直前CR、空Span、通常Unicodeを対照化し、元座標と表示座標を分ける。
+  - 実装前には生controlまたはcaretずれを再現し、既存の通常Unicode表示はGREENのままであることを確認する。
+  - _Requirements: 3.1, 3.3, 3.4, 3.5, 3.6, 4.4_
+- [x] 1.5 CLIのraw stderr契約をRED統合テストで固定する
+  - NUL、BEL、TAB、ESC、DEL、U+0085を含むsourceについて、valid UTF-8、raw byte、decoded scalarを正しい単位で検査する。
+  - stdout空、stderrの元path・行・列、非0終了、診断順、5行構成を同時に固定する。
+  - 実装前には引用元controlの残留だけが既知理由で失敗し、CLI process契約は維持されることを観測する。
+  - _Requirements: 3.2, 3.5, 4.3, 4.4_
+
+- [x] 2. 整数値を無損失で運ぶ基盤を作る
+- [x] 2.1 基数と`u64`最大値までの数学的な大きさを共有値として表す
+  - 基数、checkedな整数magnitude、解析結果、失敗分類を期待型から独立して定義する。
+  - checked valueの読取とlegacy signed範囲判定を単一interfaceにし、再parse、cast、silent fallbackを禁止する。
+  - 共有数値境界をcompiler crateへ登録し、各基数、underscore、suffix、境界値の単体テストがGREENになる。
+  - _Requirements: 1.1, 1.2, 1.5, 2.3, 2.4, 2.5, 4.1, 4.2_
+- [x] 2.2 数値モデルを字句Tokenへ統合して常にbuild可能な状態で移行する
+  - 基数prefixをfloat markerより先に分類し、完全な候補字面を共有値modelで解析する。
+  - Token payload、すべてのLexer生成箇所、比較helperを同じ変更単位で移行し、途中で旧payloadと新payloadを混在させない。
+  - 不正字面と範囲外を既存診断へ写像し、`0x1e5/E5`は485、不正基数桁と最大値超は全Spanの1診断になる。
+  - このタスク完了時点でcrate全体がbuildし、Lexer/Token単体テストがGREENになる。
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.3, 2.4, 2.5, 4.1, 4.2_
+- [x] 2.3 整数payloadをTokenから式ASTまで無損失に伝播する
+  - ASTとParserの整数payload、test helper、既存call siteを同じ変更単位で移行し、型適合判断を式parseへ追加しない。
+  - 括弧を透明に扱ったAST rootと元Token Spanを後段が識別でき、TokenとASTで同じ数学的値を観測できる。
+  - このタスク完了時点でcrate全体がbuildし、既存Parserテストと整数式テストがGREENになる。
+  - _Requirements: 1.1, 1.5, 2.1, 2.4, 2.5, 4.1_
+- [x] 2.4 非式数値位置を期限付きParser guardで閉じる
+  - 現行で唯一の非式数値位置である配列sizeに共有legacy境界を適用し、wide値を式validatorの走査外へ漏らさない。
+  - `i64`最大値の配列sizeは既存構文を保ち、その直上は全字面Spanの1診断となってProgram成功とC生成を抑止する。
+  - 将来Type ASTまたはSemantic Analyzerが非式数値を解決したら、同じoracleを先に通してからguardを削除する条件をcode/test境界に残す。
+  - このタスク完了時点でcrate全体がbuildし、境界2caseのParser結果を独立して観測できる。
+  - _Requirements: 2.3, 2.4, 4.2, 4.3_
+
+- [x] 3. 数値文脈と診断表示を独立した責務で実装する
+- [x] 3.1 (P) wide integerの暫定文脈validatorを実装する
+  - `i64`最大値以下をlegacy、wide値は明示的`u64`の直接・括弧付き初期値だけに解決する。
+  - 非許可の式文脈は元Spanの1診断にし、全整数式に一意のemission contextを持つ検証済みviewだけを生成する。
+  - 暫定validation境界をcompiler crateへ登録するが、この段階ではcanonical compile/codegen APIを切り替えない。
+  - Semantic Analyzerが式と非式数値の同じR2 oracleを満たす→Codegen入力を解決済み型へ切替→暫定moduleとguardを削除、の順序を保持する。
+  - validator単体テストがdirect `u64`だけを許可し、診断時に検証済みviewを生成しないことを観測する。
+  - _Requirements: 2.1, 2.2, 2.4, 2.5, 4.2, 4.3_
+  - _Boundary: NumericContextValidator_
+  - _Depends: 2.4_
+- [x] 3.2 (P) 元Spanから元の行・列と行内rangeを解決する
+  - LF、CRLF、行中CR、EOF直前CRを区別し、元ソース上の1始まり行列とUTF-8 byte rangeを導出する。
+  - source外やchar境界外のSpanをpanicせず安全にclipし、空SpanとEOF位置を表現する。
+  - 既存の通常Unicodeと位置headerの単体テストがGREENになり、表示escapeをまだ混ぜない元座標結果を観測する。
+  - _Requirements: 3.3, 3.4, 3.5, 3.6, 4.4_
+  - _Boundary: SourceLocationResolver_
+  - _Depends: 1.4_
+- [x] 3.3 safe textとcaret座標を同じ走査で投影する
+  - 解決済み行内rangeを受け、C0、DEL、C1だけを可視escapeへ展開し、通常Unicodeはそのまま保つ。
+  - 投影後text、対象前offset、対象range widthを1回の同一規則で作り、line separatorを含めない。
+  - controlが対象前・中・後にあるcase、空Span、通常Unicodeの単体テストがGREENになり、raw controlなしとcaret一致を観測する。
+  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.6, 4.4_
+  - _Depends: 3.2_
+
+- [x] 4. 検証済み数値と安全な表示をcompilerへ統合する
+- [x] 4.1 (P) 検証済み整数のC表現を独立した生成経路として追加する
+  - legacy整数は同じ10進値、検証済みwide `u64`は`UINT64_C`へ変換し、値域や型適合を再判定しない。
+  - canonical APIをまだ切り替えず、検証済みviewから整数表現を得る内部経路と単体oracleを追加する。
+  - `u64`最大値が`UINT64_C(18446744073709551615)`となり、既存整数値が変わらない生成結果を観測する。
+  - _Requirements: 1.3, 2.2, 2.4, 2.5, 4.1_
+  - _Boundary: NumericCodegen_
+  - _Depends: 3.1_
+- [x] 4.2 (P) 表示投影を既存の5行診断rendererへ統合する
+  - headerには元のファイル名・行・列、引用行とcaretには投影後のtext・offset・widthだけを使う。
+  - renderer自身だけが4個のline separatorを追加し、通常Unicode、診断順、5行構成を維持する。
+  - 制御文字を含む引用行が可視escapeになり、前後のcontrolに関係なくcaretが対応箇所を指すrender結果を観測する。
+  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.4_
+  - _Boundary: Diagnostic Renderer_
+  - _Depends: 3.3_
+- [x] 4.3 Parser後validator gateとCodegen API切替を一つの統合変更で行う
+  - Parser診断が0件のときだけvalidatorを1回実行し、成功した検証済みviewだけをCodegenへ渡す。
+  - canonical Codegen APIとrepository内call siteを同じ変更単位で切り替え、未検証Program用の一時経路を削除する。
+  - Parserまたはvalidator診断をstableなsource順へ統合し、1件でもあればC生成を抑止する。
+  - タスク完了時点でcrate全体がbuildし、正常時だけC source、失敗時はCompileFailureとなる統合結果を観測する。
+  - _Requirements: 1.4, 2.3, 4.2, 4.3, 4.4_
+  - _Depends: 3.1, 4.1, 4.2_
+
+- [x] 5. 実際のcompiler・terminal・C toolchainで回帰を閉じる
+- [x] 5.1 (P) 数値の受理・拒否・値保存をcompiler APIで横断検証する
+  - 基数、既存数値、`u64`境界、最大値超、direct/unsupported wide文脈を成功・失敗の対で検証する。
+  - 診断件数、全字面Span、順序、コード生成抑止、成功時の同値C表現を確認する。
+  - Task 1の数値・文脈RED caseがすべてGREENになり、対象外wide式は引き続き拒否される。
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5, 4.1, 4.2, 4.3_
+  - _Boundary: Numeric Integration Tests_
+  - _Depends: 4.3_
+- [x] 5.2 (P) terminalへ出る診断をraw stderrまで横断検証する
+  - 代表controlについてvalid UTF-8、可視escape、元path/行/列、caret対応を検証する。
+  - 構造上のLFを除き、引用元のC0、DEL、C1がbyte/scalar検査で残らないことを確認する。
+  - Task 1の表示・CLI RED caseがすべてGREENになり、通常Unicode、CRLF、診断順、5行構成が回帰しない。
+  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.3, 4.4_
+  - _Boundary: CLI Diagnostic Tests_
+  - _Depends: 4.3_
+- [x] 5.3 (P) snapshot/E2E runnerでSKIPを成功にしない
+  - expected不足と`expect` metadata不足をSKIP件数として数え、1件でもあればrunnerを非0終了にする。
+  - 既存fixtureがすべてPASSまたは明示FAILに分類され、missing artifactがexit 0にならないrunner test結果を観測する。
+  - _Requirements: 1.3, 2.2, 4.1_
+  - _Boundary: Snapshot and E2E Runners_
+  - _Depends: 4.3_
+- [x] 5.4 数値忠実性のsnapshotとgcc・clang E2E caseを追加する
+  - 16進`e/E`と括弧付き・括弧なしの`u64`最大値を同じfixtureでtranspileする。
+  - 対応expectedと実行期待値を必ず用意し、生成文字列とsnapshotを`u64`値のoracleにする。
+  - gccとclangのC11 compile・実行が成功し、SKIPなしでportableな受理を観測する。
+  - _Requirements: 1.3, 2.2, 2.5, 4.1_
+  - _Depends: 5.3_
+- [x] 5.5 全テストgateをfreshに実行する
+  - Rust test全体、snapshot、gcc E2E、clang E2Eを順に実行する。
+  - failure、SKIP、missing expected、未実行compilerを成功へ読み替えない。
+  - 4つの必須commandがすべて成功し、既存caseを含む全結果がGREENであるfresh evidenceを残す。
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3, 4.4_
+  - _Depends: 5.1, 5.2, 5.3, 5.4_
+
+## Implementation Notes
+
+- Task 1.1: `cargo`、`pwsh`、`gcc`、`clang`は同じPowerShellで解決済み。nested `pwsh`はユーザープロファイル由来の警告を出すが、snapshot・gcc・clang runnerはいずれも18/18、SKIPなし、exit 0だった。
+- Task 1.2: hex `e/E`分類2件と明示的`u64::MAX`の3ケースを理由付きignored REDとして固定した。Task 2.2、4.3で実装後、Task 5.1でignoredを外して通常suiteのGREEN oracleにする。
+- Task 1.3: 括弧付きdirect `u64::MAX`を4件目のignored REDにし、7つの非許可文脈と配列size境界はactive GREENで固定した。後続では拒否ownerがLexerからNumericContextValidator／ParserWideIntegerGuardへ移っても同じoracleを維持する。
+- Task 1.4: C0／DEL／C1の対象前・中・後、行中CR、EOF隣接CRを5件のignored REDにし、通常Unicode、LF／CRLF、空Span、範囲clipはactive GREENで固定した。Tasks 3.2、3.3、4.2でGREEN化する。
+- Task 1.5: NUL／BEL／TAB／ESC／DEL／U+0085のCLI raw stderrを1件のignored REDに固定し、C0／DELはbyte、C1はdecoded scalarで検査する。Tasks 3.2、3.3、4.2でGREEN化し、Task 5.2でignoredを外す。
+- Task 2.1: `IntegerMagnitude(u64)`をchecked parseだけで構築する共通modelを追加した。完全字面の構文検証をoverflow判定より先に行い、不正digit／tailは`Malformed`、構文的に有効な最大値超だけを`OutOfRange`へ分類する。
+- Task 2.2: `TokenType::Int`を無損失payloadへ統一し、Lexerを基数prefix優先分類と共有modelへの1回委譲へ切り替えた。Task 2.3までのParser bridgeはchecked変換だけを許し、wide値を別値へ置換せず従来の範囲外診断に保つ。
+- Tasks 2.3／2.4／3.1: ユーザー承認によりatomic transitionへ再編し、TokenのmagnitudeをASTへ直接転送、配列sizeを期限付きParser guardで閉じ、wide値を明示的`u64`直接初期値だけに限定するvalidatorを追加した。中間checkpointをGREENに保つためTask 4.3のvalidator呼出しだけを前倒しし、Codegen API切替と`UINT64_C`生成は未実施のまま残す。
+- Task 5.1: 各基数、既存decimal／有限float、`u64`下限・最大値・最大値超、direct／括弧付き／非許可wide文脈を通常suiteで横断し、同値C、全字面Span、診断件数・source順、Codegen抑止を106件のRust testでfresh確認した。
+- Task 5.2: NUL／BEL／TAB／ESC／DEL／U+0085を実CLIのraw stderrで検査し、可視escape、元座標、投影caret、診断順、5行構成、stdout空、非0終了、生control不在を固定した。通常Unicodeの文字基準columnとCRLFも回帰対照に加え、106件のRust testでfresh確認した。
+- Task 5.3: expected不足と`// expect:`不足をSKIPとして集計し、1件でもrunnerを非0終了させる。missing-artifact probeで旧runnerのSKIP 1／exit 0と修正後のSKIP 1／exit 1を再現し、probe削除後はsnapshot・gcc E2Eとも19／19、SKIP 0、exit 0をfresh確認した。
+- Task 5.4: `0x1e5`／`0x1E5`と直接・括弧付き`u64::MAX`を同一fixtureへ追加し、snapshotで485と`UINT64_C`を固定した。Rust 106件、snapshot 19件、gcc／clang E2E各19件をSKIP 0でfresh確認し、両compilerの厳格C11 compileと実行値31も独立レビューで確認した。
+- Task 5.5: HEAD `04b16f8`で4つの必須commandを逐次fresh実行し、Rust 106件、snapshot 19件、gcc／clang E2E各19件がfailure 0・ignored／SKIP 0で完走した。fmt、clippy、build、tool解決も成功し、worktreeがcleanであることを確認した。
+- Feature integration validation: `numeric_context`に漏れていたC整数表現の生成を`codegen`へ戻し、未宣言だった`numeric_context`から`token::LexErrorKind`への依存を、`diagnostic`境界のcrate-privateな共通メッセージ契約へ置換した。責務とAllowed Dependenciesを修復後、Rust 106件、snapshot／gcc／clang各19件をfailure 0・SKIP 0で再確認し、独立レビューで承認された。
+- 本specの範囲外として記録: Codegenが`if`条件を常に余分な括弧で包むため、条件が単独の等価比較になる形（`if ((a == b))`）はclangの`-Wparentheses-equality`を誘発する。`06_if_else`と`19_numeric_fidelity`が該当し、E2E runnerのflagでは検出されない。式の括弧付けは型やスコープの解析とは独立したCodegenの整形責務なので、将来のCodegen整形specで扱う。
+- 検証記録: 受入基準20項目の実測確認、ミューテーション5件の検出テスト、SKIPゲートのprobe結果は`validation-2026-08-20.md`にある。

@@ -1,0 +1,41 @@
+{
+  "feature_name": "c-target-fidelity",
+  "created_at": "2026-09-07T17:18:22Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-06 利用者がA-3「Cへの出力と検証の仕組み」の説明（機能・例・設計判断・制限）とサンプル実行に基づき、PR #126（標準マクロ名の改名漏れの修正）を前提として承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-09-13T12:05:09Z",
+    "validated_commit": "91fac59",
+    "source_hash": "50ca62a5d22009cde03abf8764f59275af8a82c6b2993396dd06b7f1a999e92e",
+    "report": "implementation-validation.md",
+    "repair_report": "implementation-inventory-repair.md",
+    "release_status": "not_ready",
+    "note": "全10taskを完了。e36c5bcでのGO後、敵対的再レビュー (implementation-adversarial-review-round2.md) がTask 10のR1 (生成Cの実体と記録一覧を同時に除くとRelease検査が成功する) でREJECTEDとした。91fac59でreaderが固定fixtureの必須生成C・harness・oracleを集合で照合し、compile入力と実行fileのinventory登録を要求する形へ修復した。元の反例は実Release入口でexit 1となり、独立レビューはAPPROVED、kiro-verify-completionはVERIFIED。production source hashはe36c5bcと同一。修復後の標準検証12stepはRust 598、snapshot 64、arithmetic 544、gcc/clang O0/O2 E2E各64、C23各1、contract 1、float 18、float-release 43がFAIL/SKIP 0でexit 0。49/49要件の実装・契約検査を照合済み。掲載recordの作成・公開とrelease認定は未実施で、release GOとは別。"
+  }
+}

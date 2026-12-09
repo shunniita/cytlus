@@ -1,0 +1,19 @@
+import bytes;
+import std;
+
+fn index(data: &[u8], needle: u8) -> i64 {
+    return match(bytes.find(&data, needle)) {
+        std.Option::Some(i) => i,
+        std.Option::None() => -1
+    };
+}
+fn main() -> i32 {
+    let a: [u8; 4] = [0, 255, 2, 255];
+    let b: [u8; 1] = [3];
+    if index(&a, 0) != 0 { return 1; }
+    if index(&a, 255) != 1 { return 2; }
+    if index(&a, 2) != 2 { return 3; }
+    if index(&b, 3) != 0 { return 4; }
+    if index(&b, 1) != -1 { return 5; }
+    return 0;
+}

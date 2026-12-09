@@ -1,0 +1,11 @@
+// expect: 41
+import a;
+import b;
+
+fn main() -> i32 {
+    let item_a = a.make_item(5, 7);
+    let item_b = b.make_item(4, 10);
+    let res_a = a.compute(item_a);
+    let res_b = b.compute(item_b);
+    return res_a + res_b;
+}

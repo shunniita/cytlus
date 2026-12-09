@@ -1,0 +1,16 @@
+id,function,value,expect,trace
+i8_boundaries,add_run,0,1,
+i16_boundaries,add_run,1,1,
+i32_boundaries,add_run,2,1,
+i64_boundaries,add_run,3,1,
+u8_boundaries,add_run,4,1,
+u16_boundaries,add_run,5,1,
+u32_boundaries,add_run,6,1,
+u64_boundaries,add_run,7,1,
+ordered,add_run,8,42,11;12
+discarded,add_run,9,7,21;22
+left_stops,add_run,10,trap,31
+right_stops,add_run,11,trap,41;42
+deferred,add_run,12,8,51;52;53
+i8_all_pairs,add_run,13,1,
+u8_all_pairs,add_run,14,1,

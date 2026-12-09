@@ -1,0 +1,5 @@
+import base;
+
+pub fn step_left(acc: base.Accumulator) -> base.Accumulator {
+    return base.add_val(acc, 10);
+}

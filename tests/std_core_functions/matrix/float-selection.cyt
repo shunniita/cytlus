@@ -1,0 +1,25 @@
+import std;
+
+fn min_f32(a: f32, b: f32) -> f32 {
+    return std.min::<f32>(a, b);
+}
+
+fn max_f32(a: f32, b: f32) -> f32 {
+    return std.max::<f32>(a, b);
+}
+
+fn clamp_f32(x: f32, lo: f32, hi: f32) -> f32 {
+    return std.clamp::<f32>(x, lo, hi);
+}
+
+fn min_f64(a: f64, b: f64) -> f64 {
+    return std.min::<f64>(a, b);
+}
+
+fn max_f64(a: f64, b: f64) -> f64 {
+    return std.max::<f64>(a, b);
+}
+
+fn clamp_f64(x: f64, lo: f64, hi: f64) -> f64 {
+    return std.clamp::<f64>(x, lo, hi);
+}

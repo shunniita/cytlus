@@ -1,0 +1,51 @@
+
+enum Flag { On, Off }
+enum Pair { Two(i32, i32), Zero }
+struct PairHolder { pair: Pair }
+
+fn sum_pair_array(arr: [i32; 2]) -> i32 {
+    return arr[0] + arr[1];
+}
+
+fn mutate_and_observe(h: &mut PairHolder, f: Flag) -> i32 {
+    h.pair = Pair::Two(3, 4);
+    return match (&h.pair) {
+        Pair::Two(x, y) => match (f) {
+            Flag::On() => x * 10 + y,
+            Flag::Off() => x + y,
+        },
+        Pair::Zero() => 0,
+    };
+}
+
+fn main() -> i32 {
+    let f: Flag = Flag::On();
+    let initialized: [i32; 2] = match (f) {
+        Flag::On() => [1, 2],
+        Flag::Off() => [3, 4],
+    };
+    let mut assigned: [i32; 2] = [0, 0];
+    assigned = match (Flag::Off()) {
+        Flag::On() => [5, 6],
+        Flag::Off() => [7, 8],
+    };
+    let arg_sum: i32 = sum_pair_array(match (Flag::On()) {
+        Flag::On() => [10, 20],
+        Flag::Off() => [1, 1],
+    });
+    let grid: [[i32; 2]; 2] = match (Flag::On()) {
+        Flag::On() => [[2, 3], [4, 5]],
+        Flag::Off() => [[0, 0], [0, 0]],
+    };
+    let mut holder: PairHolder = PairHolder { pair: Pair::Zero() };
+    let observed: i32 = mutate_and_observe(&mut holder, Flag::On());
+    // 1+2 + 7+8 + 30 + (2+5) + 34 = 89
+    return initialized[0]
+        + initialized[1]
+        + assigned[0]
+        + assigned[1]
+        + arg_sum
+        + grid[0][0]
+        + grid[1][1]
+        + observed;
+}

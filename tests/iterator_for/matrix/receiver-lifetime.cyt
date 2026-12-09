@@ -1,0 +1,69 @@
+import std;
+
+extern "C" fn record(event: i32);
+
+#[move]
+struct Ticket { value: i32 }
+
+struct Item { ticket: Ticket, n: i32 }
+
+struct Cursor { value: i32, calls: i32 }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<Item> {
+        record(78);
+        cursor.calls += 1;
+        if cursor.value == 5 { return std.Option::<Item>::None(); }
+        let value = cursor.value;
+        cursor.value += 1;
+        return std.Option::<Item>::Some(Item { ticket: Ticket { value: value }, n: value });
+    }
+}
+
+fn consume(ticket: Ticket) -> i32 {
+    return ticket.value;
+}
+
+fn take_one(cursor: &mut Cursor) -> i32 {
+    let mut first = 0;
+    for Item { ticket: cursor, n: _ } in cursor {
+        first = consume(cursor);
+        break;
+    }
+    if cursor.calls != 1 { return -1; }
+    return first;
+}
+
+fn make_cursor() -> Cursor {
+    record(77);
+    return Cursor { value: 3, calls: 0 };
+}
+
+fn main() -> i32 {
+    let mut empty = Cursor { value: 5, calls: 0 };
+    for _ in empty { return 1; }
+    if empty.value != 5 || empty.calls != 1 { return 2; }
+
+    let mut cursor = Cursor { value: 1, calls: 0 };
+    if take_one(&mut cursor) != 1 { return 3; }
+    if cursor.value != 2 || cursor.calls != 1 { return 4; }
+    for Item { ticket: ticket, n: _ } in cursor {
+        if consume(ticket) != 2 || cursor.calls != 2 { return 5; }
+        for Item { ticket: ticket, n: n } in cursor {
+            if consume(ticket) != n { return 6; }
+            if n == 3 { continue; }
+            if n != 4 { return 7; }
+            break;
+        }
+        if cursor.value != 5 || cursor.calls != 4 { return 8; }
+        continue;
+    }
+    if cursor.value != 5 || cursor.calls != 5 { return 9; }
+
+    let mut total = 0;
+    for Item { ticket: ticket, n: _ } in make_cursor() {
+        total = total * 10 + consume(ticket);
+    }
+    if total != 34 { return 10; }
+    return 42;
+}

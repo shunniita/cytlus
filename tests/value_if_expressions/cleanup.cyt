@@ -1,0 +1,16 @@
+import std;
+extern "C" fn record(n: i32);
+fn tick(tag: i32, n: i32) -> i32 { record(tag); return n; }
+fn flag(tag: i32, b: bool) -> bool { record(tag); return b; }
+fn pick(mode: i32) -> std.Result<i32, i32> {
+    let mut n = 3;
+    defer record(if flag(10, n > 4) { let y = tick(11, n + 1) in y } else { tick(12, 2) });
+    errdefer record(if flag(20, n == 4) { tick(21, n) } else { tick(22, 8) });
+    n = mode + 4;
+    if mode == 0 { return std.Result::<i32, i32>::Err(40); }
+    if mode == 1 { return std.Result::<i32, i32>::Ok(50); }
+    return std.Result::<i32, i32>::Ok(60);
+}
+#[export] fn run_case(mode: i32) -> i32 {
+    return match(pick(mode)) { std.Result::Ok(n) => n, std.Result::Err(e) => -e };
+}

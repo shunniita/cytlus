@@ -1,0 +1,11 @@
+[
+  {"id":"first","files":{"main.cyt":"first"},"mode":"accepted","exit":42,"stdout":""},
+  {"id":"fixed_row","files":{"main.cyt":"fixed_row"},"mode":"accepted","exit":13,"stdout":""},
+  {"id":"unwrap_or","files":{"main.cyt":"unwrap_or"},"mode":"accepted","exit":42,"stdout":""},
+  {"id":"builtin-bounds-select","files":{"main.cyt":"builtin-bounds-select"},"mode":"accepted","exit":42,"stdout":""},
+  {"id":"builtin_copy_move","files":{"main.cyt":"builtin_copy_move"},"mode":"rejected","diagnostics":[["main.cyt",7,5,"`Owned` does not satisfy built-in bound `Copy`"]]},
+  {"id":"builtin_eq_array","files":{"main.cyt":"builtin_eq_array"},"mode":"rejected","diagnostics":[["main.cyt",5,5,"`[i32; 1]` does not satisfy built-in bound `Eq`"]]},
+  {"id":"builtin_ord_bool","files":{"main.cyt":"builtin_ord_bool"},"mode":"rejected","diagnostics":[["main.cyt",4,5,"`bool` does not satisfy built-in bound `Ord`"]]},
+  {"id":"omitted","files":{"main.cyt":"omitted"},"mode":"rejected","diagnostics":[["main.cyt",2,27,"generic function requires explicit type arguments"]]},
+  {"id":"reentry","files":{"main.cyt":"reentry"},"mode":"rejected","diagnostics":[["main.cyt",2,5,"generic function re-entry with different type arguments: repeat::<i32> (requested at @main.cyt@:6:5) --[@main.cyt@:2:5] -> repeat::<bool>"]]}
+]

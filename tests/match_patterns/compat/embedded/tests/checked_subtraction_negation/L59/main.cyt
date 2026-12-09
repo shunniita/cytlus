@@ -1,0 +1,19 @@
+
+import std;
+fn take_u8(value: std.Option<u8>) -> i32 {
+    return match(value) { std.Option::Some(n) => n as i32, std.Option::None() => 0 };
+}
+fn take_i32(value: std.Option<i32>) -> i32 {
+    return match(value) { std.Option::Some(n) => n, std.Option::None() => 0 };
+}
+fn main() -> i32 {
+    let contextual: std.Option<i8> = checked_neg(-128);
+    let by_peer = checked_sub(42, 1u8);
+    let default_neg = checked_neg(2);
+    let default_sub = checked_sub(9, 2);
+    take_u8(by_peer);
+    take_u8(checked_sub(42u8, 1));
+    take_u8(checked_sub(255, 1));
+    take_i32(default_sub);
+    return take_i32(default_neg);
+}

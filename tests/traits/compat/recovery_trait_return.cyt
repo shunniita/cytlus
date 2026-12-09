@@ -1,0 +1,2 @@
+fn next() {}
+fn f(trait: i32) -> i32 { return trait next(); }

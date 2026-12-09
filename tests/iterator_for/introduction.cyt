@@ -1,0 +1,22 @@
+import std;
+
+struct Counter { value: i32 }
+
+impl Counter {
+    fn next(counter: &mut Self) -> std.Option<i32> {
+        if counter.value == 16 { return std.Option::<i32>::None(); }
+        let value = counter.value;
+        counter.value += 1;
+        return std.Option::<i32>::Some(value);
+    }
+}
+
+fn main() -> i32 {
+    let mut counter = Counter { value: 13 };
+    let mut total = 0;
+    for n in counter {
+        total += n;
+    }
+    if counter.value != 16 { return 1; }
+    return total;
+}

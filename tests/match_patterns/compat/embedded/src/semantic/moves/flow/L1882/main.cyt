@@ -1,0 +1,1 @@
+#[move] struct Handle { n: i32 } enum Packet { Code(i32), Handle(Handle), Empty } fn ok(p: &Packet, pm: &mut Packet) -> i32 { let a = match (p) { Packet::Code(c) => c, Packet::Handle(_) => 1, Packet::Empty() => 0 }; let b = match (&pm) { Packet::Code(c) => c, _ => 0 }; return a + b; }

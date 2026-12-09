@@ -1,0 +1,8 @@
+#[export]
+pub fn cytlus_c_only(value: i32) -> i32 {
+    return increment(value);
+}
+
+fn increment(value: i32) -> i32 {
+    return value + 1;
+}

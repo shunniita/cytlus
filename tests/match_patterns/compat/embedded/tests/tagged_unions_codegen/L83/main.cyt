@@ -1,0 +1,88 @@
+
+enum Flag { On, Off }
+enum Value {
+    Empty,
+    Pair(i32, str),
+    Arr([i32; 2]),
+    Nested(Flag),
+}
+#[move] struct Ticket { code: i32 }
+#[move] enum Outcome {
+    Ok(Ticket),
+    Err(i32),
+}
+
+struct Boxed { value: i32 }
+enum Wrapped {
+    Item(Boxed),
+    None,
+}
+
+fn unwrap_or(w: Wrapped, fallback: i32) -> i32 {
+    return match (w) {
+        Wrapped::Item(b) => b.value,
+        Wrapped::None() => fallback,
+    };
+}
+
+fn describe(v: Value) -> str {
+    return match (v) {
+        Value::Empty() => "empty",
+        Value::Pair(_, label) => label,
+        Value::Arr(_) => "arr",
+        Value::Nested(_) => "nested",
+    };
+}
+
+fn select_array(flag: Flag) -> [i32; 2] {
+    return match (flag) {
+        Flag::On() => [10, 20],
+        Flag::Off() => [30, 40],
+    };
+}
+
+fn unwrap_outcome(o: Outcome) -> i32 {
+    match (o) {
+        Outcome::Ok(t) => {
+            return t.code;
+        },
+        Outcome::Err(err) => {
+            return err;
+        },
+    }
+}
+
+fn main() -> i32 {
+    let a: i32 = unwrap_or(Wrapped::Item(Boxed { value: 7 }), 99);
+    let b: i32 = unwrap_or(Wrapped::None(), 5);
+    let s: str = describe(Value::Pair(1, "hello"));
+    let second: i32 = match (Flag::Off()) {
+        Flag::On() => select_array(Flag::Off()),
+        Flag::Off() => select_array(Flag::On()),
+    }[1];
+    let len_check: i64 = match (Flag::On()) {
+        Flag::On() => "hi",
+        Flag::Off() => "zero",
+    }.len;
+    let struct_field: i32 = match (Flag::On()) {
+        Flag::On() => Boxed { value: 4 },
+        Flag::Off() => Boxed { value: 9 },
+    }.value;
+    let moved_code: i32 = unwrap_outcome(Outcome::Ok(Ticket { code: 11 }));
+    let nested: i32 = match (Value::Nested(Flag::On())) {
+        Value::Nested(inner) => match (inner) {
+            Flag::On() => 3,
+            Flag::Off() => 0,
+        },
+        _ => 1,
+    };
+    let single: i32 = match (Flag::On()) {
+        _ => 2,
+    };
+    // match expressions in statement position (both Unit and discarded value)
+    match (Flag::On()) {
+        _ => single,
+    };
+    // Expected: a(7) + b(5) + second(20) + len_check(2) + struct_field(4) + moved_code(11) + nested(3) + single(2) + "hello".len(5) = 59
+    return a + b + second + (len_check as i32) + struct_field + moved_code + nested + single + (s.len as i32);
+}

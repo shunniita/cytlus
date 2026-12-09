@@ -1,0 +1,45 @@
+{
+  "feature_name": "iterator-for",
+  "created_at": "2026-12-01T12:40:00+09:00",
+  "updated_at": "2026-12-02T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "NEEDS_FIXES applied, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "82db2e0d8ddcddf8c0c4ff95617e804a7998cd3c29a9953a6d4a7316122669bf",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "drafted by Codex; NO-GO (3 majors, 3 minors) applied, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "123636aa77f373c5c8894d3b1fa573a57817920776a593c64eb8c5e8dfdafe30",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "review_mode": "independent-codex",
+      "review_verdict": "sanity review NEEDS_FIXES (6) applied, not re-reviewed",
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "8fa88e921b914acd668b815e0925067cf5ecc2cb529e3d8899a27220e8549696",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked",
+  "authorization_basis": "workflow-delegation.md"
+}

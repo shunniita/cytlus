@@ -1,0 +1,1 @@
+#[move] struct Handle { n: i32 } enum Two { A(Handle), B } fn eat(h: Handle) -> i32 { return h.n; } fn f(t: Two) -> i32 { return match (t) { Two::A(h) => eat(h), Two::B() => 0 }; }

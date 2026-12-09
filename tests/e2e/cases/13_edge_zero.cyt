@@ -1,0 +1,7 @@
+// expect: 0
+// テスト: 境界値 - ゼロと負数
+fn main() -> i32 {
+    let x = 0;
+    let y = 5 - 5;
+    return x + y;
+}

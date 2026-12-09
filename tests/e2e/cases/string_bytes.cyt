@@ -1,0 +1,18 @@
+// expect: 127
+// 各条件が1bitずつ加点する。escape、`?`の並び、値0、多byte文字のbyte列と長さを確かめる。
+fn main() -> i32 {
+    let empty = "";
+    let text = "a?\n\"\\";
+    let utf8 = "é";
+    let nul = "x\0y";
+    let tri = "??=";
+    let mut score = 0;
+    if empty.len == 0 { score = score + 1; }
+    if text.len == 5 { score = score + 2; }
+    if text[1] == 63 && text[3] == 34 && text[4] == 92 { score = score + 4; }
+    if text[2] == 10 { score = score + 8; }
+    if utf8.len == 2 && utf8[0] == 195 && utf8[1] == 169 { score = score + 16; }
+    if nul.len == 3 && nul[1] == 0 && nul[2] == 121 { score = score + 32; }
+    if tri.len == 3 && tri[0] == 63 && tri[2] == 61 { score = score + 64; }
+    return score;
+}

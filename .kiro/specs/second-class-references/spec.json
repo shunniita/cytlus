@@ -1,0 +1,114 @@
+{
+  "feature_name": "second-class-references",
+  "created_at": "2026-11-09T05:20:00+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional approval under /goal)",
+      "review_gate": "PASS: independent final-document audit on 2026-11-10; historical review verdicts are preserved",
+      "review_record": "verification/requirements.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "df2eb52964f3cfcfc87a29981da969a5a5190f39b83b0216c0289bb013635be9",
+      "scope_decided_by": "agent provisional decisions under the user delegation on 2026-11-09",
+      "user_decisions_pending": "references at the extern \"C\" and #[export] boundary, NULL from C, and the C prototype form",
+      "approved_artifact_sha256": "8739bea5ad8ca66b252c2b7b82e3a575ba7db4e910b92dd4f65fb5bc7a1c9ca8",
+      "post_review_changes": "AC 4.6 (within one full expression, a use outside a call of a place overlapping that call's &mut argument is an error) was added during design, so the existing assumption that local reads are stable still holds and the evaluation plan needs only address captures for reference arguments.",
+      "previous_review_gate": "Codex pass NEEDS_FIXES (2 P1, 6 P2, 1 P3), all fixed without a third review",
+      "final_review_record": "verification/final-document-audit-20261110.md",
+      "final_reviewed_artifact_sha256": "df2eb52964f3cfcfc87a29981da969a5a5190f39b83b0216c0289bb013635be9",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional approval under /goal)",
+      "review_gate": "PASS on the first independent Codex review (fresh thread) after the agent replaced strict full-expression planning with AC 4.6",
+      "review_record": "verification/design.md",
+      "artifact_path": "design.md",
+      "artifact_sha256": "84f5a1de2e4b344630cd81a457e608587de7b02c8c51b86249189ce0ff1fb35a",
+      "reviewed_artifact_sha256": "ed249eca9e74b61a7701658039be3abb09e0afb7bfbd9232f036b62aca35300b",
+      "post_review_changes": "One sentence now states that AC 4.6 preserves the existing read-stability assumption; no behavior change. Confirmed in the final document audit.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional approval under /goal)",
+      "review_gate": "PASS: independent final-document audit on 2026-11-10; historical review verdicts are preserved",
+      "review_mode": "independent",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "4684458d57f28d4369d13ee0166e9eb730d91e4ed21f6de71550e82e58729159",
+      "previous_review_gate": "agent self-review of requirement coverage and dependencies only; no independent task-graph review",
+      "final_review_record": "verification/final-document-audit-20261110.md",
+      "approved_artifact_sha256": "452f7e305ae33d758cfd84771d41600a58135d8004761b14f988540449d73eb4",
+      "final_reviewed_artifact_sha256": "f9b34084e0ff7adbd01c1bd009670d3c1fef0ba6ec14e9f8c147e0576a5162b1",
+      "post_approval_changes": "Completion checkboxes only; task text unchanged.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "starting_commit": "4934276",
+    "per_phase_human_approval": "deferred",
+    "merge": "not authorized",
+    "release": "not authorized"
+  },
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content (Git blob)",
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
+    "verification_records": [
+      "verification/task-1.1.md",
+      "verification/task-1.2.md",
+      "verification/task-2.1.md",
+      "verification/task-2.2.md",
+      "verification/task-2.3.md"
+    ],
+    "report": "implementation-validation.md",
+    "validated_source_revision": "ed1b614a28346496269c9cc86299f778004572c0",
+    "runtime_fixture_revision": "ed1b614a28346496269c9cc86299f778004572c0",
+    "feature_go": true,
+    "human_reviewed": false,
+    "human_approval": "deferred",
+    "standard_suite": "14 stages successful in one current-source run; suite exit 0; Rust 1287, snapshot 122, arith 9564, float 18, float-release 47",
+    "independent_review": {
+      "decision": "GO",
+      "reviewer": "Codex read-only; requirements, task graph, implementation, fixtures, boundaries and all AC; supplementary Gemini review",
+      "record": "implementation-validation.md"
+    },
+    "final_contract_sha256": "af152f7c852a20aa329e202ba51e61846dd4e61bde254ad0a5990f6bf496b51e",
+    "initial_validation": {
+      "validated_source_revision": "e18c83a4b8b45dc7beb121fe4b423ee95cca1797",
+      "runtime_fixture_revision": "03beec8edd7a6357758896fea8e03bc10943b97b",
+      "standard_suite": "13 successful original stages plus repaired float 18/18 and float-release 47/47; initial suite exit 1 retained",
+      "final_contract_sha256": "a48cfcc19c1e040bb32965752eb74a8d4428ef7e38af0f95002911170fc8f32b"
+    },
+    "latest_validation": {
+      "record": "verification/claude-review-fixes-20261110.md",
+      "input_manifest_sha256": "0885923502939c96db634000542e0c25626a6507a6cc2afaf1a918e5a2b4afbe",
+      "baseline_revision": "d6188b2b992fbd248ef8d1ee44857f290023e83a",
+      "reference_runtime_cases": 66,
+      "reference_runtime_executions": 2112,
+      "baseline_comparisons": 244,
+      "reused_matrix_generation_comparisons": 337,
+      "human_reviewed": false
+    },
+    "runtime_fixture_patch_record": "verification/claude-review-fixes-20261110.md"
+  }
+}

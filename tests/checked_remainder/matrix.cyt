@@ -1,0 +1,301 @@
+import std;
+extern "C" fn record(value: i32);
+
+#[export] fn rem_i8_matches(a: i8, b: i8, want: i8, fits: bool) -> bool {
+    return match(checked_rem(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn rem_i8_boundaries() -> i32 {
+    if !rem_i8_matches(0, 0, 0, false) { return -1; }
+    if !rem_i8_matches(0, -128, 0, true) { return -2; }
+    if !rem_i8_matches(127, 0, 0, false) { return -3; }
+    if !rem_i8_matches(127, 1, 0, true) { return -4; }
+    if !rem_i8_matches(-128, -1, 0, false) { return -5; }
+    if !rem_i8_matches(-128, 1, 0, true) { return -6; }
+    if !rem_i8_matches(-128, -128, 0, true) { return -7; }
+    if !rem_i8_matches(127, -128, 127, true) { return -8; }
+    if !rem_i8_matches(-128, 127, -1, true) { return -9; }
+    if !rem_i8_matches(-128, 2, 0, true) { return -10; }
+    if !rem_i8_matches(-128, -2, 0, true) { return -11; }
+    if !rem_i8_matches(127, -1, 0, true) { return -12; }
+    if !rem_i8_matches(-7, 3, -1, true) { return -13; }
+    if !rem_i8_matches(7, -3, 1, true) { return -14; }
+    if !rem_i8_matches(-7, -3, -1, true) { return -15; }
+    if !rem_i8_matches(-1, 2, -1, true) { return -16; }
+    if !rem_i8_matches(127, 127, 0, true) { return -17; }
+    if !rem_i8_matches(1, -128, 1, true) { return -18; }
+    return 1;
+}
+
+fn rem_i16_matches(a: i16, b: i16, want: i16, fits: bool) -> bool {
+    return match(checked_rem(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn rem_i16_boundaries() -> i32 {
+    if !rem_i16_matches(0, 0, 0, false) { return -1; }
+    if !rem_i16_matches(0, -32768, 0, true) { return -2; }
+    if !rem_i16_matches(32767, 0, 0, false) { return -3; }
+    if !rem_i16_matches(32767, 1, 0, true) { return -4; }
+    if !rem_i16_matches(-32768, -1, 0, false) { return -5; }
+    if !rem_i16_matches(-32768, 1, 0, true) { return -6; }
+    if !rem_i16_matches(-32768, -32768, 0, true) { return -7; }
+    if !rem_i16_matches(32767, -32768, 32767, true) { return -8; }
+    if !rem_i16_matches(-32768, 32767, -1, true) { return -9; }
+    if !rem_i16_matches(-32768, 2, 0, true) { return -10; }
+    if !rem_i16_matches(-32768, -2, 0, true) { return -11; }
+    if !rem_i16_matches(32767, -1, 0, true) { return -12; }
+    if !rem_i16_matches(-7, 3, -1, true) { return -13; }
+    if !rem_i16_matches(7, -3, 1, true) { return -14; }
+    if !rem_i16_matches(-7, -3, -1, true) { return -15; }
+    if !rem_i16_matches(-1, 2, -1, true) { return -16; }
+    if !rem_i16_matches(32767, 32767, 0, true) { return -17; }
+    if !rem_i16_matches(1, -32768, 1, true) { return -18; }
+    return 1;
+}
+
+fn rem_i32_matches(a: i32, b: i32, want: i32, fits: bool) -> bool {
+    return match(checked_rem(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn rem_i32_boundaries() -> i32 {
+    if !rem_i32_matches(0, 0, 0, false) { return -1; }
+    if !rem_i32_matches(0, -2147483648, 0, true) { return -2; }
+    if !rem_i32_matches(2147483647, 0, 0, false) { return -3; }
+    if !rem_i32_matches(2147483647, 1, 0, true) { return -4; }
+    if !rem_i32_matches(-2147483648, -1, 0, false) { return -5; }
+    if !rem_i32_matches(-2147483648, 1, 0, true) { return -6; }
+    if !rem_i32_matches(-2147483648, -2147483648, 0, true) { return -7; }
+    if !rem_i32_matches(2147483647, -2147483648, 2147483647, true) { return -8; }
+    if !rem_i32_matches(-2147483648, 2147483647, -1, true) { return -9; }
+    if !rem_i32_matches(-2147483648, 2, 0, true) { return -10; }
+    if !rem_i32_matches(-2147483648, -2, 0, true) { return -11; }
+    if !rem_i32_matches(2147483647, -1, 0, true) { return -12; }
+    if !rem_i32_matches(-7, 3, -1, true) { return -13; }
+    if !rem_i32_matches(7, -3, 1, true) { return -14; }
+    if !rem_i32_matches(-7, -3, -1, true) { return -15; }
+    if !rem_i32_matches(-1, 2, -1, true) { return -16; }
+    if !rem_i32_matches(2147483647, 2147483647, 0, true) { return -17; }
+    if !rem_i32_matches(1, -2147483648, 1, true) { return -18; }
+    return 1;
+}
+
+fn rem_i64_matches(a: i64, b: i64, want: i64, fits: bool) -> bool {
+    return match(checked_rem(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn rem_i64_boundaries() -> i32 {
+    if !rem_i64_matches(0, 0, 0, false) { return -1; }
+    if !rem_i64_matches(0, -9223372036854775808, 0, true) { return -2; }
+    if !rem_i64_matches(9223372036854775807, 0, 0, false) { return -3; }
+    if !rem_i64_matches(9223372036854775807, 1, 0, true) { return -4; }
+    if !rem_i64_matches(-9223372036854775808, -1, 0, false) { return -5; }
+    if !rem_i64_matches(-9223372036854775808, 1, 0, true) { return -6; }
+    if !rem_i64_matches(-9223372036854775808, -9223372036854775808, 0, true) { return -7; }
+    if !rem_i64_matches(9223372036854775807, -9223372036854775808, 9223372036854775807, true) { return -8; }
+    if !rem_i64_matches(-9223372036854775808, 9223372036854775807, -1, true) { return -9; }
+    if !rem_i64_matches(-9223372036854775808, 2, 0, true) { return -10; }
+    if !rem_i64_matches(-9223372036854775808, -2, 0, true) { return -11; }
+    if !rem_i64_matches(9223372036854775807, -1, 0, true) { return -12; }
+    if !rem_i64_matches(-7, 3, -1, true) { return -13; }
+    if !rem_i64_matches(7, -3, 1, true) { return -14; }
+    if !rem_i64_matches(-7, -3, -1, true) { return -15; }
+    if !rem_i64_matches(-1, 2, -1, true) { return -16; }
+    if !rem_i64_matches(9223372036854775807, 9223372036854775807, 0, true) { return -17; }
+    if !rem_i64_matches(1, -9223372036854775808, 1, true) { return -18; }
+    return 1;
+}
+
+#[export] fn rem_u8_matches(a: u8, b: u8, want: u8, fits: bool) -> bool {
+    return match(checked_rem(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn rem_u8_boundaries() -> i32 {
+    if !rem_u8_matches(0, 0, 0, false) { return -1; }
+    if !rem_u8_matches(255, 0, 0, false) { return -2; }
+    if !rem_u8_matches(0, 1, 0, true) { return -3; }
+    if !rem_u8_matches(0, 255, 0, true) { return -4; }
+    if !rem_u8_matches(255, 1, 0, true) { return -5; }
+    if !rem_u8_matches(255, 255, 0, true) { return -6; }
+    if !rem_u8_matches(255, 128, 127, true) { return -7; }
+    if !rem_u8_matches(255, 129, 126, true) { return -8; }
+    if !rem_u8_matches(128, 255, 128, true) { return -9; }
+    if !rem_u8_matches(255, 2, 1, true) { return -10; }
+    if !rem_u8_matches(2, 3, 2, true) { return -11; }
+    if !rem_u8_matches(255, 3, 0, true) { return -12; }
+    return 1;
+}
+
+fn rem_u16_matches(a: u16, b: u16, want: u16, fits: bool) -> bool {
+    return match(checked_rem(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn rem_u16_boundaries() -> i32 {
+    if !rem_u16_matches(0, 0, 0, false) { return -1; }
+    if !rem_u16_matches(65535, 0, 0, false) { return -2; }
+    if !rem_u16_matches(0, 1, 0, true) { return -3; }
+    if !rem_u16_matches(0, 65535, 0, true) { return -4; }
+    if !rem_u16_matches(65535, 1, 0, true) { return -5; }
+    if !rem_u16_matches(65535, 65535, 0, true) { return -6; }
+    if !rem_u16_matches(65535, 32768, 32767, true) { return -7; }
+    if !rem_u16_matches(65535, 32769, 32766, true) { return -8; }
+    if !rem_u16_matches(32768, 65535, 32768, true) { return -9; }
+    if !rem_u16_matches(65535, 2, 1, true) { return -10; }
+    if !rem_u16_matches(2, 3, 2, true) { return -11; }
+    if !rem_u16_matches(65535, 3, 0, true) { return -12; }
+    return 1;
+}
+
+fn rem_u32_matches(a: u32, b: u32, want: u32, fits: bool) -> bool {
+    return match(checked_rem(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn rem_u32_boundaries() -> i32 {
+    if !rem_u32_matches(0, 0, 0, false) { return -1; }
+    if !rem_u32_matches(4294967295, 0, 0, false) { return -2; }
+    if !rem_u32_matches(0, 1, 0, true) { return -3; }
+    if !rem_u32_matches(0, 4294967295, 0, true) { return -4; }
+    if !rem_u32_matches(4294967295, 1, 0, true) { return -5; }
+    if !rem_u32_matches(4294967295, 4294967295, 0, true) { return -6; }
+    if !rem_u32_matches(4294967295, 2147483648, 2147483647, true) { return -7; }
+    if !rem_u32_matches(4294967295, 2147483649, 2147483646, true) { return -8; }
+    if !rem_u32_matches(2147483648, 4294967295, 2147483648, true) { return -9; }
+    if !rem_u32_matches(4294967295, 2, 1, true) { return -10; }
+    if !rem_u32_matches(2, 3, 2, true) { return -11; }
+    if !rem_u32_matches(4294967295, 3, 0, true) { return -12; }
+    return 1;
+}
+
+fn rem_u64_matches(a: u64, b: u64, want: u64, fits: bool) -> bool {
+    return match(checked_rem(a, b)) {
+        std.Option::Some(value) => fits && value == want,
+        std.Option::None() => !fits
+    };
+}
+
+fn rem_u64_boundaries() -> i32 {
+    if !rem_u64_matches(0, 0, 0, false) { return -1; }
+    if !rem_u64_matches(18446744073709551615, 0, 0, false) { return -2; }
+    if !rem_u64_matches(0, 1, 0, true) { return -3; }
+    if !rem_u64_matches(0, 18446744073709551615, 0, true) { return -4; }
+    if !rem_u64_matches(18446744073709551615, 1, 0, true) { return -5; }
+    if !rem_u64_matches(18446744073709551615, 18446744073709551615, 0, true) { return -6; }
+    if !rem_u64_matches(18446744073709551615, 9223372036854775808, 9223372036854775807, true) { return -7; }
+    if !rem_u64_matches(18446744073709551615, 9223372036854775809, 9223372036854775806, true) { return -8; }
+    if !rem_u64_matches(9223372036854775808, 18446744073709551615, 9223372036854775808, true) { return -9; }
+    if !rem_u64_matches(18446744073709551615, 2, 1, true) { return -10; }
+    if !rem_u64_matches(2, 3, 2, true) { return -11; }
+    if !rem_u64_matches(18446744073709551615, 3, 0, true) { return -12; }
+    return 1;
+}
+
+fn rem_zero_forms() -> i32 {
+    return match(checked_rem(84, 0)) {
+        std.Option::Some(_) => -1,
+        std.Option::None() => match(checked_rem(84, 2 & 1)) {
+            std.Option::Some(_) => -2, std.Option::None() => 1
+        }
+    };
+}
+
+fn tap(label: i32, value: i32) -> i32 { record(label); return value; }
+fn plain_remainder(numerator: i32, denominator: i32) -> i32 { return numerator % denominator; }
+
+fn ordered() -> i32 {
+    return match(checked_rem(tap(11, 85), tap(12, 43))) {
+        std.Option::Some(value) => value, std.Option::None() => -1
+    };
+}
+
+fn discarded() -> i32 {
+    checked_rem(tap(21, 84), tap(22, 0));
+    return 7;
+}
+
+fn left_stops() -> i32 {
+    checked_rem(plain_remainder(1, tap(31, 0)), tap(32, 1));
+    return -1;
+}
+
+fn right_stops() -> i32 {
+    checked_rem(tap(41, 1), plain_remainder(1, tap(42, 0)));
+    return -1;
+}
+
+fn deferred() -> i32 {
+    defer checked_rem(tap(62, 85), tap(63, 43));
+    return tap(61, 8);
+}
+
+fn rem_i32() -> i32 { return 84; }
+
+fn matching_remainder(actual: i32, expected: i32) -> i32 {
+    if actual == expected { return actual; }
+    return -1;
+}
+
+fn coexist() -> i32 {
+    let added = checked_add(-8, 1);
+    let difference = match(added) {
+        std.Option::Some(value) => checked_sub(value, 0),
+        std.Option::None() => std.Option::<i32>::None()
+    };
+    let negated = match(difference) {
+        std.Option::Some(value) => checked_neg(value),
+        std.Option::None() => std.Option::<i32>::None()
+    };
+    let product = match(negated) {
+        std.Option::Some(value) => checked_mul(value, 18),
+        std.Option::None() => std.Option::<i32>::None()
+    };
+    let quotient = match(product) {
+        std.Option::Some(value) => checked_div(value, 1),
+        std.Option::None() => std.Option::<i32>::None()
+    };
+    return match(quotient) {
+        std.Option::Some(value) => match(checked_rem(value, rem_i32())) {
+            std.Option::Some(result) => matching_remainder(result, plain_remainder(value, rem_i32())),
+            std.Option::None() => -2
+        },
+        std.Option::None() => -3
+    };
+}
+
+#[export] fn rem_boundary_cases(code: i32) -> i32 {
+    if code == 0 { return rem_i8_boundaries(); }
+    if code == 1 { return rem_i16_boundaries(); }
+    if code == 2 { return rem_i32_boundaries(); }
+    if code == 3 { return rem_i64_boundaries(); }
+    if code == 4 { return rem_u8_boundaries(); }
+    if code == 5 { return rem_u16_boundaries(); }
+    if code == 6 { return rem_u32_boundaries(); }
+    if code == 7 { return rem_u64_boundaries(); }
+    if code == 8 { return ordered(); }
+    if code == 9 { return discarded(); }
+    if code == 10 { return left_stops(); }
+    if code == 11 { return right_stops(); }
+    if code == 12 { return deferred(); }
+    if code == 15 { return coexist(); }
+    if code == 16 { return rem_zero_forms(); }
+    return -1;
+}

@@ -1,0 +1,20 @@
+pub struct Kept { value: i32 }
+pub enum State { Node(i32), Other(Kept) }
+extern "C" fn record(value: i32);
+extern "C" fn missing_unused_definition() -> i32;
+fn unused() -> i32 { return missing_unused_definition(); }
+
+pub fn recurse(n: i32) -> i32 {
+    match (State::Node(n)) {
+        State::Node(value) => {
+            if (value > 0) {
+                let previous: i32 = recurse(value - 1);
+                record(value);
+                return previous + value;
+            }
+            record(0);
+            return 1;
+        },
+        State::Other(payload) => { return payload.value; },
+    }
+}

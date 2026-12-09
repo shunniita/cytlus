@@ -1,0 +1,34 @@
+// 固定oracleはIEEEの整数bit表現から作る。対象Cの別の浮動小数式では計算しない。
+// T5四則: 1±半ULPの直前/中点/直後と、最小subnormal×1/2・÷2。
+// 融合反例: (1+2^-23)(1-2^-23)-1=-2^-46、f64は-2^-104。
+// 演算ごとに丸めると積が1なので正zero。融合bitsはa8800000/b970000000000000。
+// 内部精度反例: (1+2^-52)+0x1.ffep-54は、中点未満なので3ff0000000000001。
+// overflow境界: 最大有限+半ULPは無限大、+1/4ULPは最大有限。
+fn numeric_add32(a: f32, b: f32) -> f32 { return a + b; }
+fn numeric_sub32(a: f32, b: f32) -> f32 { return a - b; }
+fn numeric_mul32(a: f32, b: f32) -> f32 { return a * b; }
+fn numeric_div32(a: f32, b: f32) -> f32 { return a / b; }
+fn numeric_eq32(a: f32, b: f32) -> bool { return a == b; }
+fn numeric_ne32(a: f32, b: f32) -> bool { return a != b; }
+fn numeric_lt32(a: f32, b: f32) -> bool { return a < b; }
+fn numeric_le32(a: f32, b: f32) -> bool { return a <= b; }
+fn numeric_gt32(a: f32, b: f32) -> bool { return a > b; }
+fn numeric_ge32(a: f32, b: f32) -> bool { return a >= b; }
+fn numeric_neg32(a: f32) -> f32 { return -a; }
+fn numeric_contract32(a: f32, b: f32, c: f32) -> f32 { return a * b - c; }
+fn numeric_nested32(a: f32, b: f32, c: f32) -> f32 { return (a + b) + c; }
+fn numeric_constant32() -> f32 { let a: f32 = 1.00000011920928955078125f32; let b: f32 = 0.99999988079071044921875f32; let c: f32 = 1.0f32; return a * b - c; }
+fn numeric_add64(a: f64, b: f64) -> f64 { return a + b; }
+fn numeric_sub64(a: f64, b: f64) -> f64 { return a - b; }
+fn numeric_mul64(a: f64, b: f64) -> f64 { return a * b; }
+fn numeric_div64(a: f64, b: f64) -> f64 { return a / b; }
+fn numeric_eq64(a: f64, b: f64) -> bool { return a == b; }
+fn numeric_ne64(a: f64, b: f64) -> bool { return a != b; }
+fn numeric_lt64(a: f64, b: f64) -> bool { return a < b; }
+fn numeric_le64(a: f64, b: f64) -> bool { return a <= b; }
+fn numeric_gt64(a: f64, b: f64) -> bool { return a > b; }
+fn numeric_ge64(a: f64, b: f64) -> bool { return a >= b; }
+fn numeric_neg64(a: f64) -> f64 { return -a; }
+fn numeric_contract64(a: f64, b: f64, c: f64) -> f64 { return a * b - c; }
+fn numeric_nested64(a: f64, b: f64, c: f64) -> f64 { return (a + b) + c; }
+fn numeric_constant64() -> f64 { let a: f64 = 1.0000000000000002220446049250313080847263336181640625f64; let b: f64 = 0.9999999999999997779553950749686919152736663818359375f64; let c: f64 = 1.0f64; return a * b - c; }

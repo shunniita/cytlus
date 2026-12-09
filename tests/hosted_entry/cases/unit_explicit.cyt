@@ -1,0 +1,9 @@
+extern "C" fn mark(value: i32);
+extern "C" fn next_value() -> i32;
+#[export] fn call_entry() { mark(4); main(); mark(5); }
+fn main() -> Unit {
+    defer mark(9);
+    mark(1);
+    if next_value() == 1 { mark(2); } else { mark(3); }
+    mark(6);
+}

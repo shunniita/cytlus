@@ -1,0 +1,1 @@
+#[move] struct Handle { n: i32 } enum Flag { On, Off } fn read(h: &Handle) {} fn ok(flag: Flag, outer: Handle) -> Handle { match (flag) { Flag::On() => { let local = Handle { n: 2 }; defer read(&local); return outer; }, Flag::Off() => { return outer; } } }

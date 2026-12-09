@@ -1,0 +1,2 @@
+fn trait(constant: i32) -> i32 { return constant; }
+fn main() -> i32 { return trait(4); }

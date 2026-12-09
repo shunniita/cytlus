@@ -1,0 +1,1 @@
+enum Maybe<T>{None,Some(T)} fn first(p:Maybe<bool>){} fn f(p:Maybe<i32>)->i32{match(p){Maybe::Some(x)=>{return x+1;},Maybe::None()=>{return 0;}}}

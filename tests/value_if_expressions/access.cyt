@@ -1,0 +1,13 @@
+extern "C" fn record(n: i32);
+fn flag(tag: i32, b: bool) -> bool { record(tag); return b; }
+fn tick(tag: i32, n: i32) -> i32 { record(tag); return n; }
+fn adjust(x: &mut i32, amount: i32) -> i32 { x += amount; record(x); return x; }
+fn read_other(xs: &[i32], mode: i32) -> i32 {
+    return xs[if flag(7, mode == 0) { tick(8, 1) } else { tick(9, 0) }];
+}
+#[export] fn run_case(mode: i32) -> i32 {
+    let mut xs: [i32; 2] = [3, 8];
+    let n = adjust(&mut xs[if flag(1, mode == 0) { tick(2, 0) } else { tick(3, 1) }],
+                   if flag(4, mode < 2) { tick(5, 1) } else { tick(6, 2) });
+    return n + read_other(&xs, mode);
+}

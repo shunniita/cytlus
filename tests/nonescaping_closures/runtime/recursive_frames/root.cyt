@@ -1,0 +1,7 @@
+fn pair(older:fn()->i32,newer:fn()->i32)->i32 {return 10*older()+newer();}
+fn dive(depth:i32,previous:fn()->i32)->i32 {
+    let own=fn()->i32{return depth;};
+    if depth==1{return pair(previous,own);}
+    return dive(depth-1,own);
+}
+fn main()->i32 {return dive(2,fn()->i32{return 9;});}

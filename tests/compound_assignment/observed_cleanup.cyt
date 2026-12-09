@@ -1,0 +1,28 @@
+struct Values { items: [i32; 2] }
+
+extern "C" fn record(event: i32);
+extern "C" fn index_value() -> i32;
+extern "C" fn right_value() -> i32;
+
+fn initialize(values: &mut Values) {
+    values.items[0] = 20;
+    values.items[1] = 30;
+}
+
+fn read_first(values: &Values) -> i32 { return values.items[0]; }
+fn read_second(values: &Values) -> i32 { return values.items[1]; }
+
+fn update(values: &mut Values, mode: i32) {
+    defer record(9);
+    defer record(8);
+    if mode == 2 {
+        values.items[index_value()] += 10 / right_value();
+    } else if mode == 3 {
+        values.items[index_value()] /= right_value();
+    } else if mode == 5 {
+        values.items[index_value()] <<= right_value();
+    } else {
+        values.items[index_value()] += right_value();
+    }
+    record(3);
+}

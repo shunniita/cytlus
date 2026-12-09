@@ -1,0 +1,93 @@
+{
+  "feature_name": "defer-statements",
+  "created_at": "2026-11-09T03:01:46+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional approval under /goal)",
+      "review_gate": "PASS: independent final-document audit on 2026-11-10; earlier NEEDS_FIXES and its fixes are preserved in verification/requirements.md",
+      "final_review_record": "verification/final-document-audit-20261110.md",
+      "final_reviewed_artifact_sha256": "98e18f7c6b43a8875b6d5a9eeec6e1ac07c77c8ecfe45808e620ea3bd74f2068",
+      "review_record": "verification/requirements.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "98e18f7c6b43a8875b6d5a9eeec6e1ac07c77c8ecfe45808e620ea3bd74f2068",
+      "approved_artifact_sha256": "be16ab1359171a2eabf95431adc8e835ab31ab49c9f488b276d3274c284ce729",
+      "reviewed_artifact_sha256": "0acda21937607950b1adbc23c9c222810dfe286cb3d0110c236cf1f0ca19a85d",
+      "post_review_changes": "AC 1.9 (a later declaration of a name the deferred work references is an error) and its 6.1 entry were added during design, because shadowing maps to C unchanged and a copied deferred statement would bind the later name. After the integration review, the glossary entry was reworded so that only let, while and for are allowed inside a deferred block (return stays an error per 1.3); behavior unchanged. AC 1.9 now states its two exemptions (a later let inside another deferred block, and qualified calls), matching the design and tests.",
+      "scope_decided_by": "agent provisional decisions under the user delegation on 2026-11-09",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional approval under /goal)",
+      "review_gate": "PASS after two repair passes; independent Codex design reviews (P1+4 P2, then 1 P1), all fixed",
+      "review_record": "verification/design.md",
+      "artifact_path": "design.md",
+      "artifact_sha256": "4e9ec7236dffa5485668dd24c0667a665325eac649c58c780a3c64915efc2ba7",
+      "approved_artifact_sha256": "0fb3e688d40c36763b54e55bc1c351377db0ade76e6281c26524fdccd4a6d6da",
+      "post_review_changes": "Synced with the implementation after the integration review: the deferred return is typed against the function's return type, qualified calls and lets inside deferred work are exempt from the 1.9 check, the rendered lines carry no separate indent, a block ending in return gets no copy at its end, and a statement body pushes no frame.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md (provisional approval under /goal)",
+      "review_gate": "PASS: independent final-document audit on 2026-11-10; the original task-plan review was self-review only",
+      "review_mode": "independent",
+      "final_review_record": "verification/final-document-audit-20261110.md",
+      "final_reviewed_artifact_sha256": "03e84d3f69da399dde1be37a65a08e5b93a56e52f1a07eb80755ab5cd57bec6d",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "03e84d3f69da399dde1be37a65a08e5b93a56e52f1a07eb80755ab5cd57bec6d",
+      "previous_artifact_sha256": "b55225aedbaf9dcfc04fa2f4ca76e65a3ee7e07f741a3e8cd4580e7ceb0beb12",
+      "approved_artifact_sha256": "a9d2b9d1a000c3dc0a26e44a4127b7f42080cb53c0b9aac9f41b13430c56c5e8",
+      "post_approval_changes": "Completion checkboxes, and task 1.2 now says a block ending in return gets no copy at its end, matching the design and implementation.",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "starting_commit": "b2a2c2e",
+    "per_phase_human_approval": "deferred",
+    "merge": "not authorized",
+    "release": "not authorized"
+  },
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
+    "verification_records": [
+      "verification/task-1.1.md",
+      "verification/task-1.2.md",
+      "verification/task-2.1.md",
+      "verification/task-2.2.md",
+      "verification/task-2.3.md"
+    ],
+    "report": "implementation-validation.md",
+    "validated_source_revision": "7747f5b64d516870744c2ddcc1df2224f98bc960",
+    "feature_go": true,
+    "human_reviewed": false,
+    "human_approval": "deferred",
+    "standard_suite": "14/14 stages ok at 7747f5b, exit 0",
+    "independent_review": {
+      "decision": "GO",
+      "reviewer": "Codex (read-only); NO-GO at 7747f5b (2 P2, 2 P3), NO-GO at b2ceba8 (3 P3), GO at 65b7337",
+      "record": "implementation-validation.md"
+    }
+  }
+}

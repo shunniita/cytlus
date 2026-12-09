@@ -1,0 +1,2 @@
+fn unused<T: Add>() {}
+fn main() {}

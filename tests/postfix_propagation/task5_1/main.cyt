@@ -1,0 +1,80 @@
+import std;
+extern "C" fn record(n:i32);
+extern "C" fn stop_value()->i32;
+
+fn tick(n:i32)->i32 { record(n); return n; }
+fn read(n:i32,mode:i32)->std.Result<i32,i32> {
+    record(n);
+    if mode==n { return std.Result::<i32,i32>::Err(40+n); }
+    return std.Result::<i32,i32>::Ok(n);
+}
+fn nested(mode:i32)->std.Result<std.Result<i32,i32>,i32> {
+    record(3);
+    if mode==3 { return std.Result::<std.Result<i32,i32>,i32>::Err(43); }
+    if mode==4 { return std.Result::<std.Result<i32,i32>,i32>::Ok(std.Result::<i32,i32>::Err(44)); }
+    return std.Result::<std.Result<i32,i32>,i32>::Ok(std.Result::<i32,i32>::Ok(4));
+}
+fn identity<T>(r:std.Result<T,i32>)->std.Result<T,i32> {
+    let value=r?;
+    return std.Result::<T,i32>::Ok(value);
+}
+fn evaluate(mode:i32)->std.Result<bool,i32> {
+    defer record(8);
+    errdefer record(9);
+    let first=read(tick(10),tick(11))?;
+    let second=read(1,mode)?;
+    read(2,mode)?;
+    let twice=nested(mode)??;
+    let generic=identity::<i32>(std.Result::<i32,i32>::Ok(twice))?;
+    let flag=identity::<bool>(std.Result::<bool,i32>::Ok(true))?;
+    return std.Result::<bool,i32>::Ok(first==10 && second==1 && generic==4 && flag);
+}
+fn snapshot(mode:i32)->std.Result<bool,i32> {
+    let mut r=read(1,mode);
+    defer r=std.Result::<i32,i32>::Err(99);
+    errdefer record(9);
+    let value=r?;
+    return std.Result::<bool,i32>::Ok(value==1);
+}
+fn stopping_input(mode:i32)->i32 {
+    let rows:[i32;1]=[0];
+    if mode==7 {
+        return rows[tick(4)];
+    }
+    return stop_value();
+}
+fn stopped(mode:i32)->std.Result<bool,i32> {
+    defer record(8);
+    errdefer record(9);
+    let value=read(stopping_input(mode),mode)?;
+    return std.Result::<bool,i32>::Ok(value==0);
+}
+fn select(mode:i32)->std.Result<bool,i32> {
+    if mode==5 || mode==6 { return snapshot(mode-4); }
+    if mode==7 || mode==8 { return stopped(mode); }
+    return evaluate(mode);
+}
+#[export] fn run_case(mode:i32)->i32 {
+    defer record(7);
+    let inner=fn()->std.Result<i32,i32> {
+        defer record(6);
+        errdefer record(5);
+        let nested_literal=fn()->std.Result<u8,i32> {
+            defer record(12);
+            errdefer record(13);
+            let n=read(1,mode)?;
+            return std.Result::<u8,i32>::Ok((n+1) as u8);
+        };
+        let result=nested_literal();
+        match(result) {
+            std.Result::Err(e)=>{record(e);},
+            std.Result::Ok(n)=>{record(n as i32);}
+        }
+        let value=select(mode)?;
+        if value { return std.Result::<i32,i32>::Ok(10); }
+        return std.Result::<i32,i32>::Ok(0);
+    };
+    let result=inner();
+    record(4);
+    return match(result) {std.Result::Ok(n)=>n,std.Result::Err(e)=>-e};
+}

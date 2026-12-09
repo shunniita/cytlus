@@ -1,0 +1,47 @@
+import smoke_support;
+extern "C" fn note(value: i32);
+
+struct Pair<A, B> { first: A, second: B }
+enum Maybe<T> { None, Some(T) }
+enum Outcome<T, E> { Ok(T), Err(E) }
+#[move] struct Owned { value: i32 }
+struct Box<T> { value: T }
+
+fn make(value: i32) -> Box<Owned> {
+    return Box::<Owned> { value: Owned { value: value } };
+}
+fn consume(value: Box<Owned>) { note(value.value.value); }
+fn observe(value: &Maybe<Owned>) -> i32 {
+    return match(value) { Maybe::Some(_) => 1, Maybe::None() => 0 };
+}
+fn bump(value: &mut Box<i32>) { value.value = value.value + 1; }
+fn recursive(n: i32) -> i32 {
+    let local = Pair::<i32, bool> { first: n, second: true };
+    if n == 0 { return local.first; }
+    let tail = recursive(n - 1);
+    return local.first + tail;
+}
+fn main() -> i32 {
+    let pair = Pair::<i32, bool> { first: 4, second: true };
+    let maybe = Maybe::<Pair<i32, bool>>::Some(pair);
+    let value = match(maybe) { Maybe::Some(p) => p.first, Maybe::None() => 0 };
+    let mut array: [Pair<i32, bool>; 2] = [pair, pair];
+    array[0].first = 7;
+    let outcome = Outcome::<i32, bool>::Ok(smoke_support.value());
+    let result = match(outcome) { Outcome::Ok(n) => n, Outcome::Err(_) => 0 };
+    let owned = Maybe::<Owned>::Some(Owned { value: 8 });
+    if observe(&owned) != 1 { return 1; }
+    match(owned) { Maybe::Some(v) => { note(v.value); }, Maybe::None() => {} }
+    let mut boxed = Box::<i32> { value: 1 };
+    bump(&mut boxed);
+    note(boxed.value);
+    if true {
+        let resource = make(10);
+        defer consume(resource);
+        defer note(20);
+    }
+    if value != 4 || array[0].first != 7 || array[1].first != 4 || pair.first != 4 || result != 9 || recursive(3) != 6 {
+        return 2;
+    }
+    return 0;
+}

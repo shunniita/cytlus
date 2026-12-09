@@ -1,0 +1,1 @@
+#[move] enum Flag { On, Off } struct Boxed { f: Flag } fn ok(b: &Boxed) -> i32 { return match (&b.f) { Flag::On() => 1, Flag::Off() => 0 }; }

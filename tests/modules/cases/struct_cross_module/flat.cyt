@@ -1,0 +1,23 @@
+// expect: 51
+struct Payload {
+    code: i32,
+    amount: i32,
+}
+
+fn create_payload(code: i32, amount: i32) -> Payload {
+    return Payload { code: code, amount: amount };
+}
+
+fn process_payload(p: Payload, multiplier: i32) -> i32 {
+    return p.code + p.amount * multiplier;
+}
+
+fn update_payload(p: Payload, delta: i32) -> Payload {
+    return Payload { code: p.code + 1, amount: p.amount + delta };
+}
+
+fn main() -> i32 {
+    let p = create_payload(10, 5);
+    let updated = update_payload(p, 3);
+    return process_payload(updated, 5);
+}

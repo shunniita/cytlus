@@ -1,0 +1,43 @@
+[
+  {
+    "mode": 0,
+    "name": "some",
+    "stdout": "1 50 80 2 3 30 4 5 10 11 3 90 => 8\n"
+  },
+  {
+    "mode": 1,
+    "name": "closure-none",
+    "stdout": "1 50 80 7 90 => -1\n"
+  },
+  {
+    "mode": 2,
+    "name": "second-argument-none",
+    "stdout": "1 50 80 2 7 90 => -1\n"
+  },
+  {
+    "mode": 3,
+    "name": "short-circuit",
+    "stdout": "1 50 80 2 4 5 10 11 3 90 => 8\n"
+  },
+  {
+    "mode": 4,
+    "name": "outer-none",
+    "stdout": "1 50 80 2 3 30 4 3 90 => -1\n"
+  },
+  {
+    "mode": 5,
+    "name": "inner-none",
+    "stdout": "1 50 80 2 3 30 4 5 3 90 => -1\n"
+  },
+  {
+    "mode": 6,
+    "name": "operand-stops",
+    "stdout": "1 50 80 2 3 30 4 5 99 ",
+    "exit": 44
+  },
+  {
+    "mode": 11,
+    "name": "loop-none",
+    "stdout": "1 50 80 2 3 30 4 5 10 11 3 90 => -1\n"
+  }
+]

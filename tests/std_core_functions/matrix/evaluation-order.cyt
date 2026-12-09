@@ -1,0 +1,54 @@
+import std;
+
+extern "C" fn record(event: i32);
+
+fn argument(event: i32, value: i32) -> i32 {
+    record(event);
+    return value;
+}
+
+fn some(event: i32) -> std.Option<i32> {
+    record(event);
+    return std.Option::<i32>::Some(42);
+}
+
+fn first(present: bool) -> std.Option<i32> {
+    record(80);
+    if present { return std.Option::<i32>::Some(50); }
+    return std.Option::<i32>::None();
+}
+
+fn min_after_try(present: bool) -> std.Option<i32> {
+    let result = std.min::<i32>(first(present)?, argument(81, 42));
+    record(82);
+    return std.Option::<i32>::Some(result);
+}
+
+fn main() -> i32 {
+    let clamped = std.clamp::<i32>(argument(65, 9), argument(66, 2), argument(67, 7));
+    if clamped != 7 { return 1; }
+    record(68);
+
+    let unwrapped = std.unwrap_or::<i32>(some(69), argument(70, -1));
+    if unwrapped != 42 { return 2; }
+    record(71);
+
+    let converted = std.ok_or::<i32, i32>(some(72), argument(73, -1));
+    let payload = match (converted) {
+        std.Result::Ok(value) => value,
+        std.Result::Err(_) => -1,
+    };
+    if payload != 42 { return 3; }
+    record(74);
+
+    let present = match (min_after_try(true)) {
+        std.Option::Some(value) => value,
+        std.Option::None() => -1,
+    };
+    if present != 42 { return 4; }
+
+    return match (min_after_try(false)) {
+        std.Option::Some(_) => 5,
+        std.Option::None() => 42,
+    };
+}

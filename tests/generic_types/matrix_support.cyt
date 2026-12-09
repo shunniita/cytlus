@@ -1,0 +1,6 @@
+pub struct Pair<A, B> { first: A, second: B }
+pub fn make(value: i32) -> Pair<i32, bool> {
+    let local = Pair::<i32, bool> { first: value, second: true };
+    return local;
+}
+pub fn read(value: Pair<i32, bool>) -> i32 { return value.first; }

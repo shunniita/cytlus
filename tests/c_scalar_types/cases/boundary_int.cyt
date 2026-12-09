@@ -1,0 +1,49 @@
+// exit: 0
+
+extern "C" fn vendor_int_min() -> c_int;
+extern "C" fn vendor_int_max() -> c_int;
+extern "C" fn vendor_int_is_min(value: c_int) -> i32;
+extern "C" fn vendor_int_is_max(value: c_int) -> i32;
+extern "C" fn vendor_int_read(ptr: &c_int) -> c_int;
+extern "C" fn vendor_int_write_min(out: &mut c_int);
+extern "C" fn vendor_int_write_max(out: &mut c_int);
+extern "C" fn vendor_int_keep(out: &mut c_int);
+extern "C" fn vendor_int_call_export() -> i32;
+
+#[export]
+fn cst_export_int(value: c_int) -> c_int {
+    return value;
+}
+
+#[export]
+fn cst_run() -> i32 {
+    let min_val: c_int = vendor_int_min();
+    let max_val: c_int = vendor_int_max();
+
+    if vendor_int_is_min(min_val) != 1 { return 1; }
+    if vendor_int_is_max(max_val) != 1 { return 2; }
+    if vendor_int_is_min(max_val) != 0 { return 3; }
+    if vendor_int_is_max(min_val) != 0 { return 4; }
+
+    if vendor_int_call_export() != 1 { return 5; }
+
+    let read_min: c_int = vendor_int_read(&min_val);
+    let read_max: c_int = vendor_int_read(&max_val);
+    if vendor_int_is_min(read_min) != 1 { return 6; }
+    if vendor_int_is_max(read_max) != 1 { return 7; }
+
+    let mut slot: c_int = max_val;
+    vendor_int_write_min(&mut slot);
+    if vendor_int_is_min(slot) != 1 { return 8; }
+
+    vendor_int_keep(&mut slot);
+    if vendor_int_is_min(slot) != 1 { return 9; }
+
+    vendor_int_write_max(&mut slot);
+    if vendor_int_is_max(slot) != 1 { return 10; }
+
+    vendor_int_keep(&mut slot);
+    if vendor_int_is_max(slot) != 1 { return 11; }
+
+    return 0;
+}

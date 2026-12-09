@@ -1,0 +1,6 @@
+import std;
+import other;
+
+fn main() -> i32 {
+    return other.answer();
+}

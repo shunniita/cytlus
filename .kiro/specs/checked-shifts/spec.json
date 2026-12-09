@@ -1,0 +1,108 @@
+{
+  "feature_name": "checked-shifts",
+  "created_at": "2026-12-02T17:58:00+09:00",
+  "updated_at": "2026-12-05T23:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者が再レビューの説明（機能・例・設計判断・制限・仮承認後の差分）と現行コンパイラでの実行確認に基づいて承認。逐語レビューではない。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "4515b87801588f6b701296c337a2297a0f8444daaf344c78dccc8e89db6c3366"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者が再レビューの説明（機能・例・設計判断・制限・仮承認後の差分）と現行コンパイラでの実行確認に基づいて承認。逐語レビューではない。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "100a836e4a140af1514281929280237419cfc35de08036cde08a31b13befc8cc"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者が再レビューの説明（機能・例・設計判断・制限・仮承認後の差分）と現行コンパイラでの実行確認に基づいて承認。逐語レビューではない。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "7544d2b6f75df9ed8af15cf07ba80ebaf8cf33849cf2483e244c81a77f695376"
+    }
+  },
+  "ready_for_implementation": true,
+  "approval_history": [
+    {
+      "phase": "requirements",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "review_verdict": "GO",
+      "review_mode": "independent",
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "7f6c5c7b4e0321310a6ed53202bf0f2b9dd6df0d7adade2262dca81769c818bf",
+      "artifact_commit": "998ce52011ee63acde7146045cc0cf0b2d565d2d"
+    },
+    {
+      "phase": "design",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "review_verdict": "GO",
+      "review_mode": "independent",
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "design.md",
+      "artifact_sha256": "9ef9deceea6791aaa6aefadcfc59cda0472142ce8fbc8601fe6a65aa300f45d9",
+      "artifact_commit": "998ce52011ee63acde7146045cc0cf0b2d565d2d"
+    },
+    {
+      "phase": "tasks",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "review_verdict": "PASS",
+      "review_mode": "independent",
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "6504fcda8ca9a2ed5ae0bd582bf10b9eb5603875308a06f9d3b95644373f68ac",
+      "artifact_commit": "998ce52011ee63acde7146045cc0cf0b2d565d2d"
+    }
+  ],
+  "post_implementation_review": {
+    "reviewer": "Codex",
+    "record": "workflow-delegation.md",
+    "rounds": [
+      {
+        "reviewed_commit": "998ce52011ee63acde7146045cc0cf0b2d565d2d",
+        "review_verdict": "NEEDS_FIX",
+        "findings": 6,
+        "fixed_in": "e6032edf0deadfdaec3ce7e6ee3ca371f034cb67"
+      },
+      {
+        "reviewed_commit": "e6032edf0deadfdaec3ce7e6ee3ca371f034cb67",
+        "review_verdict": "NEEDS_FIX",
+        "previous_findings_resolved": 6,
+        "findings": 6,
+        "fixed_in": "af187c8f"
+      },
+      {
+        "reviewed_commit": "0602fabe",
+        "review_verdict": "NEEDS_FIX",
+        "previous_findings_resolved": 6,
+        "findings": 3,
+        "note": "残り3件は記録・文言の精度に関するもので、往復を終えて反映した"
+      }
+    ]
+  },
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked"
+}

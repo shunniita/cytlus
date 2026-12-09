@@ -1,0 +1,5 @@
+pub fn first<T>(a: T, b: T) -> T {
+    let mut result = b;
+    result = a;
+    return result;
+}

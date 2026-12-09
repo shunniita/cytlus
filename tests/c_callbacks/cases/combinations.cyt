@@ -1,0 +1,51 @@
+import std;
+struct State { digits: i32 }
+extern "C" fn cbc_mark(value: i32) -> i32;
+extern "C" fn cbc_state(first: i32, callback: fn(i32, &mut State, bool) -> i32, #[callback_data(callback)] data: &mut State, bytes: &[u8], #[length_of(bytes)] length: size_t, text: str, last: i32);
+extern "C" type cbc_handle;
+extern "C" fn cbc_find(first: i32, callback: fn(i32, &mut State, bool) -> i32, #[callback_data(callback)] data: &mut State, bytes: &[u8], #[length_of(bytes)] length: size_t, text: str, last: i32) -> std.Option<cbc_handle>;
+extern "C" fn cbc_handle_value(handle: &cbc_handle) -> i32;
+extern "C" fn cbc_dispose(handle: cbc_handle);
+extern "C" fn cbc_unit(callback: fn() -> Unit);
+extern "C" fn cbc_unit_mark();
+#[callback] fn visit(value: i32, state: &mut State, flag: bool) -> i32 {
+    cbc_mark(if flag { 7 } else { 6 });
+    state.digits = state.digits * 10 + value;
+    return state.digits;
+}
+#[callback] fn unit() { cbc_unit_mark(); }
+fn marked(value: i32) -> std.Option<i32> { return std.Option::<i32>::Some(cbc_mark(value)); }
+fn index(value: i32) -> i64 { cbc_mark(value + 20); return if value == 2 { 1 } else { 4 }; }
+fn text(value: i32) -> str { cbc_mark(value + 20); return "Cytlus"; }
+fn owned(handle: cbc_handle) -> i32 {
+    let result = cbc_handle_value(&handle);
+    cbc_dispose(handle);
+    return result;
+}
+fn successful() -> std.Option<i32> {
+    let bytes: [u8; 5] = [11, 12, 13, 14, 15];
+    let mut state = State { digits: 1 };
+    cbc_state(marked(1)?, visit, &mut state, &bytes[index(marked(2)?)..index(marked(3)?)], text(marked(8)?), marked(4)?);
+    if state.digits != 123 { return std.Option::<i32>::Some(2); }
+    state.digits = 1;
+    let found = cbc_find(marked(1)?, visit, &mut state, &bytes[1..4], "Cytlus", marked(4)?)?;
+    if state.digits != 123 { cbc_dispose(found); return std.Option::<i32>::Some(3); }
+    return std.Option::<i32>::Some(if owned(found) == 73 { 0 } else { 4 });
+}
+fn reject(handle: cbc_handle) -> i32 { cbc_dispose(handle); return 6; }
+fn main() -> i32 {
+    let bytes: [u8; 5] = [11, 12, 13, 14, 15];
+    let mut state = State { digits: 1 };
+    cbc_state(cbc_mark(1), visit, &mut state, &bytes[index(2)..index(3)], text(8), cbc_mark(4));
+    if state.digits != 123 { return 1; }
+    if std.unwrap_or::<i32>(successful(), 9) != 0 { return 5; }
+    state.digits = 1;
+    cbc_unit(unit);
+    let missing = match(cbc_find(cbc_mark(1), visit, &mut state, &bytes[1..4], "Cytlus", cbc_mark(4))) {
+        std.Option::Some(handle) => reject(handle),
+        std.Option::None() => 0,
+    };
+    if missing != 0 { return missing; }
+    if state.digits != 123 { return 7; }
+    return 0;
+}

@@ -1,0 +1,35 @@
+// expect: 45
+// テスト: 外部リンケージ予約名を関数名に使ったプログラムが動くこと。
+// 対応規格のうち gets は C99 の標準にあり、memalignment は C23 が追加した。
+// 処理系が古い宣言を全版で公開する場合にも規格差を判別できるよう、両端を同じケースへ置く。
+fn gets(n: i32) -> i32 {
+    return n * 2;
+}
+
+fn time(n: i32) -> i32 {
+    return n + 3;
+}
+
+fn remove(n: i32) -> i32 {
+    return n - 1;
+}
+
+fn size_t(n: i32) -> i32 {
+    return n * n;
+}
+
+fn memalignment(n: i32) -> i32 {
+    return n + 1;
+}
+
+// 予約名はファイルスコープでのみ改名される。同じ字面のローカルは字面のまま出る。
+fn shadowed() -> i32 {
+    let gets: i32 = 4;
+    let time: i32 = 5;
+    return gets + time;
+}
+
+fn main() -> i32 {
+    // 8 + 8 + 4 + 9 + 7 + 9 = 45
+    return gets(4) + time(5) + remove(5) + size_t(3) + memalignment(6) + shadowed();
+}

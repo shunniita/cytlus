@@ -1,0 +1,14 @@
+enum Boxed { Val(i32), None }
+fn idx() -> i32 { return 0; }
+fn inspect_param(e: &Boxed) -> i32 {
+  return match (e) {
+    Boxed::Val(v) => v,
+    Boxed::None() => 0,
+  };
+}
+fn inspect_arr(arr: [Boxed; 2]) -> i32 {
+  return match (&arr[idx()]) {
+    Boxed::Val(n) => n,
+    _ => 1,
+  };
+}

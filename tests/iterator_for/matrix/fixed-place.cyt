@@ -1,0 +1,54 @@
+import std;
+
+extern "C" fn record(event: i32);
+
+struct Cursor { value: i32, limit: i32, calls: i32 }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<i32> {
+        record(78);
+        cursor.calls += 1;
+        if cursor.value == cursor.limit { return std.Option::<i32>::None(); }
+        let value = cursor.value;
+        cursor.value += 1;
+        return std.Option::<i32>::Some(value);
+    }
+}
+
+fn index(event: i32, value: i32) -> i32 {
+    record(event);
+    return value;
+}
+
+fn main() -> i32 {
+    let other = Cursor { value: 0, limit: 0, calls: 0 };
+    let mut grid: [[Cursor; 2]; 2] =
+        [[other, Cursor { value: 1, limit: 3, calls: 0 }], [other, other]];
+    let mut row = 0;
+    let mut column = 1;
+    let mut total = 0;
+    for n in grid[index(65, row)][index(66, column)] {
+        total = total * 10 + n;
+        if n == 1 {
+            row = 1;
+            column = 0;
+            grid[0][1] = Cursor { value: 4, limit: 7, calls: 10 };
+        }
+        if n == 4 {
+            if grid[0][1].value != 5 || grid[0][1].calls != 11 { return 1; }
+            grid = [[other, Cursor { value: 8, limit: 9, calls: 20 }], [other, other]];
+        }
+    }
+    if total != 148 || row != 1 || column != 0 { return 2; }
+    if grid[0][1].value != 9 || grid[0][1].calls != 22 || grid[1][0].calls != 0 { return 3; }
+
+    let mut array: [i32; 2] = [4, 5];
+    let mut legacy = 0;
+    for _ in array {
+        legacy += _;
+        array[1] = 99;
+    }
+    for n in 0..3 { legacy += n; }
+    if legacy != 12 || array[1] != 99 { return 4; }
+    return 42;
+}

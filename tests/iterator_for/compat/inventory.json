@@ -1,0 +1,190 @@
+{
+  "upstream": {
+    "tests/match_patterns/compat/inventory.json": "c04a45d795706b78752f2a4787c538ef38b8b7255d6da7b459f4a9d4213efd3e",
+    "tests/method_syntax/compat/inventory.json": "c182e0bef87693aae55c81872769644548e3f10debd4a997d467502288c6e31c",
+    "tests/associated_functions/compat/inventory.json": "ad85601177d7b04c941e69b402a67d75bc450374f54d0f5be3c4aa5c3771ecb9"
+  },
+  "unique_entries": 353,
+  "unique_files": 404,
+  "entries": {
+    "tests/iterator_for/compat/array_pattern.cyt": [],
+    "tests/iterator_for/compat/array_step.cyt": [],
+    "tests/iterator_for/compat/generic_source.cyt": [],
+    "tests/iterator_for/compat/iterator_accepted.cyt": [],
+    "tests/iterator_for/compat/iterator_signature.cyt": [],
+    "tests/iterator_for/compat/iterator_step.cyt": [],
+    "tests/iterator_for/compat/iterator_then_array.cyt": [],
+    "tests/iterator_for/compat/iterator_then_array_control.cyt": [],
+    "tests/iterator_for/compat/legacy_loops.cyt": [],
+    "tests/iterator_for/compat/mixed.cyt": [],
+    "tests/iterator_for/compat/range_recovery.cyt": [],
+    "tests/iterator_for/compat/slice_argument.cyt": [],
+    "tests/iterator_for/compat/slice_foreach.cyt": []
+  },
+  "files": {
+    "tests/iterator_for/compat/array_pattern.cyt": [
+      "b7d0c12f61243948f6a75bd086cda0ac87bbcc211c224f203aa1a77c44fa4619",
+      "15d2df36f5d03102c9a80a401f8235dbebc34c2f7432e933de1a6502466fc5f4"
+    ],
+    "tests/iterator_for/compat/array_step.cyt": [
+      "5f4dd99c308435163eea22ba38893c022fb0489127626a4f78b65ac335d95e00",
+      "4b77ebd03623513f8590adbfc0db2b8c99f5880784ddf3ee1067eb36779ede03"
+    ],
+    "tests/iterator_for/compat/generic_source.cyt": [
+      "c9d1f8cc555f6c2cb2253cda070f4d775919714dcaa7adae6fd6c2e382a4b34f",
+      "3cbab0117b1e5c792c14a08a57840c2f17b85392b1e68d160182dc85599c1475"
+    ],
+    "tests/iterator_for/compat/iterator_accepted.cyt": [
+      "efb684761db8f30008c223a15a951d9a30c3afb35b2bca5079def13295b0b820",
+      "141a8ec493c67aed40aa1dcff24744aeca6a6a5c84c8cd2faf62b989d091fac2"
+    ],
+    "tests/iterator_for/compat/iterator_signature.cyt": [
+      "cd2168594defac131b6cde1bdc46c3b4b518bcb22856db8cbcef6e493b4388d5",
+      "e48d844f664c80d87879c74a94a2b47eb85ad8058ffbb30846086d85527d49b2"
+    ],
+    "tests/iterator_for/compat/iterator_step.cyt": [
+      "7912b17c1f5029b633b27551d590ed3580a929371f9aae8719ab745c8e01afac",
+      "0b894edecd15a96a0642fbac320ac6221a183b7555c341c1561d74986da02b88"
+    ],
+    "tests/iterator_for/compat/iterator_then_array.cyt": [
+      "75cfe4033ec4a696b53bd8771f4e4d310b39098b9655f1e7bf1c15d412ac61bd",
+      "054a50b35496342fe6a3da49ea6d06cccfa600469647463ab1f9eb70288b3beb"
+    ],
+    "tests/iterator_for/compat/iterator_then_array_control.cyt": [
+      "6763d4a22660937bc63ed51ea752b527a042e51723a9eb5abd169e22e29683a1",
+      "38cea0bea2e5b27a3a19820174e721e46847df1ea3b1d6e5c318ccff6af7ce15"
+    ],
+    "tests/iterator_for/compat/legacy_loops.cyt": [
+      "39ccefbed9172e3f3fd0b61c4b1c7203f31a2ed9545c8b0a8ce148afc0a45f6f",
+      "5ed536145f2fb85d908014891e6c1cbf381cf6e2c17a3b5e7e8d0b2ad750eaca"
+    ],
+    "tests/iterator_for/compat/mixed.cyt": [
+      "2499484001eba358a7ec1217518f7f8f0fb5e79e210c12b53624e4b6d85e1cde",
+      "827fdf6d2224a6ba6c76948860f4d6d687003c35a2d7f72b3719c5e4d9c019bf"
+    ],
+    "tests/iterator_for/compat/range_recovery.cyt": [
+      "4c1a3f959d78c5b059743774a6c634abcb8be04d5302d9dbf501634884661b57",
+      "5f4a7451bf3cb7dbc933309e1c4be1de9185eb913cd0ebd6c34eac7360b8418e"
+    ],
+    "tests/iterator_for/compat/slice_argument.cyt": [
+      "b532e45afdd84bfc8ccaf1d3f863819bee05e7d9de56a8248b5c87ac0cf4d973",
+      "ac96615a4b0320b84895646b4c329ca5578fcf84c1245c9fd8c7f97ce3d56af5"
+    ],
+    "tests/iterator_for/compat/slice_foreach.cyt": [
+      "64234ccdfa371127dde28c3505a0bb37770fbba00dd2722d74619d77828b1a11",
+      "cc9f2ea3515b7a39607d9f859b1ebf1d5664ad4b6ed51841348da904ea2bf109"
+    ]
+  },
+  "iterator_candidates": {
+    "tests/iterator_for/compat/iterator_accepted.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: for-each requires a fixed-length array or an integer range\n  --> tests/iterator_for/compat/iterator_accepted.cyt:16:17\n   |\n16 |     for item in cursor { total += item; }\n   |                 ^^^^^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "2a1d68e2cd64cbd93b9d811d6153aac47b025fa64fafa0e0666f86f23bd27133"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: for-each requires a fixed-length array or an integer range\n  --> tests/iterator_for/compat/iterator_accepted.cyt:16:17\n   |\n16 |     for item in cursor { total += item; }\n   |                 ^^^^^^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "bd38be2a76e0a2d4966b2798e40d4ed69734a171031375a12391ba7792614307"
+        }
+      }
+    },
+    "tests/iterator_for/compat/iterator_signature.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: for-each requires a fixed-length array or an integer range\n --> tests/iterator_for/compat/iterator_signature.cyt:9:17\n  |\n9 |     for item in cursor {}\n  |                 ^^^^^^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: iterator `next` must return bundled `std.Option<T>`, found `i32`\n --> tests/iterator_for/compat/iterator_signature.cyt:9:17\n  |\n9 |     for item in cursor {}\n  |                 ^^^^^^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: for-each requires a fixed-length array or an integer range\n --> tests/iterator_for/compat/iterator_signature.cyt:9:17\n  |\n9 |     for item in cursor {}\n  |                 ^^^^^^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: iterator `next` must return bundled `std.Option<T>`, found `i32`\n --> tests/iterator_for/compat/iterator_signature.cyt:9:17\n  |\n9 |     for item in cursor {}\n  |                 ^^^^^^\n\n"
+        }
+      }
+    },
+    "tests/iterator_for/compat/iterator_step.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: expected `;` after the expression statement, found `,`\n --> tests/iterator_for/compat/iterator_step.cyt:5:11\n  |\n5 |     for (a, b) in cursor step 2 {}\n  |           ^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: `step` is only allowed after an integer range\n --> tests/iterator_for/compat/iterator_step.cyt:5:26\n  |\n5 |     for (a, b) in cursor step 2 {}\n  |                          ^^^^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: expected `;` after the expression statement, found `,`\n --> tests/iterator_for/compat/iterator_step.cyt:5:11\n  |\n5 |     for (a, b) in cursor step 2 {}\n  |           ^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: `step` is only allowed after an integer range\n --> tests/iterator_for/compat/iterator_step.cyt:5:26\n  |\n5 |     for (a, b) in cursor step 2 {}\n  |                          ^^^^\n\n"
+        }
+      }
+    },
+    "tests/iterator_for/compat/iterator_then_array.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: expected `;` after the expression statement, found `,`\n --> tests/iterator_for/compat/iterator_then_array.cyt:3:11\n  |\n3 |     for (a, b) in cursor {}\n  |           ^\n\nerror: expected a variable name after `let`, found `=`\n --> tests/iterator_for/compat/iterator_then_array.cyt:6:18\n  |\n6 | fn later() { let = ; }\n  |                  ^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: expected `;` after the expression statement, found `,`\n --> tests/iterator_for/compat/iterator_then_array.cyt:4:11\n  |\n4 |     for (u, v) in array {}\n  |           ^\n\nerror: expected a variable name after `let`, found `=`\n --> tests/iterator_for/compat/iterator_then_array.cyt:6:18\n  |\n6 | fn later() { let = ; }\n  |                  ^\n\n"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: expected `;` after the expression statement, found `,`\n --> tests/iterator_for/compat/iterator_then_array.cyt:3:11\n  |\n3 |     for (a, b) in cursor {}\n  |           ^\n\nerror: expected a variable name after `let`, found `=`\n --> tests/iterator_for/compat/iterator_then_array.cyt:6:18\n  |\n6 | fn later() { let = ; }\n  |                  ^\n\n"
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: expected `;` after the expression statement, found `,`\n --> tests/iterator_for/compat/iterator_then_array.cyt:4:11\n  |\n4 |     for (u, v) in array {}\n  |           ^\n\nerror: expected a variable name after `let`, found `=`\n --> tests/iterator_for/compat/iterator_then_array.cyt:6:18\n  |\n6 | fn later() { let = ; }\n  |                  ^\n\n"
+        }
+      }
+    },
+    "tests/iterator_for/compat/mixed.cyt": {
+      "hosted": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: expected `in` after the iteration binding, found `{`\n  --> tests/iterator_for/compat/mixed.cyt:20:14\n   |\n20 |     for Pair { first: a, second: b } in cursor { total += a + b; }\n   |              ^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "538252207f0c524db2df98ec751b9e76e041c659e85c2fbcf941dec9853fa6c1"
+        }
+      },
+      "freestanding": {
+        "start": {
+          "exit_code": 1,
+          "stderr": "error: expected `in` after the iteration binding, found `{`\n  --> tests/iterator_for/compat/mixed.cyt:20:14\n   |\n20 |     for Pair { first: a, second: b } in cursor { total += a + b; }\n   |              ^\n\n"
+        },
+        "current": {
+          "exit_code": 0,
+          "generated_c_sha256": "d1232d255c6bf1b30a47b0bf8b4d4f8cbc49f6b0dee5407fc40b10d03d866724"
+        }
+      }
+    }
+  }
+}

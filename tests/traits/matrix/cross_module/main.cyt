@@ -1,0 +1,11 @@
+import support;
+
+struct Point { x: i32 }
+
+impl support.Score for Point {
+    fn score(p: Self) -> i32 { return p.x; }
+}
+
+fn main() -> i32 {
+    return support.total::<Point>(Point { x: 19 }, Point { x: 23 });
+}

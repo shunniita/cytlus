@@ -1,0 +1,25 @@
+// requires: c-scalar-types c-callbacks
+// exit: 0
+
+struct VisitState { digits: i32 }
+
+extern "C" fn cia_count_up(from: c_int, to: c_int, visit: fn(c_int, &mut VisitState) -> c_int, #[callback_data(visit)] user_data: &mut VisitState) -> c_int;
+
+#[callback]
+fn visit(value: c_int, state: &mut VisitState) -> c_int {
+    let digit = value as i32;
+    state.digits = state.digits * 10 + digit;
+    if digit == 4 { return 1 as c_int; }
+    return 0 as c_int;
+}
+
+fn main() -> i32 {
+    let mut state = VisitState { digits: 0 };
+    if cia_count_up(2 as c_int, 7 as c_int, visit, &mut state) as i32 != 3 { return 1; }
+    if state.digits != 234 { return 2; }
+    if cia_count_up(2 as c_int, 4 as c_int, visit, &mut state) as i32 != 2 { return 3; }
+    if state.digits != 23423 { return 4; }
+    if cia_count_up(4 as c_int, 4 as c_int, visit, &mut state) as i32 != 0 { return 5; }
+    if state.digits != 23423 { return 6; }
+    return 0;
+}

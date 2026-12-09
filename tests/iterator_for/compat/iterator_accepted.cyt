@@ -1,0 +1,18 @@
+import std;
+
+struct Cursor { value: i32 }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<i32> {
+        if cursor.value == 42 { return std.Option::<i32>::None(); }
+        cursor.value += 1;
+        return std.Option::<i32>::Some(cursor.value);
+    }
+}
+
+fn main() -> i32 {
+    let mut cursor = Cursor { value: 41 };
+    let mut total = 0;
+    for item in cursor { total += item; }
+    return total;
+}

@@ -1,0 +1,7 @@
+fn minimum<T: Copy + Eq + Ord>(a: T, b: T) -> T {
+    let copy = a;
+    if (a == b || copy < b) { return copy; }
+    return b;
+}
+
+fn main() -> i32 { return minimum::<i32>(42, 43); }

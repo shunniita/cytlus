@@ -1,0 +1,10 @@
+// expect: trap
+// A callee that receives an invalid shift count must not return to its caller.
+fn shift_left(value: u8, count: u8) -> u8 {
+    return value << count;
+}
+
+fn main() -> i32 {
+    let result: u8 = shift_left(1u8, 8u8);
+    return 0;
+}

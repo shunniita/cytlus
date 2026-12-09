@@ -1,0 +1,5 @@
+// expect: trap
+fn main() -> i32 {
+    let x: f64 = 1.0f64 / -0.0f64;
+    return 0;
+}

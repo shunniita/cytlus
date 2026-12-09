@@ -1,0 +1,50 @@
+{
+  "feature_name": "structured-error-reporting",
+  "created_at": "2026-08-12T15:16:24Z",
+  "updated_at": "2026-12-05T23:30:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "shunniita",
+      "approved_at": "2026-08-13T01:20:23Z",
+      "approved_via": "/kiro-spec-design structured-error-reporting -y",
+      "revised_at": "2026-08-16T00:22:27Z",
+      "revision_note": "adversarial-review-2026-08-16.md の指摘を受け、Requirement 3.4 を改訂。ユーザーが「要件を改訂」を選択",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "shunniita",
+      "approved_at": "2026-08-15T16:48:12Z",
+      "approved_via": "/kiro-spec-tasks structured-error-reporting -y",
+      "revised_at": "2026-08-16T00:22:27Z",
+      "revision_note": "Requirement 3.4 改訂に伴い、前進不能時の契約を3箇所更新",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approved_by": "shunniita",
+      "approved_at": "2026-08-15T16:48:12Z",
+      "approved_via": "/kiro-spec-tasks structured-error-reporting -y",
+      "human_reviewed": true,
+      "approval_kind": "user",
+      "user_decision": "2026-12-05 利用者がA-1「型と診断」の説明（機能・例・設計判断・制限）とサンプル実行（正常例のgcc実行、誤り4件の診断）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "validation": {
+    "decision": "GO",
+    "validated_at": "2026-08-16T01:50:35Z",
+    "validated_commit": "bda888c",
+    "note": "adversarial-review-2026-08-16.md の3指摘 (要件3.4の不整合・承認記録の欠如・非ブロッキング3件) をすべて解消したうえで再検証。要件25件を実挙動で意味的に検証済み"
+  },
+  "ready_for_implementation": true
+}

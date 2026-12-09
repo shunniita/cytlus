@@ -1,0 +1,42 @@
+// expect: 0
+fn returned() -> u8 { return wrapping_add(200, 100); }
+fn identity(x: u8) -> u8 { return x; }
+
+fn main() -> i32 {
+    if (wrapping_add(127i8, 1i8) != -128i8) { return 1; }
+    if (wrapping_sub(-128i8, 1i8) != 127i8) { return 2; }
+    if (wrapping_mul(100i8, 2i8) != -56i8) { return 3; }
+    if (wrapping_neg(-128i8) != -128i8) { return 4; }
+    if (wrapping_neg(-32768i16) != -32768i16) { return 5; }
+    if (wrapping_neg(-2147483648i32) != -2147483648i32) { return 6; }
+    if (wrapping_neg(-9223372036854775808i64) != -9223372036854775808i64) { return 7; }
+    if (wrapping_add(255u8, 1u8) != 0u8) { return 8; }
+    if (wrapping_mul(200u8, 2u8) != 144u8) { return 9; }
+    if (wrapping_sub(0u16, 1u16) != 65535u16) { return 10; }
+    if (wrapping_add(4294967295u32, 1u32) != 0u32) { return 11; }
+    if (wrapping_add(18446744073709551615u64, 1u64) != 0u64) { return 12; }
+    if (wrapping_div(-128i8, -1i8) != -128i8) { return 13; }
+    if (wrapping_rem(-128i8, -1i8) != 0i8) { return 14; }
+    if (wrapping_div(-32768i16, -1i16) != -32768i16) { return 15; }
+    if (wrapping_rem(-32768i16, -1i16) != 0i16) { return 16; }
+    if (wrapping_div(-2147483648i32, -1i32) != -2147483648i32) { return 17; }
+    if (wrapping_rem(-2147483648i32, -1i32) != 0i32) { return 18; }
+    if (wrapping_div(-9223372036854775808i64, -1i64) != -9223372036854775808i64) { return 19; }
+    if (wrapping_rem(-9223372036854775808i64, -1i64) != 0i64) { return 20; }
+    if (wrapping_div(-7, 2) != -3) { return 21; }
+    if (wrapping_rem(-7, 2) != -1) { return 22; }
+    if (wrapping_div(7, -2) != -3) { return 23; }
+    if (wrapping_rem(7, -2) != 1) { return 24; }
+    let x: u8 = 144;
+    if (wrapping_mul(200, 2) != x) { return 25; }
+    if (wrapping_add(18446744073709551615, 2) != 1u64) { return 26; }
+    if (returned() != 44u8) { return 27; }
+    if (identity(wrapping_sub(0, 1)) != 255u8) { return 28; }
+    let values: [u8; 2] = [wrapping_add(255, 1), wrapping_mul(200, 2)];
+    if (values[0] != 0u8 || values[1] != 144u8) { return 29; }
+    if (wrapping_add(wrapping_neg(1), wrapping_neg(2)) != -3) { return 30; }
+    if (wrapping_mul(9223372036854775807i64, 2i64) != -2i64) { return 31; }
+    if (wrapping_add(2147483647, 1) != -2147483648) { return 32; }
+    if (wrapping_sub(0u8, 1u8) != 255u8) { return 33; }
+    return 0;
+}

@@ -1,0 +1,95 @@
+
+enum Choice { Left(i32), Right(i32) }
+enum Pair { Both(i32, i32), Empty }
+
+struct State {
+    scrutinee_calls: i32,
+    left_arm_calls: i32,
+    right_arm_calls: i32,
+}
+
+fn bump_scrutinee(s: &mut State, x: i32) -> Choice {
+    s.scrutinee_calls = s.scrutinee_calls + 1;
+    if (x > 0) {
+        return Choice::Left(x);
+    }
+    return Choice::Right(-x);
+}
+
+fn hit_left(s: &mut State, x: i32) -> i32 {
+    s.left_arm_calls = s.left_arm_calls + 1;
+    return x + 100;
+}
+
+fn hit_right(s: &mut State, x: i32) -> i32 {
+    s.right_arm_calls = s.right_arm_calls + 1;
+    return x + 200;
+}
+
+fn trap_div_zero(z: i32) -> i32 {
+    return 10 / z;
+}
+
+fn div_checked(num: i32, den: i32) -> i32 {
+    return num / den;
+}
+
+fn loop_forever() -> i32 {
+    while (true) {}
+    return 0;
+}
+
+fn main() -> i32 {
+    let mut state: State = State {
+        scrutinee_calls: 0,
+        left_arm_calls: 0,
+        right_arm_calls: 0,
+    };
+    let r1: i32 = match (bump_scrutinee(&mut state, 5)) {
+        Choice::Left(v) => hit_left(&mut state, v),
+        Choice::Right(_) => trap_div_zero(0),
+    };
+    match (bump_scrutinee(&mut state, 0)) {
+        Choice::Left(_) => {
+            trap_div_zero(0);
+        },
+        Choice::Right(v) => {
+            hit_right(&mut state, v);
+        },
+    }
+    // Choice/Pair constructors with two OrderedAggregate calls preserve left-to-right execution
+    let mut s_left: State = State {
+        scrutinee_calls: 0,
+        left_arm_calls: 0,
+        right_arm_calls: 0,
+    };
+    let mut s_right: State = State {
+        scrutinee_calls: 0,
+        left_arm_calls: 0,
+        right_arm_calls: 0,
+    };
+    let ordered: i32 = match (Pair::Both(
+        hit_left(&mut s_left, 1),
+        hit_right(&mut s_right, 2),
+    )) {
+        Pair::Both(x, y) => x * 1000 + y,
+        Pair::Empty() => 0,
+    };
+    // Match arm trapping precedes nothing in unselected loop_forever()
+    let non_zero: i32 = match (Choice::Left(20)) {
+        Choice::Left(n) => div_checked(n, 2),
+        Choice::Right(_) => loop_forever(),
+    };
+    if (state.scrutinee_calls != 2
+        || state.left_arm_calls != 1
+        || state.right_arm_calls != 1
+        || s_left.left_arm_calls != 1
+        || s_right.right_arm_calls != 1)
+    {
+        return 1;
+    }
+    if (ordered != 101202 || r1 != 105 || non_zero != 10) {
+        return 2;
+    }
+    return 0;
+}

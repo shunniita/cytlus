@@ -1,0 +1,2 @@
+extern "C" fn mark(value: i32);
+fn main() { mark(1); while true {} }

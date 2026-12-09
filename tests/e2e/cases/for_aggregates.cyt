@@ -1,0 +1,31 @@
+// expect: 0
+struct Counter { value: i32 }
+fn pair() -> [i32; 2] { return [1, 2]; }
+fn next(xs: [i32; 2]) -> [i32; 2] { return [xs[0] + 1, xs[1] + 1]; }
+fn first() -> u8 { return 255u8; }
+fn second() -> u8 { return 1u8; }
+fn main() -> i32 {
+    let mut count = 0;
+    let mut last = 0;
+    let cytlus___counter = 10;
+    let mut cytlus_temp0 = 0;
+    for (let mut __counter: [i32; 2] = pair(); count < 3; __counter = next(__counter)) {
+        last = __counter[0];
+        let __counter = cytlus___counter;
+        cytlus_temp0 = cytlus_temp0 + __counter;
+        count = count + 1;
+    }
+    if last != 3 || cytlus_temp0 != 30 { return 1; }
+    let mut sum = 0;
+    for (let mut c = Counter { value: 0 }; c.value < 2; c.value = c.value + 1) {
+        for (let mut j = 0; j < 2; j = j + 1) {
+            let mut k = 0;
+            while k < 2 { sum = sum + 1; k = k + 1; }
+        }
+    }
+    if sum != 8 { return 2; }
+    for (let mut byte = wrapping_add(first(), second()); byte < 2u8;
+         byte = wrapping_add(byte, second())) { sum = sum + 1; }
+    if sum != 10 { return 3; }
+    return 0;
+}

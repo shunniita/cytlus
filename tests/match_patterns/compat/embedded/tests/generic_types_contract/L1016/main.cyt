@@ -1,0 +1,1 @@
+struct Box<T>{value:T} enum Maybe<T>{None,Some(T)} fn take(p:Box<i32>)->i32{return p.value;} fn f()->bool{let a=Box::<i32>{value:7};let b=Box::<bool>{value:true};let c=Maybe::<Box<bool>>::Some(b);let n=take(a);return match(c){Maybe::Some(x)=>x.value,Maybe::None()=>false};}

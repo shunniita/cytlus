@@ -1,0 +1,3 @@
+fn last(xs: &[i32]) -> i32 { return xs[xs.len - 1]; }
+fn forward(xs: &[i32]) -> i32 { return last(&xs); }
+fn main() -> i32 { let a: [i32; 2] = [17, 29]; return forward(&a); }

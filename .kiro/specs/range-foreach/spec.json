@@ -1,0 +1,58 @@
+{
+  "feature_name": "range-foreach",
+  "created_at": "2026-11-23T11:14:08.2938461+09:00",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "eceb1f05bdfa72891b0b532191bef81179f9b14d6e85a04735a42ac2f707e8b3",
+      "human_approval": {
+        "approved_via": "会話「ならこれで進めよう　承認で」",
+        "approved_on": "2026-11-23",
+        "scope": "刻み幅0の扱いを含む範囲と固定長配列のfor-each要件全体",
+        "artifact_path": "requirements.md",
+        "artifact_sha256": "eceb1f05bdfa72891b0b532191bef81179f9b14d6e85a04735a42ac2f707e8b3"
+      },
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "6cf806ab3f73ab23a3674b4dd0cf9b026c98f6976a77f67dce9721937e3c478c",
+      "authorization_basis": "会話「仮承認で作業をそのまま継続してください」による現行設計の仮承認。正式承認は保留。",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "authorization_basis": "会話「承認は仮承認で後回しにしてください」によるタスク1～6の仮承認。正式承認は保留。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "ad20f851c2b5a648a681d6f0e88b3c8dfa9ab249fa939ad435a6bad424c56fd6",
+      "human_reviewed": true,
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed checkboxes normalized to unchecked",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6"
+    ],
+    "verification_record": "verification/task-6.md"
+  }
+}

@@ -1,0 +1,25 @@
+import std;
+extern "C" type cbs_handle;
+extern "C" fn cbs_find(data: &[u8], #[length_of(data)] length: size_t) -> std.Option<cbs_handle>;
+extern "C" fn cbs_handle_value(handle: &cbs_handle) -> i32;
+extern "C" fn cbs_dispose(handle: cbs_handle);
+
+fn value_of(handle: cbs_handle) -> i32 {
+    let value = cbs_handle_value(&handle);
+    cbs_dispose(handle);
+    return value;
+}
+
+#[export] fn cbs_run() -> i32 {
+    let data: [u8; 2] = [17, 18];
+    let found = match (cbs_find(&data[0..1])) {
+        std.Option::Some(handle) => value_of(handle),
+        std.Option::None() => 0,
+    };
+    let missing = match (cbs_find(&data[1..2])) {
+        std.Option::Some(handle) => value_of(handle),
+        std.Option::None() => 1,
+    };
+    if found == 73 && missing == 1 { return 0; }
+    return 9;
+}

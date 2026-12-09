@@ -1,0 +1,11 @@
+
+extern "C" fn record(n: i32);
+extern "C" fn get_record() -> i32;
+fn main() -> i32 {
+    let mut x: i32 = 2147483647;
+    defer {
+        record(99);
+    }
+    x += 1;
+    return 0;
+}

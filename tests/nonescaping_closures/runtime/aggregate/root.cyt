@@ -1,0 +1,1 @@
+struct Pair{cells:[i32;2]} fn apply(f:fn(Pair)->Pair,p:Pair)->Pair{return f(p);} fn main()->i32{let mut src=Pair{cells:[3i32,4i32]};let plus=fn(p:Pair)->Pair{return Pair{cells:[src.cells[0]+p.cells[0],src.cells[1]+p.cells[1]]};};src.cells[0]=7;let x=apply(plus,src);return x.cells[0]*10+x.cells[1];}

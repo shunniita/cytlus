@@ -1,0 +1,9 @@
+import std;
+import Std;
+
+fn main() -> i32 {
+    return match (checked_add(Std.value(), 2)) {
+        std.Option::Some(value) => value,
+        std.Option::None() => 0,
+    };
+}

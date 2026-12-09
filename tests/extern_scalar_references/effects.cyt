@@ -1,0 +1,43 @@
+import std;
+
+extern "C" fn record(n: i32);
+extern "C" fn same_place(a: &i32, b: &i32) -> bool;
+extern "C" fn adjust(first: i32, n: &mut i32, last: i32);
+
+fn tick(tag: i32, value: i32) -> i32 {
+    record(tag);
+    return value;
+}
+
+fn selected(mode: i32) -> std.Option<i32> {
+    record(20);
+    if mode == 2 { return std.Option::<i32>::None(); }
+    if mode == 3 { return std.Option::<i32>::Some(4); }
+    return std.Option::<i32>::Some(1);
+}
+
+fn last_value(mode: i32) -> std.Option<i32> {
+    record(30);
+    if mode == 4 { return std.Option::<i32>::None(); }
+    return std.Option::<i32>::Some(5);
+}
+
+fn compute(mode: i32) -> std.Option<i32> {
+    let mut values: [i32; 3] = [31, 7, 43];
+    adjust(tick(10, 2), &mut values[selected(mode)?], last_value(mode)?);
+    record(values[0]);
+    record(values[1]);
+    record(values[2]);
+    return std.Option::<i32>::Some(values[1]);
+}
+
+#[export] fn run_case(mode: i32) -> i32 {
+    if mode == 1 {
+        let a: i32 = 7;
+        let b: i32 = 7;
+        if !same_place(&a, &a) { return 98; }
+        if same_place(&a, &b) { return 99; }
+        return 7;
+    }
+    return match(compute(mode)) {std.Option::Some(n) => n, std.Option::None() => -1};
+}

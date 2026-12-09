@@ -1,0 +1,217 @@
+# 標準ライブラリ
+
+同梱の `std` は、値の比較と交換、`Option`・`Result` の判定と変換に使う関数を提供します。これらの関数は hosted と freestanding の両方で使えます。列挙型と列挙子の書き方は[言語仕様の標準OptionとResult](LANGUAGE_SPEC.md#標準optionとresult)を参照してください。
+
+## 読み込みと呼び出し
+
+標準関数は `import std;` を書かずに、どの `.cyt` ファイルからも呼び出せます。`import std;` を書いても動作は変わりません。
+
+`std` はモジュール名として予約されています。コンパイルの入口となるrootファイルと同じディレクトリに大小文字まで一致する `std.cyt` があるとエラーになり、同梱版を置き換えることはできません。予約の詳細は[言語仕様の標準OptionとResult](LANGUAGE_SPEC.md#標準optionとresult)を参照してください。
+
+関数は `std.min::<i32>(a, b)` のように、`std.` と型引数を付けて呼び出します。次の例では、交換後の `value` が50になり、`clamp` が上限の42を返します。`unwrap_or` はその42を `Some` から取り出します。
+
+<!-- traits-example: std-core-introduction -->
+```cytlus
+fn main() -> i32 {
+    let mut value: i32 = 40;
+    let mut limit: i32 = 50;
+    std.swap::<i32>(&mut value, &mut limit);
+    let bounded = std.clamp::<i32>(value, 0, 42);
+    let input = std.Option::<i32>::Some(bounded);
+    return std.unwrap_or::<i32>(input, 0);
+}
+```
+
+終了コードは42です。
+
+通常の式で同梱の汎用関数を呼ぶときは、型引数を省略するとエラーになります。次の例では `min::<i32>` と書きます。
+
+掲載する診断は hosted と freestanding で共通です。ファイル名は `main.cyt` と表記します。
+
+<!-- traits-example: std-core-omitted-type-args -->
+```cytlus
+fn main() -> i32 {
+    return std.min(1, 2);
+}
+```
+
+```text
+error: generic function requires explicit type arguments
+ --> main.cyt:2:12
+  |
+2 |     return std.min(1, 2);
+  |            ^^^^^^^
+```
+
+## 比較
+
+`min`、`max`、`clamp` の型引数は、組み込み境界 `Copy` と `Ord` の両方を満たす必要があります。比較には型の `<` を使い、選んだ実引数の値を返します。
+
+| 呼び出し | 戻り値 |
+|---|---|
+| `std.min::<T>(a, b)` | `b < a` なら `b`、それ以外は `a` |
+| `std.max::<T>(a, b)` | `a < b` なら `b`、それ以外は `a` |
+| `std.clamp::<T>(x, lo, hi)` | `hi < lo` または `x < lo` なら `lo`。どちらも成り立たず `hi < x` なら `hi`。それ以外は `x` |
+
+`clamp` に境界を逆順で渡すと、`hi < lo` が成り立つため `lo` が返ります。`f32` と `f64` では、NaNを含む `<` は偽となり、正のゼロと負のゼロは等しく比較されます。たとえば `clamp` にNaN、`7.0`、`2.0` を渡すと `7.0` が返り、`min` に負のゼロ、正のゼロの順で渡すと負のゼロが返ります。
+
+`str` は `Ord` を満たさないため、次の呼び出しはエラーになります。
+
+<!-- traits-example: std-core-ord-bound -->
+```cytlus
+fn main() -> i32 {
+    let first: str = "先";
+    let selected = std.min::<str>(
+        first,
+        "後"
+    );
+    return 0;
+}
+```
+
+```text
+error: `str` does not satisfy built-in bound `Ord`
+ --> main.cyt:3:20
+  |
+3 |     let selected = std.min::<str>(
+  |                    ^^^^^^^^^^^^^^^
+```
+
+## 交換
+
+`std.swap::<T>(a, b)` は、二つの可変参照 `&mut T` が指す場所の値を交換します。呼び出し後、`a` の場所には呼び出し前の `b` の値が入り、`b` の場所には呼び出し前の `a` の値が入ります。戻り値はありません。
+
+型引数 `T` は `Copy` を満たす必要があります。次の `Owned` はmove型なので、可変参照を作れる場所に値を置いても `swap` では交換できません。
+
+<!-- traits-example: std-core-move-swap -->
+```cytlus
+#[move]
+struct Owned { value: i32 }
+
+fn main() -> i32 {
+    let mut a = Owned { value: 1 };
+    let mut b = Owned { value: 2 };
+    std.swap::<Owned>(&mut a, &mut b);
+    return 0;
+}
+```
+
+```text
+error: `Owned` does not satisfy built-in bound `Copy`
+ --> main.cyt:7:5
+  |
+7 |     std.swap::<Owned>(&mut a, &mut b);
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+```
+
+両方の引数には、可変に借用できる場所を指定します。借用規則に従って、二つの場所が重ならないようにします。同じ変数を両方の引数で可変に借用するとエラーになります。
+
+<!-- traits-example: std-core-overlapping-borrows -->
+```cytlus
+fn main() -> i32 {
+    let mut value: i32 = 1;
+    std.swap::<i32>(&mut value, &mut value);
+    return value;
+}
+```
+
+```text
+error: overlapping reference arguments are not allowed when either is mutable
+ --> main.cyt:3:33
+  |
+3 |     std.swap::<i32>(&mut value, &mut value);
+  |                                 ^^^^^^^^^^
+```
+
+## 列挙子の判定
+
+判定関数は `Option` または `Result` を共有参照で借り、対応する列挙子の場合にだけ `true` を返します。ペイロードがmove型でも、呼び出し後に元の値を使えます。
+
+| 呼び出し | 引数の型 | `true` になる列挙子 |
+|---|---|---|
+| `std.is_some::<T>(&value)` | `&std.Option<T>` | `Some` |
+| `std.is_none::<T>(&value)` | `&std.Option<T>` | `None` |
+| `std.is_ok::<T, E>(&value)` | `&std.Result<T, E>` | `Ok` |
+| `std.is_err::<T, E>(&value)` | `&std.Result<T, E>` | `Err` |
+
+## 取り出しと変換
+
+| 呼び出し | 入力の型 | 戻り値 |
+|---|---|---|
+| `std.unwrap_or::<T>(value, fallback)` | `std.Option<T>` | `Some` なら中の値、`None` なら `fallback`。型は `T` |
+| `std.ok_or::<T, E>(value, error)` | `std.Option<T>` | `Some` なら中の値を包んだ `Ok`、`None` なら `Err(error)`。型は `std.Result<T, E>` |
+| `std.ok::<T, E>(value)` | `std.Result<T, E>` | `Ok` なら中の値を包んだ `Some`、`Err` なら `None()`。型は `std.Option<T>` |
+
+これらの関数には引数を値で渡します。引数がmove型なら所有権が関数へ移り、渡した値やペイロードが戻り値に使われない場合も、呼び出し元ではその引数を再利用できません。
+
+実引数は左から右へ一度ずつ評価されます。前の引数の評価が正常に終わったときだけ次の引数を評価し、すべての引数の評価が終わってから関数本体を実行します。最初の引数が `Some` でも、`unwrap_or` の `fallback` や `ok_or` の `error` は評価されます。
+
+## 絶対値
+
+`std.abs::<T>(x)` は `x` の絶対値を返します。`T` は符号付き整数4型と `f32`・`f64` です。符号なし整数は値が変わらないので対象外で、`u8` などを渡すと組込み境界 `Neg` を満たさないエラーになります。
+
+- 符号付き整数型の最小値（`i32` の `-2147483648` など）では、単項 `-` と同じく実行を停止します。
+- NaN には NaN、正負の無限大には正の無限大、正負のゼロにはゼロを返します。
+
+## 浮動小数点の近似比較
+
+`std.approx_eq::<T>(a, b, tolerance)` は、`a == b` のとき、または型 `T` で計算した `a - b` と `b - a` がどちらも `tolerance` 以下のときに `true` を返します。差は `T` の精度に丸められるので、`f32` では小さな差が消えることがあります。`T` は `f32` か `f64` です。許容誤差に既定値はないので、用途に合わせて呼び出し側で決めます。相対誤差で比べたいときは、[`std.abs`](#絶対値)で求めた値の大きさを掛けた許容誤差を渡します（下の例）。
+
+| 入力 | 結果 |
+|---|---|
+| `a` か `b` が NaN | `false` |
+| `tolerance` が NaN または負 | `a == b` のときだけ `true`。正負のゼロは等しい |
+| 同符号の無限大どうし | `true` |
+| 無限大と有限値、異符号の無限大どうし | `tolerance` が正の無限大のときだけ `true` |
+
+次の例は、二つの値の絶対値のうち大きい方に `1e-9` を掛けて許容誤差にし、有限の値どうしを相対誤差で比べます。NaN を含まない組み合わせでどちらかが無限大なら、許容誤差が無限大になり、近いと判定されます。NaN を含む組み合わせでは `false` を返します。`1.0e12` と `1.0e12 + 1.0` は近いと判定され、`1.0` と `1.1` は近くないと判定されます。
+
+<!-- traits-example: std-core-relative-tolerance -->
+```cytlus
+fn near(a: f64, b: f64) -> bool {
+    let scale = std.max::<f64>(std.abs::<f64>(a), std.abs::<f64>(b));
+    return std.approx_eq::<f64>(a, b, scale * 1e-9);
+}
+
+fn main() -> i32 {
+    if !near(1.0e12, 1.0e12 + 1.0) { return 1; }
+    if near(1.0, 1.1) { return 2; }
+    return std.abs::<i32>(-42);
+}
+```
+
+終了コードは42です。
+
+match の pattern には浮動小数点のリテラルを書けないので、値を名前で受け取ってガードでこの関数を呼びます。例は[タグ付きunionの利用ガイド](TAGGED_UNIONS.md#浮動小数点の値)にあります。
+
+次の例では `0.1 + 0.2` が `0.3` と `==` では一致しませんが、許容誤差 `1e-9` で近い値と判定されます。
+
+<!-- traits-example: std-core-approx-eq -->
+```cytlus
+fn main() -> i32 {
+    let sum: f64 = 0.1 + 0.2;
+    if sum == 0.3 { return 1; }
+    if !std.approx_eq::<f64>(sum, 0.3, 1e-9) { return 2; }
+    return 42;
+}
+```
+
+終了コードは42です。
+
+型引数は組込み境界 `Float` を満たす必要があり、整数型は使えません。`Float` を満たすのは `f32` と `f64` だけで、利用者の汎用関数でも `T: Float` と書けます。
+
+<!-- traits-example: std-core-approx-eq-float-bound -->
+```cytlus
+fn main() -> i32 {
+    if std.approx_eq::<i32>(1, 2, 1) { return 1; }
+    return 0;
+}
+```
+
+```text
+error: `i32` does not satisfy built-in bound `Float`
+ --> main.cyt:2:8
+  |
+2 |     if std.approx_eq::<i32>(1, 2, 1) { return 1; }
+  |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+```

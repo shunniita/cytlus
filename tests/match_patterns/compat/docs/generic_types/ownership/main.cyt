@@ -1,0 +1,19 @@
+extern "C" fn record(value: i32);
+struct Box<T> { value: T }
+#[move] struct Owned { value: i32 }
+enum Maybe<T> { None, Some(T) }
+fn inspect(value: &Maybe<Owned>) {
+    match(value) { Maybe::Some(_) => { record(2); }, Maybe::None() => {} }
+}
+fn consume(value: Maybe<Owned>) {
+    match(value) { Maybe::Some(v) => { record(v.value); }, Maybe::None() => {} }
+}
+fn main() -> i32 {
+    let copy = Box::<i32> { value: 5 };
+    let other = copy;
+    let owned = Maybe::<Owned>::Some(Owned { value: 8 });
+    defer consume(owned);
+    defer inspect(&owned);
+    record(1);
+    return copy.value + other.value;
+}

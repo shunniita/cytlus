@@ -1,0 +1,91 @@
+{
+  "feature_name": "freestanding-profile",
+  "created_at": "2026-11-04T19:30:00Z",
+  "updated_at": "2026-12-03T12:00:00+09:00",
+  "language": "ja",
+  "phase": "validated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "PASS after two repair passes; independent native requirements review",
+      "review_record": "verification/requirements.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "d6d9d7ca70901342c6913ec497bee31610ae3858020a1a8236d2abb1dfaab71e",
+      "scope_decided_by": "agent provisional decisions under the user delegation on 2026-11-05",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "PASS after one repair pass; independent native design review",
+      "review_record": "verification/design.md",
+      "artifact_path": "design.md",
+      "artifact_sha256": "31f3036f345689fdea87fcde00ee09b0836a25435d391f4ad231a347bf185048",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_gate": "PASS after one fix pass; independent native task-graph sanity review",
+      "review_mode": "independent",
+      "review_record": "verification/task-plan.md",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "b3690cfafcfb720732fcd1982adf99286ea11ae38b4f1c4f75d17ce3159851b6",
+      "reviewed_artifact_sha256": "2a89f439020c4730ced1d90438b77b89ef72a3b6f014b66d3bc90055db34802c",
+      "post_review_changes": "Completion checkboxes only (1–2.3); task text unchanged (normalized against the approved hash).",
+      "approval_kind": "user",
+      "user_decision": "2026-12-03 利用者がグループ別のサンプル実行を確認して承認。"
+    }
+  },
+  "ready_for_implementation": true,
+  "workflow_delegation": {
+    "record": "workflow-delegation.md",
+    "starting_commit": "651af0fa9fa8c5a4fb4d620390e957a5331004ea",
+    "per_phase_human_approval": "deferred",
+    "merge": "not authorized",
+    "release": "not authorized"
+  },
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "2.1",
+      "2.2",
+      "2.3"
+    ],
+    "verification_records": [
+      "verification/task-1.1.md",
+      "verification/task-1.2.md",
+      "verification/task-1.3.md",
+      "verification/task-2.1.md",
+      "verification/task-2.2.md"
+    ],
+    "report": "implementation-validation.md",
+    "validated_source_revision": "6bc6ea499c10ebe22eb9fd3ee9e8e411c974cc2f",
+    "feature_go": true,
+    "human_reviewed": false,
+    "human_approval": "deferred",
+    "standard_suite": "14/14 stages ok at 6bc6ea4, exit 0",
+    "matrix": {
+      "run": "target/test-logs/freestanding/20261104T190500805Z-43200",
+      "syntax_compiles": 960,
+      "run_configurations": 16,
+      "failed": 0
+    },
+    "independent_review": {
+      "decision": "GO",
+      "reviewer": "kiro-validator (Claude Code subagent, opus, read-only)",
+      "record": "implementation-validation.md"
+    }
+  }
+}

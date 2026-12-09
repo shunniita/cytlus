@@ -1,0 +1,47 @@
+{
+  "feature_name": "const-bitwise-shifts",
+  "created_at": "2026-12-02T15:18:00+09:00",
+  "updated_at": "2026-12-06T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "75c11e1fbfb2199623402daa88b8ab1ce849141fc04a8da0da8e27a3c87b0b53",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "d959cdcccef92ed913c38667fefb0c247107deee987d65b0a6e3fb79062540f4",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "20aa8e9eb4308386edd604255e4778a6297c1368eb1a4c1ba6be57df30c4d170",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true,
+  "artifact_hash_basis": "SHA-256 of UTF-8 LF content with completed task checkboxes normalized to unchecked"
+}

@@ -1,0 +1,27 @@
+import std;
+extern "C" fn cbs_next_index() -> i64;
+extern "C" fn cbs_index_calls() -> i32;
+extern "C" fn cbs_read(data: &[u8], #[length_of(data)] length: size_t, first: c_int, expected: c_int) -> c_int;
+
+fn zero() -> std.Option<i64> { return std.Option::<i64>::Some(0); }
+fn probe() -> std.Option<i32> {
+    let texts: [str; 2] = ["ABC", "XYZ"];
+    if cbs_read(&texts[zero()? + cbs_next_index()].bytes, b'X' as c_int, 3 as c_int) as i32 != 1 {
+        return std.Option::<i32>::Some(1);
+    }
+    let letters = "ABC";
+    if cbs_read(&letters.bytes[zero()?..2], b'A' as c_int, 2 as c_int) as i32 != 1 {
+        return std.Option::<i32>::Some(2);
+    }
+    return std.Option::<i32>::Some(0);
+}
+
+#[export] fn cbs_run() -> i32 {
+    let texts: [str; 2] = ["ABC", "XYZ"];
+    if cbs_read(&texts[cbs_next_index()].bytes, b'X' as c_int, 3 as c_int) as i32 != 1 { return 3; }
+    if cbs_index_calls() != 1 { return 4; }
+    let result = std.unwrap_or::<i32>(probe(), 9);
+    if result != 0 { return result; }
+    if cbs_index_calls() != 2 { return 5; }
+    return 0;
+}

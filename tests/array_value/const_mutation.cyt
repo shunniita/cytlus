@@ -1,0 +1,22 @@
+// expect: 0
+// The generated C is mutated by run_generated_c.py to prove recursive constness.
+struct Box {
+    values: [i32; 2],
+}
+
+fn main() -> i32 {
+    let mut source: [i32; 2] = [1, 2];
+    let immutable_wrapper = source;
+    let immutable_box = Box { values: source };
+
+    let mut cell_source: [Box; 2] = [
+        Box { values: [3, 4] },
+        Box { values: [5, 6] }
+    ];
+    let immutable_cells = cell_source;
+
+    return immutable_wrapper[0]
+        + immutable_box.values[1]
+        + immutable_cells[0].values[0]
+        - 6;
+}

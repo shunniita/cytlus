@@ -1,0 +1,2 @@
+extern "C" fn noop();
+fn main() -> Unit { return noop(); }

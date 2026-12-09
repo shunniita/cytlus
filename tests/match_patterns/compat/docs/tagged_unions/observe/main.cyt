@@ -1,0 +1,12 @@
+enum Pair { Both(i32, i32), Empty }
+fn replace(pair: &mut Pair) { pair = Pair::Empty(); }
+fn main() -> i32 {
+    let mut pair: Pair = Pair::Both(1, 2);
+    match (&pair) {
+        Pair::Both(first, second) => {
+            replace(&mut pair);
+            return first * 10 + second;
+        },
+        Pair::Empty() => { return 0; },
+    }
+}

@@ -1,0 +1,6 @@
+// expect: 42
+fn main() -> i32 {
+    let p = ((17, false), (42, true));
+    if p.0.1 || !p.1.1 || p.0.0 != 17 { return 1; }
+    return p.1.0;
+}

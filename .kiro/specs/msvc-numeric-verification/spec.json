@@ -1,0 +1,46 @@
+{
+  "feature_name": "msvc-numeric-verification",
+  "created_at": "2026-12-04T23:49:24.2717889+09:00",
+  "updated_at": "2026-12-06T12:00:00+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "f9c79846701203a5d4421ef03debe91bd632b7ed857bc135fda4e94c43f53985",
+      "authorization_basis": "User authorized provisional progression in the current conversation",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "artifact_path": "design.md",
+      "artifact_sha256": "ae1c031322e9ede8f13f59fcd198d2127b5be0c1a51f2937fb77f5c1048e4e73",
+      "authorization_basis": "User authorized provisional progression in the current conversation",
+      "review_mode": "inline",
+      "revision": "Record the existing standard-validation order contract in the integration boundary.",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "user",
+      "human_reviewed": true,
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "951fff2ccd85b870ce006cf40c6b7a33d8bdab394121da7ab1b9a3a75d23cdd1",
+      "authorization_basis": "User authorized provisional progression in the current conversation",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "revision": "Record the existing standard-validation order contract in the integration boundary.",
+      "artifact_hash_basis": "UTF-8 LF with completion checkboxes unchecked",
+      "user_decision": "2026-12-06 利用者がB「12月に入った機能と検証」の説明（機能・例・設計判断・制限）とサンプル実行（gcc・clangでの正常例、浮動小数点リテラルパターンの拒否）に基づいて承認。逐語レビューではない。"
+    }
+  },
+  "ready_for_implementation": true
+}

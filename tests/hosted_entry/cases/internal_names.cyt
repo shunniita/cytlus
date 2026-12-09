@@ -1,0 +1,9 @@
+struct LONG_WIDTH { CHAR_BIT: i32, main: i32 }
+fn CHAR_BIT(CHAR_WIDTH: i32) -> i32 { return CHAR_WIDTH + 1; }
+fn cytlus_entry_body() -> i32 { return 1; }
+#[export] fn call_entry() -> i32 {
+    let mut cytlus_entry_result: LONG_WIDTH = LONG_WIDTH { CHAR_BIT: 26, main: 1 };
+    cytlus_entry_result.CHAR_BIT = CHAR_BIT(cytlus_entry_result.CHAR_BIT);
+    return cytlus_entry_result.CHAR_BIT + cytlus_entry_result.main;
+}
+fn main() -> i32 { return call_entry() + cytlus_entry_body(); }

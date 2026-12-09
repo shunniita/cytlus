@@ -1,0 +1,23 @@
+extern "C" fn tap(tag:i32, value:i32)->i32;
+extern "C" fn note(tag:i32);
+fn forwarded(cb:fn(i32,i32)->[i32;2])->[i32;2] {return cb(tap(1,10),tap(2,20));}
+fn enabled(cb:fn()->bool)->bool {return cb();}
+fn clean(cb:fn()->Unit) {cb();}
+#[export] fn evaluate(mode:i32)->i32 {
+    let mut base=3;
+    let pair=fn(a:i32,b:i32)->[i32;2] {
+        defer note(4);
+        let out:[i32;2]=[tap(3,a+base),b];
+        return out;
+    };
+    base=9;
+    defer note(8);
+    if mode==0 {return pair(tap(1,10),tap(2,20))[tap(5,0)];}
+    if mode==1 {return forwarded(pair)[tap(5,1)];}
+    if mode==2 && enabled(fn()->bool {note(6);return true;}) {
+        defer clean(fn()->Unit {note(base);});
+        base=11;
+        return 31;
+    }
+    return 77;
+}

@@ -1,0 +1,2 @@
+enum Maybe<T> { None, Some(T) }
+fn main() { let value = Maybe::Some(1); }

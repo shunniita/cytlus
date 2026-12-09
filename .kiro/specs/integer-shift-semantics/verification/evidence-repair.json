@@ -1,0 +1,1856 @@
+{
+  "schema_version": 1,
+  "tested_commit": "b7467509ad8bf637bbfab5893045675fff8d49b0",
+  "note": "Historical logs are separate from post-hoc controls. Hashes identify original raw bytes.",
+  "controls": [
+    {
+      "negative_control": true,
+      "not_original_tdd_run": true,
+      "original_tdd_raw_output_available": false,
+      "tested_commit": "b7467509ad8bf637bbfab5893045675fff8d49b0",
+      "baseline_commit": "55ad1dcd24e0bb0511d03731ae90e31630203972",
+      "script_sha256": "f448263ce3ffbda966870eaff6a363a0e73e4974ca4e464075b898cb73fb017c",
+      "scope": "3.1/3.2 test-on-old-production and 4.1/4.2 generated-C mutations",
+      "limitations": "Post-hoc controls do not establish chronological test-first development. Rust controls reject absent shift support, not every possible regression. C controls are local GCC C11 O0 only, not task 5.2 CI evidence.",
+      "c_controls": [
+        {
+          "fixture": "tests\\e2e\\cases\\65_shift_left_values.cyan",
+          "variant": "green",
+          "expected_process": "zero",
+          "run": "65-green-run",
+          "code_sha256": "9bd2f1891dc90400442168bc70dfbc865a3b0c0790ec58ad86aece2acedf23d4",
+          "purpose": "left-shift count ignored; fixture value assertion must reject"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\65_shift_left_values.cyan",
+          "variant": "negative",
+          "expected_process": "nonzero",
+          "run": "65-negative-run",
+          "code_sha256": "82022a1623475f3df2c596adcb618abf9bf34282ae4e074c41b7a5ee4aa02260",
+          "purpose": "left-shift count ignored; fixture value assertion must reject"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\66_shift_right_values.cyan",
+          "variant": "green",
+          "expected_process": "zero",
+          "run": "66-green-run",
+          "code_sha256": "cad59fcfe3b10369cb264ca0ec11b4effef32975c10d58db8e404ba5d0bbbed1",
+          "purpose": "negative right shift rounds toward zero; fixture must reject"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\66_shift_right_values.cyan",
+          "variant": "negative",
+          "expected_process": "nonzero",
+          "run": "66-negative-run",
+          "code_sha256": "5d2700bf031fd0ce9846fd64ff2a3ab63aed6f1d9c2e842f7178866d65267c55",
+          "purpose": "negative right shift rounds toward zero; fixture must reject"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\67_shift_u8_width_trap_direct.cyan",
+          "variant": "green",
+          "expected_process": "nonzero",
+          "run": "67-green-run",
+          "code_sha256": "940471b33a2be26e9a6abd54efcd72fa8f44075da76e43775bf2a8fc0b5269bf",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\67_shift_u8_width_trap_direct.cyan",
+          "variant": "negative",
+          "expected_process": "zero",
+          "run": "67-negative-run",
+          "code_sha256": "90446dfe54a819e36291a69dea666377115b3f2febd3c175b7da44fd226147dc",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\68_shift_u8_width_trap_call.cyan",
+          "variant": "green",
+          "expected_process": "nonzero",
+          "run": "68-green-run",
+          "code_sha256": "1690c72865cc06326296bc13090dbffefa05d5f3178f7e9149f32b767be5df37",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\68_shift_u8_width_trap_call.cyan",
+          "variant": "negative",
+          "expected_process": "zero",
+          "run": "68-negative-run",
+          "code_sha256": "b3bceaf33ff97e8cdad22c77645bfe9e861996b957f4dce5c9228da53d700ce4",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\69_shift_negative_count_trap_direct.cyan",
+          "variant": "green",
+          "expected_process": "nonzero",
+          "run": "69-green-run",
+          "code_sha256": "c06e4d547152f0efedc210c3d44bd41f8cf22c998ae6638b093e01d9e00b802d",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\69_shift_negative_count_trap_direct.cyan",
+          "variant": "negative",
+          "expected_process": "zero",
+          "run": "69-negative-run",
+          "code_sha256": "7cb2636dfa9b90916e9ff05cfa1f448c97e46b9dda380a3aac42f78a696cfb98",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\70_shift_negative_count_trap_call.cyan",
+          "variant": "green",
+          "expected_process": "nonzero",
+          "run": "70-green-run",
+          "code_sha256": "eaa682779ec262901d56f2f2da6511aa82742ab936e9a4baf54f26ffb23c0f11",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\70_shift_negative_count_trap_call.cyan",
+          "variant": "negative",
+          "expected_process": "zero",
+          "run": "70-negative-run",
+          "code_sha256": "ecbd97cd952273de1da488ba24532e4c92bcdd82233be4414ecad36f9de6cb3c",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\71_shift_left_trap_precedes_right_spin.cyan",
+          "variant": "green",
+          "expected_process": "nonzero",
+          "run": "71-green-run",
+          "code_sha256": "ec1caaf54ba0aaeccf5bc9af3bdd45df3d7b66879ecffaabbe54b5ecae0f6fb2",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\71_shift_left_trap_precedes_right_spin.cyan",
+          "variant": "negative",
+          "expected_process": "timeout",
+          "run": "71-negative-run",
+          "code_sha256": "16c3c3f0e30bd9d51b849c545fde1dcbc0258d8b99aea9373fed934a679b34c7",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\71_shift_left_trap_precedes_right_spin.cyan",
+          "variant": "negative-order",
+          "expected_process": "timeout",
+          "run": "71-negative-order-run",
+          "code_sha256": "8c5411a78623fc41a58bca8325bc83849975a66a3d1624532d39f432bc9c0876",
+          "purpose": "right operand forced before left"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\72_shift_nested_left_trap_precedes_right_spin.cyan",
+          "variant": "green",
+          "expected_process": "nonzero",
+          "run": "72-green-run",
+          "code_sha256": "5cb1c82031f3247364e320b98475f7e9a8a2df7570b1fe6b6fadf61e26451769",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\72_shift_nested_left_trap_precedes_right_spin.cyan",
+          "variant": "negative",
+          "expected_process": "timeout",
+          "run": "72-negative-run",
+          "code_sha256": "99111fd99ed0cc66ce7dbfa12eb4dbea0b9d0c25f3257f0b61da087c9bde8f13",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\72_shift_nested_left_trap_precedes_right_spin.cyan",
+          "variant": "negative-order",
+          "expected_process": "timeout",
+          "run": "72-negative-order-run",
+          "code_sha256": "72bbb3bc5ca2b54b6bdb86a8e825f51d83ee67e7b1504a1d2dda6f56bb62cb93",
+          "purpose": "right operand forced before left"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\73_shift_trap_entry_not_replaceable.cyan",
+          "variant": "green",
+          "expected_process": "nonzero",
+          "run": "73-green-run",
+          "code_sha256": "84d866b1469a86315944148ef739cb0a02e9c4a282033ad7645b4f4fd8b8f39e",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        },
+        {
+          "fixture": "tests\\e2e\\cases\\73_shift_trap_entry_not_replaceable.cyan",
+          "variant": "negative",
+          "expected_process": "zero",
+          "run": "73-negative-run",
+          "code_sha256": "a764d0d933c071720dfb6d19e4b67de5e2284d20d2da6350c5ebbd170f6e7806",
+          "purpose": "invalid count returns zero; direct/call return normally or spin times out"
+        }
+      ],
+      "records": [
+        {
+          "name": "3.1-negative",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--test",
+            "type_diagnostics",
+            "pending_shift_counts_default_to_i32_before_range_diagnosis",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\before-shift-typing",
+          "started_at": "2026-09-18T13:48:37.645269+00:00",
+          "exit_code": 101,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\3.1-negative.stdout.log",
+              "sha256": "370060e0b7ad6e4b0860582f30c65eba64fa85e4f0e6ab066c4d278d9eb3b132",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest pending_shift_counts_default_to_i32_before_range_diagnosis ... FAILED\n\nfailures:\n\n---- pending_shift_counts_default_to_i32_before_range_diagnosis stdout ----\n\nthread 'pending_shift_counts_default_to_i32_before_range_diagnosis' (9744) panicked at tests\\type_diagnostics.rs:39:5:\nassertion `left == right` failed: fn main() -> i32 {\n    let z = 1 << 40;\n    return 0;\n}\n: error: expected `;` after the let statement, found `<<`\n --> C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\before-shift-typing\\target\\tmp\\shift_pending_default_40_shl.cyan:2:15\n  |\n2 |     let z = 1 << 40;\n  |               ^^\n\n\n  left: [\"error: expected `;` after the let statement, found `<<`\"]\n right: [\"error: shift count `40` is out of range for `i32`: expected 0 to 31\"]\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    pending_shift_counts_default_to_i32_before_range_diagnosis\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.01s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\3.1-negative.stderr.log",
+              "sha256": "178624cd97261782c4154f04e14af9ff0025f37593eea5612043f32b454fa306",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\before-shift-typing)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.19s\n     Running tests\\type_diagnostics.rs (target\\debug\\deps\\type_diagnostics-5514e9289f16980b.exe)\nerror: test failed, to rerun pass `--test type_diagnostics`\n"
+            }
+          ]
+        },
+        {
+          "name": "3.1-green",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--test",
+            "type_diagnostics",
+            "pending_shift_counts_default_to_i32_before_range_diagnosis",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:39.926778+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\3.1-green.stdout.log",
+              "sha256": "31791eeb6fb9c2daadbb2243347ae25e8386e22fd546097816dc71d04b870677",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest pending_shift_counts_default_to_i32_before_range_diagnosis ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.03s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\3.1-green.stderr.log",
+              "sha256": "c347910d5080368e6ac1f456a57439007d88509dfc4d1c7f86ad8efcb345ada8",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s\n     Running tests\\type_diagnostics.rs (target\\debug\\deps\\type_diagnostics-5514e9289f16980b.exe)\n"
+            }
+          ]
+        },
+        {
+          "name": "3.2-negative",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--test",
+            "arithmetic_checks",
+            "shift_call_operands_are_lowered_left_to_right_exactly_once",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\before-shift-typing",
+          "started_at": "2026-09-18T13:48:40.061504+00:00",
+          "exit_code": 101,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\3.2-negative.stdout.log",
+              "sha256": "5fb4c37c463616feb29ade5ad813d1d6ccdee3fdb1ec150c6c2cd151c1468cf0",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest shift_call_operands_are_lowered_left_to_right_exactly_once ... FAILED\n\nfailures:\n\n---- shift_call_operands_are_lowered_left_to_right_exactly_once stdout ----\n\nthread 'shift_call_operands_are_lowered_left_to_right_exactly_once' (6568) panicked at tests\\arithmetic_checks.rs:61:43:\nshift call operands must compile: CompileFailure { source_name: \"test.cyan\", diagnostics: [Diagnostic { message: \"expected `;` after the return value, found `<<`\", span: Span { start: 93, end: 95 } }] }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    shift_call_operands_are_lowered_left_to_right_exactly_once\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\3.2-negative.stderr.log",
+              "sha256": "456a47db8a895d29567851c870c1db66ba450f0d48614e66948e5541276413e0",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\before-shift-typing)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s\n     Running tests\\arithmetic_checks.rs (target\\debug\\deps\\arithmetic_checks-5f5b9d240a6c591f.exe)\nerror: test failed, to rerun pass `--test arithmetic_checks`\n"
+            }
+          ]
+        },
+        {
+          "name": "3.2-green",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--test",
+            "arithmetic_checks",
+            "shift_call_operands_are_lowered_left_to_right_exactly_once",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:40.418115+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\3.2-green.stdout.log",
+              "sha256": "15b84b896858599a6515419f7d749e7068644642c48ba2053f6e0beb4f5febd7",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest shift_call_operands_are_lowered_left_to_right_exactly_once ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\3.2-green.stderr.log",
+              "sha256": "e092fa99bae173141e82548340392e1993653c87a0638cce48e0c940fd414c3e",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s\n     Running tests\\arithmetic_checks.rs (target\\debug\\deps\\arithmetic_checks-5f5b9d240a6c591f.exe)\n"
+            }
+          ]
+        },
+        {
+          "name": "build-current",
+          "command": [
+            "cargo",
+            "build",
+            "--offline"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:40.478358+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\build-current.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\build-current.stderr.log",
+              "sha256": "9a1f2e88ec49ddce45edd8e649d33a98b9cb089db83f38370607393d9c9c3496",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s\n"
+            }
+          ]
+        },
+        {
+          "name": "65-transpile",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\debug\\cyanc.exe",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\tests\\e2e\\cases\\65_shift_left_values.cyan"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:40.551403+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-transpile.stdout.log",
+              "sha256": "9bd2f1891dc90400442168bc70dfbc865a3b0c0790ec58ad86aece2acedf23d4",
+              "encoding": "utf-8-sig",
+              "content": "#include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline u8 cyan_checked_shl_u8(u8 lhs, u8 rhs) {\n    if (rhs >= 8) { cyan_trap(); }\n    return (u8)((u64)lhs << rhs);\n}\nstatic inline i8 cyan_checked_shl_i8(i8 lhs, i8 rhs) {\n    if (rhs < 0 || rhs >= 8) { cyan_trap(); }\n    u8 bits = (u8)((u64)lhs << rhs);\n    if (bits <= (u8)INT8_MAX) { return (i8)bits; }\n    return (i8)(bits - (u8)INT8_MAX - 1) + INT8_MIN;\n}\nstatic inline i32 cyan_checked_shl_i32(i32 lhs, i32 rhs) {\n    if (rhs < 0 || rhs >= 32) { cyan_trap(); }\n    u32 bits = (u32)((u64)lhs << rhs);\n    if (bits <= (u32)INT32_MAX) { return (i32)bits; }\n    return (i32)(bits - (u32)INT32_MAX - 1) + INT32_MIN;\n}\nstatic inline i64 cyan_checked_shl_i64(i64 lhs, i64 rhs) {\n    if (rhs < 0 || rhs >= 64) { cyan_trap(); }\n    u64 bits = (u64)((u64)lhs << rhs);\n    if (bits <= (u64)INT64_MAX) { return (i64)bits; }\n    return (i64)(bits - (u64)INT64_MAX - 1) + INT64_MIN;\n}\nstatic inline i32 cyan_checked_add_i32(i32 lhs, i32 rhs) {\n    if (rhs > 0 && lhs > INT32_MAX - rhs) { cyan_trap(); }\n    if (rhs < 0 && lhs < INT32_MIN - rhs) { cyan_trap(); }\n    return (i32)(lhs + rhs);\n}\n\n// Function Prototypes\ni32 main(void);\n\ni32 main(void) {\n    u8 cyan_temp0;\n    i8 cyan_temp1;\n    i32 cyan_temp2;\n    i32 cyan_temp3;\n    i8 cyan_temp4;\n    i8 cyan_temp5;\n    i8 cyan_temp6;\n    i64 cyan_temp7;\n    i64 cyan_temp8;\n    i32 cyan_temp9;\n    i32 cyan_temp10;\n    i32 cyan_temp11;\n    i32 cyan_temp12;\n\n    if ((cyan_temp0 = 3, cyan_checked_shl_u8(cyan_temp0, 7)) != 128) {\n        return 1;\n    }\n    if ((cyan_temp1 = 1, cyan_checked_shl_i8(cyan_temp1, 7)) != -128) {\n        return 2;\n    }\n    if ((cyan_temp2 = 1, cyan_checked_shl_i32(cyan_temp2, 31)) != -2147483648) {\n        return 3;\n    }\n    if ((cyan_temp3 = -3, cyan_checked_shl_i32(cyan_temp3, 30)) != 1073741824) {\n        return 4;\n    }\n    if ((cyan_temp4 = -7, cyan_checked_shl_i8(cyan_temp4, 7)) != -128) {\n        return 5;\n    }\n    if ((cyan_temp5 = -1, cyan_checked_shl_i8(cyan_temp5, 2)) != -4) {\n        return 6;\n    }\n    if ((cyan_temp6 = -128, cyan_checked_shl_i8(cyan_temp6, 0)) != -128) {\n        return 7;\n    }\n    if ((cyan_temp7 = 1, cyan_checked_shl_i64(cyan_temp7, 63)) != INT64_MIN) {\n        return 8;\n    }\n    if ((cyan_temp8 = -3, cyan_checked_shl_i64(cyan_temp8, 62)) != 4611686018427387904) {\n        return 9;\n    }\n    if ((cyan_temp9 = (cyan_temp10 = 1, cyan_checked_add_i32(cyan_temp10, 2)), cyan_checked_shl_i32(cyan_temp9, 3)) != 24) {\n        return 10;\n    }\n    if ((cyan_temp11 = 1, cyan_checked_shl_i32(cyan_temp11, (cyan_temp12 = 2, cyan_checked_add_i32(cyan_temp12, 3)))) != 32) {\n        return 11;\n    }\n    return 0;\n}\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-transpile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "65-green-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\65-green.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\65-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:40.563131+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-green-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-green-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "65-green-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\65-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:40.924700+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-green-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-green-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "65-negative-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\65-negative.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\65-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:40.936058+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-negative-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-negative-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "65-negative-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\65-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.085724+00:00",
+          "exit_code": 1,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-negative-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\65-negative-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "66-transpile",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\debug\\cyanc.exe",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\tests\\e2e\\cases\\66_shift_right_values.cyan"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.098162+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-transpile.stdout.log",
+              "sha256": "cad59fcfe3b10369cb264ca0ec11b4effef32975c10d58db8e404ba5d0bbbed1",
+              "encoding": "utf-8-sig",
+              "content": "#include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline i32 cyan_checked_shr_i32(i32 lhs, i32 rhs) {\n    if (rhs < 0 || rhs >= 32) { cyan_trap(); }\n    if (lhs >= 0) { return (i32)(lhs >> rhs); }\n    return (i32)(-(-(lhs + 1) >> rhs) - 1);\n}\nstatic inline u8 cyan_checked_shr_u8(u8 lhs, u8 rhs) {\n    if (rhs >= 8) { cyan_trap(); }\n    return (u8)(lhs >> rhs);\n}\nstatic inline i8 cyan_checked_shr_i8(i8 lhs, i8 rhs) {\n    if (rhs < 0 || rhs >= 8) { cyan_trap(); }\n    if (lhs >= 0) { return (i8)(lhs >> rhs); }\n    return (i8)(-(-(lhs + 1) >> rhs) - 1);\n}\nstatic inline i64 cyan_checked_shr_i64(i64 lhs, i64 rhs) {\n    if (rhs < 0 || rhs >= 64) { cyan_trap(); }\n    if (lhs >= 0) { return (i64)(lhs >> rhs); }\n    return (i64)(-(-(lhs + 1) >> rhs) - 1);\n}\nstatic inline i32 cyan_checked_div_i32(i32 lhs, i32 rhs) {\n    if (rhs == 0) { cyan_trap(); }\n    if (lhs == INT32_MIN && rhs == -1) { cyan_trap(); }\n    return (i32)(lhs / rhs);\n}\n\n// Function Prototypes\ni32 main(void);\n\ni32 main(void) {\n    i32 cyan_temp0;\n    i32 cyan_temp1;\n    i32 cyan_temp2;\n    u8 cyan_temp3;\n    i8 cyan_temp4;\n    i8 cyan_temp5;\n    i64 cyan_temp6;\n    i64 cyan_temp7;\n    i64 cyan_temp8;\n    i32 cyan_temp9;\n    i32 cyan_temp10;\n\n    if ((cyan_temp0 = -1, cyan_checked_shr_i32(cyan_temp0, 1)) != -1) {\n        return 1;\n    }\n    if ((cyan_temp1 = -8, cyan_checked_shr_i32(cyan_temp1, 1)) != -4) {\n        return 2;\n    }\n    if ((cyan_temp2 = -7, cyan_checked_shr_i32(cyan_temp2, 1)) != -4) {\n        return 3;\n    }\n    if ((cyan_temp3 = 255, cyan_checked_shr_u8(cyan_temp3, 4)) != 15) {\n        return 4;\n    }\n    if ((cyan_temp4 = -128, cyan_checked_shr_i8(cyan_temp4, 7)) != -1) {\n        return 5;\n    }\n    if ((cyan_temp5 = 127, cyan_checked_shr_i8(cyan_temp5, 7)) != 0) {\n        return 6;\n    }\n    if ((cyan_temp6 = INT64_MIN, cyan_checked_shr_i64(cyan_temp6, 63)) != -1) {\n        return 7;\n    }\n    if ((cyan_temp7 = 9223372036854775807, cyan_checked_shr_i64(cyan_temp7, 63)) != 0) {\n        return 8;\n    }\n    if ((cyan_temp8 = -9, cyan_checked_shr_i64(cyan_temp8, 2)) != -3) {\n        return 9;\n    }\n    if ((cyan_temp9 = -1, cyan_checked_div_i32(cyan_temp9, 2)) != 0) {\n        return 10;\n    }\n    if ((cyan_temp10 = -1, cyan_checked_shr_i32(cyan_temp10, 1)) != -1) {\n        return 11;\n    }\n    return 0;\n}\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-transpile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "66-green-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\66-green.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\66-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.107789+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-green-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-green-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "66-green-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\66-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.251681+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-green-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-green-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "66-negative-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\66-negative.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\66-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.263551+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-negative-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-negative-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "66-negative-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\66-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.407906+00:00",
+          "exit_code": 1,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-negative-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\66-negative-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "67-transpile",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\debug\\cyanc.exe",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\tests\\e2e\\cases\\67_shift_u8_width_trap_direct.cyan"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.419279+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-transpile.stdout.log",
+              "sha256": "940471b33a2be26e9a6abd54efcd72fa8f44075da76e43775bf2a8fc0b5269bf",
+              "encoding": "utf-8-sig",
+              "content": "#include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline u8 cyan_checked_shl_u8(u8 lhs, u8 rhs) {\n    if (rhs >= 8) { cyan_trap(); }\n    return (u8)((u64)lhs << rhs);\n}\n\n// Function Prototypes\ni32 main(void);\n\ni32 main(void) {\n    u8 cyan_temp0;\n\n    u8 value = 1;\n    u8 count = 8;\n    u8 result = (cyan_temp0 = value, cyan_checked_shl_u8(cyan_temp0, count));\n    return 0;\n}\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-transpile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "67-green-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\67-green.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\67-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.429197+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-green-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-green-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "67-green-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\67-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.566842+00:00",
+          "exit_code": 3221226505,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-green-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-green-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "67-negative-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\67-negative.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\67-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.662976+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-negative-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-negative-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "67-negative-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\67-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.802885+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-negative-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\67-negative-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "68-transpile",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\debug\\cyanc.exe",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\tests\\e2e\\cases\\68_shift_u8_width_trap_call.cyan"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.815490+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-transpile.stdout.log",
+              "sha256": "1690c72865cc06326296bc13090dbffefa05d5f3178f7e9149f32b767be5df37",
+              "encoding": "utf-8-sig",
+              "content": "#include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline u8 cyan_checked_shl_u8(u8 lhs, u8 rhs) {\n    if (rhs >= 8) { cyan_trap(); }\n    return (u8)((u64)lhs << rhs);\n}\n\n// Function Prototypes\nu8 shift_left(u8 value, u8 count);\ni32 main(void);\n\nu8 shift_left(u8 value, u8 count) {\n    u8 cyan_temp0;\n\n    return cyan_temp0 = value, cyan_checked_shl_u8(cyan_temp0, count);\n}\n\ni32 main(void) {\n    u8 result = shift_left(1, 8);\n    return 0;\n}\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-transpile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "68-green-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\68-green.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\68-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.824834+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-green-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-green-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "68-green-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\68-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:41.962713+00:00",
+          "exit_code": 3221226505,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-green-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-green-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "68-negative-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\68-negative.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\68-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.021248+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-negative-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-negative-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "68-negative-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\68-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.161482+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-negative-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\68-negative-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "69-transpile",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\debug\\cyanc.exe",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\tests\\e2e\\cases\\69_shift_negative_count_trap_direct.cyan"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.173709+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-transpile.stdout.log",
+              "sha256": "c06e4d547152f0efedc210c3d44bd41f8cf22c998ae6638b093e01d9e00b802d",
+              "encoding": "utf-8-sig",
+              "content": "#include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline i32 cyan_checked_shr_i32(i32 lhs, i32 rhs) {\n    if (rhs < 0 || rhs >= 32) { cyan_trap(); }\n    if (lhs >= 0) { return (i32)(lhs >> rhs); }\n    return (i32)(-(-(lhs + 1) >> rhs) - 1);\n}\n\n// Function Prototypes\ni32 main(void);\n\ni32 main(void) {\n    i32 cyan_temp0;\n\n    i32 value = -8;\n    i32 count = -1;\n    i32 result = (cyan_temp0 = value, cyan_checked_shr_i32(cyan_temp0, count));\n    return 0;\n}\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-transpile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "69-green-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\69-green.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\69-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.182871+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-green-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-green-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "69-green-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\69-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.321013+00:00",
+          "exit_code": 3221226505,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-green-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-green-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "69-negative-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\69-negative.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\69-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.381144+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-negative-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-negative-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "69-negative-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\69-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.522355+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-negative-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\69-negative-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "70-transpile",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\debug\\cyanc.exe",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\tests\\e2e\\cases\\70_shift_negative_count_trap_call.cyan"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.533911+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-transpile.stdout.log",
+              "sha256": "eaa682779ec262901d56f2f2da6511aa82742ab936e9a4baf54f26ffb23c0f11",
+              "encoding": "utf-8-sig",
+              "content": "#include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline i32 cyan_checked_shr_i32(i32 lhs, i32 rhs) {\n    if (rhs < 0 || rhs >= 32) { cyan_trap(); }\n    if (lhs >= 0) { return (i32)(lhs >> rhs); }\n    return (i32)(-(-(lhs + 1) >> rhs) - 1);\n}\n\n// Function Prototypes\ni32 shift_right(i32 value, i32 count);\ni32 main(void);\n\ni32 shift_right(i32 value, i32 count) {\n    i32 cyan_temp0;\n\n    return cyan_temp0 = value, cyan_checked_shr_i32(cyan_temp0, count);\n}\n\ni32 main(void) {\n    i32 result = shift_right(-8, -1);\n    return 0;\n}\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-transpile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "70-green-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\70-green.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\70-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.542851+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-green-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-green-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "70-green-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\70-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.682163+00:00",
+          "exit_code": 3221226505,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-green-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-green-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "70-negative-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\70-negative.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\70-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.742746+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-negative-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-negative-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "70-negative-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\70-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.886027+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-negative-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\70-negative-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "71-transpile",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\debug\\cyanc.exe",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\tests\\e2e\\cases\\71_shift_left_trap_precedes_right_spin.cyan"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.898320+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-transpile.stdout.log",
+              "sha256": "ec1caaf54ba0aaeccf5bc9af3bdd45df3d7b66879ecffaabbe54b5ecae0f6fb2",
+              "encoding": "utf-8-sig",
+              "content": "#include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline i32 cyan_checked_shl_i32(i32 lhs, i32 rhs) {\n    if (rhs < 0 || rhs >= 32) { cyan_trap(); }\n    u32 bits = (u32)((u64)lhs << rhs);\n    if (bits <= (u32)INT32_MAX) { return (i32)bits; }\n    return (i32)(bits - (u32)INT32_MAX - 1) + INT32_MIN;\n}\n\n// Function Prototypes\ni32 boom(void);\ni32 spin(void);\ni32 main(void);\n\ni32 boom(void) {\n    i32 cyan_temp0;\n\n    i32 value = 1;\n    i32 count = -1;\n    return cyan_temp0 = value, cyan_checked_shl_i32(cyan_temp0, count);\n}\n\ni32 spin(void) {\n    while (true) {\n    }\n    return 0;\n}\n\ni32 main(void) {\n    i32 cyan_temp1;\n\n    i32 result = (cyan_temp1 = boom(), cyan_checked_shl_i32(cyan_temp1, spin()));\n    return 0;\n}\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-transpile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "71-green-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\71-green.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\71-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:42.907275+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-green-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-green-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "71-green-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\71-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:43.047262+00:00",
+          "exit_code": 3221226505,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-green-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-green-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "71-negative-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\71-negative.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\71-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:43.107262+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-negative-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-negative-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "71-negative-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\71-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:43.247250+00:00",
+          "exit_code": null,
+          "timed_out": true,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-negative-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-negative-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "71-negative-order-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\71-negative-order.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\71-negative-order.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:48.265287+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-negative-order-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-negative-order-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "71-negative-order-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\71-negative-order.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:48.413592+00:00",
+          "exit_code": null,
+          "timed_out": true,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-negative-order-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\71-negative-order-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "72-transpile",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\debug\\cyanc.exe",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\tests\\e2e\\cases\\72_shift_nested_left_trap_precedes_right_spin.cyan"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:53.426744+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-transpile.stdout.log",
+              "sha256": "5cb1c82031f3247364e320b98475f7e9a8a2df7570b1fe6b6fadf61e26451769",
+              "encoding": "utf-8-sig",
+              "content": "#include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline i32 cyan_checked_shr_i32(i32 lhs, i32 rhs) {\n    if (rhs < 0 || rhs >= 32) { cyan_trap(); }\n    if (lhs >= 0) { return (i32)(lhs >> rhs); }\n    return (i32)(-(-(lhs + 1) >> rhs) - 1);\n}\nstatic inline i32 cyan_checked_shl_i32(i32 lhs, i32 rhs) {\n    if (rhs < 0 || rhs >= 32) { cyan_trap(); }\n    u32 bits = (u32)((u64)lhs << rhs);\n    if (bits <= (u32)INT32_MAX) { return (i32)bits; }\n    return (i32)(bits - (u32)INT32_MAX - 1) + INT32_MIN;\n}\n\n// Function Prototypes\ni32 boom(void);\ni32 spin(void);\ni32 main(void);\n\ni32 boom(void) {\n    i32 cyan_temp0;\n\n    i32 value = 1;\n    i32 count = -1;\n    return cyan_temp0 = value, cyan_checked_shr_i32(cyan_temp0, count);\n}\n\ni32 spin(void) {\n    while (true) {\n    }\n    return 0;\n}\n\ni32 main(void) {\n    i32 cyan_temp1;\n    i32 cyan_temp2;\n\n    i32 result = (cyan_temp1 = (cyan_temp2 = boom(), cyan_checked_shl_i32(cyan_temp2, spin())), cyan_checked_shr_i32(cyan_temp1, spin()));\n    return 0;\n}\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-transpile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "72-green-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\72-green.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\72-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:53.437656+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-green-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-green-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "72-green-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\72-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:53.578054+00:00",
+          "exit_code": 3221226505,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-green-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-green-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "72-negative-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\72-negative.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\72-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:53.648042+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-negative-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-negative-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "72-negative-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\72-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:53.790474+00:00",
+          "exit_code": null,
+          "timed_out": true,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-negative-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-negative-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "72-negative-order-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\72-negative-order.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\72-negative-order.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:58.805103+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-negative-order-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-negative-order-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "72-negative-order-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\72-negative-order.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:48:58.968751+00:00",
+          "exit_code": null,
+          "timed_out": true,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-negative-order-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\72-negative-order-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "73-transpile",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\debug\\cyanc.exe",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\tests\\e2e\\cases\\73_shift_trap_entry_not_replaceable.cyan"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:49:03.987520+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-transpile.stdout.log",
+              "sha256": "84d866b1469a86315944148ef739cb0a02e9c4a282033ad7645b4f4fd8b8f39e",
+              "encoding": "utf-8-sig",
+              "content": "#include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline u8 cyan_checked_shl_u8(u8 lhs, u8 rhs) {\n    if (rhs >= 8) { cyan_trap(); }\n    return (u8)((u64)lhs << rhs);\n}\n\n// Function Prototypes\nvoid cyan_abort(void);\ni32 main(void);\n\nvoid cyan_abort(void) {\n}\n\ni32 main(void) {\n    u8 cyan_temp0;\n\n    u8 value = 1;\n    u8 count = 8;\n    u8 result = (cyan_temp0 = value, cyan_checked_shl_u8(cyan_temp0, count));\n    return 0;\n}\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-transpile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "73-green-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\73-green.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\73-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:49:03.998615+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-green-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-green-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "73-green-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\73-green.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:49:04.141594+00:00",
+          "exit_code": 3221226505,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-green-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-green-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "73-negative-compile",
+          "command": [
+            "gcc",
+            "-std=c11",
+            "-O0",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\73-negative.c",
+            "-o",
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\73-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:49:04.205377+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-negative-compile.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-negative-compile.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        },
+        {
+          "name": "73-negative-run",
+          "command": [
+            "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-evidence-repair\\73-negative.exe"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C",
+          "started_at": "2026-09-18T13:49:04.346748+00:00",
+          "exit_code": 0,
+          "timed_out": false,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-negative-run.stdout.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-evidence-repair\\73-negative-run.stderr.log",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "encoding": "utf-8-sig",
+              "content": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "negative_control": true,
+      "not_original_tdd_run": true,
+      "tested_commit": "b7467509ad8bf637bbfab5893045675fff8d49b0",
+      "mutations": [
+        {
+          "name": "pending-count",
+          "path": "src/semantic/typing.rs",
+          "old": "&& report_shift_count(width, signed, count, count_span, diagnostics)",
+          "new": "&& false && report_shift_count(width, signed, count, count_span, diagnostics)"
+        },
+        {
+          "name": "comma-order",
+          "path": "src/codegen.rs",
+          "old": "{temp} = {lhs}, {helper}({temp}, {rhs})",
+          "new": "{temp} = {rhs}, {helper}({lhs}, {temp})"
+        }
+      ],
+      "script_sha256": "c8d30692f592944cbc67d81c54c6b6bb9cc2c7bbdd6bbaea8ed29375c5f3d315",
+      "records": [
+        {
+          "name": "2.2-pending-count-negative",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--lib",
+            "semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout",
+          "exit_code": 101,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\2.2-pending-count-negative.stdout.log",
+              "sha256": "9730e1a56116e9dfc14f80669c7b54adf2dcd64ef459a94a68d7620a0c5eb6df",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32 ... FAILED\n\nfailures:\n\n---- semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32 stdout ----\n\nthread 'semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32' (16736) panicked at src\\semantic.rs:4128:13:\nassertion `left == right` failed: <<: []\n  left: 0\n right: 1\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 520 filtered out; finished in 0.00s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\2.2-pending-count-negative.stderr.log",
+              "sha256": "19fa419ab33448d61ead57e73238411a80a8d762ac73543425d9331b476fc055",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.19s\n     Running unittests src\\lib.rs (target\\debug\\deps\\cyan-ed4aea1f9b6c9e29.exe)\nerror: test failed, to rerun pass `--lib`\n"
+            }
+          ]
+        },
+        {
+          "name": "3.1-pending-count-negative",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--test",
+            "type_diagnostics",
+            "pending_shift_counts_default_to_i32_before_range_diagnosis",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout",
+          "exit_code": 101,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\3.1-pending-count-negative.stdout.log",
+              "sha256": "f76bf1700b95b1dddea865a1990b3c11c3ba6a10bc41373b7b3d1255217eeb65",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest pending_shift_counts_default_to_i32_before_range_diagnosis ... FAILED\n\nfailures:\n\n---- pending_shift_counts_default_to_i32_before_range_diagnosis stdout ----\n\nthread 'pending_shift_counts_default_to_i32_before_range_diagnosis' (39860) panicked at tests\\type_diagnostics.rs:33:5:\nfn main() -> i32 {\n    let z = 1 << 40;\n    return 0;\n}\n: \nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    pending_shift_counts_default_to_i32_before_range_diagnosis\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.01s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\3.1-pending-count-negative.stderr.log",
+              "sha256": "1ee86ebae703a8cf66acc87f3981c6edbc51629489a4ad01c194e3180a1e4273",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.58s\n     Running tests\\type_diagnostics.rs (target\\debug\\deps\\type_diagnostics-5514e9289f16980b.exe)\nerror: test failed, to rerun pass `--test type_diagnostics`\n"
+            }
+          ]
+        },
+        {
+          "name": "2.2-pending-count-green",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--lib",
+            "semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout",
+          "exit_code": 0,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\2.2-pending-count-green.stdout.log",
+              "sha256": "dbe1674d7d43733a4c83755928f65525b0d602c548d332995711c03e96671058",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32 ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 520 filtered out; finished in 0.00s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\2.2-pending-count-green.stderr.log",
+              "sha256": "4c4ccf6f8c0444cfda7f916e7e07025b6ac561c326588056f428d4f07d813edb",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.00s\n     Running unittests src\\lib.rs (target\\debug\\deps\\cyan-ed4aea1f9b6c9e29.exe)\n"
+            }
+          ]
+        },
+        {
+          "name": "3.1-pending-count-green",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--test",
+            "type_diagnostics",
+            "pending_shift_counts_default_to_i32_before_range_diagnosis",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout",
+          "exit_code": 0,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\3.1-pending-count-green.stdout.log",
+              "sha256": "31791eeb6fb9c2daadbb2243347ae25e8386e22fd546097816dc71d04b870677",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest pending_shift_counts_default_to_i32_before_range_diagnosis ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.03s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\3.1-pending-count-green.stderr.log",
+              "sha256": "495ce08e623c5c1e41c3b66965cdf45b63cc36ac7201b13c697ed30be557dcb6",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.84s\n     Running tests\\type_diagnostics.rs (target\\debug\\deps\\type_diagnostics-5514e9289f16980b.exe)\n"
+            }
+          ]
+        },
+        {
+          "name": "3.2-comma-order-negative",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--test",
+            "arithmetic_checks",
+            "shift_call_operands_are_lowered_left_to_right_exactly_once",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout",
+          "exit_code": 101,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\3.2-comma-order-negative.stdout.log",
+              "sha256": "8d9e88fb6fe6a2bd4bfbbc84cbffb61ae410bc7c81c262f5e95c632658f6ea80",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest shift_call_operands_are_lowered_left_to_right_exactly_once ... FAILED\n\nfailures:\n\n---- shift_call_operands_are_lowered_left_to_right_exactly_once stdout ----\n\nthread 'shift_call_operands_are_lowered_left_to_right_exactly_once' (2040) panicked at tests\\arithmetic_checks.rs:70:9:\nassertion `left == right` failed: #include <stdint.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stdlib.h>\n\n// Basic Type Definitions\ntypedef int8_t i8;\ntypedef int16_t i16;\ntypedef int32_t i32;\ntypedef int64_t i64;\ntypedef uint8_t u8;\ntypedef uint16_t u16;\ntypedef uint32_t u32;\ntypedef uint64_t u64;\ntypedef float f32;\ntypedef double f64;\n\n// Runtime\nstatic void cyan_trap(void) { abort(); }\n\n// Arithmetic Helpers\nstatic inline i32 cyan_checked_shl_i32(i32 lhs, i32 rhs) {\n    if (rhs < 0 || rhs >= 32) { cyan_trap(); }\n    u32 bits = (u32)((u64)lhs << rhs);\n    if (bits <= (u32)INT32_MAX) { return (i32)bits; }\n    return (i32)(bits - (u32)INT32_MAX - 1) + INT32_MIN;\n}\n\n// Function Prototypes\ni32 left(void);\ni32 right(void);\ni32 f(void);\n\ni32 left(void) {\n    return 1;\n}\n\ni32 right(void) {\n    return 2;\n}\n\ni32 f(void) {\n    i32 cyan_temp0;\n\n    return cyan_temp0 = right(), cyan_checked_shl_i32(left(), cyan_temp0);\n}\n\n  left: \"return cyan_temp0 = right(), cyan_checked_shl_i32(left(), cyan_temp0);\"\n right: \"return cyan_temp0 = left(), cyan_checked_shl_i32(cyan_temp0, right());\"\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    shift_call_operands_are_lowered_left_to_right_exactly_once\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\3.2-comma-order-negative.stderr.log",
+              "sha256": "69120d101ccd1c73c8ef79c6b36a0ecc1d5cd2c3cd0d5f7ff50961a70e906001",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.87s\n     Running tests\\arithmetic_checks.rs (target\\debug\\deps\\arithmetic_checks-5f5b9d240a6c591f.exe)\nerror: test failed, to rerun pass `--test arithmetic_checks`\n"
+            }
+          ]
+        },
+        {
+          "name": "3.2-comma-order-green",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--test",
+            "arithmetic_checks",
+            "shift_call_operands_are_lowered_left_to_right_exactly_once",
+            "--",
+            "--exact"
+          ],
+          "cwd": "C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout",
+          "exit_code": 0,
+          "logs": [
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\3.2-comma-order-green.stdout.log",
+              "sha256": "15b84b896858599a6515419f7d749e7068644642c48ba2053f6e0beb4f5febd7",
+              "encoding": "utf-8-sig",
+              "content": "\nrunning 1 test\ntest shift_call_operands_are_lowered_left_to_right_exactly_once ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s\n\n"
+            },
+            {
+              "path": "target\\integer-shift-implementation\\review-focused-controls\\3.2-comma-order-green.stderr.log",
+              "sha256": "9e5ed128c71046ebc73f2844ff9aed45af87ca593a1459915129141717e994f6",
+              "encoding": "utf-8-sig",
+              "content": "warn: could not canonicalize path C:\\build\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C\\target\\integer-shift-implementation\\review-focused-controls\\checkout)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.83s\n     Running tests\\arithmetic_checks.rs (target\\debug\\deps\\arithmetic_checks-5f5b9d240a6c591f.exe)\n"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "historical": [
+    {
+      "path": "target/test-logs/task-2.2-red-20260918-01/raw.log",
+      "sha256": "0328c517f1acfec240dbca487f4e2d9324208f829dab70318ae4d907727352fa",
+      "encoding": "utf-16",
+      "content": "cargo.exe : warn: could not canonicalize path C:\\build\r\n発生場所 行:2 文字:110\r\n+ ... | Out-Null; & cargo test --lib semantic::tests::an_unannotated_consta ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (warn: could not...Users\\local-user:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C)\r\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.24s\r\n     Running unittests src\\lib.rs (target\\debug\\deps\\cyan-ed4aea1f9b6c9e29.exe)\r\n\r\nrunning 1 test\r\n\r\nthread 'semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32' (19032) panicked at sr\r\nc\\semantic.rs:1345:9:\r\nunexpected parser diagnostics: [Diagnostic { message: \"expected `;` after the let statement, found `<<`\", span: Span { \r\nstart: 29, end: 31 } }]\r\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\r\ntest semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32 ... FAILED\r\n\r\nfailures:\r\n\r\nfailures:\r\n    semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32\r\n\r\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 511 filtered out; finished in 0.00s\r\n\r\nerror: test failed, to rerun pass `--lib`\r\n"
+    },
+    {
+      "path": "target/test-logs/task-2.2-red-20260918-01/exit-code.txt",
+      "sha256": "bdc830287616dae1818ced3e7c186e1387155900ad30d5983ec02da1519c4a95",
+      "encoding": "utf-8-sig",
+      "content": "101\r\n"
+    },
+    {
+      "path": "target/test-logs/task-2.2-green-20260918-01/semantic.stdout-stderr.log",
+      "sha256": "aff939b3605787074d65d11490a1ae12d024f7929aa50999d641d9e9e9f4165f",
+      "encoding": "utf-16",
+      "content": "cargo.exe : warn: could not canonicalize path C:\\build\r\n発生場所 行:2 文字:53\r\n+ ... 260918-01'; & cargo test --lib semantic::tests:: -- --nocapture *> \"$ ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (warn: could not...Users\\local-user:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s\r\n     Running unittests src\\lib.rs (target\\debug\\deps\\cyan-ed4aea1f9b6c9e29.exe)\r\n\r\nrunning 160 tests\r\ntest semantic::tests::a_binding_rejected_at_its_declaration_adds_no_diagnostic_when_referenced ... ok\r\ntest semantic::tests::a_binary_arithmetic_operation_on_a_resolved_integer_type_gets_a_plan ... ok\r\ntest semantic::tests::a_binding_stops_resolving_once_its_scope_is_left ... ok\r\ntest semantic::tests::a_binding_whose_initializer_failed_suppresses_derived_diagnostics ... ok\r\ntest semantic::tests::a_condition_that_is_not_bool_is_rejected_at_the_condition ... ok\r\ntest semantic::tests::a_c_keyword_is_rejected_at_every_declaration_position ... ok\r\ntest semantic::tests::a_conversion_between_integer_types_is_accepted ... ok\r\ntest semantic::tests::a_call_with_the_wrong_argument_count_is_reported_at_the_call ... ok\r\ntest semantic::tests::a_call_written_before_the_definition_is_not_rejected ... ok\r\ntest semantic::tests::a_clean_program_yields_a_model_with_declarations_and_an_emission_order ... ok\r\ntest semantic::tests::a_constant_division_by_zero_still_reports_exactly_one_diagnostic ... ok\r\ntest semantic::tests::a_complete_literal_of_a_struct_defined_later_is_not_rejected ... ok\r\ntest semantic::tests::a_call_to_a_rejected_function_adds_no_derived_diagnostic ... ok\r\ntest semantic::tests::a_constant_that_does_not_fit_the_target_is_rejected_at_the_whole_conversion ... ok\r\ntest semantic::tests::a_constant_inside_the_target_range_is_accepted ... ok\r\ntest semantic::tests::a_call_whose_argument_count_matches_is_not_rejected ... ok\r\ntest semantic::tests::a_cycle_does_not_stop_the_body_walk ... ok\r\ntest semantic::tests::a_declaration_cannot_take_the_type_of_a_function_that_returns_no_value ... ok\r\ntest semantic::tests::a_declaration_whose_initializer_failed_to_resolve_adds_no_type_diagnostic ... ok\r\ntest semantic::tests::a_declared_member_of_an_annotated_binding_is_accepted ... ok\r\ntest semantic::tests::a_duplicate_declaration_does_not_also_collect_the_c_name_reason ... ok\r\ntest semantic::tests::a_duplicate_field_does_not_also_collect_the_c_name_reason ... ok\r\ntest semantic::tests::a_duplicate_field_inside_a_rejected_struct_still_has_its_type_resolved ... ok\r\ntest semantic::tests::a_duplicate_function_does_not_borrow_the_other_definitions_signature ... ok\r\ntest semantic::tests::a_duplicate_function_reports_its_own_body_error_against_its_own_types ... ok\r\ntest semantic::tests::a_duplicate_struct_field_annotated_with_unit_is_still_rejected ... ok\r\ntest semantic::tests::a_duplicate_struct_field_still_has_its_type_resolved ... ok\r\ntest semantic::tests::a_forward_call_reaches_its_signature_through_the_function_name_index ... ok\r\ntest semantic::tests::a_function_named_unit_still_analyses_its_body ... ok\r\ntest semantic::tests::a_function_with_a_path_that_returns_no_value_is_rejected_at_its_name ... ok\r\ntest semantic::tests::a_function_returning_on_every_path_is_accepted ... ok\r\ntest semantic::tests::a_function_without_a_return_type_cannot_return_a_value ... ok\r\ntest semantic::tests::a_function_with_an_omitted_return_type_is_keyed_by_its_name_to_unit ... ok\r\ntest semantic::tests::a_conversion_whose_source_or_target_is_not_an_integer_is_unsupported ... ok\r\ntest semantic::tests::a_function_without_a_return_type_needs_no_returning_path ... ok\r\ntest semantic::tests::a_genuinely_undefined_name_is_still_reported ... ok\r\ntest semantic::tests::a_global_function_is_callable_when_no_local_shadows_it ... ok\r\ntest semantic::tests::a_header_macro_is_rejected_in_a_block_too ... ok\r\ntest semantic::tests::a_literal_leaving_a_declared_field_unspecified_names_what_is_missing ... ok\r\ntest semantic::tests::a_literal_naming_a_field_the_struct_does_not_declare_is_reported_at_that_field ... ok\r\ntest semantic::tests::a_literal_of_a_rejected_struct_adds_no_derived_diagnostic ... ok\r\ntest semantic::tests::a_literal_of_an_undefined_struct_is_reported_at_its_name ... ok\r\ntest semantic::tests::a_literal_specifying_the_same_field_twice_is_reported_at_the_repeat ... ok\r\ntest semantic::tests::a_local_colliding_with_a_struct_name_is_rejected_at_its_declaration ... ok\r\ntest semantic::tests::a_local_annotation_naming_a_struct_resolves_even_when_defined_later ... ok\r\ntest semantic::tests::a_local_named_unit_is_rejected_at_its_declaration ... ok\r\ntest semantic::tests::a_local_is_visible_to_later_statements_in_the_same_body ... ok\r\ntest semantic::tests::a_loop_is_not_counted_as_a_returning_path ... ok\r\ntest semantic::tests::a_member_access_on_a_value_that_is_not_a_struct_is_rejected ... ok\r\ntest semantic::tests::a_member_access_on_an_unresolved_name_adds_no_derived_diagnostic ... ok\r\ntest semantic::tests::a_name_referenced_inside_its_own_initializer_is_used_before_initialization ... ok\r\ntest semantic::tests::a_name_c_only_reserves_for_renaming_stays_accepted ... ok\r\ntest semantic::tests::a_name_the_earlier_spec_already_rejected_keeps_its_own_reason ... ok\r\ntest semantic::tests::a_negative_constant_conversion_does_not_become_a_unary_minus_error ... ok\r\ntest semantic::tests::a_nested_array_annotation_is_registered_with_each_dimension ... ok\r\ntest semantic::tests::a_nested_member_access_follows_the_declared_field_type ... ok\r\ntest semantic::tests::a_parameter_and_a_function_level_local_share_one_scope ... ok\r\ntest semantic::tests::a_nested_member_access_that_names_a_declared_field_is_accepted ... ok\r\ntest semantic::tests::a_parameter_resolves_inside_the_function_scope ... ok\r\ntest semantic::tests::a_parameter_reference_is_not_rejected ... ok\r\ntest semantic::tests::a_parameter_shadowing_a_function_is_not_callable ... ok\r\ntest semantic::tests::a_pending_literal_addition_gets_a_plan_at_the_annotated_type ... ok\r\ntest semantic::tests::a_pending_literal_addition_gets_a_plan_once_the_default_type_is_chosen ... ok\r\ntest semantic::tests::a_pending_merge_keeps_the_operations_of_both_branches ... ok\r\ntest semantic::tests::a_pending_shift_takes_the_comparison_operands_type_before_count_validation ... ok\r\ntest semantic::tests::a_prelude_type_name_is_rejected_only_where_it_lands_at_file_scope ... ok\r\ntest semantic::tests::a_program_without_conversions_lists_no_pairs ... ok\r\ntest semantic::tests::a_reference_before_any_declaration_of_that_name_is_undefined ... ok\r\ntest semantic::tests::a_reference_inside_a_nested_block_reaches_the_enclosing_scope ... ok\r\ntest semantic::tests::a_rejected_field_stays_in_the_schema_so_its_uses_are_not_reported_again ... ok\r\ntest semantic::tests::a_rejected_function_still_analyses_its_body_with_its_declared_parameter_types ... ok\r\ntest semantic::tests::a_rejected_parameter_is_registered_as_an_invalid_binding ... ok\r\ntest semantic::tests::a_rejected_parameter_name_is_reported_once_across_all_passes ... ok\r\ntest semantic::tests::a_returned_value_of_another_type_is_rejected_at_that_value ... ok\r\ntest semantic::tests::a_struct_defined_after_its_use_still_resolves ... ok\r\ntest semantic::tests::a_shift_count_diagnostic_suppresses_context_and_group_fallback_diagnostics ... ok\r\ntest semantic::tests::a_statement_position_expression_may_have_no_value ... ok\r\ntest semantic::tests::a_struct_field_is_rejected_only_by_what_c_reserves_in_the_member_name_space ... ok\r\ntest semantic::tests::a_valid_nested_array_keeps_its_element_type_and_each_length ... ok\r\ntest semantic::tests::an_annotated_array_literal_is_not_rejected_by_the_unannotated_rule ... ok\r\ntest semantic::tests::an_annotated_shift_uses_that_integer_type_for_the_count_and_plan ... ok\r\ntest semantic::tests::a_valid_local_annotation_is_accepted_in_every_supported_shape ... ok\r\ntest semantic::tests::an_array_element_of_another_type_is_rejected_at_that_element ... ok\r\ntest semantic::tests::an_annotation_reaches_the_literals_inside_the_initializer ... ok\r\ntest semantic::tests::an_array_literal_with_the_wrong_element_count_is_rejected_at_the_literal ... ok\r\ntest semantic::tests::an_assignment_inside_an_initializer_checks_both_sides ... ok\r\ntest semantic::tests::an_explicit_unit_return_and_an_omitted_one_resolve_alike ... ok\r\ntest semantic::tests::an_assignment_supplies_the_left_type_to_the_right_side ... ok\r\ntest semantic::tests::an_expression_yields_no_type_when_a_name_inside_it_failed_to_resolve ... ok\r\ntest semantic::tests::an_initializer_that_does_not_name_the_binding_leaves_it_undiagnosed ... ok\r\ntest semantic::tests::an_initializer_of_another_type_is_rejected_at_the_initializer ... ok\r\ntest semantic::tests::an_inner_declaration_shadows_an_outer_one_from_its_declaration_onward ... ok\r\ntest semantic::tests::an_invalid_local_annotation_does_not_add_a_second_diagnostic_when_referenced ... ok\r\ntest semantic::tests::an_overflowing_integer_constant_expression_is_still_accepted_at_compile_time ... ok\r\ntest semantic::tests::an_unannotated_array_literal_is_rejected_as_unsupported ... ok\r\ntest semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32 ... ok\r\ntest semantic::tests::an_unannotated_literal_of_an_undefined_struct_adds_no_second_diagnostic ... ok\r\ntest semantic::tests::an_unannotated_local_is_registered_with_the_inferred_type ... ok\r\ntest semantic::tests::an_unannotated_pending_addition_gets_a_plan_at_the_default_type ... ok\r\ntest semantic::tests::an_unannotated_struct_literal_takes_that_struct_type ... ok\r\ntest semantic::tests::an_undefined_function_is_reported_once_at_the_call ... ok\r\ntest semantic::tests::an_undefined_name_inside_a_larger_expression_adds_no_diagnostic_to_the_enclosing_form ... ok\r\ntest semantic::tests::an_undefined_variable_is_reported_once_at_its_reference ... ok\r\ntest semantic::tests::an_unknown_field_and_a_missing_one_are_reported_independently ... ok\r\ntest semantic::tests::an_unknown_member_is_found_through_an_unannotated_struct_literal_initializer ... ok\r\ntest semantic::tests::an_unknown_member_of_an_annotated_binding_is_reported_at_the_access ... ok\r\ntest semantic::tests::arguments_are_checked_even_when_the_callee_is_unknown ... ok\r\ntest semantic::tests::arguments_are_checked_when_an_initialized_local_shadows_the_callee ... ok\r\ntest semantic::tests::an_unannotated_declaration_takes_the_type_of_its_initializer ... ok\r\ntest semantic::tests::arguments_are_checked_when_the_callee_is_a_local_rejected_at_its_declaration ... ok\r\ntest semantic::tests::arguments_are_checked_when_the_callee_is_the_binding_being_initialized ... ok\r\ntest semantic::tests::calling_a_local_rejected_at_its_declaration_adds_no_derived_diagnostic ... ok\r\ntest semantic::tests::calling_a_name_inside_its_own_initializer_is_used_before_initialization ... ok\r\ntest semantic::tests::calling_an_initialized_local_is_rejected_as_not_a_function ... ok\r\ntest semantic::tests::collects_all_later_globals_and_preserves_unresolved_type_syntax ... ok\r\ntest semantic::tests::completing_a_binding_that_failed_during_initialization_does_not_validate_it ... ok\r\ntest semantic::tests::comparison_and_logical_operators_get_no_plan ... ok\r\ntest semantic::tests::duplicate_diagnostics_remain_independent_of_reserved_unit_on_all_collector_paths ... ok\r\ntest semantic::tests::duplicate_field_reports_the_second_name_span ... ok\r\ntest semantic::tests::duplicate_function_definition_reports_the_second_name_span ... ok\r\ntest semantic::tests::duplicate_function_diagnostic_is_not_suppressed_by_struct_name_collision ... ok\r\ntest semantic::tests::duplicate_globals_still_aggregate_nested_duplicates_and_keep_dense_tables ... ok\r\ntest semantic::tests::duplicate_parameter_diagnostic_is_not_suppressed_by_struct_name_collision ... ok\r\ntest semantic::tests::duplicate_parameter_reports_the_second_name_span ... ok\r\ntest semantic::tests::duplicate_struct_definition_reports_the_second_name_span ... ok\r\n\r\nthread 'semantic::tests::looking_up_an_unregistered_span_is_an_invariant_violation' (39324) panicked at src\\semantic.rs\r\n:1023:17:\r\ndeclaration at Span { start: 9999, end: 10000 } was not registered while resolving\r\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\r\ntest semantic::tests::each_checked_binary_operator_maps_to_its_own_op ... ok\r\ntest semantic::tests::each_of_the_four_declaration_positions_is_reachable_from_its_name_span ... ok\r\ntest semantic::tests::every_level_of_an_unannotated_nested_pending_expression_gets_its_own_plan ... ok\r\ntest semantic::tests::every_primitive_name_maps_to_its_width_and_sign_in_all_four_positions ... ok\r\ntest semantic::tests::every_invalid_local_annotation_is_rejected_once_at_its_own_position ... ok\r\ntest semantic::tests::every_rejection_reports_once_at_its_own_position_in_all_four_positions ... ok\r\ntest semantic::tests::field_values_are_still_walked_when_the_struct_name_is_unknown ... ok\r\ntest semantic::tests::function_and_parameter_names_colliding_with_a_later_struct_are_rejected ... ok\r\ntest semantic::tests::independent_name_failures_do_not_gain_a_parent_type_diagnostic ... ok\r\ntest semantic::tests::independent_rejections_aggregate_without_misaligning_raw_tables ... ok\r\ntest semantic::tests::known_shift_operands_preserve_type_and_literal_diagnostic_order ... ok\r\ntest semantic::tests::no_model_is_produced_when_any_pass_reported ... ok\r\ntest semantic::tests::looking_up_an_unregistered_span_is_an_invariant_violation - should panic ... ok\r\ntest semantic::tests::nested_array_parameter_and_return_type_get_one_unsupported_diagnostic_each ... ok\r\ntest semantic::tests::passes_do_not_short_circuit_one_another ... ok\r\ntest semantic::tests::pending_shifts_keep_nested_plans_from_both_branches ... ok\r\ntest semantic::tests::redeclaring_in_the_same_inner_scope_is_reported_at_the_second_declaration ... ok\r\ntest semantic::tests::raw_struct_arrays_and_omitted_returns_are_preserved_without_resolution ... ok\r\ntest semantic::tests::reserved_unit_is_rejected_at_each_global_declaration_name_position ... ok\r\ntest semantic::tests::shadowing_an_outer_name_is_not_a_redeclaration ... ok\r\ntest semantic::tests::runtime_counts_and_binary_right_operands_are_not_constant_folded ... ok\r\ntest semantic::tests::the_gate_carries_the_source_type_of_each_conversion ... ok\r\ntest semantic::tests::resolving_globals_produces_schemas_and_signatures_from_the_name_table_alone ... ok\r\ntest semantic::tests::the_highest_ranked_cause_is_the_only_diagnostic ... ok\r\ntest semantic::tests::the_gate_lists_the_conversion_pairs_in_a_deterministic_order ... ok\r\ntest semantic::tests::the_model_carries_every_struct_exactly_once_in_its_emission_order ... ok\r\ntest semantic::tests::the_return_type_reaches_the_literals_inside_the_returned_value ... ok\r\ntest semantic::tests::the_unannotated_array_rejection_reaches_the_body_walk ... ok\r\ntest semantic::tests::type_positions_of_a_rejected_declaration_are_still_checked ... ok\r\ntest semantic::tests::type_positions_of_a_duplicate_declaration_are_still_checked ... ok\r\ntest semantic::tests::type_positions_of_a_rejected_struct_are_still_checked ... ok\r\ntest semantic::tests::unit_is_rejected_everywhere_except_the_return_position ... ok\r\ntest semantic::tests::unary_minus_on_a_signed_integer_gets_a_neg_plan ... ok\r\ntest semantic::tests::floating_point_arithmetic_gets_no_plan ... ok\r\ntest semantic::tests::non_integer_shifts_report_without_entering_float_arithmetic ... ok\r\n\r\ntest result: ok. 160 passed; 0 failed; 0 ignored; 0 measured; 360 filtered out; finished in 0.02s\r\n\r\n"
+    },
+    {
+      "path": "target/test-logs/task-2.2-green-20260918-01/semantic.exit-code.txt",
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354",
+      "encoding": "utf-8-sig",
+      "content": "0\r\n"
+    },
+    {
+      "path": "target/test-logs/20260918-task-2-1/red-shift-token-test.log",
+      "sha256": "b21326c2fdf70c7d06d4251d3297661fc3ca70a809c90590d0600f6f50ada04c",
+      "encoding": "utf-16",
+      "content": "cargo : warn: could not canonicalize path C:\\build\r\n発生場所 行:2 文字:92\r\n+ ... | Out-Null; cargo test lexer::tests::shift_tokens_preserve_operator_b ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (warn: could not...Users\\local-user:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n   Compiling cyan v0.1.0 (C:\\build\\Documents\\GitFiles\\newlang_to_C)\r\nerror[E0599]: no variant, associated function, or constant named `Shl` found for enum `token::TokenType` in the current\r\n scope\r\n   --> src\\lexer.rs:491:33\r\n    |\r\n491 |                     (TokenType::Shl, \"<<\".to_string()),\r\n    |                                 ^^^ variant, associated function, or constant not found in `token::TokenType`\r\n    |\r\n   ::: src\\token.rs:41:1\r\n    |\r\n 41 | pub enum TokenType {\r\n    | ------------------ variant, associated function, or constant `Shl` not found for this enum\r\n\r\nerror[E0599]: no variant, associated function, or constant named `Shr` found for enum `token::TokenType` in the current\r\n scope\r\n   --> src\\lexer.rs:500:33\r\n    |\r\n500 |                     (TokenType::Shr, \">>\".to_string()),\r\n    |                                 ^^^ variant, associated function, or constant not found in `token::TokenType`\r\n    |\r\n   ::: src\\token.rs:41:1\r\n    |\r\n 41 | pub enum TokenType {\r\n    | ------------------ variant, associated function, or constant `Shr` not found for this enum\r\n\r\nerror[E0599]: no variant, associated function, or constant named `Shl` found for enum `token::TokenType` in the current\r\n scope\r\n   --> src\\lexer.rs:509:33\r\n    |\r\n509 |                     (TokenType::Shl, \"<<\".to_string()),\r\n    |                                 ^^^ variant, associated function, or constant not found in `token::TokenType`\r\n    |\r\n   ::: src\\token.rs:41:1\r\n    |\r\n 41 | pub enum TokenType {\r\n    | ------------------ variant, associated function, or constant `Shl` not found for this enum\r\n\r\nerror[E0599]: no variant, associated function, or constant named `Shr` found for enum `token::TokenType` in the current\r\n scope\r\n   --> src\\lexer.rs:519:33\r\n    |\r\n519 |                     (TokenType::Shr, \">>\".to_string()),\r\n    |                                 ^^^ variant, associated function, or constant not found in `token::TokenType`\r\n    |\r\n   ::: src\\token.rs:41:1\r\n    |\r\n 41 | pub enum TokenType {\r\n    | ------------------ variant, associated function, or constant `Shr` not found for this enum\r\n\r\nFor more information about this error, try `rustc --explain E0599`.\r\nerror: could not compile `cyan` (lib test) due to 4 previous errors\r\nwarning: build failed, waiting for other jobs to finish...\r\n"
+    }
+  ],
+  "reproduction_scripts": [
+    {
+      "path": "target/integer-shift-implementation/review-evidence-repair.py",
+      "sha256": "f448263ce3ffbda966870eaff6a363a0e73e4974ca4e464075b898cb73fb017c",
+      "encoding": "utf-8-sig",
+      "content": "\"\"\"Post-implementation controls; never original TDD evidence. Local artifacts only.\"\"\"\nimport datetime\nimport hashlib\nimport io\nimport json\nfrom pathlib import Path\nimport subprocess\nimport zipfile\n\nROOT = Path(__file__).resolve().parents[2]\nOUT = ROOT / 'target/integer-shift-implementation/review-evidence-repair'\nOUT.mkdir(exist_ok=False)\nHEAD = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT).decode().strip()\nrecords = []\n\ndef sha(path):\n    return hashlib.sha256(path.read_bytes()).hexdigest()\n\ndef run(name, argv, cwd=ROOT, timeout=120):\n    start = datetime.datetime.now(datetime.timezone.utc).isoformat()\n    try:\n        p = subprocess.run([str(a) for a in argv], cwd=cwd, capture_output=True, timeout=timeout)\n        code, stdout, stderr, timed_out = p.returncode, p.stdout, p.stderr, False\n    except subprocess.TimeoutExpired as e:\n        code, stdout, stderr, timed_out = None, e.stdout or b'', e.stderr or b'', True\n    paths = []\n    for stream, data in [('stdout', stdout), ('stderr', stderr)]:\n        path = OUT / f'{name}.{stream}.log'\n        path.write_bytes(data)\n        paths.append({'path': str(path.relative_to(ROOT)), 'sha256': sha(path)})\n    record = dict(name=name, command=[str(a) for a in argv], cwd=str(cwd),\n                  started_at=start, exit_code=code, timed_out=timed_out, logs=paths)\n    records.append(record)\n    (OUT / 'runs.json').write_text(json.dumps(records, indent=2) + '\\n', encoding='utf-8')\n    print(f'{name}: exit={code} timeout={timed_out}', flush=True)\n    return record, stdout, stderr\n\ndef rust(name, target, test, cwd, negative=False):\n    r, out, err = run(name, ['cargo', 'test', '--offline', '--test', target, test, '--', '--exact'], cwd)\n    text = (out + err).decode('utf-8', errors='replace')\n    assert not r['timed_out'] and 'running 1 test' in text, text\n    assert r['exit_code'] == (101 if negative else 0), text\n    assert ('1 failed' if negative else '1 passed') in text, text\n\n# Reconstruct the pre-parser/typing implementation, overlay only today's two test files.\nbaseline = subprocess.check_output(['git', 'rev-parse', '55ad1dc'], cwd=ROOT).decode().strip()\narchive = subprocess.check_output(['git', 'archive', '--format=zip', baseline], cwd=ROOT)\ncheckout = OUT / 'before-shift-typing'\nwith zipfile.ZipFile(io.BytesIO(archive)) as z:\n    z.extractall(checkout)\nfor rel in ['tests/type_diagnostics.rs', 'tests/arithmetic_checks.rs']:\n    (checkout / rel).write_bytes((ROOT / rel).read_bytes())\nfor task, target, test in [\n    ('3.1', 'type_diagnostics', 'pending_shift_counts_default_to_i32_before_range_diagnosis'),\n    ('3.2', 'arithmetic_checks', 'shift_call_operands_are_lowered_left_to_right_exactly_once'),\n]:\n    rust(f'{task}-negative', target, test, checkout, True)\n    rust(f'{task}-green', target, test, ROOT)\n\nr, _, _ = run('build-current', ['cargo', 'build', '--offline'])\nassert r['exit_code'] == 0\ncompiler = ROOT / 'target/debug/cyanc.exe'\nc_controls = []\nfor number in range(65, 74):\n    fixture = next((ROOT / 'tests/e2e/cases').glob(f'{number}_shift_*.cyan'))\n    r, generated, err = run(f'{number}-transpile', [compiler, fixture])\n    assert r['exit_code'] == 0 and not err\n    original = generated.decode('utf-8')\n    if number == 65:\n        mutant = original.replace('((u64)lhs << rhs)', '((u64)lhs << 0)')\n        why = 'left-shift count ignored; fixture value assertion must reject'\n    elif number == 66:\n        mutant = original.replace('-(-(lhs + 1) >> rhs) - 1', 'lhs / 2')\n        why = 'negative right shift rounds toward zero; fixture must reject'\n    else:\n        mutant = original.replace('{ cyan_trap(); }', '{ return 0; }')\n        why = 'invalid count returns zero; direct/call return normally or spin times out'\n    assert mutant != original\n    variants = [('green', original), ('negative', mutant)]\n    if number in (71, 72):\n        order = original.replace('= boom()', '= (spin(), boom())')\n        assert order != original\n        variants.append(('negative-order', order))\n    for label, code in variants:\n        cpath = OUT / f'{number}-{label}.c'\n        cpath.write_text(code, encoding='utf-8', newline='\\n')\n        exe = OUT / f'{number}-{label}.exe'\n        r, _, _ = run(f'{number}-{label}-compile', ['gcc', '-std=c11', '-O0', cpath, '-o', exe])\n        assert r['exit_code'] == 0\n        r, _, _ = run(f'{number}-{label}-run', [exe], timeout=5)\n        expected = ('nonzero' if number >= 67 else 'zero') if label == 'green' else (\n            'timeout' if number in (71, 72) else 'nonzero' if number <= 66 else 'zero')\n        assert (r['timed_out'] if expected == 'timeout' else\n                not r['timed_out'] and r['exit_code'] is not None and\n                ((r['exit_code'] == 0) == (expected == 'zero'))), r\n        c_controls.append(dict(fixture=str(fixture.relative_to(ROOT)), variant=label,\n            expected_process=expected, run=r['name'], code_sha256=sha(cpath),\n            purpose='right operand forced before left' if label == 'negative-order' else why))\n\nmanifest = dict(negative_control=True, not_original_tdd_run=True,\n    original_tdd_raw_output_available=False, tested_commit=HEAD,\n    baseline_commit=baseline, script_sha256=sha(Path(__file__)),\n    scope='3.1/3.2 test-on-old-production and 4.1/4.2 generated-C mutations',\n    limitations='Post-hoc controls do not establish chronological test-first development. '\n                 'Rust controls reject absent shift support, not every possible regression. '\n                 'C controls are local GCC C11 O0 only, not task 5.2 CI evidence.',\n    c_controls=c_controls, records=records)\n(OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\\n', encoding='utf-8')\nprint('PASS: all reconstructed negative controls and unchanged positive controls', flush=True)\n"
+    },
+    {
+      "path": "target/integer-shift-implementation/review-focused-controls.py",
+      "sha256": "c8d30692f592944cbc67d81c54c6b6bb9cc2c7bbdd6bbaea8ed29375c5f3d315",
+      "encoding": "utf-8-sig",
+      "content": "\"\"\"Focused post-hoc mutations in an isolated checkout, not original TDD.\"\"\"\nimport hashlib, io, json, subprocess, zipfile\nfrom pathlib import Path\n\nroot = Path(__file__).resolve().parents[2]\nout = root / 'target/integer-shift-implementation/review-focused-controls'\nout.mkdir(exist_ok=False)\nhead = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root).decode().strip()\ncheckout = out / 'checkout'\nwith zipfile.ZipFile(io.BytesIO(subprocess.check_output(['git','archive','--format=zip',head],cwd=root))) as archive:\n    archive.extractall(checkout)\nrecords = []\n\ndef check(name, args, negative):\n    result = subprocess.run(['cargo','test','--offline',*args,'--','--exact'],cwd=checkout,capture_output=True,timeout=120)\n    logs = []\n    for stream, data in [('stdout',result.stdout),('stderr',result.stderr)]:\n        p = out / f'{name}.{stream}.log'\n        p.write_bytes(data)\n        logs.append(dict(path=str(p.relative_to(root)),sha256=hashlib.sha256(data).hexdigest()))\n    records.append(dict(name=name,command=['cargo','test','--offline',*args,'--','--exact'],cwd=str(checkout),exit_code=result.returncode,logs=logs))\n    (out / 'runs.json').write_text(json.dumps(records,indent=2)+'\\n',encoding='utf-8')\n    text = (result.stdout+result.stderr).decode('utf-8',errors='replace')\n    assert result.returncode == (101 if negative else 0) and 'running 1 test' in text, text\n    assert ('1 failed' if negative else '1 passed') in text, text\n    print(f'{name}: exit={result.returncode}',flush=True)\n\nmutations = [\n    ('pending-count','src/semantic/typing.rs',\n     '&& report_shift_count(width, signed, count, count_span, diagnostics)',\n     '&& false && report_shift_count(width, signed, count, count_span, diagnostics)',\n     [('2.2',['--lib','semantic::tests::an_unannotated_constant_shift_count_is_checked_after_defaulting_to_i32']),\n      ('3.1',['--test','type_diagnostics','pending_shift_counts_default_to_i32_before_range_diagnosis'])]),\n    ('comma-order','src/codegen.rs',\n     '{temp} = {lhs}, {helper}({temp}, {rhs})',\n     '{temp} = {rhs}, {helper}({lhs}, {temp})',\n     [('3.2',['--test','arithmetic_checks','shift_call_operands_are_lowered_left_to_right_exactly_once'])]),\n]\nfor name, rel, old, new, cases in mutations:\n    path = checkout / rel\n    original = path.read_bytes()\n    assert original.count(old.encode()) == 1\n    path.write_bytes(original.replace(old.encode(),new.encode()))\n    try:\n        for task, args in cases:\n            check(task+'-'+name+'-negative',args,True)\n    finally:\n        path.write_bytes(original)\n    for task, args in cases:\n        check(task+'-'+name+'-green',args,False)\nmanifest = dict(negative_control=True,not_original_tdd_run=True,tested_commit=head,\n    mutations=[dict(name=n,path=p,old=o,new=m) for n,p,o,m,_ in mutations],\n    script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),records=records)\n(out / 'manifest.json').write_text(json.dumps(manifest,indent=2)+'\\n',encoding='utf-8')\nprint('PASS: three focused tests failed on mutants and passed after restoration',flush=True)\n"
+    }
+  ]
+}

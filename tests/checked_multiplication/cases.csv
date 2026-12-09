@@ -1,0 +1,17 @@
+id,function,value,expect,trace
+mul_i8_boundaries,mul_run,0,1,
+mul_i16_boundaries,mul_run,1,1,
+mul_i32_boundaries,mul_run,2,1,
+mul_i64_boundaries,mul_run,3,1,
+mul_u8_boundaries,mul_run,4,1,
+mul_u16_boundaries,mul_run,5,1,
+mul_u32_boundaries,mul_run,6,1,
+mul_u64_boundaries,mul_run,7,1,
+ordered,mul_run,8,42,11;12
+discarded,mul_run,9,7,21;22
+left_stops,mul_run,10,trap,31
+right_stops,mul_run,11,trap,41;42
+deferred,mul_run,12,8,61;62;63
+i8_all_pairs,mul_run,13,1,
+u8_all_pairs,mul_run,14,1,
+coexist,mul_run,15,42,
