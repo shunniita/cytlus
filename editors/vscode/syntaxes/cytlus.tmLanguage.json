@@ -1,0 +1,418 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Cytlus",
+  "scopeName": "source.cytlus",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#bytes"
+    },
+    {
+      "include": "#attributes"
+    },
+    {
+      "include": "#for-each"
+    },
+    {
+      "include": "#function-definition"
+    },
+    {
+      "include": "#type-definition"
+    },
+    {
+      "include": "#variable-declaration"
+    },
+    {
+      "include": "#type-annotation"
+    },
+    {
+      "include": "#member-access"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#contextual-keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#named-built-in-types"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#type-name"
+    },
+    {
+      "include": "#function-call"
+    },
+    {
+      "include": "#tuple-index"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.cytlus",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.cytlus",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.cytlus",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.cytlus",
+          "match": "\\\\[nrt\\\\\"0]"
+        },
+        {
+          "name": "invalid.illegal.escape.cytlus",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.cytlus",
+          "match": "\\b(if|else|while|for|return|defer|errdefer)\\b"
+        },
+        {
+          "name": "storage.type.function.cytlus",
+          "match": "\\b(fn)\\b"
+        },
+        {
+          "name": "storage.type.cytlus",
+          "match": "\\b(struct|enum)\\b"
+        },
+        {
+          "name": "storage.modifier.cytlus",
+          "match": "\\b(let|mut)\\b"
+        },
+        {
+          "name": "keyword.other.cytlus",
+          "match": "\\b(extern|import)\\b"
+        },
+        {
+          "name": "keyword.operator.cast.cytlus",
+          "match": "\\bas\\b"
+        }
+      ]
+    },
+    "types": {
+      "name": "support.type.primitive.cytlus",
+      "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|void)\\b"
+    },
+    "constants": {
+      "name": "constant.language.boolean.cytlus",
+      "match": "\\b(true|false)\\b"
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.cytlus",
+          "match": "\\b0x[0-9a-fA-F_]+(?:[iu](?:8|16|32|64))?\\b"
+        },
+        {
+          "name": "constant.numeric.binary.cytlus",
+          "match": "\\b0b[01_]+(?:[iu](?:8|16|32|64))?\\b"
+        },
+        {
+          "name": "constant.numeric.octal.cytlus",
+          "match": "\\b0o[0-7_]+(?:[iu](?:8|16|32|64))?\\b"
+        },
+        {
+          "name": "constant.numeric.float.cytlus",
+          "match": "\\b[0-9][0-9_]*(?:\\.[0-9][0-9_]*(?:[eE][+-]?[0-9_]+)?|[eE][+-]?[0-9_]+)(?:f32|f64)?\\b|\\b[0-9][0-9_]*(?:f32|f64)\\b"
+        },
+        {
+          "name": "constant.numeric.integer.cytlus",
+          "match": "\\b[0-9][0-9_]*(?:[iu](?:8|16|32|64))?\\b"
+        }
+      ]
+    },
+    "function-definition": {
+      "match": "\\b(fn)\\s+([[:alpha:]_][[:alpha:]_0-9]*)\\b(?=\\s*[<(])",
+      "captures": {
+        "1": {
+          "name": "storage.type.function.cytlus"
+        },
+        "2": {
+          "name": "entity.name.function.cytlus"
+        }
+      }
+    },
+    "variable-declaration": {
+      "patterns": [
+        {
+          "match": "\\b(let)\\s+(mut)\\s+([[:alpha:]_][[:alpha:]_0-9]*)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.cytlus"
+            },
+            "2": {
+              "name": "storage.modifier.mutable.cytlus"
+            },
+            "3": {
+              "name": "variable.other.cytlus"
+            }
+          }
+        },
+        {
+          "match": "\\b(let)\\s+([[:alpha:]_][[:alpha:]_0-9]*)\\b(?=\\s*(?::(?!:)|=))",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.cytlus"
+            },
+            "2": {
+              "name": "variable.other.cytlus"
+            }
+          }
+        }
+      ]
+    },
+    "type-annotation": {
+      "name": "variable.parameter.cytlus",
+      "match": "\\b[[:alpha:]_][[:alpha:]_0-9]*\\b(?=\\s*:(?!:)\\s*[A-Z])"
+    },
+    "function-call": {
+      "name": "entity.name.function.call.cytlus",
+      "match": "\\b[[:alpha:]_][[:alpha:]_0-9]*\\b(?=\\s*(?:\\(|::<))"
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.cytlus",
+          "match": "->|=>"
+        },
+        {
+          "name": "keyword.operator.range.cytlus",
+          "match": "\\.\\.=?"
+        },
+        {
+          "name": "keyword.operator.path.cytlus",
+          "match": "::"
+        },
+        {
+          "name": "keyword.operator.comparison.cytlus",
+          "match": "==|!=|<=|>="
+        },
+        {
+          "name": "keyword.operator.assignment.cytlus",
+          "match": "(?:<<|>>|[+\\-*/%&|^])?="
+        },
+        {
+          "name": "keyword.operator.logical.cytlus",
+          "match": "&&|\\|\\||!"
+        },
+        {
+          "name": "keyword.operator.bitwise.shift.cytlus",
+          "match": "<<|>>"
+        },
+        {
+          "name": "keyword.operator.arithmetic.cytlus",
+          "match": "[+\\-*/%]"
+        },
+        {
+          "name": "keyword.operator.bitwise.cytlus",
+          "match": "[&|^~]"
+        },
+        {
+          "name": "keyword.operator.comparison.cytlus",
+          "match": "[<>]"
+        },
+        {
+          "name": "keyword.operator.propagation.cytlus",
+          "match": "\\?"
+        },
+        {
+          "name": "keyword.operator.access.cytlus",
+          "match": "\\."
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.comma.cytlus",
+          "match": ","
+        },
+        {
+          "name": "punctuation.terminator.semicolon.cytlus",
+          "match": ";"
+        },
+        {
+          "name": "punctuation.separator.colon.cytlus",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.section.braces.begin.cytlus",
+          "match": "\\{"
+        },
+        {
+          "name": "punctuation.section.braces.end.cytlus",
+          "match": "\\}"
+        },
+        {
+          "name": "punctuation.section.parens.begin.cytlus",
+          "match": "\\("
+        },
+        {
+          "name": "punctuation.section.parens.end.cytlus",
+          "match": "\\)"
+        },
+        {
+          "name": "punctuation.section.brackets.begin.cytlus",
+          "match": "\\["
+        },
+        {
+          "name": "punctuation.section.brackets.end.cytlus",
+          "match": "\\]"
+        }
+      ]
+    },
+    "type-name": {
+      "name": "entity.name.type.cytlus",
+      "match": "\\b[A-Z][[:alpha:]_0-9]*\\b"
+    },
+    "member-access": {
+      "match": "(?<!\\.)(\\.)\\s*([[:alpha:]_][[:alpha:]_0-9]*)\\b(?!\\s*(?:\\(|::<))",
+      "captures": {
+        "1": {
+          "name": "keyword.operator.access.cytlus"
+        },
+        "2": {
+          "name": "variable.other.member.cytlus"
+        }
+      }
+    },
+    "bytes": {
+      "name": "string.quoted.single.byte.cytlus",
+      "begin": "\\bb'",
+      "end": "'|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.cytlus",
+          "match": "\\\\[nrt\\\\'0]"
+        },
+        {
+          "name": "invalid.illegal.escape.cytlus",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "attributes": {
+      "match": "(#)(\\[)\\s*([[:alpha:]_][[:alpha:]_0-9]*)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.annotation.cytlus"
+        },
+        "2": {
+          "name": "punctuation.section.brackets.begin.cytlus"
+        },
+        "3": {
+          "name": "entity.name.function.attribute.cytlus"
+        }
+      }
+    },
+    "for-each": {
+      "begin": "\\b(for)\\s+([[:alpha:]_][[:alpha:]_0-9]*)\\s+(in)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.cytlus"
+        },
+        "2": {
+          "name": "variable.other.cytlus"
+        },
+        "3": {
+          "name": "keyword.control.cytlus"
+        }
+      },
+      "end": "(?=\\{|$)",
+      "patterns": [
+        {
+          "name": "keyword.control.cytlus",
+          "match": "\\bstep\\b(?=\\s+[[:alpha:]_0-9(!&+-])"
+        },
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    "contextual-keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.cytlus",
+          "match": "\\bmatch\\b(?=\\s*(\\((?:[^()\\r\\n]|\\g<1>)*\\))\\s*\\{)"
+        },
+        {
+          "name": "keyword.control.cytlus",
+          "match": "\\b(break|continue)\\b(?=\\s*;)"
+        },
+        {
+          "name": "storage.type.cytlus",
+          "match": "\\b(trait|impl|type)\\b(?=\\s+[[:alpha:]_][[:alpha:]_0-9]*)"
+        },
+        {
+          "name": "storage.modifier.cytlus",
+          "match": "\\bpub\\b(?=\\s+(?:fn|struct|enum|trait|const)\\b)"
+        },
+        {
+          "name": "storage.modifier.cytlus",
+          "match": "\\bconst\\b(?=\\s+(?:fn\\b|[[:alpha:]_][[:alpha:]_0-9]*\\s*[:=]))"
+        }
+      ]
+    },
+    "named-built-in-types": {
+      "name": "support.type.primitive.cytlus",
+      "match": "\\b(Unit|str|c_char|c_schar|c_uchar|c_short|c_ushort|c_int|c_uint|c_long|c_ulong|c_longlong|c_ulonglong)\\b"
+    },
+    "type-definition": {
+      "match": "\\b(struct|enum|trait)\\s+([[:alpha:]_][[:alpha:]_0-9]*)\\b",
+      "captures": {
+        "1": {
+          "name": "storage.type.cytlus"
+        },
+        "2": {
+          "name": "entity.name.type.cytlus"
+        }
+      }
+    },
+    "tuple-index": {
+      "match": "(\\.)([0-9]+)\\b",
+      "captures": {
+        "1": {
+          "name": "keyword.operator.access.cytlus"
+        },
+        "2": {
+          "name": "constant.numeric.tuple-index.cytlus"
+        }
+      }
+    }
+  }
+}

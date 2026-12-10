@@ -216,6 +216,9 @@ jobs:
       - name: Rust tests
         run: cargo test
 
+      - name: VS Code grammar keywords
+        run: python3 -B tests/vscode_syntax/check_keywords.py
+
       - name: External C integer reference ABI and runtime tests
         shell: bash
         run: |
