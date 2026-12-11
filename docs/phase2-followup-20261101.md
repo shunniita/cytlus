@@ -10,9 +10,9 @@
 
 | 対象 | 今回確認した状態 |
 |---|---|
-| [PR #40](https://github.com/shunniita/newlang_to_C/pull/40) 文字列リテラル | OPEN、HEAD `3b66bab`、MERGEABLE、CI 6件SUCCESS |
-| [PR #37](https://github.com/shunniita/newlang_to_C/pull/37) archive作成失敗の回帰テスト | OPEN、HEAD `d954570`、MERGEABLE、CI 6件SUCCESS |
-| [PR #38](https://github.com/shunniita/newlang_to_C/pull/38) restore失敗の回帰テスト | OPEN、HEAD `831be13`、MERGEABLE、CI 6件SUCCESS |
+| 旧PR #40 文字列リテラル | OPEN、HEAD `3b66bab`、MERGEABLE、CI 6件SUCCESS |
+| 旧PR #37 archive作成失敗の回帰テスト | OPEN、HEAD `d954570`、MERGEABLE、CI 6件SUCCESS |
+| 旧PR #38 restore失敗の回帰テスト | OPEN、HEAD `831be13`、MERGEABLE、CI 6件SUCCESS |
 | main | remote HEAD `8416200`。PR #39（for文）はmerge済み |
 
 PR #40のCI runは`40774678916`と`40774667182`。各runの`test`と、

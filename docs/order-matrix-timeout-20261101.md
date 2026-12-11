@@ -4,7 +4,7 @@
 
 ## 観測した失敗
 
-文書更新HEAD `74b00e699bdd1234a3ff4026925d0dacf9156c4e`の[CI run 41309317595](https://github.com/shunniita/newlang_to_C/actions/runs/41309317595)が、`mid-process timeout or partial stdout lost`で失敗した。
+文書更新HEAD `74b00e699bdd1234a3ff4026925d0dacf9156c4e`のCI run 41309317595（旧リポジトリ）が、`mid-process timeout or partial stdout lost`で失敗した。
 build・fmt・clippy・Rustテストと証拠archiveの検証は成功していた。
 
 保存された実結果は、Started=true、TimedOut=true、ExitCode=-1、DurationMs=1775、stdout/stderrとも空、StartErrorなしだった。
@@ -29,6 +29,6 @@ archive SHA256は`ae22260a69c600f494fdd265821e1c02a8b3d5fab4b7941a48af0791398aa4
 独立native reviewerはAPPROVED、必須指摘なし。RED/GREENの入力・stream hash、実際のtimeout結果、実運用側の差分なしを確認した。
 審査したtest_matrix.ps1のSHA256は`ceeeb6deaa9ee117955b84c017c125107c699c67d8f0c8dfd7fb2ec49ebdb9a7`。
 修正commit `52f3b46087b67baf1ad3955d72662c54daf92e33`はpush済み。
-[GitHub CI run 41310301817](https://github.com/shunniita/newlang_to_C/actions/runs/41310301817)は同じHEADで全3jobがsuccessとなった。
+GitHub CI run 41310301817（旧リポジトリ）は同じHEADで全3jobがsuccessとなった。
 問題のmatrix契約検査に加え、後続の評価順序行列・snapshot・算術・E2E・名前安全化検査も通過した。
 完全なjob/step情報は`target/ci-matrix-timeout/github-success.json`。この結果はexportの実装・検証を含まない。
