@@ -1,9 +1,9 @@
 {
   "feature_name": "generic-type-argument-inference",
   "created_at": "2026-12-12T00:00:00+09:00",
-  "updated_at": "2026-12-12T17:30:00+09:00",
+  "updated_at": "2026-12-12T22:00:00+09:00",
   "language": "ja",
-  "phase": "requirements-generated",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -19,8 +19,17 @@
       "approved_at": "2026-12-12"
     },
     "design": {
-      "generated": false,
-      "approved": false
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "2af75fdab224b80d802889de9864fcf6dff838e2eaa1f13cb24ce4a6e952f465",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-12"
     },
     "tasks": {
       "generated": false,
