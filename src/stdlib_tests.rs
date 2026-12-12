@@ -485,6 +485,120 @@ fn main() -> i32 {
 }
 
 #[test]
+fn inferred_calls_generate_the_same_c_as_explicit_calls() {
+    let source = r#"
+import std;
+import support;
+fn first<T>(a: T, b: T) -> T { return a; }
+fn id<T>(x: T) -> T { return x; }
+fn take<T>(x: T) {}
+fn row<T>(a: [T; 2], x: T, n: u8) {}
+struct Data { bytes: u8 }
+fn see<T>(a: &T) {}
+fn main() -> i32 {
+    let x_u8: u8 = 7;
+    let opt_u8 = std.Option::<u8>::Some(x_u8);
+    let a: u8 = std.min::<u8>(x_u8, 0);
+    let b: u8 = std.unwrap_or::<u8>(opt_u8, 0);
+    let i: i32 = first::<i32>(1, 2);
+    let f: f64 = first::<f64>(1.5, 2.5);
+    let nested = id::<i32>(id::<i32>(1));
+    take::<bool>(if id::<bool>(true) { true } else { false });
+    row::<u8>([id::<u8>(x_u8), 1], x_u8, 255);
+    row::<u8>(if true { let n = x_u8 in [n, 2] } else { [3, 4] }, x_u8, 0);
+    row::<u8>(match (true) { true => [1, 2], false => [3, 4] }, x_u8, 0);
+    let data = Data { bytes: x_u8 };
+    see::<u8>(&data.bytes);
+    let mut left = 1;
+    let mut right = 2;
+    std.swap::<i32>(&mut left, &mut right);
+    return support.first::<i32>(40, 99) + std.min::<i32>(1, 2);
+}
+"#;
+    let inferred = source
+        .replace("::<i32>", "")
+        .replace("::<f64>", "")
+        .replace("::<bool>", "")
+        .replace("::<u8>(", "(")
+        .replace("id(id(1))", "id::<i32>(id(1))");
+    let generate = |main: &str| {
+        let mut modules = InMemoryModuleSource::new();
+        modules.add_file(
+            "support.cyt",
+            "pub fn first<T>(a: T, b: T) -> T { return a; }",
+        );
+        modules.add_file("main.cyt", main);
+        compile_program("main.cyt", &modules, TargetProfile::Hosted).unwrap()
+    };
+    assert_eq!(generate(&inferred), generate(source));
+}
+
+#[test]
+fn inferred_calls_preserve_argument_diagnostics() {
+    for (source, highlights) in [
+        (
+            "fn f<T>(a: T, b: T, c: T) {} fn main() { f::<u8>(256, 1u8, 300); }",
+            &["256", "300"][..],
+        ),
+        (
+            "fn f<T>(a: [T; 2]) {} fn main() { let xs: [u8; 1] = [1]; f::<u8>(xs); }",
+            &["xs"][..],
+        ),
+        (
+            "fn f<T>(a: &[T; 2], b: T) {} fn main() { f::<u8>([1, 300], 1u8); }",
+            &["300"][..],
+        ),
+        (
+            "fn f<T>(a: &T, b: T) {} fn u() {} fn main() { f::<u8>(u(), 1u8); }",
+            &["u()"][..],
+        ),
+        (
+            "fn f<T>(a: T, b: T) {} fn main() { let s = \"hi\"; f::<u8>(&s.bytes, 1u8); }",
+            &["&s.bytes"][..],
+        ),
+        (
+            "fn f<T>(a: T, b: T) -> T { return b; }
+             fn main() { f::<u8>(&f::<u8>(&1.bytes, 1u8).bytes, 1u8); }",
+            &["&f      (&1.bytes, 1u8).bytes"][..],
+        ),
+        (
+            "fn f<T>(a: T, b: T) {} fn main() { f::<u8>(&undefined.bytes, 1u8); }",
+            &["&undefined.bytes"][..],
+        ),
+    ] {
+        let inferred = source.replace("::<u8>", "      ");
+        let explicit = compile(source).unwrap_err();
+        let failure = compile(&inferred).unwrap_err();
+        assert_eq!(
+            diagnostic_locations(&failure),
+            diagnostic_locations(&explicit)
+        );
+        let actual: Vec<_> = diagnostic_locations(&failure)
+            .into_iter()
+            .map(|(_, _, start, end)| &inferred[start..end])
+            .collect();
+        assert_eq!(actual, highlights);
+    }
+}
+
+#[test]
+fn inferred_std_min_leaves_only_the_missing_function_diagnostic() {
+    const ENTRY: &str = "tests/std_core_functions/compat/qualified/mixed.cyt";
+    let mut modules = InMemoryModuleSource::new();
+    modules.add_file(
+        ENTRY,
+        include_str!("../tests/std_core_functions/compat/qualified/mixed.cyt"),
+    );
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let failure = compile_program(ENTRY, &modules, profile).unwrap_err();
+        assert_eq!(
+            diagnostic_locations(&failure),
+            [("undefined function `missing`", ENTRY, 55, 62)]
+        );
+    }
+}
+
+#[test]
 fn comparison_calls_preserve_name_and_bound_diagnostics() {
     run("import bytes; fn main() -> i32 { return std.min::<i32>(1, 2) - 1; }");
     for (source, message, highlighted) in [
@@ -497,11 +611,6 @@ fn comparison_calls_preserve_name_and_bound_diagnostics() {
             "import std; fn main() { std.min::<bool>(true, false); }",
             "`bool` does not satisfy built-in bound `Ord`",
             "std.min::<bool>(true, false)",
-        ),
-        (
-            "import std; fn main() { std.min(1, 2); }",
-            "generic function requires explicit type arguments",
-            "std.min",
         ),
         (
             "import std; const N: i32 = std.min(1, 2);",

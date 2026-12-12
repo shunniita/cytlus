@@ -252,16 +252,8 @@
           ]
         },
         "current": {
-          "exit_code": 1,
-          "stderr": "error: generic function requires explicit type arguments\n --> tests/std_core_functions/compat/qualified/implicit_type.cyt:4:12\n  |\n4 |     return std.min(1, 2);\n  |            ^^^^^^^\n\n",
-          "diagnostics": [
-            [
-              "generic function requires explicit type arguments",
-              "tests/std_core_functions/compat/qualified/implicit_type.cyt",
-              43,
-              50
-            ]
-          ]
+          "exit_code": 0,
+          "generated_c_sha256": "9e34484d36675ac436c3f6f27b227e0073bac091b665814331338bd76daeeb63"
         }
       },
       "freestanding": {
@@ -278,16 +270,8 @@
           ]
         },
         "current": {
-          "exit_code": 1,
-          "stderr": "error: generic function requires explicit type arguments\n --> tests/std_core_functions/compat/qualified/implicit_type.cyt:4:12\n  |\n4 |     return std.min(1, 2);\n  |            ^^^^^^^\n\n",
-          "diagnostics": [
-            [
-              "generic function requires explicit type arguments",
-              "tests/std_core_functions/compat/qualified/implicit_type.cyt",
-              43,
-              50
-            ]
-          ]
+          "exit_code": 0,
+          "generated_c_sha256": "145c0327f0260461325380ede8436591f805afcc8205db1f875a5abfefc9b091"
         }
       }
     },
@@ -310,6 +294,18 @@
               62
             ]
           ]
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: undefined function `missing`\n --> tests/std_core_functions/compat/qualified/mixed.cyt:5:5\n  |\n5 |     missing();\n  |     ^^^^^^^\n\n",
+          "diagnostics": [
+            [
+              "undefined function `missing`",
+              "tests/std_core_functions/compat/qualified/mixed.cyt",
+              55,
+              62
+            ]
+          ]
         }
       },
       "freestanding": {
@@ -323,6 +319,18 @@
               40,
               43
             ],
+            [
+              "undefined function `missing`",
+              "tests/std_core_functions/compat/qualified/mixed.cyt",
+              55,
+              62
+            ]
+          ]
+        },
+        "current": {
+          "exit_code": 1,
+          "stderr": "error: undefined function `missing`\n --> tests/std_core_functions/compat/qualified/mixed.cyt:5:5\n  |\n5 |     missing();\n  |     ^^^^^^^\n\n",
+          "diagnostics": [
             [
               "undefined function `missing`",
               "tests/std_core_functions/compat/qualified/mixed.cyt",

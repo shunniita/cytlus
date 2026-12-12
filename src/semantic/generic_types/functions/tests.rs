@@ -98,12 +98,8 @@ fn calls_substitute_before_checking_literals_and_arguments() {
         "fn loopback<T>(x: T) -> T { return loopback::<T>(x); }",
     );
     assert_eq!(check(source), []);
+    assert_eq!(check("fn f<T>(x: T) {} fn g<T>(x: T) { f(x); }"), []);
     for (source, site, message) in [
-        (
-            "fn f<T>(x: T) {} fn g<T>(x: T) { f(x); }",
-            "f",
-            "requires explicit type arguments",
-        ),
         (
             "fn f<T>() {} fn g<T>() { f::<T, i32>(); }",
             "<T, i32>",

@@ -3006,9 +3006,9 @@ fn type_bytes_argument<'a>(
             || (!parameter.ty.contains_unknown()
                 && parameter.passing != ParameterPassing::Reference(*access))
     }) {
+        // 診断を取り消しても、推論で基の式を再検査しないように型は残す。
         cx.diagnostics.truncate(diagnostics_before);
         cx.matches.coverage_diagnostics.truncate(coverage_before);
-        return None;
     }
     Some(BytesArgument::Member(typed))
 }
@@ -3077,14 +3077,8 @@ pub(super) fn type_argument(
             if !matches!(expression, Expression::ReferenceArgument { .. }) =>
         {
             let supply = declared.map(|parameter| &parameter.ty);
-            let expectation = supply.map_or(Expectation::AnyValue, Expectation::Value);
-            let result = type_expression(argument, expectation, cx);
-            finalize_operand(result, supply, cx)?;
-            cx.report(
-                "reference parameter requires an explicit reference argument with matching access"
-                    .to_string(),
-                argument.span(),
-            );
+            type_missing_reference_operand(argument, supply, cx)?;
+            report_missing_reference(argument, cx);
             None
         }
         (
@@ -3127,6 +3121,24 @@ pub(super) fn type_argument(
             Some(ty)
         }
     }
+}
+
+fn type_missing_reference_operand(
+    argument: &Expression,
+    supply: Option<&ResolvedType>,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let expectation = supply.map_or(Expectation::AnyValue, Expectation::Value);
+    let result = type_expression(argument, expectation, cx);
+    finalize_operand(result, supply, cx)
+}
+
+fn report_missing_reference(argument: &Expression, cx: &mut TypingContext<'_>) {
+    cx.report(
+        "reference parameter requires an explicit reference argument with matching access"
+            .to_string(),
+        argument.span(),
+    );
 }
 
 fn slice_place_type(place: &Expression, cx: &mut TypingContext<'_>) -> Option<ResolvedType> {
@@ -3437,16 +3449,27 @@ fn type_reference_argument(
     typed: Option<ResolvedType>,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
-    if typed.is_some()
-        && let Some(range) = slice_parts(place).1
-    {
-        report_subslice_as_value(range, cx);
-    }
-    let (ty, reference) = reference_place(amp, access, place, false, typed, cx)?;
+    let (ty, reference) = argument_place(amp, access, place, typed, cx)?;
     cx.references
         .arguments
         .push((argument, argument, reference));
     Some(ty)
+}
+
+fn argument_place(
+    amp: Span,
+    access: ReferenceAccess,
+    place: &Expression,
+    typed: Option<ResolvedType>,
+    cx: &mut TypingContext<'_>,
+) -> Option<(ResolvedType, ReferenceArgument)> {
+    let Some(ty) = typed else {
+        return type_reference_place(amp, access, place, cx);
+    };
+    if let Some(range) = slice_parts(place).1 {
+        report_subslice_as_value(range, cx);
+    }
+    reference_place(amp, access, place, false, Some(ty), cx)
 }
 
 pub(super) fn type_reference_place(
@@ -4028,11 +4051,7 @@ fn type_call(
         }
         CallSignature::Prepared(signature) => Some(signature),
         CallSignature::Infer => {
-            cx.report(
-                "generic function requires explicit type arguments".to_string(),
-                function.span(),
-            );
-            None
+            return call_inference::infer_call(call, function.span(), id, arguments, cx);
         }
         CallSignature::Rejected if recover_arguments || type_arguments.is_none() => {
             check_independent_calls(arguments, cx);
@@ -4059,6 +4078,25 @@ fn check_independent_calls(arguments: &[Expression], cx: &mut TypingContext<'_>)
     cx.recovering_call_arguments = was_recovering;
 }
 
+fn is_generic_callee(function: &Expression, cx: &TypingContext<'_>) -> bool {
+    let (module, name) = match function {
+        Expression::Identifier(name) if cx.scopes.binding_kind(&name.value).is_none() => {
+            (cx.current_module, name)
+        }
+        Expression::QualifiedName { module, name } => {
+            let Some(module) = cx.globals.resolve_import(cx.current_module, &module.value) else {
+                return false;
+            };
+            (module, name)
+        }
+        _ => return false,
+    };
+    matches!(
+        cx.globals.lookup_module_function(module, &name.value),
+        GlobalLookup::Found((id, _)) if !cx.globals.function_type_parameters(id).is_empty()
+    )
+}
+
 fn check_independent_calls_in(argument: &Expression, cx: &mut TypingContext<'_>) {
     use super::evaluation::{BodyNode, walk_node_pruned};
 
@@ -4066,10 +4104,11 @@ fn check_independent_calls_in(argument: &Expression, cx: &mut TypingContext<'_>)
         match node {
             BodyNode::Expression(
                 call @ Expression::Call {
-                    type_arguments: Some(_),
+                    function,
+                    type_arguments,
                     ..
                 },
-            ) => {
+            ) if type_arguments.is_some() || is_generic_callee(function, cx) => {
                 type_expression(call, Expectation::AnyValue, cx);
             }
             BodyNode::Expression(literal @ Expression::FunctionLiteral { .. }) => {
@@ -8644,6 +8683,123 @@ mod tests {
             typed.calls.generic_calls[&inner],
             globals.source_types.calls[&inner]
         );
+    }
+
+    #[test]
+    fn inference_waits_for_calls_even_when_the_argument_type_is_known() {
+        let (expr, mut globals) = generic_expression(
+            "fn outer() { take(if id(true) { true } else { false }); }
+             fn id<T>(x: T) -> T { return x; } fn take<T>(x: T) {}",
+        );
+        let Expression::Call { arguments, .. } = &expr else {
+            unreachable!()
+        };
+        let Expression::ValueIf { condition, .. } = &arguments[0] else {
+            unreachable!()
+        };
+        let inner = condition.span();
+        let outer = globals.source_types.calls.remove(&expr.span()).unwrap();
+        let prepared = globals.source_types.calls.remove(&inner).unwrap();
+        let first = type_with_globals(&expr, Expectation::Statement, &[], &globals);
+        assert_eq!(first.unusable_generic_calls, 2);
+        assert_eq!(first.calls.generic_targets.len(), 1);
+        assert_eq!(
+            first.calls.generic_targets[&inner].inferred,
+            prepared.inferred
+        );
+
+        globals.source_types.calls.insert(inner, prepared);
+        let second = type_with_globals(&expr, Expectation::Statement, &[], &globals);
+        assert_eq!(second.unusable_generic_calls, 1);
+        assert_eq!(
+            second.calls.generic_targets[&expr.span()].inferred,
+            outer.inferred
+        );
+        assert!(second.diagnostics.is_empty());
+        assert_eq!(second.ty, None);
+    }
+
+    #[test]
+    fn inference_visits_each_call_once_during_argument_classification() {
+        for (param, arg, calls) in [
+            ("i32", "id(1)", 2),
+            ("T", "&(if id(true) { \"a\" } else { \"b\" }).bytes", 2),
+            ("T", "&f(&f(&1.bytes, 1).bytes, 1).bytes", 3),
+            ("&mut T", "&f(&1.bytes, 1).bytes", 2),
+            ("T", "&id(1).bytes[id(0)..id(1)]", 4),
+            ("T", "&id(1).other", 2),
+            ("&T", "id(1)", 2),
+            ("T", "[id(1)]", 2),
+            ("&T", "&id(1).bytes", 2),
+            ("T", "id(1)", 2),
+        ] {
+            let source = format!(
+                "fn outer() {{ f({arg}, 1); }}
+                 fn f<T>(a: {param}, b: T) -> T {{ return b; }}
+                 fn id<T>(x: T) -> T {{ return x; }}"
+            );
+            let (expr, mut globals) = generic_expression(&source);
+            // 準備済みの署名がなければ、同じ呼び出しを再検査した分も回数に含まれる。
+            globals.source_types.calls.clear();
+            let typed = type_with_globals(&expr, Expectation::Statement, &[], &globals);
+            assert_eq!(typed.unusable_generic_calls, calls, "{arg}");
+            let nested = typed
+                .calls
+                .generic_targets
+                .keys()
+                .filter(|span| **span != expr.span())
+                .count();
+            assert_eq!(nested, calls - 1, "{arg}");
+        }
+    }
+
+    #[test]
+    fn only_uncertain_inference_operands_prevent_preparation() {
+        for (param, arg, prepared) in [
+            ("T", "undefined", false),
+            ("T", "match (true) { true => 1 }", false),
+            ("&T", "&undefined", false),
+            ("&T", "undefined", true),
+            ("&T", "256", true),
+            ("&[T; 2]", "[1, 300]", true),
+            ("T", "&s.bytes", true),
+            ("T", "u()", true),
+            ("T", "fn(x: i32) -> i32 { return x; }", true),
+        ] {
+            let source = format!(
+                "fn outer(s: str) {{ f({arg}, 1u8); }} fn f<T>(a: {param}, b: T) {{}} fn u() {{}}"
+            );
+            let (expr, globals) = generic_expression(&source);
+            assert_eq!(
+                globals.source_types.calls.contains_key(&expr.span()),
+                prepared,
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn wrong_arity_discovers_nested_calls_but_skips_shadowed_names() {
+        let (expr, mut globals) = generic_expression(
+            "fn outer() { f(1, id(true)); } fn f<T>(x: T) {} fn id<T>(x: T) -> T { return x; }",
+        );
+        let Expression::Call { arguments, .. } = &expr else {
+            unreachable!()
+        };
+        let inner = arguments[1].span();
+        assert!(globals.source_types.calls.remove(&inner).is_some());
+        for bindings in [&[][..], &[("id", ResolvedType::Bool)]] {
+            let typed = type_with_globals(&expr, Expectation::Statement, bindings, &globals);
+            assert_eq!(
+                typed.only_message(),
+                "`f` takes 1 argument(s) but 2 were supplied"
+            );
+            assert_eq!(
+                typed.calls.generic_targets.contains_key(&inner),
+                bindings.is_empty()
+            );
+            assert!(!typed.calls.generic_targets.contains_key(&expr.span()));
+        }
     }
 
     #[test]
