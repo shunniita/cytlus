@@ -78,7 +78,7 @@ mod tests {
             .functions
             .iter()
             .any(|f| !f.type_parameters.is_empty())
-            || has_explicit_calls(program)
+            || has_generic_calls(program)
         {
             analyze_function_instances(program, None, None).map(|analysis| analysis.semantic)
         } else {

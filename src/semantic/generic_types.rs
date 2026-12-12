@@ -3,7 +3,7 @@ use super::*;
 mod functions;
 pub(super) use functions::type_declaration_bodies;
 mod globals;
-pub(crate) use functions::has_explicit_calls;
+pub(crate) use functions::has_generic_calls;
 pub(super) use functions::{
     GenericCall, GenericCallTarget, InstanceKey, TypeArgumentState, check_declaration_bodies,
     check_function_parameters, check_instances_with_context,

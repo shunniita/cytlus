@@ -1329,7 +1329,7 @@ fn analyze_prepared_pipeline(
     )
 }
 
-pub(crate) use generic_types::has_explicit_calls;
+pub(crate) use generic_types::has_generic_calls;
 
 pub(crate) struct FunctionInstances {
     pub(crate) semantic: SemanticModel,

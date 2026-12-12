@@ -9,7 +9,7 @@ use crate::checked_operations::{CheckedOperation, CheckedOperations};
 use crate::diagnostic::{Diagnostic, Span};
 use crate::semantic::{
     FunctionSignature, SemanticModel, analyze_for_compilation_with_sources,
-    analyze_function_instances_with_sources, has_explicit_calls,
+    analyze_function_instances_with_sources, has_generic_calls,
 };
 use crate::types::{
     ArithmeticPlan, ArrayAssignPlan, ArrayLiteralValuePlan, BitwisePlan, BodyId, BoundsSite,
@@ -813,7 +813,7 @@ fn requires_function_instances_except(
 ) -> bool {
     program.functions.iter().any(|function| {
         !function.type_parameters.is_empty() && Some(function.module) != excluded_declaration_module
-    }) || has_explicit_calls(program)
+    }) || has_generic_calls(program)
 }
 
 pub(crate) fn analyze_program<'a>(
@@ -917,6 +917,34 @@ mod tests {
     use crate::lexer::Lexer;
     use crate::parser::Parser;
     use crate::types::{FloatOp, FloatWidth, IntWidth, TypeDefinition};
+
+    #[test]
+    fn generic_call_gate_uses_the_callers_module_inside_function_literals() {
+        use crate::modules::{InMemoryModuleSource, load_program};
+
+        for (call, expected) in [
+            ("local(1)", true),
+            ("support.visible(1)", true),
+            ("support.hidden(1)", false),
+            ("visible(1)", false),
+        ] {
+            let mut modules = InMemoryModuleSource::new();
+            modules.add_file("main.cyt", "import caller; fn main() {}");
+            modules.add_file(
+                "caller.cyt",
+                format!(
+                    "import support; fn local<T>(x: T) {{}} \
+                     fn run(local: fn(i32) -> Unit) {{ let f = fn() -> Unit {{ {call}; }}; }}"
+                ),
+            );
+            modules.add_file(
+                "support.cyt",
+                "pub fn visible<T>(x: T) {} fn hidden<T>(x: T) {}",
+            );
+            let loaded = load_program("main.cyt", &modules).unwrap();
+            assert_eq!(has_generic_calls(&loaded.program), expected, "{call}");
+        }
+    }
 
     #[test]
     fn callback_selection_is_pure_in_ordered_and_propagating_arguments() {

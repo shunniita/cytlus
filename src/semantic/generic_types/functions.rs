@@ -227,7 +227,7 @@ pub(in crate::semantic) fn type_declaration_bodies(
         instance_typing: None,
         iterator_check,
     };
-    if has_explicit_calls(program) {
+    if has_generic_calls(program) {
         prepare_calls(
             program,
             &declarations,
@@ -298,22 +298,43 @@ pub(in crate::semantic) fn suppress_aggregate_size_diagnostics_on_other_errors(
     }
 }
 
-pub(crate) fn has_explicit_calls(program: &Program) -> bool {
-    program
-        .functions
-        .iter()
-        .any(|function| has_explicit_body_calls(&function.body))
+pub(crate) fn has_generic_calls(program: &Program) -> bool {
+    let mut generic_functions = HashMap::new();
+    for function in &program.functions {
+        if function.owner == FunctionOwner::TopLevel && !function.type_parameters.is_empty() {
+            let key = (function.module, function.name.value.as_str());
+            *generic_functions.entry(key).or_insert(false) |= function.public.is_some();
+        }
+    }
+    program.functions.iter().any(|caller| {
+        has_generic_body_calls(&caller.body, &|callee| match callee {
+            Expression::Identifier(name) => {
+                generic_functions.contains_key(&(caller.module, name.value.as_str()))
+            }
+            Expression::QualifiedName { module, name } => {
+                crate::ast::Import::resolve(&program.imports, caller.module, &module.value)
+                    .is_some_and(|target| {
+                        generic_functions.get(&(target, name.value.as_str())) == Some(&true)
+                    })
+            }
+            _ => false,
+        })
+    })
 }
 
-fn has_explicit_body_calls(body: &BlockStatement) -> bool {
+fn has_generic_body_calls(
+    body: &BlockStatement,
+    is_generic: &impl Fn(&Expression) -> bool,
+) -> bool {
     body_expressions(body)
         .into_iter()
         .any(|expression| match expression {
             Expression::Call {
-                type_arguments: Some(_),
+                function,
+                type_arguments,
                 ..
-            } => true,
-            Expression::FunctionLiteral { body, .. } => has_explicit_body_calls(body),
+            } => type_arguments.is_some() || is_generic(function),
+            Expression::FunctionLiteral { body, .. } => has_generic_body_calls(body, is_generic),
             _ => false,
         })
 }

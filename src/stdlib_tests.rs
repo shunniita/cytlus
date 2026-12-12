@@ -337,6 +337,32 @@ fn bundled_std_reports_signature_size_only_without_other_errors_after_switch() {
 }
 
 #[test]
+fn bundled_std_local_min_keeps_signature_size_suppressed_on_other_errors() {
+    reject(
+        "import std; fn take(a: [i64; 2305843009213693952]) {} fn min(x: i32) {} \
+         fn main() { min(1); missing; }",
+        "undefined variable `missing`",
+        "missing",
+    );
+}
+
+#[test]
+fn bundled_std_generic_call_gate_recognizes_both_forms_of_min() {
+    for call in ["std.min::<i32>(a, b)", "std.min(a, b)"] {
+        let mut modules = InMemoryModuleSource::new();
+        modules.add_file(
+            "main.cyt",
+            format!("import std; fn run(a: i32, b: i32) {{ {call}; }}"),
+        );
+        let (loaded, _) = crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
+        assert!(
+            crate::semantic::has_generic_calls(&loaded.program),
+            "{call}"
+        );
+    }
+}
+
+#[test]
 fn bundled_std_keeps_size_and_other_errors_for_user_generic_functions() {
     let mut modules = InMemoryModuleSource::new();
     modules.add_file(
