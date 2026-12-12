@@ -1080,3 +1080,293 @@ fn main() { outer::<W>(W {}); }";
         )],
     );
 }
+
+#[test]
+fn inferred_generic_bodies_share_explicit_instances_including_deferred_inner_calls() {
+    for (parameter, result_type, body, explicit_body, argument, concrete) in [
+        ("T", "T", "id(x)", "id::<T>(x)", "1", "i32"),
+        (
+            "Box<T>",
+            "Box<T>",
+            "id(x)",
+            "id::<Box<T>>(x)",
+            "Box::<i32> { v: 1 }",
+            "Box<i32>",
+        ),
+        (
+            "[T; 2]",
+            "[T; 2]",
+            "id(x)",
+            "id::<[T; 2]>(x)",
+            "[1, 2]",
+            "[i32; 2]",
+        ),
+        ("T", "bool", "id(true)", "id::<bool>(true)", "1", "bool"),
+        (
+            "T",
+            "T",
+            "first(id(x), x)",
+            "first::<T>(id::<T>(x), x)",
+            "1",
+            "i32",
+        ),
+    ] {
+        for expression in [body, explicit_body] {
+            let nested = body.starts_with("first(");
+            let root_value = if concrete == "bool" { "true" } else { argument };
+            let source = format!(
+                "struct Box<V> {{ v: V }}\nfn id<U: Copy>(x: U) -> U {{ return x; }}\n\
+                 fn first<U>(x: U, y: U) -> U {{ return x; }}\n\
+                 fn g<T: Copy>(x: {parameter}) -> {result_type} {{ return {expression}; }}\n\
+                 fn main() {{ g::<i32>({argument}); id::<{concrete}>({root_value}); }}"
+            );
+            let (declared, result) = analyze_with_builtin_bounds(&source);
+            assert_eq!(declared, [], "{source}");
+            assert_eq!(result.diagnostics, [], "{source}");
+            let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+            let g = sources.calls[&site(&source, &format!("g::<i32>({argument})"))]
+                .instance
+                .unwrap();
+            let root = &sources.calls[&site(&source, &format!("id::<{concrete}>({root_value})"))];
+            let inner_call = match (expression == explicit_body, nested) {
+                (true, true) => "id::<T>(x)",
+                (false, true) => "id(x)",
+                _ => expression,
+            };
+            let body_source = &source[..source.find("\nfn main()").unwrap()];
+            let inner_site = site(body_source, inner_call);
+            let mut declaration_program = parse(&source);
+            crate::trait_paths::rewrite(&mut declaration_program);
+            let facts = const_eval::prepare(&declaration_program).facts;
+            let (_, inputs, errors, _) =
+                type_declaration_bodies(&declaration_program, None, &facts, Default::default());
+            assert_eq!(errors, []);
+            let abstract_call = &inputs.globals.source_types.calls[&inner_site];
+            assert_eq!(
+                inputs
+                    .globals
+                    .depends_on_type_parameter(&abstract_call.type_arguments[0]),
+                concrete != "bool"
+            );
+            assert_eq!(abstract_call.inferred.is_some(), expression == body);
+            let call = &sources.instance_calls[&g][&inner_site];
+            assert_eq!(call.type_arguments, root.type_arguments, "{source}");
+            assert_eq!(call.instance, root.instance, "{source}");
+            assert_eq!(
+                call.argument_states.as_deref(),
+                Some([TypeArgumentState::Valid].as_slice())
+            );
+            assert_eq!(
+                target(result.bodies[&g].as_ref().unwrap(), inner_site),
+                root.instance.unwrap()
+            );
+            assert_eq!(
+                result.instance_declarations,
+                if nested {
+                    vec![FunctionId(2), FunctionId(0), FunctionId(1)]
+                } else {
+                    vec![FunctionId(2), FunctionId(0)]
+                }
+            );
+            if nested {
+                let outer_call = &sources.instance_calls[&g][&site(&source, expression)];
+                assert_eq!(outer_call.type_arguments, root.type_arguments);
+                assert!(outer_call.instance.is_some());
+            }
+        }
+    }
+}
+
+#[test]
+fn inferred_same_key_recursion_keeps_the_reserved_instance() {
+    for call in ["again(x)", "again::<T>(x)"] {
+        let source =
+            format!("fn again<T>(x: T) -> T {{ return {call}; }} fn main() {{ again::<i32>(1); }}");
+        let result = analyze(&parse(&source));
+        assert_eq!(result.diagnostics, []);
+        assert_eq!(result.instance_declarations, [FunctionId(0)]);
+        let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+        let root = &sources.calls[&site(&source, "again::<i32>(1)")];
+        let instance = root.instance.unwrap();
+        let recursive = &sources.instance_calls[&instance][&site(&source, call)];
+        assert_eq!(recursive.type_arguments, root.type_arguments);
+        assert_eq!(recursive.instance, Some(instance));
+        assert_eq!(
+            target(
+                result.bodies[&instance].as_ref().unwrap(),
+                site(&source, call)
+            ),
+            instance
+        );
+    }
+}
+
+#[test]
+fn inferred_conflict_is_not_reinferred_in_concrete_bodies() {
+    let source = "fn first<T>(a: T, b: T) -> T { return a; }\n\
+                  fn g<T>(x: T) { first(x, true); }\n\
+                  fn main() { g::<bool>(false); g::<i32>(1); }";
+    let (declared, result) = analyze_with_builtin_bounds(source);
+    assert_eq!(
+        declared,
+        [SemanticDiagnostic::new(
+            "conflicting types for type parameter `T` of `first`: `T` from argument 1, `bool` from argument 2",
+            site(source, "true"),
+        )]
+    );
+    assert_eq!(result.diagnostics, []);
+    assert_eq!(result.instance_declarations, [FunctionId(1), FunctionId(1)]);
+    let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+    for root in ["g::<bool>(false)", "g::<i32>(1)"] {
+        let instance = sources.calls[&site(source, root)].instance.unwrap();
+        assert!(
+            !sources
+                .instance_calls
+                .get(&instance)
+                .is_some_and(|calls| calls.contains_key(&site(source, "first(x, true)")))
+        );
+        assert_eq!(
+            result.bodies[&instance]
+                .as_ref()
+                .unwrap()
+                .call_function_at(site(source, "first(x, true)")),
+            None
+        );
+    }
+}
+
+#[test]
+fn inferred_named_arguments_from_main_are_resolved_in_the_concrete_builder() {
+    let source = "struct Box<T> { v: T }\nstruct Other<T> { v: T }\n\
+                  fn unused<T>(x: Other<T>) {}\nfn take<T>(x: Box<T>) {}\n\
+                  fn main() { take(Box::<i32> { v: 1 }); take::<i32>(Box::<i32> { v: 2 }); }";
+    let result = analyze(&parse(source));
+    assert_eq!(result.diagnostics, []);
+    assert_eq!(result.instance_declarations, [FunctionId(1)]);
+    let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+    let inferred = &sources.calls[&site(source, "take(Box::<i32> { v: 1 })")];
+    let written = &sources.calls[&site(source, "take::<i32>(Box::<i32> { v: 2 })")];
+    assert_eq!(inferred.type_arguments, written.type_arguments);
+    assert_eq!(inferred.signature, written.signature);
+    assert_eq!(inferred.instance, written.instance);
+    let model = result.bodies[&inferred.instance.unwrap()].as_ref().unwrap();
+    let ResolvedType::Struct(id) = inferred.signature.params[0].ty else {
+        panic!("expected Box<i32>")
+    };
+    assert_eq!(model.structs[id.0].name, "Box");
+    assert_eq!(model.structs[id.0].fields[0].ty, inferred.type_arguments[0]);
+}
+
+#[test]
+fn inferred_forwarded_bound_failures_keep_declaration_and_concrete_diagnostics() {
+    for call in ["leaf(x, y)", "leaf::<T, [T; 1]>(x, y)"] {
+        let source = format!(
+            "fn leaf<A: Add, B: Add>(x: A, y: B) {{}}\nfn outer<T>(x: T, y: [T; 1]) {{ {call}; }}\nfn main() {{ outer::<i32>(1, [2]); }}"
+        );
+        let (declared, result) = analyze_with_builtin_bounds(&source);
+        let missing = if call == "leaf(x, y)" {
+            site(&source, "leaf(x, y)").start
+        } else {
+            site(&source, "<T, [T; 1]>").start + 1
+        };
+        let missing_span = Span::new(missing, missing + if call == "leaf(x, y)" { 4 } else { 1 });
+        assert_eq!(
+            declared,
+            [SemanticDiagnostic::new(
+                "type parameter `T` is missing built-in bound `Add`",
+                missing_span
+            )]
+        );
+        assert_eq!(
+            result.diagnostics,
+            [SemanticDiagnostic::new(
+                "`[i32; 1]` does not satisfy built-in bound `Add` (in outer::<i32>, requested at main.cyt:3:13)",
+                site(&source, call),
+            )]
+        );
+        let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+        let outer = sources.calls[&site(&source, "outer::<i32>(1, [2])")]
+            .instance
+            .unwrap();
+        let leaf = &sources.instance_calls[&outer][&site(&source, call)];
+        assert!(leaf.bound_failed);
+        assert!(leaf.arguments_ready());
+        assert_eq!(leaf.instance, None);
+        assert_eq!(result.instance_declarations, [FunctionId(1)]);
+    }
+}
+
+#[test]
+fn inferred_move_arrays_in_generic_bodies_keep_explicit_formation_errors() {
+    let mut observed = Vec::new();
+    for (call, rejected) in [("take(xs)", "take"), ("take::<[T; 1]>(xs)", "[T; 1]")] {
+        let source = format!(
+            "#[move] struct Owned {{}}\nfn take<U>(x: U) {{}}\nfn outer<T>(xs: [T; 1]) {{ {call}; }}\nfn main() {{ outer::<Owned>([Owned {{}}]); }}"
+        );
+        let (declared, result) = analyze_with_builtin_bounds(&source);
+        assert_eq!(declared, []);
+        let signature_start = source.find("[T; 1]").unwrap();
+        assert_eq!(
+            result.diagnostics,
+            [
+                SemanticDiagnostic::new(
+                    "array element types cannot contain move types (in outer::<Owned>, requested at main.cyt:4:13)",
+                    Span::new(signature_start, signature_start + 6)
+                ),
+                SemanticDiagnostic::new(
+                    "array element types cannot contain move types (in outer::<Owned>, requested at main.cyt:4:13)",
+                    site(&source, rejected)
+                ),
+            ]
+        );
+        let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+        let outer = sources.calls[&site(&source, "outer::<Owned>([Owned {}])")]
+            .instance
+            .unwrap();
+        let take = &sources.instance_calls[&outer][&site(&source, call)];
+        observed.push((
+            take.type_arguments.clone(),
+            take.argument_states.clone(),
+            take.instance.is_some(),
+            take.bound_failed,
+            result.instance_declarations,
+        ));
+    }
+    assert_eq!(observed[0], observed[1]);
+}
+
+#[test]
+fn inferred_different_key_reentry_matches_explicit_abstract_and_concrete_types() {
+    for (setup, value, argument, resolved) in [
+        ("", "Box::<T> { v: x }", "Box<T>", "Box<i32>"),
+        ("let row: [T; 1] = [x]; ", "row", "[T; 1]", "[i32; 1]"),
+        ("", "true", "bool", "bool"),
+    ] {
+        for call in [format!("g({value})"), format!("g::<{argument}>({value})")] {
+            let source = format!(
+                "struct Box<V> {{ v: V }}\nfn g<T>(x: T) {{ {setup}{call}; }}\nfn main() {{ g::<i32>(1); }}"
+            );
+            let (declared, result) = analyze_with_builtin_bounds(&source);
+            assert_eq!(declared, []);
+            let request = crate::diagnostic::source_position(
+                &source,
+                "main.cyt",
+                site(&source, "g::<i32>(1)"),
+            );
+            let edge =
+                crate::diagnostic::source_position(&source, "main.cyt", site(&source, &call));
+            assert_eq!(
+                result.diagnostics,
+                [SemanticDiagnostic::new(
+                    format!(
+                        "generic function re-entry with different type arguments: g::<i32> (requested at {request}) --[{edge}] -> g::<{resolved}>"
+                    ),
+                    site(&source, &call),
+                )],
+                "{source}"
+            );
+            assert_eq!(result.instance_declarations, [FunctionId(0)]);
+            assert_eq!(result.edges, 2);
+        }
+    }
+}

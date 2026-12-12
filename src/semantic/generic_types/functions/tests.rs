@@ -581,3 +581,67 @@ fn call_targets_are_discovered_after_their_context_types_are_known() {
         "holds no value",
     );
 }
+
+#[test]
+fn inferred_generic_body_literals_keep_explicit_diagnostics() {
+    for (literal, rejected, message) in [
+        ("1", "1", "expected `T`, found `i32`"),
+        (
+            "2147483648",
+            "2147483648",
+            "`2147483648` does not fit in `i32` and needs a type annotation",
+        ),
+        (
+            "1 << 32",
+            "32",
+            "shift count `32` is out of range for `i32`: expected 0 to 31",
+        ),
+    ] {
+        for callee in ["first", "first::<T>"] {
+            let source = format!(
+                "fn first<T>(a: T, b: T) -> T {{ return a; }} fn g<T>(x: T) {{ {callee}(x, {literal}); }}"
+            );
+            let start = source.rfind(rejected).unwrap();
+            assert_eq!(
+                check(&source),
+                [Diagnostic::new(
+                    message,
+                    Span::new(start, start + rejected.len())
+                )],
+                "{source}"
+            );
+        }
+    }
+}
+#[test]
+fn inferred_invalid_closed_type_arguments_point_to_the_callee() {
+    for (setup, ty, message) in [
+        (
+            "let x: c_int = 1 as c_int;",
+            "c_int",
+            "C integer type `c_int` can only be used at the C boundary and in local variables; convert with `as`",
+        ),
+        (
+            "let x: (i32, i32) = (1, 2);",
+            "(i32, i32)",
+            "tuple types are only supported in ordinary value declarations",
+        ),
+    ] {
+        let prefix = format!("fn take<T>(x: T) {{}} fn g<U>() {{ {setup} ");
+        let source = format!("{prefix}take(x); }}");
+        let explicit = format!("{prefix}take::<{ty}>(x); }}");
+        let start = source.rfind("take(").unwrap();
+        assert_eq!(
+            check(&source),
+            [Diagnostic::new(message, Span::new(start, start + 4))]
+        );
+        let written_start = explicit.rfind(ty).unwrap();
+        assert_eq!(
+            check(&explicit),
+            [Diagnostic::new(
+                message,
+                Span::new(written_start, written_start + ty.len())
+            )]
+        );
+    }
+}
