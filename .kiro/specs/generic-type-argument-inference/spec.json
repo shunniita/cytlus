@@ -1,7 +1,7 @@
 {
   "feature_name": "generic-type-argument-inference",
   "created_at": "2026-12-12T00:00:00+09:00",
-  "updated_at": "2026-12-12T16:30:00+09:00",
+  "updated_at": "2026-12-12T17:30:00+09:00",
   "language": "ja",
   "phase": "requirements-generated",
   "approvals": {
@@ -14,7 +14,7 @@
       "review_mode": "independent",
       "review_verdict": "GO",
       "artifact_path": "requirements.md",
-      "artifact_sha256": "0d4576a958e487b6709a571583d11280a264278c2737b2c67e9eb70f9992b3e4",
+      "artifact_sha256": "c2c4de5aaeca2557695ac21abc4c8ac5dc8f3e7c4360d364276878586869847d",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
       "approved_at": "2026-12-12"
     },
