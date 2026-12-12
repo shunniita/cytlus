@@ -7,7 +7,7 @@
   - _Requirements: 4.1, 4.3_
 
 - [ ] 2. 推論した型引数を呼び出しの準備に渡す土台
-- [ ] 2.1 推論した型引数を記録して準備に渡す
+- [x] 2.1 推論した型引数を記録して準備に渡す
   - Builderに依存しない推論結果の形と、型検査で得た型からその形へ直す変換を用意する。名前付き型は由来（宣言と型引数）で、呼び出し元の型仮引数は番号で表し、範囲には呼び出される関数の名前の範囲を入れる。
   - 呼び出しの対象と準備済みの呼び出しに推論結果の欄を足し、準備が対象から準備済みの呼び出しへ写す。既存の対象を作る箇所（型引数を書いた呼び出し、境界の違反の後の記録し直し）は推論結果なしとする。呼び出しの収集は、型引数を書いた呼び出しに加えて推論結果を持つ対象も集め、その時点のBuilderで型引数を解決する。型引数を書いた場合は構文の範囲、推論した場合は関数の名前の範囲を、準備の診断の位置にする。
   - 推論した型引数に、型引数の位置の規則（Cの整数型、タプル型を配列の中まで、関数型）を構文の束縛と同じ受け渡しで当て、違反は同じ診断文で関数の名前の位置に出して、その型引数を具体化しない。
@@ -83,3 +83,8 @@
   - タスク1の比較器で、型引数を書いた既存の受理例のCと拒否例の診断が開始版と一致することを確かめる。`cargo test`、`run_compact`、`tests/generic_functions/run_matrix.ps1` と `test_matrix.ps1`、タスク5の専用の経路と等価性の検査、`python3 tests/run_docs.py`、`python3 tests/generic_types/docs.py --generic-functions` を走らせ、`run_compact` の所要時間をタスク1の記録と比べる。変更した関数の複雑度を `cccc` で確かめる。
   - 完了時に、要件の各受け入れ基準に対応する観測、比較した開始版、実行環境と終了コードが揃う。
   - _Requirements: 1.7, 4.1, 4.2, 4.3_
+
+## Implementation Notes
+
+- 開始版の記録（タスク1）: 開始版は `origin/main` の `200b451`。観測は `tests/generic_functions/inference_compat.py save` でリポジトリの外（`%USERPROFILE%/.cache/cytlus/gtai-start-observations`）に保存した。入力247件、観測487件（受理のC 256件、拒否の診断231件）。`origin/main` が進んだ後に作り直すには、`200b451` の作業ツリーで `cytlusc` を作り直して `save` する。
+- 比較から除いた入力（開始版が `generic function requires explicit type arguments` を出し、この仕様で結果が変わる）: `tests/std_core_functions/compat/qualified/implicit_type.cyt`、`tests/std_core_functions/compat/qualified/mixed.cyt`。

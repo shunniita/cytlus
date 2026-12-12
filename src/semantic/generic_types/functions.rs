@@ -5,6 +5,7 @@ use super::*;
 pub(in crate::semantic) struct GenericCallTarget {
     pub(in crate::semantic) function: FunctionId,
     pub(in crate::semantic) deferred_after_error: Option<Vec<bool>>,
+    pub(in crate::semantic) inferred: Option<InferredTypeArguments>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -12,6 +13,7 @@ pub(in crate::semantic) struct GenericCall {
     pub(in crate::semantic) target: FunctionId,
     pub(in crate::semantic) instance: Option<FunctionId>,
     pub(in crate::semantic) explicit_span: Span,
+    pub(in crate::semantic) inferred: Option<InferredTypeArguments>,
     pub(in crate::semantic) type_arguments: Vec<ResolvedType>,
     pub(in crate::semantic) bound_failed: bool,
     pub(in crate::semantic) declaration_rejected: bool,

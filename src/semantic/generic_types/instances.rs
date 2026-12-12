@@ -503,7 +503,7 @@ impl<'d, 'p> Builder<'d, 'p> {
         }
     }
 
-    fn resolve_symbolic(
+    pub(super) fn resolve_symbolic(
         &mut self,
         ty: &SymbolicType,
         arguments: &[ResolvedType],

@@ -89,6 +89,72 @@ pub(super) enum SymbolicType {
     },
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::semantic) struct InferredTypeArguments(Vec<SymbolicType>);
+
+impl InferredTypeArguments {
+    pub(in crate::semantic) fn from_resolved(
+        arguments: &[ResolvedType],
+        globals: &ResolvedGlobals,
+        callee: Span,
+    ) -> Self {
+        Self(
+            arguments
+                .iter()
+                .map(|ty| symbolic_from_resolved(ty, globals, callee))
+                .collect(),
+        )
+    }
+}
+
+fn symbolic_from_resolved(
+    ty: &ResolvedType,
+    globals: &ResolvedGlobals,
+    span: Span,
+) -> SymbolicType {
+    let convert = |ty: &ResolvedType| symbolic_from_resolved(ty, globals, span);
+    // 具体化の番号は Builder ごとに異なるので、宣言と型引数から引き直せる形にする。
+    let apply = |origin: &ConcreteOrigin| SymbolicType::Apply {
+        declaration: origin.declaration,
+        arguments: origin.arguments.iter().map(convert).collect(),
+        span,
+    };
+    match ty {
+        ResolvedType::Struct(id) => apply(&globals.struct_origins[id.0]),
+        ResolvedType::Enum(id) => apply(&globals.enum_origins[id.0]),
+        ResolvedType::OpaqueParameter { index, .. } => SymbolicType::Parameter(*index),
+        ResolvedType::Array { element, length } => SymbolicType::Array {
+            element: Box::new(convert(element)),
+            length: *length,
+            span,
+        },
+        ResolvedType::Slice { element, access } => SymbolicType::Slice {
+            element: Box::new(convert(element)),
+            access: *access,
+            span,
+        },
+        ResolvedType::Tuple(elements) => SymbolicType::Tuple {
+            elements: elements.iter().map(convert).collect(),
+            span,
+        },
+        ResolvedType::Function {
+            parameters,
+            return_type,
+        } => SymbolicType::Function {
+            parameters: parameters.iter().map(convert).collect(),
+            return_type: Box::new(convert(return_type)),
+        },
+        ResolvedType::CCallback {
+            parameters,
+            return_type,
+        } => SymbolicType::Function {
+            parameters: parameters.iter().map(|p| convert(&p.ty)).collect(),
+            return_type: Box::new(convert(return_type)),
+        },
+        _ => SymbolicType::Primitive(ty.clone()),
+    }
+}
+
 impl SymbolicType {
     fn depends_on_parameter(&self) -> bool {
         match self {
@@ -753,6 +819,52 @@ impl TypeDeclarations<'_> {
     }
 }
 
+fn check_inferred_type_argument(
+    ty: &SymbolicType,
+    position: TypePosition,
+    callee: Span,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> bool {
+    match ty {
+        SymbolicType::Primitive(ResolvedType::CInt(kind)) if !position.allows_c_int(*kind) => {
+            diagnostics.push(c_int_position_diagnostic(kind.cytlus_name(), callee));
+            false
+        }
+        SymbolicType::Function { .. } => closures::position_allowed(position, callee, diagnostics),
+        // tuple_position_allowed は配列をたどっても元の型引数の位置で判定する。
+        SymbolicType::Tuple { .. } => {
+            diagnostics.push(Diagnostic::new(
+                "tuple types are only supported in ordinary value declarations",
+                callee,
+            ));
+            false
+        }
+        SymbolicType::Slice { .. } => {
+            diagnostics.push(Diagnostic::new(
+                "slice types are only allowed as shared function parameter referents",
+                callee,
+            ));
+            false
+        }
+        SymbolicType::Array { element, .. } => {
+            check_inferred_type_argument(element, position.array_element(), callee, diagnostics)
+        }
+        SymbolicType::Apply { arguments, .. } => {
+            let mut valid = true;
+            for argument in arguments {
+                valid &= check_inferred_type_argument(
+                    argument,
+                    TypePosition::TypeArgument,
+                    callee,
+                    diagnostics,
+                );
+            }
+            valid
+        }
+        SymbolicType::Parameter(_) | SymbolicType::Primitive(_) => true,
+    }
+}
+
 fn check_arity(
     name: &str,
     expected: usize,
@@ -817,6 +929,38 @@ mod tests {
         let program = parser.parse_program();
         assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
         program
+    }
+
+    #[test]
+    fn inferred_arguments_preserve_origins_and_replace_nested_spans() {
+        let program = parse(concat!(
+            "struct Box<T> { value: T } enum Maybe<T> { None, Some(T) } ",
+            "fn f<T, U>(x: Maybe<Box<[U; 2]>>) {}",
+        ));
+        let (_, inputs, diagnostics, _) =
+            type_declaration_bodies(&program, None, &Default::default(), Default::default());
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        let globals = &inputs.globals;
+        let ty = &globals.signatures[0].params[0].ty;
+        let span = Span::new(100, 102);
+        let inferred =
+            InferredTypeArguments::from_resolved(std::slice::from_ref(ty), globals, span);
+        assert_eq!(
+            inferred.0,
+            [SymbolicType::Apply {
+                declaration: NamedTypeDeclId::Enum(0),
+                arguments: vec![SymbolicType::Apply {
+                    declaration: NamedTypeDeclId::Struct(0),
+                    arguments: vec![SymbolicType::Array {
+                        element: Box::new(SymbolicType::Parameter(1)),
+                        length: 2,
+                        span,
+                    }],
+                    span,
+                }],
+                span,
+            }]
+        );
     }
 
     #[test]

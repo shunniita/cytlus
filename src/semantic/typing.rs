@@ -4516,6 +4516,7 @@ fn check_prepared_call_bounds(
                     GenericCallTarget {
                         function: target,
                         deferred_after_error: Some(deferred),
+                        inferred: None,
                     },
                 );
             }
@@ -4661,6 +4662,7 @@ fn call_signature(
                 super::generic_types::GenericCallTarget {
                     function: id,
                     deferred_after_error: None,
+                    inferred: None,
                 },
             );
             let prepared = cx.globals.generic_call_at(call)?;
