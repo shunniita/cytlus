@@ -239,9 +239,7 @@ pub(in crate::semantic) fn type_declaration_bodies(
     }
     let mut inputs = function_check_inputs(program, &declarations, raw, builder, &mut diagnostics);
     let sizes = function_size_limits(&mut inputs, &mut diagnostics);
-    if (0..program.functions.len())
-        .any(|index| inputs.globals.has_builtin_bounds(FunctionId(index)))
-    {
+    if has_builtin_bounds(program, &inputs.globals) {
         inputs.globals.source_types.argument_sizes =
             Some(FunctionSizeLimits::new(&inputs, sizes.clone()));
     }
@@ -265,6 +263,11 @@ pub(in crate::semantic) fn type_declaration_bodies(
     }));
     (bodies, inputs, diagnostics, signature_errors)
 }
+
+fn has_builtin_bounds(program: &Program, globals: &ResolvedGlobals) -> bool {
+    (0..program.functions.len()).any(|index| globals.has_builtin_bounds(FunctionId(index)))
+}
+
 fn function_size_limits(
     inputs: &mut GlobalInputs,
     diagnostics: &mut Vec<Diagnostic>,
@@ -349,16 +352,14 @@ fn prepare_calls(
 ) {
     loop {
         // ローカル値に隠れた汎用関数の置換署名から診断が出ないように、本体の名前解決を先に行う
-        let mut discarded = Vec::new();
-        let mut probe = function_check_inputs(
+        let targets = probe_call_targets(
             program,
             declarations,
-            raw.clone(),
-            builder.clone(),
-            &mut discarded,
+            raw,
+            builder,
+            checking,
+            &mut Vec::new(),
         );
-        let targets =
-            check_bodies(program, &mut probe, checking, &mut discarded).generic_call_targets();
         let prepared = builder.output.source_uses.calls.len();
         super::uses::collect_calls(program, raw, &targets, builder, diagnostics);
         // 外側の置換署名が配列リテラルの期待型を与えると、内側の呼び出しを検査できる
@@ -366,6 +367,28 @@ fn prepare_calls(
             break;
         }
     }
+}
+
+fn probe_call_targets(
+    program: &Program,
+    declarations: &TypeDeclarations<'_>,
+    raw: &RawFunctions,
+    builder: &Builder<'_, '_>,
+    checking: &BodyCheckContext<'_>,
+    discarded: &mut Vec<Diagnostic>,
+) -> HashMap<Span, GenericCallTarget> {
+    let mut probe = function_check_inputs(
+        program,
+        declarations,
+        raw.clone(),
+        builder.clone(),
+        discarded,
+    );
+    if has_builtin_bounds(program, &probe.globals) {
+        let sizes = function_size_limits(&mut probe, discarded);
+        probe.globals.source_types.argument_sizes = Some(FunctionSizeLimits::new(&probe, sizes));
+    }
+    check_bodies(program, &mut probe, checking, discarded).generic_call_targets()
 }
 
 fn function_check_inputs(
