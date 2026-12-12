@@ -3,6 +3,7 @@
 //! 名前解析と同じ走査の中で動きます。走査を分けると、スコープの状態遷移とカスケード
 //! 抑止の判断を 2 箇所で守ることになり、規則がずれます。
 //!
+mod call_inference;
 use std::collections::{HashMap, HashSet};
 
 use super::evaluation::{
