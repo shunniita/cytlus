@@ -2960,44 +2960,67 @@ pub(super) fn check_without_array_context(expression: &Expression, cx: &mut Typi
     }
 }
 
-pub(super) fn type_argument(
-    argument: &Expression,
+struct StrBytesArgument<'a> {
+    argument: Span,
+    amp: Span,
+    access: ReferenceAccess,
+    place: &'a Expression,
+    object: &'a Expression,
+}
+
+enum BytesArgument<'a> {
+    Str(StrBytesArgument<'a>),
+    Member(TypedMember<'a>),
+}
+
+fn type_bytes_argument<'a>(
+    argument: &'a Expression,
     declared: Option<&ParameterType>,
-    explicit_generic_call: bool,
     cx: &mut TypingContext<'_>,
-) -> Option<ResolvedType> {
-    let diagnostics_before = cx.diagnostics.len();
-    let coverage_before = cx.matches.coverage_diagnostics.len();
-    let mut typed_bytes_member = None;
-    if let Expression::ReferenceArgument {
+) -> Option<BytesArgument<'a>> {
+    let Expression::ReferenceArgument {
         token,
         access,
         place,
     } = argument
-        && let Some(typed) = type_bytes_object(slice_parts(place).0, cx)
-    {
-        if typed.object_type == ResolvedType::Str {
-            return type_str_bytes_argument(
-                argument.span(),
-                token.span,
-                *access,
-                place,
-                typed.object,
-                declared,
-                cx,
-            );
-        }
-        if declared.is_some_and(|parameter| {
-            matches!(parameter.ty, ResolvedType::Function { .. })
-                || (!parameter.ty.contains_unknown()
-                    && parameter.passing != ParameterPassing::Reference(*access))
-        }) {
-            cx.diagnostics.truncate(diagnostics_before);
-            cx.matches.coverage_diagnostics.truncate(coverage_before);
-        } else {
-            typed_bytes_member = Some(typed);
-        }
+    else {
+        return None;
+    };
+    let diagnostics_before = cx.diagnostics.len();
+    let coverage_before = cx.matches.coverage_diagnostics.len();
+    let typed = type_bytes_object(slice_parts(place).0, cx)?;
+    if typed.object_type == ResolvedType::Str {
+        return Some(BytesArgument::Str(StrBytesArgument {
+            argument: argument.span(),
+            amp: token.span,
+            access: *access,
+            place,
+            object: typed.object,
+        }));
     }
+    if declared.is_some_and(|parameter| {
+        matches!(parameter.ty, ResolvedType::Function { .. })
+            || (!parameter.ty.contains_unknown()
+                && parameter.passing != ParameterPassing::Reference(*access))
+    }) {
+        cx.diagnostics.truncate(diagnostics_before);
+        cx.matches.coverage_diagnostics.truncate(coverage_before);
+        return None;
+    }
+    Some(BytesArgument::Member(typed))
+}
+
+pub(super) fn type_argument(
+    argument: &Expression,
+    declared: Option<&ParameterType>,
+    generic_call: bool,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let typed_bytes_member = match type_bytes_argument(argument, declared, cx) {
+        Some(BytesArgument::Str(bytes)) => return type_str_bytes_argument(bytes, declared, cx),
+        Some(BytesArgument::Member(typed)) => Some(typed),
+        None => None,
+    };
     if let Some(parameter) = declared
         && matches!(parameter.ty, ResolvedType::Function { .. })
     {
@@ -3020,7 +3043,7 @@ pub(super) fn type_argument(
                     resolve_value(place, Expectation::Statement, cx);
                 }
             }
-            Expression::ArrayLiteral { .. } if explicit_generic_call => {
+            Expression::ArrayLiteral { .. } if generic_call => {
                 check_without_array_context(argument, cx);
             }
             _ => {
@@ -3142,14 +3165,17 @@ fn report_subslice_as_value((start, end, range): SliceRange<'_>, cx: &mut Typing
 }
 
 fn type_str_bytes_argument(
-    argument: Span,
-    amp: Span,
-    access: ReferenceAccess,
-    place: &Expression,
-    object: &Expression,
+    bytes: StrBytesArgument<'_>,
     declared: Option<&ParameterType>,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
+    let StrBytesArgument {
+        argument,
+        amp,
+        access,
+        place,
+        object,
+    } = bytes;
     if cx.references.place_path(object).is_none() {
         cx.report(
             "bind the `str` to a variable before borrowing its bytes".to_string(),
@@ -4076,7 +4102,7 @@ fn check_call_arguments(
     signature: Option<&FunctionSignature>,
     receiver: Option<(&Expression, ResolvedType)>,
     arguments: &[Expression],
-    explicit_generic_call: bool,
+    generic_call: bool,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
     let first_explicit = usize::from(receiver.is_some());
@@ -4098,76 +4124,9 @@ fn check_call_arguments(
     }
     for (index, argument) in arguments.iter().enumerate() {
         let declared = signature.and_then(|signature| signature.params.get(first_explicit + index));
-        if let Some(parameter) = declared
-            && matches!(parameter.ty, ResolvedType::CCallback { .. })
-        {
-            if !type_callback_argument(argument, &parameter.ty, cx) {
-                all_arguments_typed = false;
-            } else {
-                typed_arguments.push(CallOperand::Value(TypedOperand {
-                    span: argument.span(),
-                    ty: parameter.ty.clone(),
-                }));
-            }
-            continue;
-        }
-        let Some(actual) = type_argument(argument, declared, explicit_generic_call, cx) else {
-            all_arguments_typed = false;
-            continue;
-        };
-        let Some(declared) = declared else {
-            cx.references
-                .arguments
-                .retain(|(site, _, _)| *site != argument.span());
-            continue;
-        };
-        if actual != declared.ty {
-            cx.references
-                .arguments
-                .retain(|(site, _, _)| *site != argument.span());
-            let expected = cx.show(&declared.ty);
-            let found = cx.show(&actual);
-            cx.report(
-                format!("expected `{expected}`, found `{found}`"),
-                argument.span(),
-            );
-            all_arguments_typed = false;
-        } else if let Some(reference) = cx
-            .references
-            .reference_argument_at(argument.span())
-            .cloned()
-        {
-            if references.iter().any(|previous| {
-                (previous.access == ReferenceAccess::Mutable
-                    || reference.access == ReferenceAccess::Mutable)
-                    && previous.path.overlaps(&reference.path)
-            }) {
-                cx.report(
-                    "overlapping reference arguments are not allowed when either is mutable"
-                        .to_string(),
-                    argument.span(),
-                );
-                all_arguments_typed = false;
-            }
-            typed_arguments.push(CallOperand::Reference {
-                argument: argument.span(),
-                ty: actual,
-                access: reference.access,
-            });
-            references.push(reference);
-            if let Some((_, owner, _)) = cx
-                .references
-                .arguments
-                .iter_mut()
-                .find(|(site, _, _)| *site == argument.span())
-            {
-                *owner = call;
-            }
-        } else {
-            typed_arguments.push(CallOperand::Value(TypedOperand {
-                span: argument.span(),
-                ty: actual.clone(),
-            }));
+        match check_call_argument(call, argument, declared, generic_call, &mut references, cx) {
+            Some(operand) => typed_arguments.push(operand),
+            None => all_arguments_typed = false,
         }
     }
 
@@ -4177,6 +4136,66 @@ fn check_call_arguments(
         }
         _ => TypeResult::Poisoned,
     }
+}
+
+fn check_call_argument(
+    call: Span,
+    argument: &Expression,
+    declared: Option<&ParameterType>,
+    generic_call: bool,
+    references: &mut Vec<ReferenceArgument>,
+    cx: &mut TypingContext<'_>,
+) -> Option<CallOperand> {
+    let span = argument.span();
+    if let Some(parameter) = declared
+        && matches!(parameter.ty, ResolvedType::CCallback { .. })
+    {
+        return type_callback_argument(argument, &parameter.ty, cx).then(|| {
+            CallOperand::Value(TypedOperand {
+                span,
+                ty: parameter.ty.clone(),
+            })
+        });
+    }
+    let actual = type_argument(argument, declared, generic_call, cx)?;
+    if declared.is_none_or(|parameter| actual != parameter.ty) {
+        cx.references.arguments.retain(|(site, _, _)| *site != span);
+        if let Some(parameter) = declared {
+            let expected = cx.show(&parameter.ty);
+            let found = cx.show(&actual);
+            cx.report(format!("expected `{expected}`, found `{found}`"), span);
+        }
+        return None;
+    }
+    let Some(reference) = cx.references.reference_argument_at(span).cloned() else {
+        return Some(CallOperand::Value(TypedOperand { span, ty: actual }));
+    };
+    let overlaps = references.iter().any(|previous| {
+        (previous.access == ReferenceAccess::Mutable
+            || reference.access == ReferenceAccess::Mutable)
+            && previous.path.overlaps(&reference.path)
+    });
+    if overlaps {
+        cx.report(
+            "overlapping reference arguments are not allowed when either is mutable".to_string(),
+            span,
+        );
+    }
+    let access = reference.access;
+    references.push(reference);
+    if let Some((_, owner, _)) = cx
+        .references
+        .arguments
+        .iter_mut()
+        .find(|(site, _, _)| *site == span)
+    {
+        *owner = call;
+    }
+    (!overlaps).then_some(CallOperand::Reference {
+        argument: span,
+        ty: actual,
+        access,
+    })
 }
 
 fn type_callback_argument(
