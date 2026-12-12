@@ -1,6 +1,6 @@
 # generic-type-argument-inferenceの実装計画
 
-- [ ] 1. 開始版の互換性を固定する
+- [x] 1. 開始版の互換性を固定する
   - `origin/main` から作った `cytlusc` で、`tests/` の `.cyt` のうち型引数を書いた呼び出しを含む受理例のC（hostedと `--freestanding`）と、既存の拒否例の診断（文と位置）を保存する。比較の対象は要件4.1の範囲に限り、開始版で `generic function requires explicit type arguments` を出す入力（`compat/qualified/implicit_type.cyt`、`mixed.cyt` など、型引数を省いた呼び出しを含むもの）は除いて一覧に記す。保存先はリポジトリの外とし、比較器は変更後の `cytlusc` を同じ入力で走らせて差分を出す。
   - 開始版で `run_compact` の所要時間を計って記録する。
   - 完了時に、開始版どうしを比較器にかけると全件一致し、保存した観測の1件を書き換えると不一致として検出される。除いた入力の一覧と開始版の所要時間が残る。
@@ -86,5 +86,6 @@
 
 ## Implementation Notes
 
-- 開始版の記録（タスク1）: 開始版は `origin/main` の `200b451`。観測は `tests/generic_functions/inference_compat.py save` でリポジトリの外（`%USERPROFILE%/.cache/cytlus/gtai-start-observations`）に保存した。入力247件、観測487件（受理のC 256件、拒否の診断231件）。`origin/main` が進んだ後に作り直すには、`200b451` の作業ツリーで `cytlusc` を作り直して `save` する。
+- 開始版の記録（タスク1）: 開始版は `origin/main` の `200b451`。観測は `tests/generic_functions/inference_compat.py save` でリポジトリの外（`%USERPROFILE%/.cache/cytlus/gtai-start-observations`）に保存した。入口247件（入力ファイル772件）、観測487件（受理のC 256件、拒否の診断231件）。`origin/main` が進んだ後に作り直すには、`200b451` の作業ツリーで `cytlusc` を作り直して `save` する。
 - 比較から除いた入力（開始版が `generic function requires explicit type arguments` を出し、この仕様で結果が変わる）: `tests/std_core_functions/compat/qualified/implicit_type.cyt`、`tests/std_core_functions/compat/qualified/mixed.cyt`。
+- 開始版の標準検証（タスク1）: `200b451` の作業ツリーで `pwsh -NoProfile -File tests/run_compact.ps1` を実行し、29段すべて成功、終了コード0、1,721秒だった（2026-12-12、Windows、Git Bash から msys の ucrt64・clang64 を PATH に足して実行）。このとき並行して実装の `cargo test` が走っていたので、タスク7で所要時間を比べるときは、開始版と変更後を同じ条件で単独に走らせ直して比べる。
