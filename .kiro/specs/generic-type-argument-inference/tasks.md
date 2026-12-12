@@ -79,7 +79,7 @@
   - 完了時に `python3 tests/run_docs.py` と `python3 tests/generic_types/docs.py --generic-functions` が通る。
   - _Requirements: 5.1, 5.2, 5.3_
 
-- [ ] 7. 機能全体を検証する
+- [x] 7. 機能全体を検証する
   - タスク1の比較器で、型引数を書いた既存の受理例のCと拒否例の診断が開始版と一致することを確かめる。`cargo test`、`run_compact`、`tests/generic_functions/run_matrix.ps1` と `test_matrix.ps1`、タスク5の専用の経路と等価性の検査、`python3 tests/run_docs.py`、`python3 tests/generic_types/docs.py --generic-functions` を走らせ、`run_compact` の所要時間をタスク1の記録と比べる。変更した関数の複雑度を `cccc` で確かめる。
   - 完了時に、要件の各受け入れ基準に対応する観測、比較した開始版、実行環境と終了コードが揃う。
   - _Requirements: 1.7, 4.1, 4.2, 4.3_
@@ -98,3 +98,4 @@
 - 専用の実行検査（タスク5.1）は開始版の単独計測後に実施した。受理例の `row` と `concrete` は、生成Cの未使用引数の警告を避けるために `id(seed)` を呼ぶ。既存の警告設定のまま32構成で全480件が通り、拒否例の期待文を1件変えたときは拒否の検査で停止し、復元すると通った。
 - 境界の違反の下線（タスク5.2）。`add::<bool>(true, false)` は開始版 `200b451` から呼び出し全体の24文字に下線が付き、推論版では `add` の3文字に付く。設計の位置対応の説明とは異なるので、この例では診断文と開始位置の一致に加え、両方の下線をそれぞれ固定して検査する。他の例で型引数の挿入分を除いて読み替えるのは型引数の構文と関数名の対応だけ。
 - 汎用関数の型引数を必須としていた日英のREADMEも、使い方の説明だけを改めた。汎用関数ガイドの検査は `tests/run_docs.py` の対象に含まれないので、`python3 -B tests/generic_types/docs.py --generic-functions` も別途実行した。
+- [タスク7の統合検証](verification/task-7.md)に全27基準と試験の対応を記録した。開始版と変更後の標準検証はそれぞれ単独で全29段成功し、明示形の互換性比較では487観測が一致した。
