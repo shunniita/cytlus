@@ -1,0 +1,2 @@
+import matrix_support;
+fn main() { matrix_support.first(1); }
