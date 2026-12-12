@@ -6,6 +6,17 @@
   {"id":"builtin_copy_move","files":{"main.cyt":"builtin_copy_move"},"mode":"rejected","diagnostics":[["main.cyt",7,5,"`Owned` does not satisfy built-in bound `Copy`"]]},
   {"id":"builtin_eq_array","files":{"main.cyt":"builtin_eq_array"},"mode":"rejected","diagnostics":[["main.cyt",5,5,"`[i32; 1]` does not satisfy built-in bound `Eq`"]]},
   {"id":"builtin_ord_bool","files":{"main.cyt":"builtin_ord_bool"},"mode":"rejected","diagnostics":[["main.cyt",4,5,"`bool` does not satisfy built-in bound `Ord`"]]},
-  {"id":"omitted","files":{"main.cyt":"omitted"},"mode":"rejected","diagnostics":[["main.cyt",2,27,"generic function requires explicit type arguments"]]},
-  {"id":"reentry","files":{"main.cyt":"reentry"},"mode":"rejected","diagnostics":[["main.cyt",2,5,"generic function re-entry with different type arguments: repeat::<i32> (requested at @main.cyt@:6:5) --[@main.cyt@:2:5] -> repeat::<bool>"]]}
+  {"id":"reentry","files":{"main.cyt":"reentry"},"mode":"rejected","diagnostics":[["main.cyt",2,5,"generic function re-entry with different type arguments: repeat::<i32> (requested at @main.cyt@:6:5) --[@main.cyt@:2:5] -> repeat::<bool>"]]},
+  {"id":"inferred","files":{"main.cyt":"inferred"},"mode":"accepted","exit":42,"stdout":""},
+  {"id":"array-inference","files":{"main.cyt":"array-inference"},"mode":"accepted","exit":42,"stdout":""},
+  {"id":"explicit-return","files":{"main.cyt":"explicit-return"},"mode":"accepted","exit":42,"stdout":""},
+  {"id":"unresolved","files":{"main.cyt":"unresolved"},"mode":"rejected","diagnostics":[["main.cyt",2,41,"cannot infer type argument `T` of `empty`; write them explicitly as `empty::<...>`"]]},
+  {"id":"array-unresolved","files":{"main.cyt":"array-unresolved"},"mode":"rejected","diagnostics":[["main.cyt",2,26,"cannot infer type argument `T` of `row`; write them explicitly as `row::<...>`"]]},
+  {"id":"inference-conflict","files":{"main.cyt":"inference-conflict"},"mode":"rejected","diagnostics":[["main.cyt",2,24,"conflicting types for type parameter `T` of `first`: `u8` from argument 1, `i32` from argument 2"]]},
+  {"id":"numeric-conflict","files":{"main.cyt":"numeric-conflict"},"mode":"rejected","diagnostics":[["main.cyt",2,22,"conflicting types for type parameter `T` of `first`: `i32` from argument 1, `f64` from argument 2"]]},
+  {"id":"expected-type","files":{"main.cyt":"expected-type"},"mode":"rejected","diagnostics":[["main.cyt",2,29,"expected `u8`, found `i32`"]]},
+  {"id":"branch-conflict","files":{"main.cyt":"branch-conflict"},"mode":"rejected","diagnostics":[["main.cyt",4,19,"conflicting types for type parameter `T` of `min`: `u8` from argument 1, `i32` from argument 2"]]},
+  {"id":"partial-type-args","files":{"main.cyt":"partial-type-args"},"mode":"rejected","diagnostics":[["main.cyt",2,20,"expected 2 type argument(s), found 1"]]},
+  {"id":"placeholder-type-arg","files":{"main.cyt":"placeholder-type-arg"},"mode":"rejected","diagnostics":[["main.cyt",2,18,"`_` is not allowed in explicit function type arguments"]]},
+  {"id":"explicit-resolution","files":{"main.cyt":"explicit-resolution"},"mode":"accepted","exit":42,"stdout":""}
 ]
