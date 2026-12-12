@@ -379,10 +379,67 @@ pub(super) fn collect_calls(
     }
 }
 
+enum TypeArgumentSource<'a> {
+    Written(&'a crate::ast::CallTypeArguments),
+    Inferred {
+        arguments: &'a InferredTypeArguments,
+        callee: Span,
+    },
+}
+
+impl TypeArgumentSource<'_> {
+    fn span(&self) -> Span {
+        match self {
+            Self::Written(syntax) => syntax.span,
+            Self::Inferred { callee, .. } => *callee,
+        }
+    }
+
+    fn resolve(
+        &self,
+        builder: &mut Builder<'_, '_>,
+        scope: &FunctionTypeScope<'_>,
+        diagnostics: &mut Vec<Diagnostic>,
+    ) -> Vec<ResolvedType> {
+        let substituted = scope.arguments();
+        match self {
+            Self::Written(syntax) => syntax
+                .arguments
+                .iter()
+                .map(|argument| {
+                    builder.resolve_source(
+                        argument,
+                        TypePosition::TypeArgument,
+                        scope,
+                        &substituted,
+                        diagnostics,
+                    )
+                })
+                .collect(),
+            Self::Inferred { arguments, callee } => arguments
+                .0
+                .iter()
+                .map(|argument| {
+                    if check_inferred_type_argument(
+                        argument,
+                        TypePosition::TypeArgument,
+                        *callee,
+                        diagnostics,
+                    ) {
+                        builder.resolve_symbolic(argument, &substituted, diagnostics)
+                    } else {
+                        ResolvedType::Unknown
+                    }
+                })
+                .collect(),
+        }
+    }
+}
+
 pub(super) struct CollectedCall<'a> {
     target: &'a GenericCallTarget,
     site: Span,
-    syntax: &'a crate::ast::CallTypeArguments,
+    source: TypeArgumentSource<'a>,
     type_arguments: Vec<ResolvedType>,
 }
 
@@ -421,40 +478,41 @@ fn collect_block_calls<'a>(
             collect_block_calls(body, scope, raw, targets, builder, deferred, diagnostics);
         }
         let site = expression.span();
-        if let Expression::Call {
-            type_arguments: Some(syntax),
+        let Expression::Call {
+            function,
+            type_arguments,
             ..
         } = expression
-            && let Some(target) = targets.get(&site)
-            && builder.output.source_uses.call_at(site).is_none()
-        {
-            let substituted = scope.arguments();
-            let type_arguments = syntax
-                .arguments
-                .iter()
-                .map(|argument| {
-                    builder.resolve_source(
-                        argument,
-                        TypePosition::TypeArgument,
-                        scope,
-                        &substituted,
-                        diagnostics,
-                    )
-                })
-                .collect();
-            let call = CollectedCall {
-                target,
-                site,
-                syntax,
-                type_arguments,
-            };
-            if builder.bound_globals.as_ref().is_some_and(|globals| {
-                globals.checks_builtin_call_bounds(Some(scope.declaration), target.function)
-            }) {
-                deferred.push(call);
-            } else {
-                prepare_call(builder, scope, raw, call, None, diagnostics);
-            }
+        else {
+            continue;
+        };
+        let Some(target) = targets.get(&site) else {
+            continue;
+        };
+        if builder.output.source_uses.call_at(site).is_some() {
+            continue;
+        }
+        let source = match (type_arguments, &target.inferred) {
+            (Some(syntax), _) => TypeArgumentSource::Written(syntax),
+            (None, Some(arguments)) => TypeArgumentSource::Inferred {
+                arguments,
+                callee: function.span(),
+            },
+            (None, None) => continue,
+        };
+        let type_arguments = source.resolve(builder, scope, diagnostics);
+        let call = CollectedCall {
+            target,
+            site,
+            source,
+            type_arguments,
+        };
+        if builder.bound_globals.as_ref().is_some_and(|globals| {
+            globals.checks_builtin_call_bounds(Some(scope.declaration), target.function)
+        }) {
+            deferred.push(call);
+        } else {
+            prepare_call(builder, scope, raw, call, None, diagnostics);
         }
     }
 }
@@ -472,11 +530,13 @@ pub(super) fn prepare_call(
             GenericCallTarget {
                 function: target,
                 deferred_after_error,
+                inferred,
             },
         site,
-        syntax,
+        source,
         type_arguments,
     } = collected;
+    let explicit_span = source.span();
     let target = *target;
     let argument_states: Option<Vec<_>> = snapshot.map(|(inputs, sizes)| {
         type_arguments
@@ -516,7 +576,7 @@ pub(super) fn prepare_call(
             &raw.raw_signatures[target.0],
             target,
             &type_arguments,
-            syntax.span,
+            explicit_span,
             diagnostics,
         )
     };
@@ -525,7 +585,8 @@ pub(super) fn prepare_call(
         GenericCall {
             target,
             instance: None,
-            explicit_span: syntax.span,
+            explicit_span,
+            inferred: inferred.clone(),
             type_arguments,
             bound_failed,
             declaration_rejected,
@@ -688,6 +749,155 @@ fn substituted_signature(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn prepare_pair(
+        source: &str,
+        inferred: InferredTypeArguments,
+        concrete: Option<&[ResolvedType]>,
+    ) -> (GenericCall, GenericCall, Vec<Diagnostic>) {
+        let mut parser = crate::parser::Parser::new(crate::lexer::Lexer::new(source.into()));
+        let program = parser.parse_program();
+        assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+        let mut diagnostics = Vec::new();
+        let declarations = super::super::collect(&program, &mut diagnostics);
+        let raw = collect_function_declarations(&program, &declarations, &mut diagnostics);
+        let mut builder = Builder::new(&program, &declarations, &mut diagnostics);
+        builder.output.source_uses.concrete_check = concrete.is_some();
+        let caller = &program.functions[1];
+        let scope = FunctionTypeScope {
+            module: caller.module,
+            declaration: FunctionId(1),
+            parameters: &caller.type_parameters,
+            concrete,
+        };
+        let mut targets = HashMap::new();
+        let mut written_span = None;
+        for expr in body_expressions(&caller.body) {
+            if let Expression::Call { type_arguments, .. } = expr {
+                if let Some(syntax) = type_arguments {
+                    written_span = Some(syntax.span);
+                }
+                targets.insert(
+                    expr.span(),
+                    GenericCallTarget {
+                        function: FunctionId(0),
+                        deferred_after_error: None,
+                        inferred: type_arguments.is_none().then(|| inferred.clone()),
+                    },
+                );
+            }
+        }
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        let deferred = collect_body_calls(
+            caller,
+            &scope,
+            &raw,
+            &targets,
+            &mut builder,
+            &mut diagnostics,
+        );
+        assert!(deferred.is_empty());
+        let mut calls: Vec<_> = builder.output.source_uses.calls.into_values().collect();
+        assert_eq!(calls.len(), 2);
+        calls.sort_by_key(|call| call.explicit_span.start);
+        let written = calls.pop().unwrap();
+        let prepared = calls.pop().unwrap();
+        assert_eq!(prepared.inferred.as_ref(), Some(&inferred));
+        assert!(written.inferred.is_none());
+        let start = source.find("id(x)").unwrap();
+        assert_eq!(prepared.explicit_span, Span::new(start, start + 2));
+        assert_eq!(Some(written.explicit_span), written_span);
+        assert_eq!(prepared.target, written.target);
+        assert_eq!(prepared.type_arguments, written.type_arguments);
+        assert_eq!(prepared.signature, written.signature);
+        if concrete.is_some() && prepared.can_instantiate() {
+            let key = InstanceKey {
+                declaration: prepared.target,
+                arguments: prepared.type_arguments.clone(),
+            };
+            assert_eq!(builder.function_signatures.len(), 1);
+            assert_eq!(
+                builder.function_signatures[&key].signature,
+                prepared.signature
+            );
+        } else {
+            assert!(builder.function_signatures.is_empty());
+        }
+        diagnostics.sort_by_key(|d| d.span.start);
+        (prepared, written, diagnostics)
+    }
+
+    #[test]
+    fn inferred_arguments_use_the_callers_abstract_and_concrete_types() {
+        for written in ["T", "Box<T>"] {
+            let source = format!(
+                "struct Box<T> {{ value: T }} fn id<U>(x: U) -> U {{ return x; }}
+                 fn f<T>(x: {written}) {{ id(x); id::<{written}>(x); }}"
+            );
+            let start = source.find("id(x)").unwrap();
+            let ty = if written == "T" {
+                SymbolicType::Parameter(0)
+            } else {
+                SymbolicType::Apply {
+                    declaration: NamedTypeDeclId::Struct(0),
+                    arguments: vec![SymbolicType::Parameter(0)],
+                    span: Span::new(start, start + 2),
+                }
+            };
+            for concrete in [None, Some([ResolvedType::Bool].as_slice())] {
+                let (call, _, diagnostics) =
+                    prepare_pair(&source, InferredTypeArguments(vec![ty.clone()]), concrete);
+                assert!(diagnostics.is_empty(), "{diagnostics:?}");
+                assert!(call.can_instantiate());
+                assert_eq!(call.signature.params[0].ty, call.type_arguments[0]);
+                assert_eq!(call.signature.return_type, call.type_arguments[0]);
+            }
+        }
+    }
+
+    #[test]
+    fn inferred_invalid_arguments_match_written_diagnostics_at_the_callee() {
+        let i32_type = SymbolicType::Primitive(primitive_type("i32").unwrap());
+        let span = Span::new(0, 0);
+        let tuple = SymbolicType::Tuple {
+            elements: vec![i32_type.clone(), i32_type.clone()],
+            span,
+        };
+        for (written, ty) in [
+            (
+                "c_int",
+                SymbolicType::Primitive(ResolvedType::CInt(CIntKind::Int)),
+            ),
+            ("(i32, i32)", tuple.clone()),
+            (
+                "[(i32, i32); 1]",
+                SymbolicType::Array {
+                    element: Box::new(tuple),
+                    length: 1,
+                    span,
+                },
+            ),
+            (
+                "fn(i32) -> i32",
+                SymbolicType::Function {
+                    parameters: vec![i32_type.clone()],
+                    return_type: Box::new(i32_type),
+                },
+            ),
+        ] {
+            let source = format!(
+                "fn id<U>(x: U) -> U {{ return x; }} fn f(x: bool) {{ id(x); id::<{written}>(x); }}"
+            );
+            let (call, explicit, diagnostics) =
+                prepare_pair(&source, InferredTypeArguments(vec![ty]), Some(&[]));
+            assert_eq!(diagnostics.len(), 2, "{written}: {diagnostics:?}");
+            assert_eq!(diagnostics[0].message, diagnostics[1].message);
+            assert_eq!(diagnostics[0].span, call.explicit_span);
+            assert!(diagnostics[1].span.start >= explicit.explicit_span.start);
+            assert_eq!(call.type_arguments, [ResolvedType::Unknown]);
+            assert!(!call.can_instantiate());
+        }
+    }
 
     #[test]
     fn concrete_slice_elements_survive_generic_signature_substitution() {

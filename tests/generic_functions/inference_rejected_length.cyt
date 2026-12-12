@@ -1,0 +1,5 @@
+fn row<T>(xs: [T; 2]) {}
+fn main() {
+    let xs: [u8; 3] = [1, 2, 3];
+    row(xs);
+}

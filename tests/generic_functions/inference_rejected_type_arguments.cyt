@@ -1,0 +1,9 @@
+fn id<T>(x: T) -> T { return x; }
+fn main() {
+    let x: c_int = 1 as c_int;
+    id(x);
+    let pair = (1, 2);
+    id(pair);
+    let pairs: [(i32, i32); 1] = [(1, 2)];
+    id(pairs);
+}

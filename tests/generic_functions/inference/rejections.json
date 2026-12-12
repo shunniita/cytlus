@@ -1,0 +1,218 @@
+[
+  {
+    "source": "inference_rejected.cyt",
+    "type_arguments_determined": false,
+    "diagnostics": [
+      [
+        5,
+        5,
+        "cannot infer type arguments `U`, `V` of `missing`; write them explicitly as `missing::<...>`"
+      ],
+      [
+        6,
+        16,
+        "conflicting types for type parameter `T` of `first`: `u8` from argument 1, `i32` from argument 2"
+      ],
+      [
+        7,
+        18,
+        "conflicting types for type parameter `T` of `first`: `i32` from argument 1, `u8` from argument 2"
+      ],
+      [
+        8,
+        14,
+        "conflicting types for type parameter `T` of `first`: `i32` from argument 1, `f64` from argument 2"
+      ],
+      [
+        9,
+        5,
+        "cannot infer type argument `T` of `single`; write them explicitly as `single::<...>`"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_arity.cyt",
+    "type_arguments_determined": false,
+    "diagnostics": [
+      [
+        2,
+        28,
+        "`first` takes 2 argument(s) but 1 were supplied"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_bound.cyt",
+    "type_arguments_determined": true,
+    "diagnostics": [
+      [
+        2,
+        13,
+        "`bool` does not satisfy built-in bound `Add`"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_callable.cyt",
+    "type_arguments_determined": true,
+    "diagnostics": [
+      [
+        4,
+        10,
+        "callable bindings are only allowed as callees or matching call arguments"
+      ],
+      [
+        4,
+        14,
+        "`256` does not fit in `u8`"
+      ],
+      [
+        5,
+        10,
+        "expected a value, found `Unit`"
+      ],
+      [
+        6,
+        10,
+        "function literals are only allowed in immutable let bindings or matching call arguments"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_generic_literal.cyt",
+    "type_arguments_determined": true,
+    "diagnostics": [
+      [
+        2,
+        33,
+        "expected `T`, found `i32`"
+      ],
+      [
+        3,
+        30,
+        "`2147483648` does not fit in `i32` and needs a type annotation"
+      ],
+      [
+        4,
+        35,
+        "shift count `32` is out of range for `i32`: expected 0 to 31"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_length.cyt",
+    "type_arguments_determined": true,
+    "diagnostics": [
+      [
+        4,
+        9,
+        "expected `[u8; 2]`, found `[u8; 3]`"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_move.cyt",
+    "type_arguments_determined": true,
+    "diagnostics": [
+      [
+        4,
+        29,
+        "array element types cannot contain move types (in outer::<Owned>, requested at @source@:5:13)"
+      ],
+      [
+        4,
+        43,
+        "array element types cannot contain move types (in outer::<Owned>, requested at @source@:5:13)"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_range.cyt",
+    "type_arguments_determined": true,
+    "diagnostics": [
+      [
+        4,
+        16,
+        "`256` does not fit in `u8`"
+      ],
+      [
+        5,
+        10,
+        "`256` does not fit in `u8`"
+      ],
+      [
+        5,
+        20,
+        "`300` does not fit in `u8`"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_shape.cyt",
+    "type_arguments_determined": true,
+    "diagnostics": [
+      [
+        7,
+        10,
+        "expected `Pair<u8, i32>`, found `Pair<u8, bool>`"
+      ],
+      [
+        9,
+        9,
+        "reference parameter requires an explicit reference argument with matching access"
+      ],
+      [
+        10,
+        9,
+        "reference argument access does not match the parameter"
+      ],
+      [
+        11,
+        11,
+        "reference argument cannot be passed to a value parameter"
+      ],
+      [
+        12,
+        12,
+        "expected `std.Option<u8>`, found `i32`"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_type_arguments.cyt",
+    "type_arguments_determined": true,
+    "diagnostics": [
+      [
+        4,
+        5,
+        "C integer type `c_int` can only be used at the C boundary and in local variables; convert with `as`"
+      ],
+      [
+        6,
+        5,
+        "tuple types are only supported in ordinary value declarations"
+      ],
+      [
+        8,
+        5,
+        "tuple types are only supported in ordinary value declarations"
+      ]
+    ]
+  },
+  {
+    "source": "inference_rejected_values.cyt",
+    "type_arguments_determined": false,
+    "diagnostics": [
+      [
+        4,
+        8,
+        "expected a value, found `Unit`"
+      ],
+      [
+        5,
+        8,
+        "function literals are only allowed in immutable let bindings or matching call arguments"
+      ]
+    ]
+  }
+]

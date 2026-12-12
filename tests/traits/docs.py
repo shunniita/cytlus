@@ -54,7 +54,8 @@ traits_examples = DocumentExamples(
 std_examples = DocumentExamples(
     label='std',
     required_accepted='std-core-introduction',
-    required_rejected=('std-core-omitted-type-args', 'std-core-ord-bound',
+    required_rejected=('std-core-unresolved-type-args', 'std-core-inference-conflict',
+                       'std-core-numeric-conflict', 'std-core-ord-bound',
                        'std-core-move-swap', 'std-core-overlapping-borrows'),
     detailed_prefixes=('std-core-',),
     stage_prefix='',

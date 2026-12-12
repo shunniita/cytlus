@@ -3,12 +3,14 @@
 //! 名前解析と同じ走査の中で動きます。走査を分けると、スコープの状態遷移とカスケード
 //! 抑止の判断を 2 箇所で守ることになり、規則がずれます。
 //!
+mod call_inference;
 use std::collections::{HashMap, HashSet};
 
 use super::evaluation::{
     AccessCandidate, AggregateCandidate, AssignmentCandidate, CallOperand, EvaluationCandidates,
     TypedOperand, ValueCandidate,
 };
+use super::generic_types::{GenericCall, GenericCallTarget, TypeArgumentState};
 use super::traits;
 use crate::ast::{Expression, Identifier, ModuleId, Mutability};
 use crate::checked_operations::{CheckedOperation, CheckedOperations};
@@ -468,7 +470,16 @@ pub(super) fn display_type_in(
     globals: &ResolvedGlobals,
     qualify: bool,
 ) -> String {
-    display_type_with(ty, globals, qualify, &|id| {
+    display_substituted_type(ty, globals, qualify, &|_| None)
+}
+
+fn display_substituted_type<'a>(
+    ty: &ResolvedType,
+    globals: &ResolvedGlobals,
+    qualify: bool,
+    parameter: &impl Fn(usize) -> Option<&'a ResolvedType>,
+) -> String {
+    let named_type = |id| {
         let origin = match id {
             NamedTypeId::Enum(id) => globals.enum_origins.get(id.0),
             NamedTypeId::Struct(id) => globals.struct_origins.get(id.0),
@@ -476,9 +487,10 @@ pub(super) fn display_type_in(
         Some((
             globals.type_name(id),
             globals.type_module(id),
-            &origin.arguments,
+            origin.arguments.as_slice(),
         ))
-    })
+    };
+    render_type(ty, globals, qualify, &named_type, parameter)
 }
 
 pub(super) fn display_type_with<'a>(
@@ -487,6 +499,17 @@ pub(super) fn display_type_with<'a>(
     qualify: bool,
     named_type: &impl Fn(NamedTypeId) -> Option<(&'a str, ModuleId, &'a [ResolvedType])>,
 ) -> String {
+    render_type(ty, globals, qualify, named_type, &|_| None)
+}
+
+fn render_type<'a, 'b>(
+    ty: &ResolvedType,
+    globals: &ResolvedGlobals,
+    qualify: bool,
+    named_type: &impl Fn(NamedTypeId) -> Option<(&'a str, ModuleId, &'a [ResolvedType])>,
+    parameter: &impl Fn(usize) -> Option<&'b ResolvedType>,
+) -> String {
+    let render = |ty, qualify| render_type(ty, globals, qualify, named_type, parameter);
     match ty {
         ResolvedType::OpaqueHandle(id) => globals
             .opaque
@@ -501,10 +524,10 @@ pub(super) fn display_type_with<'a>(
             "fn({}) -> {}",
             parameters
                 .iter()
-                .map(|ty| display_type_with(ty, globals, true, named_type))
+                .map(|ty| render(ty, true))
                 .collect::<Vec<_>>()
                 .join(", "),
-            display_type_with(return_type, globals, true, named_type)
+            render(return_type, true)
         ),
         ResolvedType::CCallback {
             parameters,
@@ -520,11 +543,11 @@ pub(super) fn display_type_with<'a>(
                     } else {
                         "&mut "
                     },
-                    display_type_with(&p.ty, globals, true, named_type)
+                    render(&p.ty, true)
                 ))
                 .collect::<Vec<_>>()
                 .join(", "),
-            display_type_with(return_type, globals, true, named_type)
+            render(return_type, true)
         ),
         ResolvedType::Slice { element, access } => format!(
             "{}[{}]",
@@ -533,7 +556,7 @@ pub(super) fn display_type_with<'a>(
             } else {
                 "&mut "
             },
-            display_type_with(element, globals, qualify, named_type)
+            render(element, qualify)
         ),
         ResolvedType::Unit => "Unit".to_string(),
         ResolvedType::Bool => "bool".to_string(),
@@ -560,7 +583,7 @@ pub(super) fn display_type_with<'a>(
             if !arguments.is_empty() {
                 let arguments = arguments
                     .iter()
-                    .map(|ty| display_type_with(ty, globals, true, named_type))
+                    .map(|ty| render(ty, true))
                     .collect::<Vec<_>>()
                     .join(", ");
                 name = format!("{name}<{arguments}>");
@@ -571,20 +594,21 @@ pub(super) fn display_type_with<'a>(
             "({})",
             elements
                 .iter()
-                .map(|element| display_type_with(element, globals, qualify, named_type))
+                .map(|element| render(element, qualify))
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
         ResolvedType::Array { element, length } => {
-            format!(
-                "[{}; {length}]",
-                display_type_with(element, globals, qualify, named_type)
-            )
+            format!("[{}; {length}]", render(element, qualify))
         }
-        ResolvedType::OpaqueParameter { declaration, index } => globals
-            .function_type_parameters(*declaration)[*index]
-            .value
-            .clone(),
+        ResolvedType::OpaqueParameter { declaration, index } => parameter(*index).map_or_else(
+            || {
+                globals.function_type_parameters(*declaration)[*index]
+                    .value
+                    .clone()
+            },
+            |actual| display_type_in(actual, globals, qualify),
+        ),
         ResolvedType::Unknown => "_".to_string(),
     }
 }
@@ -1665,6 +1689,7 @@ pub(crate) struct TypingContext<'a> {
     pub(super) instance_typing: Option<InstanceTyping<'a>>,
     pub(super) iterator_check: super::iterator_for::Checking<'a>,
     pub(super) recovering_call_arguments: bool,
+    pub(super) unusable_generic_calls: usize,
     pub(super) body_analyses: &'a mut super::bodies::BodyTable,
     pub(super) checked_operations: Option<CheckedOperations>,
     pub(super) move_kinds: &'a super::moves::MoveKinds,
@@ -1715,6 +1740,19 @@ impl TypingContext<'_> {
             TypingOwner::Constant { output, .. } => {
                 output.expression_types.insert(site, ty.clone());
             }
+        }
+    }
+
+    fn has_known_expression_type(&self, site: Span) -> bool {
+        match &self.owner {
+            TypingOwner::Body(body) => self.body_analyses.get(*body).is_some_and(|facts| {
+                facts
+                    .expression_types
+                    .iter()
+                    .rev()
+                    .any(|(span, _)| *span == site)
+            }),
+            TypingOwner::Constant { output, .. } => output.expression_types.contains_key(&site),
         }
     }
 
@@ -2100,11 +2138,7 @@ fn type_expression_inner(
                 // 型が決まらなかった束縛は宣言時に診断済み
                 None | Some(ResolvedType::Unknown) => TypeResult::Poisoned,
                 Some(ResolvedType::Function { .. }) => {
-                    cx.report(
-                        "callable bindings are only allowed as callees or matching call arguments"
-                            .to_string(),
-                        identifier.token.span,
-                    );
+                    report_callable_binding(identifier.token.span, cx);
                     TypeResult::Poisoned
                 }
                 Some(ResolvedType::Slice { .. }) => {
@@ -2915,6 +2949,17 @@ pub(crate) fn resolve_value(
     resolve_typed_value(result, expectation, || expr.span(), cx)
 }
 
+fn report_unit_value(span: Span, cx: &mut TypingContext<'_>) {
+    cx.report("expected a value, found `Unit`".to_string(), span);
+}
+
+fn report_callable_binding(span: Span, cx: &mut TypingContext<'_>) {
+    cx.report(
+        "callable bindings are only allowed as callees or matching call arguments".to_string(),
+        span,
+    );
+}
+
 fn resolve_typed_value(
     result: TypeResult,
     expectation: Expectation<'_>,
@@ -2931,7 +2976,7 @@ fn resolve_typed_value(
     };
 
     if ty == ResolvedType::Unit && !matches!(expectation, Expectation::Statement) {
-        cx.report("expected a value, found `Unit`".to_string(), span());
+        report_unit_value(span(), cx);
         return None;
     }
     Some(ty)
@@ -2960,44 +3005,69 @@ pub(super) fn check_without_array_context(expression: &Expression, cx: &mut Typi
     }
 }
 
-pub(super) fn type_argument(
-    argument: &Expression,
+struct StrBytesArgument<'a> {
+    argument: Span,
+    amp: Span,
+    access: ReferenceAccess,
+    place: &'a Expression,
+    object: &'a Expression,
+}
+
+enum BytesArgument<'a> {
+    Str(StrBytesArgument<'a>),
+    Member(TypedMember<'a>),
+}
+
+fn type_bytes_argument<'a>(
+    argument: &'a Expression,
     declared: Option<&ParameterType>,
-    explicit_generic_call: bool,
     cx: &mut TypingContext<'_>,
-) -> Option<ResolvedType> {
-    let diagnostics_before = cx.diagnostics.len();
-    let coverage_before = cx.matches.coverage_diagnostics.len();
-    let mut typed_bytes_member = None;
-    if let Expression::ReferenceArgument {
+) -> Option<BytesArgument<'a>> {
+    let Expression::ReferenceArgument {
         token,
         access,
         place,
     } = argument
-        && let Some(typed) = type_bytes_object(slice_parts(place).0, cx)
-    {
-        if typed.object_type == ResolvedType::Str {
-            return type_str_bytes_argument(
-                argument.span(),
-                token.span,
-                *access,
-                place,
-                typed.object,
-                declared,
-                cx,
-            );
-        }
-        if declared.is_some_and(|parameter| {
-            matches!(parameter.ty, ResolvedType::Function { .. })
-                || (!parameter.ty.contains_unknown()
-                    && parameter.passing != ParameterPassing::Reference(*access))
-        }) {
-            cx.diagnostics.truncate(diagnostics_before);
-            cx.matches.coverage_diagnostics.truncate(coverage_before);
-        } else {
-            typed_bytes_member = Some(typed);
-        }
+    else {
+        return None;
+    };
+    let diagnostics_before = cx.diagnostics.len();
+    let coverage_before = cx.matches.coverage_diagnostics.len();
+    let typed = type_bytes_object(slice_parts(place).0, cx)?;
+    if typed.object_type == ResolvedType::Str {
+        return Some(BytesArgument::Str(StrBytesArgument {
+            argument: argument.span(),
+            amp: token.span,
+            access: *access,
+            place,
+            object: typed.object,
+        }));
     }
+    if declared.is_some_and(|parameter| {
+        matches!(parameter.ty, ResolvedType::Function { .. })
+            || (!parameter.ty.contains_unknown()
+                && parameter.passing != ParameterPassing::Reference(*access))
+    }) {
+        // 診断を取り消しても、推論で基の式を再検査しないように型は残す。
+        cx.diagnostics.truncate(diagnostics_before);
+        cx.matches.coverage_diagnostics.truncate(coverage_before);
+    }
+    Some(BytesArgument::Member(typed))
+}
+
+pub(super) fn type_argument(
+    argument: &Expression,
+    declared: Option<&ParameterType>,
+    generic_call: bool,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let typed_bytes_member = match type_bytes_argument(argument, declared, cx) {
+        Some(BytesArgument::Str(bytes)) => {
+            return type_str_bytes_argument(bytes, declared, display_type, cx);
+        }
+        Some(BytesArgument::Member(typed)) => Some(typed),
+        None => None,
+    };
     if let Some(parameter) = declared
         && matches!(parameter.ty, ResolvedType::Function { .. })
     {
@@ -3020,7 +3090,7 @@ pub(super) fn type_argument(
                     resolve_value(place, Expectation::Statement, cx);
                 }
             }
-            Expression::ArrayLiteral { .. } if explicit_generic_call => {
+            Expression::ArrayLiteral { .. } if generic_call => {
                 check_without_array_context(argument, cx);
             }
             _ => {
@@ -3030,35 +3100,18 @@ pub(super) fn type_argument(
         return None;
     }
     match (declared.map(|parameter| parameter.passing), argument) {
-        (Some(ParameterPassing::Value), Expression::ReferenceArgument { .. }) => {
-            cx.report(
-                "reference argument cannot be passed to a value parameter".to_string(),
-                argument.span(),
-            );
-            None
-        }
-        (
-            Some(ParameterPassing::Reference(expected)),
-            Expression::ReferenceArgument { access, .. },
-        ) if expected != *access => {
-            cx.report(
-                "reference argument access does not match the parameter".to_string(),
-                argument.span(),
-            );
+        (Some(passing), Expression::ReferenceArgument { access, .. })
+            if passing != ParameterPassing::Reference(*access) =>
+        {
+            report_passing_mismatch(passing, argument.span(), cx);
             None
         }
         (Some(ParameterPassing::Reference(_)), expression)
             if !matches!(expression, Expression::ReferenceArgument { .. }) =>
         {
             let supply = declared.map(|parameter| &parameter.ty);
-            let expectation = supply.map_or(Expectation::AnyValue, Expectation::Value);
-            let result = type_expression(argument, expectation, cx);
-            finalize_operand(result, supply, cx)?;
-            cx.report(
-                "reference parameter requires an explicit reference argument with matching access"
-                    .to_string(),
-                argument.span(),
-            );
+            type_missing_reference_operand(argument, supply, cx)?;
+            report_missing_reference(argument, cx);
             None
         }
         (
@@ -3103,6 +3156,32 @@ pub(super) fn type_argument(
     }
 }
 
+fn report_passing_mismatch(passing: ParameterPassing, span: Span, cx: &mut TypingContext<'_>) {
+    let message = match passing {
+        ParameterPassing::Value => "reference argument cannot be passed to a value parameter",
+        ParameterPassing::Reference(_) => "reference argument access does not match the parameter",
+    };
+    cx.report(message.to_string(), span);
+}
+
+fn type_missing_reference_operand(
+    argument: &Expression,
+    supply: Option<&ResolvedType>,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let expectation = supply.map_or(Expectation::AnyValue, Expectation::Value);
+    let result = type_expression(argument, expectation, cx);
+    finalize_operand(result, supply, cx)
+}
+
+fn report_missing_reference(argument: &Expression, cx: &mut TypingContext<'_>) {
+    cx.report(
+        "reference parameter requires an explicit reference argument with matching access"
+            .to_string(),
+        argument.span(),
+    );
+}
+
 fn slice_place_type(place: &Expression, cx: &mut TypingContext<'_>) -> Option<ResolvedType> {
     if let Expression::Identifier(name) = place
         && matches!(
@@ -3142,14 +3221,18 @@ fn report_subslice_as_value((start, end, range): SliceRange<'_>, cx: &mut Typing
 }
 
 fn type_str_bytes_argument(
-    argument: Span,
-    amp: Span,
-    access: ReferenceAccess,
-    place: &Expression,
-    object: &Expression,
+    bytes: StrBytesArgument<'_>,
     declared: Option<&ParameterType>,
+    show_expected: impl FnOnce(&ResolvedType, &ResolvedGlobals) -> String,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
+    let StrBytesArgument {
+        argument,
+        amp,
+        access,
+        place,
+        object,
+    } = bytes;
     if cx.references.place_path(object).is_none() {
         cx.report(
             "bind the `str` to a variable before borrowing its bytes".to_string(),
@@ -3184,7 +3267,8 @@ fn type_str_bytes_argument(
         {
             "reference argument access does not match the parameter".to_string()
         } else {
-            format!("expected `{}`, found `&[u8]`", cx.show(&destination.ty))
+            let expected = show_expected(&destination.ty, cx.globals);
+            format!("expected `{expected}`, found `&[u8]`")
         };
         cx.report(message, argument);
         return None;
@@ -3408,16 +3492,27 @@ fn type_reference_argument(
     typed: Option<ResolvedType>,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
-    if typed.is_some()
-        && let Some(range) = slice_parts(place).1
-    {
-        report_subslice_as_value(range, cx);
-    }
-    let (ty, reference) = reference_place(amp, access, place, false, typed, cx)?;
+    let (ty, reference) = argument_place(amp, access, place, typed, cx)?;
     cx.references
         .arguments
         .push((argument, argument, reference));
     Some(ty)
+}
+
+fn argument_place(
+    amp: Span,
+    access: ReferenceAccess,
+    place: &Expression,
+    typed: Option<ResolvedType>,
+    cx: &mut TypingContext<'_>,
+) -> Option<(ResolvedType, ReferenceArgument)> {
+    let Some(ty) = typed else {
+        return type_reference_place(amp, access, place, cx);
+    };
+    if let Some(range) = slice_parts(place).1 {
+        report_subslice_as_value(range, cx);
+    }
+    reference_place(amp, access, place, false, Some(ty), cx)
 }
 
 pub(super) fn type_reference_place(
@@ -3963,41 +4058,57 @@ fn type_call(
         }
     };
 
-    let signature = if let (Some(id), Some(signature)) = (callee_func_id, signature) {
-        let recover_arguments = type_arguments.is_some()
-            && (cx.recovering_call_arguments
-                || cx.globals.has_arithmetic_bounds(id)
-                || enclosing_declaration(cx)
-                    .is_some_and(|caller| cx.globals.has_arithmetic_bounds(caller)));
-        if let Some(supplied) = type_arguments
-            && let Some(prepared) = cx.globals.generic_call_at(call)
-            && !check_prepared_call_bounds(id, prepared, supplied, call, cx)
-        {
-            if recover_arguments {
-                check_independent_calls(arguments, cx);
+    let (Some(id), Some(signature)) = (callee_func_id, signature) else {
+        return check_call_arguments(
+            call,
+            None,
+            None,
+            None,
+            arguments,
+            type_arguments.is_some(),
+            cx,
+        );
+    };
+    let prepared = cx.globals.generic_call_at(call);
+    let generic_call = type_arguments.is_some() || prepared.is_some();
+    let recover_arguments = generic_call
+        && (cx.recovering_call_arguments
+            || cx.globals.has_arithmetic_bounds(id)
+            || enclosing_declaration(cx)
+                .is_some_and(|caller| cx.globals.has_arithmetic_bounds(caller)));
+    if let Some(prepared) = prepared
+        && !check_prepared_call_bounds(id, prepared, type_arguments, call, cx)
+    {
+        cx.unusable_generic_calls += 1;
+        if recover_arguments {
+            check_independent_calls(arguments, cx);
+        }
+        return TypeResult::Poisoned;
+    }
+    let signature = match call_signature(call, id, signature, type_arguments, prepared, cx) {
+        CallSignature::Ordinary(signature) => {
+            if !cx.globals.source_types.parameters.is_empty() {
+                cx.call_functions.direct_targets.insert(call, id);
             }
-            return TypeResult::Poisoned;
+            Some(signature)
         }
-        if !cx.globals.source_types.parameters.is_empty() && type_arguments.is_none() {
-            cx.call_functions.direct_targets.insert(call, id);
+        CallSignature::Prepared(signature) => Some(signature),
+        CallSignature::Infer => {
+            return call_inference::infer_call(call, function, id, arguments, cx);
         }
-        let signature = call_signature(call, function, id, signature, type_arguments, cx);
-        // Discover nested calls even before the outer signature has been prepared.
-        if recover_arguments && signature.is_none() {
+        CallSignature::Rejected if recover_arguments || type_arguments.is_none() => {
             check_independent_calls(arguments, cx);
             return TypeResult::Poisoned;
         }
-        signature
-    } else {
-        None
+        CallSignature::Rejected => None,
     };
     check_call_arguments(
         call,
-        callee_func_id,
+        Some(id),
         signature.as_ref(),
         None,
         arguments,
-        type_arguments.is_some(),
+        generic_call,
         cx,
     )
 }
@@ -4010,6 +4121,25 @@ fn check_independent_calls(arguments: &[Expression], cx: &mut TypingContext<'_>)
     cx.recovering_call_arguments = was_recovering;
 }
 
+fn is_generic_callee(function: &Expression, cx: &TypingContext<'_>) -> bool {
+    let (module, name) = match function {
+        Expression::Identifier(name) if cx.scopes.binding_kind(&name.value).is_none() => {
+            (cx.current_module, name)
+        }
+        Expression::QualifiedName { module, name } => {
+            let Some(module) = cx.globals.resolve_import(cx.current_module, &module.value) else {
+                return false;
+            };
+            (module, name)
+        }
+        _ => return false,
+    };
+    matches!(
+        cx.globals.lookup_module_function(module, &name.value),
+        GlobalLookup::Found((id, _)) if !cx.globals.function_type_parameters(id).is_empty()
+    )
+}
+
 fn check_independent_calls_in(argument: &Expression, cx: &mut TypingContext<'_>) {
     use super::evaluation::{BodyNode, walk_node_pruned};
 
@@ -4017,10 +4147,11 @@ fn check_independent_calls_in(argument: &Expression, cx: &mut TypingContext<'_>)
         match node {
             BodyNode::Expression(
                 call @ Expression::Call {
-                    type_arguments: Some(_),
+                    function,
+                    type_arguments,
                     ..
                 },
-            ) => {
+            ) if type_arguments.is_some() || is_generic_callee(function, cx) => {
                 type_expression(call, Expectation::AnyValue, cx);
             }
             BodyNode::Expression(literal @ Expression::FunctionLiteral { .. }) => {
@@ -4076,7 +4207,7 @@ fn check_call_arguments(
     signature: Option<&FunctionSignature>,
     receiver: Option<(&Expression, ResolvedType)>,
     arguments: &[Expression],
-    explicit_generic_call: bool,
+    generic_call: bool,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
     let first_explicit = usize::from(receiver.is_some());
@@ -4098,76 +4229,9 @@ fn check_call_arguments(
     }
     for (index, argument) in arguments.iter().enumerate() {
         let declared = signature.and_then(|signature| signature.params.get(first_explicit + index));
-        if let Some(parameter) = declared
-            && matches!(parameter.ty, ResolvedType::CCallback { .. })
-        {
-            if !type_callback_argument(argument, &parameter.ty, cx) {
-                all_arguments_typed = false;
-            } else {
-                typed_arguments.push(CallOperand::Value(TypedOperand {
-                    span: argument.span(),
-                    ty: parameter.ty.clone(),
-                }));
-            }
-            continue;
-        }
-        let Some(actual) = type_argument(argument, declared, explicit_generic_call, cx) else {
-            all_arguments_typed = false;
-            continue;
-        };
-        let Some(declared) = declared else {
-            cx.references
-                .arguments
-                .retain(|(site, _, _)| *site != argument.span());
-            continue;
-        };
-        if actual != declared.ty {
-            cx.references
-                .arguments
-                .retain(|(site, _, _)| *site != argument.span());
-            let expected = cx.show(&declared.ty);
-            let found = cx.show(&actual);
-            cx.report(
-                format!("expected `{expected}`, found `{found}`"),
-                argument.span(),
-            );
-            all_arguments_typed = false;
-        } else if let Some(reference) = cx
-            .references
-            .reference_argument_at(argument.span())
-            .cloned()
-        {
-            if references.iter().any(|previous| {
-                (previous.access == ReferenceAccess::Mutable
-                    || reference.access == ReferenceAccess::Mutable)
-                    && previous.path.overlaps(&reference.path)
-            }) {
-                cx.report(
-                    "overlapping reference arguments are not allowed when either is mutable"
-                        .to_string(),
-                    argument.span(),
-                );
-                all_arguments_typed = false;
-            }
-            typed_arguments.push(CallOperand::Reference {
-                argument: argument.span(),
-                ty: actual,
-                access: reference.access,
-            });
-            references.push(reference);
-            if let Some((_, owner, _)) = cx
-                .references
-                .arguments
-                .iter_mut()
-                .find(|(site, _, _)| *site == argument.span())
-            {
-                *owner = call;
-            }
-        } else {
-            typed_arguments.push(CallOperand::Value(TypedOperand {
-                span: argument.span(),
-                ty: actual.clone(),
-            }));
+        match check_call_argument(call, argument, declared, generic_call, &mut references, cx) {
+            Some(operand) => typed_arguments.push(operand),
+            None => all_arguments_typed = false,
         }
     }
 
@@ -4177,6 +4241,75 @@ fn check_call_arguments(
         }
         _ => TypeResult::Poisoned,
     }
+}
+
+fn report_argument_mismatch(
+    expected: &str,
+    actual: &ResolvedType,
+    span: Span,
+    cx: &mut TypingContext<'_>,
+) {
+    let found = cx.show(actual);
+    cx.report(format!("expected `{expected}`, found `{found}`"), span);
+}
+
+fn check_call_argument(
+    call: Span,
+    argument: &Expression,
+    declared: Option<&ParameterType>,
+    generic_call: bool,
+    references: &mut Vec<ReferenceArgument>,
+    cx: &mut TypingContext<'_>,
+) -> Option<CallOperand> {
+    let span = argument.span();
+    if let Some(parameter) = declared
+        && matches!(parameter.ty, ResolvedType::CCallback { .. })
+    {
+        return type_callback_argument(argument, &parameter.ty, cx).then(|| {
+            CallOperand::Value(TypedOperand {
+                span,
+                ty: parameter.ty.clone(),
+            })
+        });
+    }
+    let actual = type_argument(argument, declared, generic_call, cx)?;
+    if declared.is_none_or(|parameter| actual != parameter.ty) {
+        cx.references.arguments.retain(|(site, _, _)| *site != span);
+        if let Some(parameter) = declared {
+            let expected = cx.show(&parameter.ty);
+            report_argument_mismatch(&expected, &actual, span, cx);
+        }
+        return None;
+    }
+    let Some(reference) = cx.references.reference_argument_at(span).cloned() else {
+        return Some(CallOperand::Value(TypedOperand { span, ty: actual }));
+    };
+    let overlaps = references.iter().any(|previous| {
+        (previous.access == ReferenceAccess::Mutable
+            || reference.access == ReferenceAccess::Mutable)
+            && previous.path.overlaps(&reference.path)
+    });
+    if overlaps {
+        cx.report(
+            "overlapping reference arguments are not allowed when either is mutable".to_string(),
+            span,
+        );
+    }
+    let access = reference.access;
+    references.push(reference);
+    if let Some((_, owner, _)) = cx
+        .references
+        .arguments
+        .iter_mut()
+        .find(|(site, _, _)| *site == span)
+    {
+        *owner = call;
+    }
+    (!overlaps).then_some(CallOperand::Reference {
+        argument: span,
+        ty: actual,
+        access,
+    })
 }
 
 fn type_callback_argument(
@@ -4478,15 +4611,24 @@ fn report_missing_bound(
 
 fn check_prepared_call_bounds(
     target: FunctionId,
-    prepared: &super::generic_types::GenericCall,
-    supplied: &crate::ast::CallTypeArguments,
+    prepared: &GenericCall,
+    supplied: Option<&crate::ast::CallTypeArguments>,
     call: Span,
     cx: &mut TypingContext<'_>,
 ) -> bool {
     let globals = cx.globals;
     if prepared.argument_states.is_some() {
-        return prepared.can_instantiate();
+        return !rejected_generic_call(prepared)
+            && !prepared
+                .type_arguments
+                .iter()
+                .any(ResolvedType::contains_unknown);
     }
+    let diagnostic_site = if supplied.is_some() {
+        call
+    } else {
+        prepared.explicit_span
+    };
     if globals.checks_builtin_call_bounds(enclosing_declaration(cx), target) {
         let Some(sizes) = &globals.source_types.argument_sizes else {
             return !prepared.bound_failed;
@@ -4497,9 +4639,13 @@ fn check_prepared_call_bounds(
             .map(|ty| sizes.argument_state(ty, globals, cx.move_kinds))
             .collect();
         let forwarded = check_forwarded_bounds(target, prepared, supplied, cx);
-        let concrete =
-            check_concrete_bounds_at_declaration(target, prepared, call, Some(&states), cx);
-        use super::generic_types::{GenericCallTarget, TypeArgumentState};
+        let concrete = check_concrete_bounds_at_declaration(
+            target,
+            prepared,
+            diagnostic_site,
+            Some(&states),
+            cx,
+        );
         let valid = forwarded && concrete && !states.contains(&TypeArgumentState::Invalid);
         if !valid {
             let deferred: Vec<_> = states
@@ -4516,6 +4662,7 @@ fn check_prepared_call_bounds(
                     GenericCallTarget {
                         function: target,
                         deferred_after_error: Some(deferred),
+                        inferred: prepared.inferred.clone(),
                     },
                 );
             }
@@ -4523,7 +4670,7 @@ fn check_prepared_call_bounds(
         return valid;
     }
     !prepared.bound_failed
-        && check_concrete_bounds_at_declaration(target, prepared, call, None, cx)
+        && check_concrete_bounds_at_declaration(target, prepared, diagnostic_site, None, cx)
         && check_forwarded_bounds(target, prepared, supplied, cx)
 }
 
@@ -4571,18 +4718,13 @@ fn check_concrete_bounds_at_declaration(
 
 fn check_forwarded_bounds(
     target: FunctionId,
-    prepared: &super::generic_types::GenericCall,
-    supplied: &crate::ast::CallTypeArguments,
+    prepared: &GenericCall,
+    supplied: Option<&crate::ast::CallTypeArguments>,
     cx: &mut TypingContext<'_>,
 ) -> bool {
     let globals = cx.globals;
     let mut valid = true;
-    for (parameter, (ty, syntax)) in prepared
-        .type_arguments
-        .iter()
-        .zip(&supplied.arguments)
-        .enumerate()
-    {
+    for (parameter, ty) in prepared.type_arguments.iter().enumerate() {
         let ResolvedType::OpaqueParameter { declaration, index } = ty else {
             continue;
         };
@@ -4601,9 +4743,12 @@ fn check_forwarded_bounds(
             .copied()
             .find(|bound| !bound.is_guaranteed_by(actual))
         {
+            let span = supplied.map_or(prepared.explicit_span, |args| {
+                args.arguments[parameter].span()
+            });
             match missing {
                 traits::Bound::Trait(id) => {
-                    report_missing_bound(ty, globals.traits.name(id), syntax.span(), cx);
+                    report_missing_bound(ty, globals.traits.name(id), span, cx);
                 }
                 traits::Bound::Builtin(bound) => cx.report(
                     format!(
@@ -4611,7 +4756,7 @@ fn check_forwarded_bounds(
                         cx.show(ty),
                         bound.name()
                     ),
-                    syntax.span(),
+                    span,
                 ),
             }
             valid = false;
@@ -4620,30 +4765,40 @@ fn check_forwarded_bounds(
     valid
 }
 
+enum CallSignature {
+    Ordinary(FunctionSignature),
+    Prepared(FunctionSignature),
+    Infer,
+    Rejected,
+}
+
 fn call_signature(
     call: Span,
-    function: &Expression,
     id: FunctionId,
     ordinary: FunctionSignature,
     supplied: Option<&crate::ast::CallTypeArguments>,
+    prepared: Option<&GenericCall>,
     cx: &mut TypingContext<'_>,
-) -> Option<FunctionSignature> {
+) -> CallSignature {
     let arity = cx.globals.function_type_parameters(id).len();
+    if arity != 0 && prepared.is_none_or(unusable_generic_call) {
+        cx.unusable_generic_calls += 1;
+    }
     match (arity, supplied) {
-        (0, None) => Some(ordinary),
+        (0, None) => CallSignature::Ordinary(ordinary),
         (0, Some(arguments)) => {
             cx.report(
                 "only generic functions accept explicit type arguments".to_string(),
                 arguments.span,
             );
-            None
+            CallSignature::Rejected
         }
-        (_, None) => {
-            cx.report(
-                "generic function requires explicit type arguments".to_string(),
-                function.span(),
-            );
-            None
+        (_, None) if prepared.is_none() => {
+            if cx.globals.source_types.concrete_check {
+                CallSignature::Rejected
+            } else {
+                CallSignature::Infer
+            }
         }
         (_, Some(arguments)) if arity != arguments.arguments.len() => {
             cx.report(
@@ -4653,24 +4808,46 @@ fn call_signature(
                 ),
                 arguments.span,
             );
-            None
+            CallSignature::Rejected
         }
-        (_, Some(_)) => {
+        _ => {
             cx.call_functions.generic_targets.insert(
                 call,
-                super::generic_types::GenericCallTarget {
+                GenericCallTarget {
                     function: id,
                     deferred_after_error: None,
+                    inferred: prepared.and_then(|call| call.inferred.clone()),
                 },
             );
-            let prepared = cx.globals.generic_call_at(call)?;
+            let Some(prepared) = prepared else {
+                return CallSignature::Rejected;
+            };
             debug_assert_eq!(prepared.target, id);
             cx.call_functions
                 .generic_calls
                 .insert(call, prepared.clone());
-            Some(prepared.signature.clone())
+            CallSignature::Prepared(prepared.signature.clone())
         }
     }
+}
+
+fn rejected_generic_call(prepared: &GenericCall) -> bool {
+    prepared.bound_failed
+        || prepared.declaration_rejected
+        || prepared
+            .argument_states
+            .as_ref()
+            .is_some_and(|states| states.contains(&TypeArgumentState::Invalid))
+}
+
+fn unusable_generic_call(prepared: &GenericCall) -> bool {
+    rejected_generic_call(prepared)
+        || prepared.signature.return_type.contains_unknown()
+        || prepared
+            .signature
+            .params
+            .iter()
+            .any(|parameter| parameter.ty.contains_unknown())
 }
 
 fn type_checked_operation(
@@ -7872,6 +8049,8 @@ mod tests {
     /// 式ひとつを型付けした結果です。
     struct Typed {
         ty: Option<ResolvedType>,
+        calls: CallFunctionTable,
+        unusable_generic_calls: usize,
         diagnostics: Vec<Diagnostic>,
         literals: LiteralTable,
         arithmetic: ArithmeticTable,
@@ -7900,9 +8079,17 @@ mod tests {
         structs: &[StructSchema],
         functions: &[(&str, FunctionSignature)],
     ) -> Typed {
-        let expr = expression_of(source);
-        let mut scopes = scope_of(bindings);
         let globals = globals_of(structs, functions);
+        type_with_globals(&expression_of(source), expectation, bindings, &globals)
+    }
+
+    fn type_with_globals(
+        expr: &Expression,
+        expectation: Expectation<'_>,
+        bindings: &[(&str, ResolvedType)],
+        globals: &ResolvedGlobals,
+    ) -> Typed {
+        let mut scopes = scope_of(bindings);
         let mut declarations = DeclarationTypes::default();
         let empty_names = HashSet::new();
         let mut literals = LiteralTable::default();
@@ -7922,13 +8109,14 @@ mod tests {
             instance_typing: None,
             iterator_check: Default::default(),
             recovering_call_arguments: false,
+            unusable_generic_calls: 0,
             checked_operations: None,
             move_kinds: &super::super::moves::MoveKinds::default(),
             references: &mut crate::semantic::references::ReferenceTable::default(),
             defer_names: &mut crate::semantic::DeferShadowFrames::default(),
             used_types: &mut Vec::new(),
             scopes: &mut scopes,
-            globals: &globals,
+            globals,
             struct_names: &empty_names,
             import_names: &empty_names,
             current_module: ModuleId(0),
@@ -7949,10 +8137,12 @@ mod tests {
             diagnostics: &mut diagnostics,
         };
 
-        let ty = resolve_value(&expr, expectation, &mut cx);
+        let ty = resolve_value(expr, expectation, &mut cx);
 
         Typed {
             ty,
+            unusable_generic_calls: cx.unusable_generic_calls,
+            calls: call_functions,
             diagnostics,
             literals,
             arithmetic,
@@ -8430,6 +8620,347 @@ mod tests {
         functions: &[(&str, FunctionSignature)],
     ) -> Typed {
         type_in(source, expectation, &[], &[], functions)
+    }
+
+    fn generic_expression(source: &str) -> (Expression, ResolvedGlobals) {
+        let mut parser = Parser::new(Lexer::new(source.into()));
+        let program = parser.parse_program();
+        assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+        let (_, inputs, _, _) = crate::semantic::generic_types::type_declaration_bodies(
+            &program,
+            None,
+            &Default::default(),
+            Default::default(),
+        );
+        let Statement::Expression { expression, .. } = &program.functions[0].body.statements[0]
+        else {
+            panic!("expected an expression statement");
+        };
+        (expression.clone(), inputs.globals)
+    }
+
+    fn omit_prepared_arguments(expr: &mut Expression, globals: &mut ResolvedGlobals) -> Span {
+        let site = expr.span();
+        let Expression::Call {
+            function,
+            type_arguments,
+            ..
+        } = expr
+        else {
+            panic!("expected a call");
+        };
+        assert!(type_arguments.take().is_some());
+        let callee = function.span();
+        let inferred = crate::semantic::generic_types::InferredTypeArguments::from_resolved(
+            &globals.source_types.calls[&site].type_arguments,
+            globals,
+            callee,
+        );
+        let prepared = globals.source_types.calls.get_mut(&site).unwrap();
+        prepared.inferred = Some(inferred);
+        prepared.explicit_span = callee;
+        callee
+    }
+
+    #[test]
+    fn generic_call_reuses_prepared_inference_in_both_stages() {
+        let (mut expr, mut globals) = generic_expression(
+            "fn outer() { id::<[u8; 2]>([1, 2]); } fn id<T>(x: T) -> T { return x; }",
+        );
+        omit_prepared_arguments(&mut expr, &mut globals);
+        let site = expr.span();
+        for concrete in [false, true] {
+            globals.source_types.concrete_check = concrete;
+            let typed = type_with_globals(&expr, Expectation::AnyValue, &[], &globals);
+            assert_eq!(typed.diagnostics, []);
+            assert_eq!(typed.unusable_generic_calls, 0);
+            let prepared = &globals.source_types.calls[&site];
+            assert_eq!(typed.ty.as_ref(), Some(&prepared.type_arguments[0]));
+            assert_eq!(typed.calls.generic_calls[&site], *prepared);
+            assert_eq!(
+                typed.calls.generic_targets[&site].inferred,
+                prepared.inferred
+            );
+            assert!(!typed.calls.direct_targets.contains_key(&site));
+        }
+    }
+
+    #[test]
+    fn generic_call_preserves_inference_after_forwarded_bound_failure() {
+        let (mut expr, mut globals) = generic_expression(
+            "fn outer<T>(x: T, y: [T; 1]) { leaf::<T, [T; 1]>(x, y); }
+             fn leaf<A: Add, B: Sub>(x: A, y: B) {}",
+        );
+        let callee = omit_prepared_arguments(&mut expr, &mut globals);
+        let typed = type_with_globals(&expr, Expectation::Statement, &[], &globals);
+        assert_eq!(
+            typed.diagnostics,
+            [Diagnostic::new(
+                "type parameter `T` is missing built-in bound `Add`",
+                callee,
+            )]
+        );
+        let target = &typed.calls.generic_targets[&expr.span()];
+        assert_eq!(typed.unusable_generic_calls, 1);
+        assert_eq!(target.deferred_after_error, Some(vec![false, true]));
+        assert_eq!(
+            target.inferred,
+            globals.source_types.calls[&expr.span()].inferred
+        );
+    }
+
+    #[test]
+    fn generic_call_recovers_nested_arguments_after_inferred_arithmetic_bound_failure() {
+        let (mut expr, mut globals) = generic_expression(
+            "fn outer() { add::<bool>(id::<bool>(1)); }
+             fn add<T: Add>(x: T) {} fn id<T>(x: T) -> T { return x; }",
+        );
+        let callee = omit_prepared_arguments(&mut expr, &mut globals);
+        let Expression::Call { arguments, .. } = &expr else {
+            unreachable!()
+        };
+        let inner = arguments[0].span();
+        let typed = type_with_globals(&expr, Expectation::Statement, &[], &globals);
+        assert_eq!(typed.ty, None);
+        assert_eq!(typed.unusable_generic_calls, 1);
+        assert_eq!(
+            typed.messages(),
+            [
+                "`bool` does not satisfy built-in bound `Add`",
+                "expected `bool`, found `i32`",
+            ]
+        );
+        assert_eq!(typed.diagnostics[0].span, callee);
+        assert_eq!(
+            typed.calls.generic_calls[&inner],
+            globals.source_types.calls[&inner]
+        );
+    }
+
+    #[test]
+    fn inference_waits_for_calls_even_when_the_argument_type_is_known() {
+        let (expr, mut globals) = generic_expression(
+            "fn outer() { take(if id(true) { true } else { false }); }
+             fn id<T>(x: T) -> T { return x; } fn take<T>(x: T) {}",
+        );
+        let Expression::Call { arguments, .. } = &expr else {
+            unreachable!()
+        };
+        let Expression::ValueIf { condition, .. } = &arguments[0] else {
+            unreachable!()
+        };
+        let inner = condition.span();
+        let outer = globals.source_types.calls.remove(&expr.span()).unwrap();
+        let prepared = globals.source_types.calls.remove(&inner).unwrap();
+        let first = type_with_globals(&expr, Expectation::Statement, &[], &globals);
+        assert_eq!(first.unusable_generic_calls, 2);
+        assert_eq!(first.calls.generic_targets.len(), 1);
+        assert_eq!(
+            first.calls.generic_targets[&inner].inferred,
+            prepared.inferred
+        );
+
+        globals.source_types.calls.insert(inner, prepared);
+        let second = type_with_globals(&expr, Expectation::Statement, &[], &globals);
+        assert_eq!(second.unusable_generic_calls, 1);
+        assert_eq!(
+            second.calls.generic_targets[&expr.span()].inferred,
+            outer.inferred
+        );
+        assert!(second.diagnostics.is_empty());
+        assert_eq!(second.ty, None);
+    }
+
+    #[test]
+    fn inference_visits_each_call_once_during_argument_classification() {
+        for (param, arg, calls) in [
+            ("i32", "id(1)", 2),
+            ("T", "&(if id(true) { \"a\" } else { \"b\" }).bytes", 2),
+            ("T", "&f(&f(&1.bytes, 1).bytes, 1).bytes", 3),
+            ("&mut T", "&f(&1.bytes, 1).bytes", 2),
+            ("T", "&id(1).bytes[id(0)..id(1)]", 4),
+            ("T", "&id(1).other", 2),
+            ("&T", "id(1)", 2),
+            ("T", "[id(1)]", 2),
+            ("&T", "&id(1).bytes", 2),
+            ("T", "id(1)", 2),
+        ] {
+            let source = format!(
+                "fn outer() {{ f({arg}, 1); }}
+                 fn f<T>(a: {param}, b: T) -> T {{ return b; }}
+                 fn id<T>(x: T) -> T {{ return x; }}"
+            );
+            let (expr, mut globals) = generic_expression(&source);
+            // 準備済みの署名がなければ、同じ呼び出しを再検査した分も回数に含まれる。
+            globals.source_types.calls.clear();
+            let typed = type_with_globals(&expr, Expectation::Statement, &[], &globals);
+            assert_eq!(typed.unusable_generic_calls, calls, "{arg}");
+            let nested = typed
+                .calls
+                .generic_targets
+                .keys()
+                .filter(|span| **span != expr.span())
+                .count();
+            assert_eq!(nested, calls - 1, "{arg}");
+        }
+    }
+
+    #[test]
+    fn only_uncertain_inference_operands_prevent_preparation() {
+        for (param, arg, prepared) in [
+            ("T", "undefined", false),
+            ("T", "match (true) { true => 1 }", false),
+            ("&T", "&undefined", false),
+            ("&T", "undefined", true),
+            ("&T", "256", true),
+            ("&[T; 2]", "[1, 300]", true),
+            ("T", "&s.bytes", true),
+            ("T", "u()", true),
+            ("T", "fn(x: i32) -> i32 { return x; }", true),
+        ] {
+            let source = format!(
+                "fn outer(s: str) {{ f({arg}, 1u8); }} fn f<T>(a: {param}, b: T) {{}} fn u() {{}}"
+            );
+            let (expr, globals) = generic_expression(&source);
+            assert_eq!(
+                globals.source_types.calls.contains_key(&expr.span()),
+                prepared,
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn wrong_arity_discovers_nested_calls_but_skips_shadowed_names() {
+        let (expr, mut globals) = generic_expression(
+            "fn outer() { f(1, id(true)); } fn f<T>(x: T) {} fn id<T>(x: T) -> T { return x; }",
+        );
+        let Expression::Call { arguments, .. } = &expr else {
+            unreachable!()
+        };
+        let inner = arguments[1].span();
+        assert!(globals.source_types.calls.remove(&inner).is_some());
+        for bindings in [&[][..], &[("id", ResolvedType::Bool)]] {
+            let typed = type_with_globals(&expr, Expectation::Statement, bindings, &globals);
+            assert_eq!(
+                typed.only_message(),
+                "`f` takes 1 argument(s) but 2 were supplied"
+            );
+            assert_eq!(
+                typed.calls.generic_targets.contains_key(&inner),
+                bindings.is_empty()
+            );
+            assert!(!typed.calls.generic_targets.contains_key(&expr.span()));
+        }
+    }
+
+    #[test]
+    fn generic_call_without_preparation_checks_nested_calls_in_concrete_stage() {
+        let (expr, mut globals) = generic_expression(
+            "fn outer() { id(id::<i32>(true)); } fn id<T>(x: T) -> T { return x; }",
+        );
+        globals.source_types.concrete_check = true;
+        let typed = type_with_globals(&expr, Expectation::AnyValue, &[], &globals);
+        assert_eq!(typed.ty, None);
+        assert_eq!(typed.only_message(), "expected `i32`, found `bool`");
+        assert_eq!(typed.unusable_generic_calls, 1);
+        assert_eq!(typed.calls.generic_calls, globals.source_types.calls);
+        assert!(!typed.calls.direct_targets.contains_key(&expr.span()));
+    }
+
+    #[test]
+    fn generic_call_rejects_omitted_and_partial_arguments_at_their_original_spans() {
+        for (call, fragment, message) in [
+            (
+                "f(1)",
+                "f",
+                "cannot infer type arguments `T`, `U` of `f`; write them explicitly as `f::<...>`",
+            ),
+            (
+                "f::<i32>(1)",
+                "<i32>",
+                "expected 2 type argument(s), found 1",
+            ),
+        ] {
+            let mut globals = globals_of(
+                &[],
+                &[("f", signature(&[ResolvedType::Unknown], ResolvedType::Unit))],
+            );
+            globals.source_types.parameters = vec![vec![identifier("T"), identifier("U")]];
+            let typed =
+                type_with_globals(&expression_of(call), Expectation::Statement, &[], &globals);
+            assert_eq!(
+                typed.diagnostics,
+                [Diagnostic::new(message, at(call, fragment))]
+            );
+            assert_eq!(typed.unusable_generic_calls, 1);
+        }
+    }
+
+    #[test]
+    fn generic_call_with_unknown_signature_counts_even_in_a_known_expression() {
+        let (expr, globals) = generic_expression(
+            "fn outer() { (if id::<c_int>(1) { true } else { false }); }
+             fn id<T>(x: T) -> T { return x; }",
+        );
+        let typed = type_with_globals(&expr, Expectation::AnyValue, &[], &globals);
+        let prepared = typed.calls.generic_calls.values().next().unwrap();
+        assert!(prepared.signature.return_type.contains_unknown());
+        assert!(!rejected_generic_call(prepared));
+        assert_eq!(typed.diagnostics, []);
+        assert_eq!(typed.ty, Some(ResolvedType::Bool));
+        assert_eq!(typed.unusable_generic_calls, 1);
+    }
+
+    #[test]
+    fn generic_call_counts_each_rejected_preparation_once() {
+        let (expr, mut globals) = generic_expression(
+            "fn outer() { id::<bool>(true); } fn id<T>(x: T) -> T { return x; }",
+        );
+        let prepared = globals.source_types.calls[&expr.span()].clone();
+        for call in [
+            GenericCall {
+                bound_failed: true,
+                ..prepared.clone()
+            },
+            GenericCall {
+                declaration_rejected: true,
+                ..prepared.clone()
+            },
+            GenericCall {
+                argument_states: Some(vec![TypeArgumentState::Invalid]),
+                ..prepared.clone()
+            },
+            GenericCall {
+                signature: signature(&[ResolvedType::Unknown], ResolvedType::Bool),
+                ..prepared
+            },
+        ] {
+            globals.source_types.calls.insert(expr.span(), call);
+            let typed = type_with_globals(&expr, Expectation::AnyValue, &[], &globals);
+            assert_eq!(typed.unusable_generic_calls, 1);
+        }
+    }
+
+    #[test]
+    fn generic_call_with_deferred_parameter_is_usable_in_a_generic_body() {
+        let (expr, mut globals) = generic_expression(
+            "fn outer<T: Add>(x: T) { id::<T>(x); } fn id<U: Add>(x: U) -> U { return x; }",
+        );
+        let ty = globals.signatures[0].params[0].ty.clone();
+        for states in [None, Some(vec![TypeArgumentState::Deferred])] {
+            globals
+                .source_types
+                .calls
+                .get_mut(&expr.span())
+                .unwrap()
+                .argument_states = states;
+            let typed =
+                type_with_globals(&expr, Expectation::AnyValue, &[("x", ty.clone())], &globals);
+            assert_eq!(typed.diagnostics, []);
+            assert_eq!(typed.ty.as_ref(), Some(&ty));
+            assert_eq!(typed.unusable_generic_calls, 0);
+        }
     }
 
     #[test]

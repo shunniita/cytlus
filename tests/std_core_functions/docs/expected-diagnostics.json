@@ -1,7 +1,7 @@
 {
-  "std-core-omitted-type-args": {
-    "freestanding": [["main.cyt", 30, 37]],
-    "hosted": [["main.cyt", 30, 37]]
+  "std-core-unresolved-type-args": {
+    "freestanding": [["main.cyt", 107, 112]],
+    "hosted": [["main.cyt", 107, 112]]
   },
   "std-core-ord-bound": {
     "freestanding": [["main.cyt", 66, 116]],
@@ -18,5 +18,13 @@
   "std-core-approx-eq-float-bound": {
     "freestanding": [["main.cyt", 26, 55]],
     "hosted": [["main.cyt", 26, 55]]
+  },
+  "std-core-inference-conflict": {
+    "freestanding": [["main.cyt", 70, 91]],
+    "hosted": [["main.cyt", 70, 91]]
+  },
+  "std-core-numeric-conflict": {
+    "freestanding": [["main.cyt", 23, 26]],
+    "hosted": [["main.cyt", 23, 26]]
   }
 }

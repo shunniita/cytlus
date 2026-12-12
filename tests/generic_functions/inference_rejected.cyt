@@ -1,0 +1,11 @@
+fn missing<T, U, V>(x: T) {}
+fn first<T>(a: T, b: T) -> T { return a; }
+fn id<T>(x: T) -> T { return x; }
+fn main() {
+    missing(1);
+    first(1u8, 2i32);
+    first(id(1), 2u8);
+    first(1, 1.5);
+    single();
+}
+fn single<T>() {}

@@ -1,0 +1,13 @@
+struct Pair<T, U> { a: T, b: U }
+fn pair<T>(a: Pair<T, i32>, seed: T) {}
+fn see<T>(a: &T, seed: T) {}
+fn value<T>(a: T, seed: T) {}
+fn option<T>(a: std.Option<T>, seed: T) {}
+fn main() {
+    pair(Pair::<u8, bool> { a: 1, b: true }, 2u8);
+    let mut x = 1u8;
+    see(x, 2u8);
+    see(&mut x, 2u8);
+    value(&x, 2u8);
+    option(1, 2u8);
+}

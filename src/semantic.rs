@@ -1329,7 +1329,7 @@ fn analyze_prepared_pipeline(
     )
 }
 
-pub(crate) use generic_types::has_explicit_calls;
+pub(crate) use generic_types::has_generic_calls;
 
 pub(crate) struct FunctionInstances {
     pub(crate) semantic: SemanticModel,
@@ -4589,6 +4589,7 @@ fn type_constant_expression(
             output: &mut output.resolution,
         },
         recovering_call_arguments: false,
+        unusable_generic_calls: 0,
         body_analyses: &mut bodies::BodyTable::default(),
         checked_operations: None,
         instance_typing: None,
@@ -4649,6 +4650,7 @@ fn context<'a>(
         instance_typing: out.instance_typing,
         iterator_check: out.iterator_check,
         recovering_call_arguments: false,
+        unusable_generic_calls: 0,
         move_kinds: out.move_kinds,
         references: out.references,
         defer_names: &mut out.defer_names,
@@ -6701,6 +6703,7 @@ mod tests {
             instance_typing: None,
             iterator_check: Default::default(),
             recovering_call_arguments: false,
+            unusable_generic_calls: 0,
             move_kinds: &move_kinds,
             references: &mut references::ReferenceTable::default(),
             defer_names: &mut DeferShadowFrames::default(),

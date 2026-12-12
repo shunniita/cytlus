@@ -1726,6 +1726,7 @@ mod tests {
             instance_typing: None,
             iterator_check: Default::default(),
             recovering_call_arguments: false,
+            unusable_generic_calls: 0,
             move_kinds: &move_kinds,
             references: &mut references::ReferenceTable::default(),
             defer_names: &mut DeferShadowFrames::default(),

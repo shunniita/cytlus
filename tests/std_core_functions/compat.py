@@ -18,10 +18,6 @@ ITERATOR_INVENTORY = "tests/iterator_for/compat/inventory.json"
 QUALIFIED = "tests/std_core_functions/compat/qualified"
 EXPLICIT_ENTRY = f"{QUALIFIED}/explicit_type.cyt"
 MIXED_ENTRY = f"{QUALIFIED}/mixed.cyt"
-MIXED_START_REFERENCE = ["undefined function `min`", MIXED_ENTRY, 40, 43]
-MIXED_IMPLEMENTATION_REFERENCE = [
-    "generic function requires explicit type arguments", MIXED_ENTRY, 36, 43,
-]
 C_FLAGS = (
     "-std=c99", "-pedantic-errors", "-Werror=implicit-function-declaration",
     "-Werror=unused-function", "-Werror=parentheses", "-Werror=unused-label",
@@ -78,7 +74,7 @@ def read_versioned_expectations(versioned):
         for profile, versions in profiles.items():
             if versions.keys() not in ({"start"}, {"start", "current"}):
                 raise ValueError(f"invalid expected versions: {entry} [{profile}]")
-            if entry in (f"{QUALIFIED}/const_call.cyt", MIXED_ENTRY) and "current" in versions:
+            if entry == f"{QUALIFIED}/const_call.cyt" and "current" in versions:
                 raise ValueError(f"input must be compared against the start observation: {entry} [{profile}]")
             expectations[entry, profile] = versions
     return expectations
@@ -172,29 +168,13 @@ def check_expectation(case, version, observation, expected):
         raise ValueError(f"{version} observation differs: {entry} [{profile}]")
 
 
-def without_one_diagnostic(diagnostics, diagnostic):
-    remaining = diagnostics.copy()
-    if diagnostic not in remaining:
-        raise ValueError(f"expected reference diagnostic is missing: {diagnostic}")
-    remaining.remove(diagnostic)
-    return remaining
-
-
 def compare_case(case, old, new, expected=None):
     old_cli, old_diagnostics = old
     new_cli, new_diagnostics = new
     entry, profile = case
     if expected is not None:
         check_expectation(case, "start", old, expected["start"])
-        if entry == MIXED_ENTRY:
-            if new_cli[0] != 1 or new_cli[1]:
-                raise ValueError(f"mixed input must be rejected without C output: {entry} [{profile}]")
-            if without_one_diagnostic(old_diagnostics, MIXED_START_REFERENCE) != without_one_diagnostic(
-                new_diagnostics, MIXED_IMPLEMENTATION_REFERENCE
-            ):
-                raise ValueError(f"remaining diagnostic sequence differs: {entry} [{profile}]")
-        else:
-            check_expectation(case, "current", new, expected.get("current", expected["start"]))
+        check_expectation(case, "current", new, expected.get("current", expected["start"]))
         return
     assert_compatible(case, old_cli, new_cli)
     if old_diagnostics != new_diagnostics:
@@ -283,11 +263,11 @@ def versioned_controls(run, expectations):
 
         mixed_case = (MIXED_ENTRY, profile)
         _, diagnostics = load_observation(result_directory(run / "current", mixed_case))
-        diagnostics.remove(["undefined function `missing`", MIXED_ENTRY, 55, 62])
+        diagnostics[0][2] += 1
         data = (json.dumps(["rejected", diagnostics]) + "\n").encode("utf-8")
         check_control(
-            run, mixed_case, "missing-diagnostic", "observer.stdout.log", data,
-            "remaining diagnostic sequence differs:", expectations[mixed_case],
+            run, mixed_case, "missing-diagnostic-span", "observer.stdout.log", data,
+            "current observation differs:", expectations[mixed_case],
         )
         print(f"PASS std-core-functions versioned controls [{profile}] (reject -> accept; 3/3 detected; originals match)")
 
