@@ -81,5 +81,5 @@
 *   保証する環境は Windows x64（gcc、clang、MSVC）と Linux x64（gcc、clang）。各仕様の承認記録は `.kiro/specs/*/spec.json`
 
 ### 🔧 Next / 次のステップ
-*   **v0.2**: 標準入出力。範囲と順序は[v0.2 計画](roadmap.md#v02-標準入出力)を参照
+*   **v0.2**: 同梱モジュール `io` による標準入出力（`print` 系・`printf`・`sprintf`・入力）。範囲と順序は[v0.2 計画](roadmap.md#v02-標準入出力)を参照
 *   その後の候補（所有メモリと文字列、C連携の拡張、macOS、パッケージ管理）は[Deferred Decisions](roadmap.md#deferred-decisions)を参照
