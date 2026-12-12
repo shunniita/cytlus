@@ -388,6 +388,7 @@ fn probe_call_targets(
         let sizes = function_size_limits(&mut probe, discarded);
         probe.globals.source_types.argument_sizes = Some(FunctionSizeLimits::new(&probe, sizes));
     }
+    probe.globals.source_types.probing_calls = true;
     check_bodies(program, &mut probe, checking, discarded).generic_call_targets()
 }
 

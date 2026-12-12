@@ -470,7 +470,16 @@ pub(super) fn display_type_in(
     globals: &ResolvedGlobals,
     qualify: bool,
 ) -> String {
-    display_type_with(ty, globals, qualify, &|id| {
+    display_substituted_type(ty, globals, qualify, &|_| None)
+}
+
+fn display_substituted_type<'a>(
+    ty: &ResolvedType,
+    globals: &ResolvedGlobals,
+    qualify: bool,
+    parameter: &impl Fn(usize) -> Option<&'a ResolvedType>,
+) -> String {
+    let named_type = |id| {
         let origin = match id {
             NamedTypeId::Enum(id) => globals.enum_origins.get(id.0),
             NamedTypeId::Struct(id) => globals.struct_origins.get(id.0),
@@ -478,9 +487,10 @@ pub(super) fn display_type_in(
         Some((
             globals.type_name(id),
             globals.type_module(id),
-            &origin.arguments,
+            origin.arguments.as_slice(),
         ))
-    })
+    };
+    render_type(ty, globals, qualify, &named_type, parameter)
 }
 
 pub(super) fn display_type_with<'a>(
@@ -489,6 +499,17 @@ pub(super) fn display_type_with<'a>(
     qualify: bool,
     named_type: &impl Fn(NamedTypeId) -> Option<(&'a str, ModuleId, &'a [ResolvedType])>,
 ) -> String {
+    render_type(ty, globals, qualify, named_type, &|_| None)
+}
+
+fn render_type<'a, 'b>(
+    ty: &ResolvedType,
+    globals: &ResolvedGlobals,
+    qualify: bool,
+    named_type: &impl Fn(NamedTypeId) -> Option<(&'a str, ModuleId, &'a [ResolvedType])>,
+    parameter: &impl Fn(usize) -> Option<&'b ResolvedType>,
+) -> String {
+    let render = |ty, qualify| render_type(ty, globals, qualify, named_type, parameter);
     match ty {
         ResolvedType::OpaqueHandle(id) => globals
             .opaque
@@ -503,10 +524,10 @@ pub(super) fn display_type_with<'a>(
             "fn({}) -> {}",
             parameters
                 .iter()
-                .map(|ty| display_type_with(ty, globals, true, named_type))
+                .map(|ty| render(ty, true))
                 .collect::<Vec<_>>()
                 .join(", "),
-            display_type_with(return_type, globals, true, named_type)
+            render(return_type, true)
         ),
         ResolvedType::CCallback {
             parameters,
@@ -522,11 +543,11 @@ pub(super) fn display_type_with<'a>(
                     } else {
                         "&mut "
                     },
-                    display_type_with(&p.ty, globals, true, named_type)
+                    render(&p.ty, true)
                 ))
                 .collect::<Vec<_>>()
                 .join(", "),
-            display_type_with(return_type, globals, true, named_type)
+            render(return_type, true)
         ),
         ResolvedType::Slice { element, access } => format!(
             "{}[{}]",
@@ -535,7 +556,7 @@ pub(super) fn display_type_with<'a>(
             } else {
                 "&mut "
             },
-            display_type_with(element, globals, qualify, named_type)
+            render(element, qualify)
         ),
         ResolvedType::Unit => "Unit".to_string(),
         ResolvedType::Bool => "bool".to_string(),
@@ -562,7 +583,7 @@ pub(super) fn display_type_with<'a>(
             if !arguments.is_empty() {
                 let arguments = arguments
                     .iter()
-                    .map(|ty| display_type_with(ty, globals, true, named_type))
+                    .map(|ty| render(ty, true))
                     .collect::<Vec<_>>()
                     .join(", ");
                 name = format!("{name}<{arguments}>");
@@ -573,20 +594,21 @@ pub(super) fn display_type_with<'a>(
             "({})",
             elements
                 .iter()
-                .map(|element| display_type_with(element, globals, qualify, named_type))
+                .map(|element| render(element, qualify))
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
         ResolvedType::Array { element, length } => {
-            format!(
-                "[{}; {length}]",
-                display_type_with(element, globals, qualify, named_type)
-            )
+            format!("[{}; {length}]", render(element, qualify))
         }
-        ResolvedType::OpaqueParameter { declaration, index } => globals
-            .function_type_parameters(*declaration)[*index]
-            .value
-            .clone(),
+        ResolvedType::OpaqueParameter { declaration, index } => parameter(*index).map_or_else(
+            || {
+                globals.function_type_parameters(*declaration)[*index]
+                    .value
+                    .clone()
+            },
+            |actual| display_type_in(actual, globals, qualify),
+        ),
         ResolvedType::Unknown => "_".to_string(),
     }
 }
@@ -1721,6 +1743,19 @@ impl TypingContext<'_> {
         }
     }
 
+    fn has_known_expression_type(&self, site: Span) -> bool {
+        match &self.owner {
+            TypingOwner::Body(body) => self.body_analyses.get(*body).is_some_and(|facts| {
+                facts
+                    .expression_types
+                    .iter()
+                    .rev()
+                    .any(|(span, _)| *span == site)
+            }),
+            TypingOwner::Constant { output, .. } => output.expression_types.contains_key(&site),
+        }
+    }
+
     fn record_bound_arithmetic(&mut self, site: Span, operation: BoundArithmetic) {
         self.body_analyses
             .get_mut(self.body())
@@ -2103,11 +2138,7 @@ fn type_expression_inner(
                 // 型が決まらなかった束縛は宣言時に診断済み
                 None | Some(ResolvedType::Unknown) => TypeResult::Poisoned,
                 Some(ResolvedType::Function { .. }) => {
-                    cx.report(
-                        "callable bindings are only allowed as callees or matching call arguments"
-                            .to_string(),
-                        identifier.token.span,
-                    );
+                    report_callable_binding(identifier.token.span, cx);
                     TypeResult::Poisoned
                 }
                 Some(ResolvedType::Slice { .. }) => {
@@ -2918,6 +2949,17 @@ pub(crate) fn resolve_value(
     resolve_typed_value(result, expectation, || expr.span(), cx)
 }
 
+fn report_unit_value(span: Span, cx: &mut TypingContext<'_>) {
+    cx.report("expected a value, found `Unit`".to_string(), span);
+}
+
+fn report_callable_binding(span: Span, cx: &mut TypingContext<'_>) {
+    cx.report(
+        "callable bindings are only allowed as callees or matching call arguments".to_string(),
+        span,
+    );
+}
+
 fn resolve_typed_value(
     result: TypeResult,
     expectation: Expectation<'_>,
@@ -2934,7 +2976,7 @@ fn resolve_typed_value(
     };
 
     if ty == ResolvedType::Unit && !matches!(expectation, Expectation::Statement) {
-        cx.report("expected a value, found `Unit`".to_string(), span());
+        report_unit_value(span(), cx);
         return None;
     }
     Some(ty)
@@ -3020,7 +3062,9 @@ pub(super) fn type_argument(
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
     let typed_bytes_member = match type_bytes_argument(argument, declared, cx) {
-        Some(BytesArgument::Str(bytes)) => return type_str_bytes_argument(bytes, declared, cx),
+        Some(BytesArgument::Str(bytes)) => {
+            return type_str_bytes_argument(bytes, declared, display_type, cx);
+        }
         Some(BytesArgument::Member(typed)) => Some(typed),
         None => None,
     };
@@ -3056,21 +3100,10 @@ pub(super) fn type_argument(
         return None;
     }
     match (declared.map(|parameter| parameter.passing), argument) {
-        (Some(ParameterPassing::Value), Expression::ReferenceArgument { .. }) => {
-            cx.report(
-                "reference argument cannot be passed to a value parameter".to_string(),
-                argument.span(),
-            );
-            None
-        }
-        (
-            Some(ParameterPassing::Reference(expected)),
-            Expression::ReferenceArgument { access, .. },
-        ) if expected != *access => {
-            cx.report(
-                "reference argument access does not match the parameter".to_string(),
-                argument.span(),
-            );
+        (Some(passing), Expression::ReferenceArgument { access, .. })
+            if passing != ParameterPassing::Reference(*access) =>
+        {
+            report_passing_mismatch(passing, argument.span(), cx);
             None
         }
         (Some(ParameterPassing::Reference(_)), expression)
@@ -3121,6 +3154,14 @@ pub(super) fn type_argument(
             Some(ty)
         }
     }
+}
+
+fn report_passing_mismatch(passing: ParameterPassing, span: Span, cx: &mut TypingContext<'_>) {
+    let message = match passing {
+        ParameterPassing::Value => "reference argument cannot be passed to a value parameter",
+        ParameterPassing::Reference(_) => "reference argument access does not match the parameter",
+    };
+    cx.report(message.to_string(), span);
 }
 
 fn type_missing_reference_operand(
@@ -3182,6 +3223,7 @@ fn report_subslice_as_value((start, end, range): SliceRange<'_>, cx: &mut Typing
 fn type_str_bytes_argument(
     bytes: StrBytesArgument<'_>,
     declared: Option<&ParameterType>,
+    show_expected: impl FnOnce(&ResolvedType, &ResolvedGlobals) -> String,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
     let StrBytesArgument {
@@ -3225,7 +3267,8 @@ fn type_str_bytes_argument(
         {
             "reference argument access does not match the parameter".to_string()
         } else {
-            format!("expected `{}`, found `&[u8]`", cx.show(&destination.ty))
+            let expected = show_expected(&destination.ty, cx.globals);
+            format!("expected `{expected}`, found `&[u8]`")
         };
         cx.report(message, argument);
         return None;
@@ -4051,7 +4094,7 @@ fn type_call(
         }
         CallSignature::Prepared(signature) => Some(signature),
         CallSignature::Infer => {
-            return call_inference::infer_call(call, function.span(), id, arguments, cx);
+            return call_inference::infer_call(call, function, id, arguments, cx);
         }
         CallSignature::Rejected if recover_arguments || type_arguments.is_none() => {
             check_independent_calls(arguments, cx);
@@ -4200,6 +4243,16 @@ fn check_call_arguments(
     }
 }
 
+fn report_argument_mismatch(
+    expected: &str,
+    actual: &ResolvedType,
+    span: Span,
+    cx: &mut TypingContext<'_>,
+) {
+    let found = cx.show(actual);
+    cx.report(format!("expected `{expected}`, found `{found}`"), span);
+}
+
 fn check_call_argument(
     call: Span,
     argument: &Expression,
@@ -4224,8 +4277,7 @@ fn check_call_argument(
         cx.references.arguments.retain(|(site, _, _)| *site != span);
         if let Some(parameter) = declared {
             let expected = cx.show(&parameter.ty);
-            let found = cx.show(&actual);
-            cx.report(format!("expected `{expected}`, found `{found}`"), span);
+            report_argument_mismatch(&expected, &actual, span, cx);
         }
         return None;
     }
@@ -8822,7 +8874,7 @@ mod tests {
             (
                 "f(1)",
                 "f",
-                "generic function requires explicit type arguments",
+                "cannot infer type arguments `T`, `U` of `f`; write them explicitly as `f::<...>`",
             ),
             (
                 "f::<i32>(1)",

@@ -33,6 +33,8 @@ enum Argument<'a> {
     MissingReference,
     ArrayLiteral,
     Typed(Outcome),
+    Mismatch(TypeResult),
+    UncertainBranches(ResolvedType),
 }
 
 #[derive(PartialEq, Eq)]
@@ -54,7 +56,7 @@ impl Checkpoint {
 
 pub(super) fn infer_call(
     call: Span,
-    callee: Span,
+    function: &Expression,
     id: FunctionId,
     arguments: &[Expression],
     cx: &mut TypingContext<'_>,
@@ -73,40 +75,130 @@ pub(super) fn infer_call(
         .map(|(index, (param, arg))| inference.classify(param, arg, index + 1, cx))
         .collect();
     let decisions = inference.decide();
-    let mut uncertain = false;
+    let uncertain = classified.iter().any(|class| {
+        matches!(
+            class,
+            Argument::Typed(Outcome::Uncertain) | Argument::UncertainBranches(_)
+        )
+    });
+    let mut outcomes = Vec::with_capacity(arguments.len());
+    let mut references = Vec::new();
     for ((param, arg), class) in params.iter().zip(arguments).zip(classified) {
-        let used_for_inference = matches!(class, Argument::Typed(_));
-        let outcome = class.finish(param, arg, &decisions, cx);
-        uncertain |= used_for_inference && outcome == Some(Outcome::Uncertain);
+        if matches!(class, Argument::Concrete) && !cx.globals.source_types.probing_calls {
+            super::check_call_argument(call, arg, Some(param), true, &mut references, cx);
+            outcomes.push(None);
+        } else {
+            outcomes.push(class.finish(param, arg, &decisions, cx));
+        }
     }
-    let inferred: Option<Vec<_>> = decisions
-        .into_iter()
-        .map(|decision| match decision {
-            Decision::Inferred(ty) => Some(ty),
-            _ => None,
-        })
-        .collect();
-    if let Some(types) = inferred
-        && !uncertain
-    {
+
+    if !uncertain && decisions.iter().all(|d| matches!(d, Decision::Inferred(_))) {
+        let types: Vec<_> = decisions
+            .into_iter()
+            .filter_map(Decision::into_type)
+            .collect();
         cx.call_functions.generic_targets.insert(
             call,
             GenericCallTarget {
                 function: id,
                 deferred_after_error: None,
                 inferred: Some(InferredTypeArguments::from_resolved(
-                    &types, cx.globals, callee,
+                    &types,
+                    cx.globals,
+                    function.span(),
                 )),
             },
         );
-    } else {
-        cx.report(
-            "generic function requires explicit type arguments".to_string(),
-            callee,
-        );
+    } else if !cx.globals.source_types.probing_calls {
+        report_failure(function, id, arguments, &decisions, &outcomes, cx);
     }
 
     TypeResult::Poisoned
+}
+
+fn report_failure(
+    function: &Expression,
+    id: FunctionId,
+    arguments: &[Expression],
+    decisions: &[Decision],
+    outcomes: &[Option<Outcome>],
+    cx: &mut TypingContext<'_>,
+) {
+    let name = match function {
+        Expression::Identifier(name) | Expression::QualifiedName { name, .. } => &name.value,
+        _ => unreachable!(),
+    };
+    let parameters = cx.globals.function_type_parameters(id);
+    let mut missing = Vec::new();
+    for (index, decision) in decisions.iter().enumerate() {
+        let parameter = &parameters[index].value;
+        match decision {
+            Decision::Conflict { first, second } => {
+                // 同じ実引数で複数の型仮引数が矛盾しても、重複診断として落とさない。
+                let diagnostic = super::Diagnostic::new(
+                    format!(
+                        "conflicting types for type parameter `{parameter}` of `{name}`: `{}` from argument {}, `{}` from argument {}",
+                        cx.show(&first.ty),
+                        first.position,
+                        cx.show(&second.ty),
+                        second.position,
+                    ),
+                    arguments[second.position - 1].span(),
+                );
+                cx.diagnostics.push(diagnostic.with_subject(index));
+            }
+            Decision::Undetermined if !suppressed(index, id, outcomes, cx.globals) => {
+                missing.push(format!("`{parameter}`"));
+            }
+            _ => {}
+        }
+    }
+    if !missing.is_empty() {
+        let noun = if missing.len() == 1 {
+            "argument"
+        } else {
+            "arguments"
+        };
+        let names = missing.join(", ");
+        cx.report(
+            format!("cannot infer type {noun} {names} of `{name}`; write them explicitly as `{name}::<...>`"),
+            function.span(),
+        );
+    }
+}
+
+fn suppressed(
+    index: usize,
+    id: FunctionId,
+    outcomes: &[Option<Outcome>],
+    globals: &ResolvedGlobals,
+) -> bool {
+    let mut shape = false;
+    let mut other = false;
+    for (param, outcome) in globals.signatures[id.0].params.iter().zip(outcomes) {
+        if !contains_parameter(&param.ty, index, globals) {
+            continue;
+        }
+        match outcome {
+            Some(Outcome::Unit | Outcome::Function | Outcome::Uncertain) => return true,
+            Some(Outcome::ShapeMismatch) => shape = true,
+            _ => other = true,
+        }
+    }
+    shape && !other
+}
+
+fn contains_parameter(ty: &ResolvedType, index: usize, globals: &ResolvedGlobals) -> bool {
+    let arguments = match ty {
+        ResolvedType::OpaqueParameter { index: i, .. } => return *i == index,
+        ResolvedType::Array { element, .. } => return contains_parameter(element, index, globals),
+        ResolvedType::Struct(id) => &globals.struct_origins[id.0].arguments,
+        ResolvedType::Enum(id) => &globals.enum_origins[id.0].arguments,
+        _ => return false,
+    };
+    arguments
+        .iter()
+        .any(|ty| contains_parameter(ty, index, globals))
 }
 
 fn needs_array_context(arg: &Expression) -> bool {
@@ -188,18 +280,32 @@ impl Inference<'_> {
             _ if needs_array_context(arg) => return Argument::ArrayLiteral,
             _ => type_expression(arg, Expectation::AnyValue, cx),
         };
-        if before != Checkpoint::at(cx) {
+        let after = Checkpoint::at(cx);
+        if before != after {
+            if before.diagnostics == after.diagnostics
+                && before.coverage == after.coverage
+                && matches!(arg, Expression::ValueIf { .. } | Expression::Match { .. })
+                && let TypeResult::Known(ty) = result
+                && !ty.contains_unknown()
+            {
+                return Argument::UncertainBranches(ty);
+            }
             return Argument::Typed(Outcome::Uncertain);
         }
-        Argument::Typed(match result {
+        let outcome = match &result {
             TypeResult::Poisoned => Outcome::Uncertain,
             TypeResult::Known(ty) if ty.contains_unknown() => Outcome::Uncertain,
             TypeResult::Known(ResolvedType::Unit) => Outcome::Unit,
             TypeResult::Known(ResolvedType::Function { .. }) => Outcome::Function,
-            TypeResult::Known(ty) => self.unify(&param.ty, &ty, position),
+            TypeResult::Known(ty) => self.unify(&param.ty, ty, position),
             TypeResult::PendingInt { .. } => self.literal(&param.ty, Literal::Integer, position),
             TypeResult::PendingFloat { .. } => self.literal(&param.ty, Literal::Float, position),
-        })
+        };
+        if outcome == Outcome::ShapeMismatch {
+            Argument::Mismatch(result)
+        } else {
+            Argument::Typed(outcome)
+        }
     }
 }
 
@@ -214,15 +320,53 @@ impl Argument<'_> {
         let independent = |arg: &Expression, cx: &mut TypingContext<'_>| {
             check_independent_calls(std::slice::from_ref(arg), cx);
         };
+        // 置換後の名前付き型がまだ具体化されていなくても、決まった型引数は表示できる。
+        let display_expected = |globals: &ResolvedGlobals| {
+            super::display_substituted_type(&param.ty, globals, false, &|index| {
+                decisions[index].inferred()
+            })
+        };
         match self {
-            Self::Typed(outcome) => Some(outcome),
+            Self::Typed(outcome) => {
+                match outcome {
+                    Outcome::Unit => super::report_unit_value(arg.span(), cx),
+                    Outcome::Function => super::report_callable_binding(arg.span(), cx),
+                    _ => {}
+                }
+                Some(outcome)
+            }
+            Self::UncertainBranches(ty) => {
+                if !cx.globals.source_types.probing_calls
+                    && decisions.iter().all(|d| d.inferred().is_some())
+                {
+                    check_branch_mismatch(arg, &ty, &param.ty, decisions, cx);
+                }
+                Some(Outcome::Uncertain)
+            }
+            Self::Mismatch(result) => {
+                let Some(actual) = super::finalize_operand(result, None, cx) else {
+                    return Some(Outcome::Uncertain);
+                };
+                let expected = display_expected(cx.globals);
+                super::report_argument_mismatch(&expected, &actual, arg.span(), cx);
+                Some(Outcome::ShapeMismatch)
+            }
+            Self::Function if !cx.globals.source_types.probing_calls => {
+                super::type_argument(arg, Some(param), true, cx);
+                Some(Outcome::Function)
+            }
             Self::StrBytes(bytes, outcome) => {
                 let (ty, _) = substitute(&param.ty, decisions, cx.globals);
                 let declared = ParameterType {
                     ty,
                     passing: param.passing,
                 };
-                type_str_bytes_argument(bytes, Some(&declared), cx);
+                type_str_bytes_argument(
+                    bytes,
+                    Some(&declared),
+                    |_, globals| display_expected(globals),
+                    cx,
+                );
                 Some(outcome)
             }
             Self::MissingReference => {
@@ -234,23 +378,81 @@ impl Argument<'_> {
                 independent(arg, cx);
                 (before != Checkpoint::at(cx)).then_some(Outcome::Uncertain)
             }
-            Self::PassingMismatch {
-                typed_bytes_member: true,
-            } => {
-                if let Expression::ReferenceArgument { place, .. } = arg
+            Self::PassingMismatch { typed_bytes_member } => {
+                if !typed_bytes_member {
+                    independent(arg, cx);
+                } else if let Expression::ReferenceArgument { place, .. } = arg
                     && let Some((start, end, _)) = slice_parts(place).1
                 {
                     independent(start, cx);
                     independent(end, cx);
                 }
-                None
+                super::report_passing_mismatch(param.passing, arg.span(), cx);
+                Some(Outcome::ShapeMismatch)
             }
-            Self::Concrete | Self::Function | Self::PassingMismatch { .. } => {
+            Self::Concrete | Self::Function => {
                 independent(arg, cx);
                 None
             }
         }
     }
+}
+
+fn branch_type_is_final(expr: &Expression, cx: &TypingContext<'_>) -> bool {
+    match expr {
+        Expression::TupleLiteral { elements, .. } | Expression::ArrayLiteral { elements, .. } => {
+            elements
+                .iter()
+                .all(|element| branch_type_is_final(element, cx))
+        }
+        Expression::ValueIf {
+            consequence,
+            alternative,
+            ..
+        } => branch_type_is_final(consequence, cx) && branch_type_is_final(alternative, cx),
+        Expression::Match { arms, .. } => {
+            arms.iter().all(|arm| branch_type_is_final(&arm.body, cx))
+        }
+        Expression::LetIn { body, .. } => branch_type_is_final(body, cx),
+        _ => cx.has_known_expression_type(expr.span()),
+    }
+}
+
+fn check_branch_mismatch(
+    arg: &Expression,
+    actual: &ResolvedType,
+    parameter: &ResolvedType,
+    decisions: &[Decision],
+    cx: &mut TypingContext<'_>,
+) {
+    let (expected, complete) = substitute(parameter, decisions, cx.globals);
+    if !complete || *actual == expected {
+        return;
+    }
+    // 合流後の型には、タプルの要素も含めて接尾辞のない数値の既定幅が入っている。
+    let contextual_width = (actual.is_integer() && expected.is_integer())
+        || (actual.is_float() && expected.is_float())
+        || matches!(actual, ResolvedType::Tuple(_) | ResolvedType::Array { .. });
+    let branch = |expr: &Expression| {
+        let span = expr.span();
+        let known = !contextual_width || branch_type_is_final(expr, cx);
+        (span, known.then(|| actual.clone()))
+    };
+    let results = match arg {
+        Expression::ValueIf {
+            consequence,
+            alternative,
+            ..
+        } => vec![branch(consequence), branch(alternative)],
+        Expression::Match { arms, .. } => arms.iter().map(|arm| branch(&arm.body)).collect(),
+        _ => unreachable!(),
+    };
+    crate::semantic::tagged_unions::unify_branch_types(
+        arg.span(),
+        &results,
+        Expectation::Value(&expected),
+        cx,
+    );
 }
 
 fn check_missing_reference(
@@ -355,6 +557,22 @@ enum Decision {
     Undetermined,
     Inferred(ResolvedType),
     Conflict { first: Binding, second: Binding },
+}
+
+impl Decision {
+    fn inferred(&self) -> Option<&ResolvedType> {
+        match self {
+            Self::Inferred(ty) => Some(ty),
+            _ => None,
+        }
+    }
+
+    fn into_type(self) -> Option<ResolvedType> {
+        match self {
+            Self::Inferred(ty) => Some(ty),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Default)]
