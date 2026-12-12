@@ -2,13 +2,36 @@
 
 承認状況の更新（2026-12-06 JST）。`offline-package-resolution` を除く全仕様の要件・設計・タスクをshunniitaが承認した。各機能の説明（できるようになったこと・例・設計判断・制限）とサンプル実行に基づく承認で、逐語レビューではない。廃止した `float-literal-patterns` は対象外。日付と根拠は各 `spec.json` の承認記録を参照する。
 
-統合状況の更新（2026-12-03 JST）。`main` の `374efc0d` までに、標準ライブラリの暗黙読み込み、浮動小数点の近似比較、`std.abs`、コンパイラ内部の整理、利用ガイドの一括検証を取り込んだ。[PR #115](https://github.com/shunniita/newlang_to_c/pull/115) の最終HEAD `1c400f0c` では、GitHub Actionsの3ジョブが成功した。各機能の承認範囲は、該当する `spec.json` の承認記録を参照する。
+統合状況の更新（2026-12-03 JST）。`main` の `374efc0d` までに、標準ライブラリの暗黙読み込み、浮動小数点の近似比較、`std.abs`、コンパイラ内部の整理、利用ガイドの一括検証を取り込んだ。旧PR #115 の最終HEAD `1c400f0c` では、GitHub Actionsの3ジョブが成功した。各機能の承認範囲は、該当する `spec.json` の承認記録を参照する。
 
 実装工程の記録を、完了済みのタスクと実装時の検証記録に合わせた。今回照合した20件では、記録の対象コミットが `main` の履歴に含まれ、要件・設計・タスク本文が対象版と一致した。各機能の検証結果は、下記の仕様一覧にある検証記録を参照する。
 
 公開状況の更新: 2026-11-23 JST。generic-functionsはPR #79・#83でmainへ統合済み。C相互運用、module、境界検査、defer、関数引数の参照、move型はmain `8143dad`までに統合済み。tagged-unions、generic-named-types、standard-option-result、checked-addition〜checked-remainderはPR #67・#76で、target-array-length-limitsはPR #77でmain `9cac731`までに統合済み。以下の各featureに残るmerge保留の記述は当時の検証記録であり、現在の公開状態にはこの更新を適用する。正式な仕様承認とreleaseの状態は各specを参照する。
 
 更新: 2026-11-07。PR #40（文字列）とPR #41（外部C関数・C export・Cytlusへの改名）は2026-11-03にmerge済み。同日、利用者がextern-c-functionsとc-export-functionsの要件を説明に基づき承認した（逐語レビューではない）。両specの設計・task・実装結果の人間承認とreleaseは保留。2026-11-17。tagged-unionsの全task完了と技術的GOをspec・Windows証拠に合わせて同期。委任に基づく仮決定で、正式承認は保留。
+
+v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記録は、非公開の旧開発リポジトリのもの。公開リポジトリの履歴は v0.1.0 の初期コミット `b1ad578` から始まる。
+
+## v0.2 標準入出力
+
+2026-12-12にshunniitaが決定した。v0.2 では、Cのラッパーなしで標準入力・標準出力・標準エラーを使えるようにする。ヒープを使わず、読み込みは呼び出し側のバッファへ書き込む。
+
+同日に決めた方針:
+
+- 入出力の失敗は `Result` で返す。副作用を値として扱い、`?` と `errdefer` で処理する
+- 同梱モジュール `io` に置き、`import io;` で使う
+- 書式付きの出力は `printf` と `sprintf` の再現に限る。それとは別に、変換せずに値を渡せる簡単な出力関数を用意する。整数・`bool` などは関数側が受け取って文字に変換する
+- freestanding 出力には `io` を含めない。使うと「存在しないモジュール・関数」のエラーにする。必要なら利用者が自分で実装する
+
+| 順 | 仕様 | 範囲 |
+|---|---|---|
+| 1 | `io-print` | 標準出力と標準エラーへ `str`・`&[u8]`・整数・`bool` などをそのまま渡して書き出す。改行とflushを含む |
+| 2 | `io-printf` | `printf` と `sprintf` を再現する。書式文字列と引数の型の対応はコンパイル時に検査する。`sprintf` は呼び出し側のバッファへ書き、収まらなければ `Result` の失敗を返す |
+| 3 | `io-input` | 標準入力から呼び出し側の `&mut [u8]` へ読み込む。読んだ長さ、行単位の読み込み、EOF、バイト列から整数への変換を含む |
+
+合格条件は、hello world、入力をそのまま返す echo、整数を読んで合計を出すプログラムをCytlusだけで書けること。
+
+`io-printf` は可変個の引数を受け取る。v0.1 で扱わないと決めた「Cの可変長引数」とは別の論点で、Cytlusの関数としての可変長引数の形は `io-printf` の要件で決める。
 
 ## v0.1 リリース計画
 
@@ -34,7 +57,7 @@
 | 6 | `c-callbacks` | トップレベルの `fn` をCの関数ポインターとして渡す。呼び出し中にだけ呼ばれるコールバックに限り、`user_data` を `&mut T` で渡せる。後から呼ばれるコールバックは状態を持たない関数に限る |
 | 7 | `export-headers` | `#[export]` 関数のCヘッダーを生成する |
 
-`c-float-boundary` の実装と検証を完了した。`double_scale` はC連携の必須シナリオになった。[PR #134](https://github.com/shunniita/newlang_to_C/pull/134)・[検証記録](../specs/c-float-boundary/verification.md)
+`c-float-boundary` の実装と検証を完了した。`double_scale` はC連携の必須シナリオになった。旧PR #134・[検証記録](../specs/c-float-boundary/verification.md)
 
 `opaque-handles` の実装と検証を完了した。ハンドルの生成・破棄と生成失敗（NULL）の2シナリオがC連携の必須になった。[検証記録](../specs/opaque-handles/verification.md)
 
@@ -44,7 +67,7 @@ v0.1 に入れないもの: Cの可変長引数、Cのグローバル変数、�
 
 ### 並行する作業
 
-済: `linux-float-qualification` で、浮動小数点の認定にELFとglibcのランタイム識別を加えた。2026-12-06に[PR #129](https://github.com/shunniita/newlang_to_C/pull/129)でmainへ統合した（`b3db5454`）。WSL2のUbuntuで16構成と校正2件の候補が通り、標準検証も全段成功した。Ubuntu CIには `float`・`float-release` を実行する `float-linux` ジョブを加えた。認定記録の掲載は v0.1.0 のリリース作業で、Windowsの記録とOSごとに分けて行う。[検証記録](../specs/linux-float-qualification/verification/linux.md)
+済: `linux-float-qualification` で、浮動小数点の認定にELFとglibcのランタイム識別を加えた。2026-12-06に旧PR #129でmainへ統合した（`b3db5454`）。WSL2のUbuntuで16構成と校正2件の候補が通り、標準検証も全段成功した。Ubuntu CIには `float`・`float-release` を実行する `float-linux` ジョブを加えた。認定記録の掲載は v0.1.0 のリリース作業で、Windowsの記録とOSごとに分けて行う。[検証記録](../specs/linux-float-qualification/verification/linux.md)
 
 ### 対象環境と配布
 
@@ -354,7 +377,7 @@ steering `tech.md` の「数値意味論」が正本で、ここには選択の�
   利用者の承認は一覧と経緯の説明に基づく（逐語レビューではない）。for-each・区間はPhase 5に残す。
   Dependencies: expression-evaluation-order, binding-mutability-and-assignment, c-target-name-safety
 
-- [x] range-foreach — 整数の半開区間を正負の刻み幅で反復し、固定長配列を開始時の値で反復できる。[PR #84](https://github.com/shunniita/newlang_to_C/pull/84) でmainに統合した（`d9fa6b2`）。PR先端 `12fe762` のCIは3件成功。2026-12-03に正式承認した。[検証記録](../specs/range-foreach/verification/task-6.md)
+- [x] range-foreach — 整数の半開区間を正負の刻み幅で反復し、固定長配列を開始時の値で反復できる。旧PR #84 でmainに統合した（`d9fa6b2`）。PR先端 `12fe762` のCIは3件成功。2026-12-03に正式承認した。[検証記録](../specs/range-foreach/verification/task-6.md)
 
 - [x] string-literals（2026-10-29 利用者承認済み、ローカルfeature検証GO） --
   不変のUTF-8テキスト型`str`、文字列リテラル（6種のエスケープ）、`s.len`（`i64`）、範囲外で停止する
@@ -458,7 +481,7 @@ Phase 2の言語機能はfor文と文字列型で実装済み。for文はPR #39�
 
 ## Phase 5: タプルと閉区間
 
-次の5仕様は2026-11-25にmainへ統合した。閉区間は[PR #85](https://github.com/shunniita/newlang_to_C/pull/85)（`3c95c1a`）、タプル4仕様とCLI・検証スクリプトの修正は[PR #86](https://github.com/shunniita/newlang_to_C/pull/86)（`ec19b01`）。PR先端 `04d3eb6` のCIは6件成功し、Linuxの `cargo test --all-targets` も1,759件合格した。2026-12-03に正式承認した。
+次の5仕様は2026-11-25にmainへ統合した。閉区間は旧PR #85（`3c95c1a`）、タプル4仕様とCLI・検証スクリプトの修正は旧PR #86（`ec19b01`）。PR先端 `04d3eb6` のCIは6件成功し、Linuxの `cargo test --all-targets` も1,759件合格した。2026-12-03に正式承認した。
 
 | 仕様 | 利用できる操作 | 検証記録 |
 |---|---|---|
@@ -653,7 +676,7 @@ backendと数値意味論の作業は、次の順に進める。可変性と配�
 | 未使用ライブラリを生成Cへ含めないための到達可能性規則 | Phase 3の[module-reachability](../specs/module-reachability/brief.md)（ローカルFEATURE_GO、2026-12-03に正式承認）。root、export、非rootの到達可能関数・型・外部関数・helperの保持を規定。関数pointer、分割コンパイルは対象外 |
 | 配列長のtarget依存上限（`size_t` とobject sizeの表現可能性） | [`target-array-length-limits`](../specs/target-array-length-limits/requirements.md)は、パディングを除いた下限が2^63−1バイトを確実に超えるobjectだけをCytlusで拒否する。それ以下の上限（パディング、処理系の上限、32ビット環境）はCコンパイラに委ねる。32ビット環境への対応、配列の値渡しのメモリ使用量、文字列リテラルの長さ上限は未決定 |
 | 標準ライブラリの関数を Cytlus から呼べるようにすること | 標準ライブラリを導入する仕様。名前の衝突自体は `c-target-name-safety` が生成C側の改名で解消するため、残るのは「C で既定で使える関数を Cytlus からも呼べるようにする」という機能側の論点だけである。v0.1 では可変長引数を扱わず、`printf` などはC側で包む（[v0.1 リリース計画](#v01-リリース計画)） |
-| Linuxでの浮動小数検証（`float`・`float-release`の2段） | 対応済み（2026-12-06）: `linux-float-qualification`（[PR #129](https://github.com/shunniita/newlang_to_C/pull/129)）で、Linux x86_64・glibcの記録を認定とRelease受入に通せるようにした。WSL2のUbuntuで標準検証が全段成功し、Ubuntu CIの `float-linux` ジョブも成功した（[v0.1 リリース計画](#並行する作業)）。2026-11-04のLinux標準検証で14段中2段が失敗した原因は、浮動小数の結果ではなく、認定のCランタイム識別がWindows PEだけに対応していることだった。[再現記録](../../docs/parentheses-portability-20261104.md) |
+| Linuxでの浮動小数検証（`float`・`float-release`の2段） | 対応済み（2026-12-06）: `linux-float-qualification`（旧PR #129）で、Linux x86_64・glibcの記録を認定とRelease受入に通せるようにした。WSL2のUbuntuで標準検証が全段成功し、Ubuntu CIの `float-linux` ジョブも成功した（[v0.1 リリース計画](#並行する作業)）。2026-11-04のLinux標準検証で14段中2段が失敗した原因は、浮動小数の結果ではなく、認定のCランタイム識別がWindows PEだけに対応していることだった。[再現記録](../../docs/parentheses-portability-20261104.md) |
 | 文字型と文字リテラル（`'a'`） | v0.1 の後、所有する文字列型と一緒に決める。Cの `char` は1バイトの整数として `c_char`・`c_int`・`&[u8]` で扱い、v0.1 ではバイトリテラル `b'A'` だけを入れる |
 | 浮動小数点のソフトウェア実装（`double` が32ビットの環境での `f64`） | v0.1 の後。`FLOAT-MODEL` の「満たせないtarget向けの専用runtime」に当たる |
 | 外部パッケージ管理（`cytlus-pkg`） | 2026-12-02、shunniitaが構想のみ残して本体の機能を優先すると決定。[要件](../specs/offline-package-resolution/requirements.md)と[設計](../specs/offline-package-resolution/design.md)を構想として保持し、試作実装はブランチ `feat/offline-package-resolution` に置いたままmainへ統合しない。モジュール・import・同梱モジュール・名前解決を変える仕様は、この構想（モジュール名の一意性、絶対パスに依存しない識別、同梱名との衝突検査）と矛盾しないか設計時に照合する |
