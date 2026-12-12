@@ -1,6 +1,6 @@
 """型引数推論の導入前後で、生成Cと位置を含む診断をバイト単位で比べる。
 
-python3 tests/generic_functions/inference_compat.py save <開始版cytlusc> <保存先>
+python3 tests/generic_functions/inference_compat.py save <開始版cytlusc> <保存先> [--source-root <開始版の作業ツリー>]
 python3 tests/generic_functions/inference_compat.py compare <cytlusc> <保存先> [--negative-control]
 """
 
@@ -86,11 +86,14 @@ def capture(compiler, directory, files):
     return observations, excluded
 
 
-def save(compiler, directory):
+def save(compiler, directory, source_root):
     # cargo clean や作業ツリーの片付けで開始版の記録が消えないよう、リポジトリの外に置く
     if directory.is_relative_to(ROOT):
         raise ValueError("保存先はリポジトリの外を指定してください")
-    files = sources(ROOT)
+    # 後からテストが増えても同じ入力集合で作り直せるよう、開始版の作業ツリーから集められるようにする
+    files = sources(source_root)
+    commit = subprocess.run(["git", "-C", str(source_root), "rev-parse", "HEAD"],
+                            capture_output=True, text=True, check=True).stdout.strip()
     directory.mkdir(parents=True, exist_ok=False)
     for entry, data in files.items():
         path = directory / "inputs" / entry
@@ -103,6 +106,7 @@ def save(compiler, directory):
         raise ValueError("比較対象がありません")
     manifest = {
         "compiler_sha256": sha256(compiler.read_bytes()).hexdigest(),
+        "source_commit": commit,
         "inputs": hashes(files),
         "excluded": excluded,
         "observations": observations,
@@ -152,6 +156,8 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--negative-control", action="store_true",
                         help="比較時に最初の観測のコピーだけを変更する（不一致で終了コード1）")
+    parser.add_argument("--source-root", type=Path, default=ROOT,
+                        help="save で入力を集める作業ツリー（既定はこのスクリプトのリポジトリ）")
     args = parser.parse_args()
     compiler = args.compiler.resolve(strict=True)
     directory = args.directory.resolve()
@@ -159,7 +165,7 @@ def main():
         return compare(compiler, directory, args.negative_control)
     if args.negative_control:
         parser.error("--negative-control は compare 専用です")
-    save(compiler, directory)
+    save(compiler, directory, args.source_root.resolve(strict=True))
     return 0
 
 

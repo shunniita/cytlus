@@ -86,6 +86,6 @@
 
 ## Implementation Notes
 
-- 開始版の記録（タスク1）: 開始版は `origin/main` の `200b451`。観測は `tests/generic_functions/inference_compat.py save` でリポジトリの外（`%USERPROFILE%/.cache/cytlus/gtai-start-observations`）に保存した。入口247件（入力ファイル772件）、観測487件（受理のC 256件、拒否の診断231件）。`origin/main` が進んだ後に作り直すには、`200b451` の作業ツリーで `cytlusc` を作り直して `save` する。
+- 開始版の記録（タスク1）: 開始版は `origin/main` の `200b451`。観測は `tests/generic_functions/inference_compat.py save` でリポジトリの外（`%USERPROFILE%/.cache/cytlus/gtai-start-observations`）に保存した。入口247件（入力ファイル772件）、観測487件（受理のC 256件、拒否の診断231件）。`origin/main` が進んだ後に作り直すには、`200b451` の作業ツリーで `cytlusc` を作り直し、`save --source-root <その作業ツリー>` で同じ入力集合から作る（2026-12-12に作り直して、入力・除外・観測が一致することを確かめた）。
 - 比較から除いた入力（開始版が `generic function requires explicit type arguments` を出し、この仕様で結果が変わる）: `tests/std_core_functions/compat/qualified/implicit_type.cyt`、`tests/std_core_functions/compat/qualified/mixed.cyt`。
 - 開始版の標準検証（タスク1）: `200b451` の作業ツリーで `pwsh -NoProfile -File tests/run_compact.ps1` を実行し、29段すべて成功、終了コード0、1,721秒だった（2026-12-12、Windows、Git Bash から msys の ucrt64・clang64 を PATH に足して実行）。このとき並行して実装の `cargo test` が走っていたので、タスク7で所要時間を比べるときは、開始版と変更後を同じ条件で単独に走らせ直して比べる。
