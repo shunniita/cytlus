@@ -967,6 +967,232 @@ int main(void) { return exercise() != 7; }
 }
 
 #[test]
+fn bundled_unit_variants_count_payloads_at_the_constructor() {
+    for (name, expression, variant, message) in [
+        (
+            "missing_ok",
+            "std.Result::<Unit,i32>::Ok()",
+            "Ok",
+            "`Result::Ok` takes 1 argument(s) but 0 were supplied",
+        ),
+        (
+            "missing_some",
+            "std.Option::<Unit>::Some()",
+            "Some",
+            "`Option::Some` takes 1 argument(s) but 0 were supplied",
+        ),
+        (
+            "extra_none",
+            "std.Option::<Unit>::None(())",
+            "None",
+            "`Option::None` takes 0 argument(s) but 1 were supplied",
+        ),
+    ] {
+        let source = format!("fn f() {{ {expression}; }}");
+        rejects_with_cli(name, &source, &[(variant, message)]);
+    }
+}
+
+#[test]
+fn bundled_unit_propagation_checks_the_operand_and_destination() {
+    let mixed = "postfix `?` cannot propagate between bundled std.Option and std.Result";
+    let result = "std.Result<Unit,i32>";
+    let option = "std.Option<Unit>";
+    for (case, input, output, message) in [
+        (
+            "error_type",
+            result,
+            "std.Result<Unit,Unit>",
+            "postfix `?` cannot propagate error type `i32` into `Unit`",
+        ),
+        ("result_to_option", result, option, mixed),
+        ("option_to_result", option, result, mixed),
+        (
+            "result_to_scalar",
+            result,
+            "i32",
+            "postfix `?` requires the current function to return bundled std.Result",
+        ),
+        (
+            "option_to_scalar",
+            option,
+            "i32",
+            "postfix `?` requires the current function to return bundled std.Option",
+        ),
+    ] {
+        let source = format!("fn f(x: {input}, y: {output}) -> {output} {{ x?; return y; }}");
+        rejects_with_cli(case, &source, &[("?", message)]);
+    }
+    for (case, operand) in [("unit_call", "u()"), ("unit_literal", "()")] {
+        let source =
+            format!("fn u() {{}} fn f(r: {result}) -> {result} {{ {operand}?; return r; }}");
+        rejects_with_cli(
+            case,
+            &source,
+            &[(
+                "?",
+                "postfix `?` requires a bundled std.Result or std.Option operand",
+            )],
+        );
+    }
+}
+
+#[test]
+fn bundled_unit_statements_save_only_the_input_before_testing_the_tag() {
+    for (input, output) in [
+        ("std.Result<Unit,i32>", "std.Result<i32,i32>"),
+        ("std.Option<Unit>", "std.Option<i32>"),
+    ] {
+        let source = format!(
+            "extern \"C\" fn mark(n: i32);
+             fn write(x: {input}) -> {input} {{ return x; }}
+             fn run(x: {input}, y: {output}) -> {output} {{
+                 defer mark(8);
+                 write(x)?;
+                 mark(4);
+                 return y;
+             }}"
+        );
+        let c = compile(CompileInput {
+            source_name: "main.cyt",
+            source: &source,
+        })
+        .unwrap();
+        assert_eq!(c.matches(" = write(x);").count(), 1, "{c}");
+        assert!(!c.contains("unsigned char cytlus_temp"), "{c}");
+        let (_, failure) = c.split_once(".cytlus_tag == ").unwrap();
+        let (failure, _) = failure.split_once("mark(4);").unwrap();
+        let (prepared, cleanup) = failure.split_once("mark(8);").unwrap();
+        let (_, initializer) = prepared.split_once("cytlus_return_").unwrap();
+        assert!(
+            initializer.contains(" = ") && initializer.contains(".cytlus_tag = "),
+            "{c}"
+        );
+        assert!(cleanup.contains("return cytlus_return_"), "{c}");
+    }
+}
+
+#[test]
+fn bundled_unit_propagation_matches_explicit_returns_and_stops_at_traps() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn id<T>(v: T) -> T { mark(2); return v; }
+fn take(v: Unit) { v; mark(3); }
+fn write(x: i32) -> std.Result<Unit,i32> {
+    mark(1);
+    if x <= 0 { return std.Result::<Unit,i32>::Err(x); }
+    if x > 1 {
+        let cells: [Unit; 1] = [()];
+        return std.Result::<Unit,i32>::Ok(cells[x]);
+    }
+    return std.Result::<Unit,i32>::Ok(());
+}
+fn maybe_write(x: i32) -> std.Option<Unit> {
+    mark(1);
+    if x <= 0 { return std.Option::<Unit>::None(); }
+    return std.Option::<Unit>::Some(());
+}
+fn unit_write(x: i32) -> std.Result<Unit,Unit> {
+    mark(1);
+    if x <= 0 { return std.Result::<Unit,Unit>::Err(()); }
+    return std.Result::<Unit,Unit>::Ok(());
+}
+fn via_result(x: i32, mode: i32) -> std.Result<Unit,i32> {
+    defer mark(8);
+    errdefer mark(7);
+    defer mark(6);
+    if mode == 2 { return write(x); }
+    if mode == 1 { take(id(write(x)?)); } else { write(x)?; }
+    mark(4);
+    return std.Result::<Unit,i32>::Ok(());
+}
+fn via_option(x: i32, mode: i32) -> std.Option<Unit> {
+    defer mark(8);
+    defer mark(6);
+    if mode == 2 { return maybe_write(x); }
+    if mode == 1 { take(id(maybe_write(x)?)); } else { maybe_write(x)?; }
+    mark(4);
+    return std.Option::<Unit>::Some(());
+}
+fn via_unit_error(x: i32, mode: i32) -> std.Result<Unit,Unit> {
+    defer mark(8);
+    errdefer mark(7);
+    defer mark(6);
+    if mode == 2 { return unit_write(x); }
+    if mode == 1 { take(id(unit_write(x)?)); } else { unit_write(x)?; }
+    mark(4);
+    return std.Result::<Unit,Unit>::Ok(());
+}
+fn has_value<T>(v: std.Option<T>) -> bool {
+    return match (v) { std.Option::Some(_) => true, std.Option::None() => false };
+}
+fn checked(v: Unit, selected: bool) -> i32 { v; return if selected { 5 } else { 9 }; }
+#[export] fn result_case(x: i32, mode: i32) -> i32 {
+    let r = via_result(x, mode);
+    let ok = match (r) { std.Result::Ok(_) => true, std.Result::Err(_) => false };
+    return match (r) { std.Result::Ok(v) => checked(v, ok), std.Result::Err(e) => e };
+}
+#[export] fn option_case(x: i32, mode: i32) -> i32 {
+    let o = via_option(x, mode);
+    let some = has_value(o);
+    return match (o) { std.Option::Some(v) => checked(v, some), std.Option::None() => -1 };
+}
+#[export] fn unit_error_case(x: i32, mode: i32) -> i32 {
+    let r = via_unit_error(x, mode);
+    let payload = match (r) { std.Result::Ok(v) => v, std.Result::Err(e) => e };
+    let ok = match (r) { std.Result::Ok(_) => true, std.Result::Err(_) => false };
+    return checked(payload, ok);
+}
+"#;
+    let driver = r#"
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) {
+    for (int mode = 0; mode < 3; ++mode) {
+        if (result_case(1, mode) != 5 || option_case(1, mode) != 5 ||
+            unit_error_case(1, mode) != 5) return 1;
+        putchar('|');
+        if (result_case(-17, mode) != -17 || result_case(0, mode) != 0 ||
+            option_case(0, mode) != -1 || unit_error_case(0, mode) != 9) return 2;
+        putchar('|');
+    }
+    return 0;
+}
+"#;
+    // 文、値、明示返却の順。失敗時はどの経路でも入力の直後に後始末に入る。
+    let trace = concat!(
+        "146814681468|167816781681678|",
+        "123468123468123468|167816781681678|",
+        "168168168|167816781681678|",
+    );
+    let hosted = run_c_matrix(
+        "unit_propagation",
+        source,
+        TargetProfile::Hosted,
+        driver,
+        0,
+        trace.as_bytes(),
+    );
+    let freestanding = run_c_matrix(
+        "unit_propagation",
+        source,
+        TargetProfile::Freestanding,
+        &driver.replace("return 0;", "result_case(2, 1); return 3;"),
+        43,
+        format!("{trace}1").as_bytes(),
+    );
+    // 実行結果だけでは、中身を渡す場合と定数の0を補う場合を区別できない。
+    for program in [hosted, freestanding] {
+        let payload_calls = program.c.lines().filter(|line| {
+            line.contains("cytlus_generic_fn_")
+                && line.contains("(cytlus_temp")
+                && line.contains(".cytlus_payload.")
+        });
+        assert_eq!(payload_calls.count(), 3, "{}", program.c);
+    }
+}
+
+#[test]
 fn unit_literal_errors_point_to_the_relevant_syntax() {
     rejects(
         "fn f(x: Unit) {} fn main() { f(); }",
@@ -988,7 +1214,8 @@ fn unit_literal_errors_point_to_the_relevant_syntax() {
         "fn main() { match (true) { () => 0 }; }",
         &[("()", "a tuple pattern needs at least two elements")],
     );
-    rejects(
+    rejects_with_cli(
+        "unit_scrutinee",
         "fn main() { match (()) { _ => 0 }; }",
         &[(
             "()",
