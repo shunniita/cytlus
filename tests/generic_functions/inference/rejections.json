@@ -69,7 +69,7 @@
       [
         5,
         10,
-        "expected a value, found `Unit`"
+        "expected `u8`, found `Unit`"
       ],
       [
         6,

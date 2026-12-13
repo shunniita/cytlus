@@ -196,10 +196,11 @@ fn propagation_and_match_require_values_even_in_statements() {
 fn nested_unit_branches_leave_the_diagnostic_to_the_consumer() {
     let inner = "if true { u() } else { u() }";
     let outer = format!("if true {{ {inner} }} else {{ u() }}");
-    rejects(
-        &format!("fn u() {{}} fn main() {{ let x = {outer}; }}"),
-        &[(&outer, "expected a value, found `Unit`")],
-    );
+    compile(CompileInput {
+        source_name: "main.cyt",
+        source: &format!("fn u() {{}} fn main() {{ let x = {outer}; x; }}"),
+    })
+    .unwrap();
     for input in ["u()", inner, "if true { let n = 1 in u() } else { u() }"] {
         rejects(
             &format!("fn u() {{}} fn main() {{ ({input})?; }}"),
@@ -592,6 +593,87 @@ fn invoke(f: fn() -> Unit){result} {{ f(); }}
             );
             let handwritten = "void fire(void);\nvoid signal_event(void);\nvoid dispatch(void (*cb)(void), const char *text);";
             c_execution::run_c(&format!("{handwritten}\n{c}\n{driver}"), 0);
+        }
+    }
+}
+
+#[test]
+fn unit_mismatches_point_to_the_conflicting_expression() {
+    for body in ["let n: i32 = u();", "take(u());", "let mut n = 0; n = u();"] {
+        rejects(
+            &format!("fn u() {{}} fn take(n:i32) {{}} fn main() {{ {body} }}"),
+            &[("u()", "expected `i32`, found `Unit`")],
+        );
+    }
+    rejects(
+        "fn u() {} fn f() -> i32 { return u(); }",
+        &[("u()", "expected `i32`, found `Unit`")],
+    );
+    for expr in [
+        "match (true) { true => u(), false => 1 }",
+        "if true { u() } else { 1 }",
+    ] {
+        rejects(
+            &format!("fn u() {{}} fn main() {{ let x = {expr}; }}"),
+            &[("1", "expected `Unit`, found `i32`")],
+        );
+    }
+}
+
+#[test]
+fn unit_reads_and_discarded_branches_do_not_produce_unused_values() {
+    let c = compile(CompileInput {
+        source_name: "main.cyt",
+        source: "fn u() {} fn v() -> Unit {} fn main() {
+            let x = u(); x; let p = (x, true); p.0;
+            (if true { let n = 1 in v() } else { v() });
+        }",
+    })
+    .unwrap();
+    assert!(c.contains("(void)(x);"), "{c}");
+    assert!(c.contains("(void)(p.cytlus_element_0);"), "{c}");
+    assert_eq!(c.matches("(void)(v());").count(), 2, "{c}");
+    assert_eq!(c.matches("((unsigned char)0)").count(), 1, "{c}");
+}
+
+#[test]
+fn unit_calls_in_tuples_and_nested_branches_run_once_in_order() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn u() { mark(1); }
+fn v() -> Unit { mark(2); }
+fn read() -> std.Result<i32,i32> { mark(3); return std.Result::<i32,i32>::Ok(4); }
+fn run(c: bool) -> std.Result<i32,i32> {
+    let p = (u(), v());
+    p.0;
+    let x = match (c) {
+        true => if c { let a = read()? in mark(a) } else { mark(9) },
+        false => v()
+    };
+    x;
+    (match (c) {
+        true => if c { let b = read()? in mark(b) } else { mark(9) },
+        false => v()
+    });
+    return std.Result::<i32,i32>::Ok(5);
+}
+#[export] fn exercise(c: bool) -> i32 {
+    return match (run(c)) { std.Result::Ok(n) => n, std.Result::Err(e) => e };
+}
+"#;
+    let driver = r#"
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) { return exercise(true) != 5 || exercise(false) != 5; }
+"#;
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let program = run_c_matrix("unit_values", source, profile, driver, 0, b"1234341222");
+        let c = &program.c;
+        assert_eq!(c.matches("unsigned char cytlus_temp").count(), 1, "{c}");
+        for line in c.lines() {
+            if let Some((left, right)) = line.trim().split_once(" = ") {
+                assert_ne!(left, right.trim_end_matches(';'), "{c}");
+            }
         }
     }
 }

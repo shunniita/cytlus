@@ -4691,10 +4691,6 @@ fn check_returned_value(
     if *return_type == ResolvedType::Unit {
         // 値を先に型付けする。値そのものの誤りは優先順位の上位で、返却側との噛み合わせは
         // 5 段目の下位である。先に返却側を報告すると同じ構文要素へ 2 件並ぶ。
-        //
-        // `Unit` を許す位置として型付けするのは、この形自体をこれから拒否するからである。
-        // 値を要求すると `return noop();` が「値を持たない」という派生診断を先に受け取り、
-        // 本当の誤り（`Unit` 関数が値を返していること）が 2 件目へ回る。
         if typing::resolve_value(value, typing::Expectation::Statement, cx).is_some() {
             cx.diagnostics.push(Diagnostic::new(
                 "a function without a return type cannot return a value",
@@ -4705,8 +4701,6 @@ fn check_returned_value(
     }
 
     // 戻り値型が決まらなかった関数は宣言時に診断済みなので、返却側は報告しない。
-    // ただし値は値として検査する。戻り値型注釈の誤りと、値位置に `Unit` を置いたことは
-    // 互いに独立した誤りであり、片方を理由に他方の検査を省くと同じ実行で揃わない。
     if return_type.contains_unknown() {
         if cx.globals.source_types.concrete_check {
             typing::check_without_array_context(value, cx);
@@ -7837,16 +7831,10 @@ mod tests {
     }
 
     #[test]
-    fn a_declaration_cannot_take_the_type_of_a_function_that_returns_no_value() {
-        let source = "fn nothing() { }\nfn main() -> i32 { let x = nothing(); return 0; }\n";
-
+    fn a_declaration_infers_unit_from_a_call() {
+        let source = "fn nothing() { }\nfn main() -> i32 { let x = nothing(); x; return 0; }\n";
         let diagnostics = analyze_source(source);
-
-        assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
-        assert!(diagnostics[0].message.contains("Unit"), "{diagnostics:?}");
-        // 定義側の `nothing()` ではなく呼び出しの位置
-        let call = at(source, "= nothing()");
-        assert_eq!(diagnostics[0].span, Span::new(call.start + 2, call.end));
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
     }
 
     #[test]
@@ -8014,7 +8002,6 @@ mod tests {
                 "fn main() -> i32 { let x: i32 = 1; x + 1 = 2; return 0; }\n",
                 "x + 1",
             ),
-            // 値を持たない左辺でも、値位置の`Unit`拒否ではなく代入先の誤りとして報告する
             ("fn g() {} fn main() -> i32 { g() = 1; return 0; }\n", "g()"),
             // 代入できない式との型不一致は、代入先の誤りから派生するので重ねない
             (

@@ -87,18 +87,14 @@ fn inferred_branches_and_initializer_do_not_take_each_others_types() {
 }
 
 #[test]
-fn unit_and_existing_value_position_limits_are_preserved() {
+fn unit_branches_and_initializers_are_values() {
     clean("fn log() {} fn main() { (if true { log() } else { log() }); }");
-    rejects(
-        "fn log() {} fn main() { let x = if true { log() } else { log() }; }",
-        "if true { log() } else { log() }",
-        "expected a value, found `Unit`",
-    );
-    rejects(
-        "fn log() {} fn main() { let x = if true { let y = log() in 1 } else { 2 }; }",
-        "log()",
-        "expected a value, found `Unit`",
-    );
+    clean("fn log() {} fn main() { let x = if true { log() } else { log() }; }");
+    clean("fn log() {} fn main() { let x = if true { let y = log() in 1 } else { 2 }; }");
+}
+
+#[test]
+fn existing_value_position_limits_are_preserved() {
     rejects(
         "fn main(xs: &[i32]) { let n = if true { let y = xs in 1 } else { 2 }; }",
         "xs",

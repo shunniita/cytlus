@@ -104,24 +104,8 @@ pub(crate) enum Expectation<'a> {
     Value(&'a ResolvedType),
     /// 値は要るが期待型は供給されない位置。接尾辞のないリテラルは既定型へ落ちます。
     AnyValue,
-    /// 式文の位置。ここだけが `Unit` を許します。
+    /// 式文の位置。代入を許し、結果を捨てます。
     Statement,
-}
-
-#[derive(Clone, Copy)]
-pub(super) enum ExpressionUse<'a> {
-    Checked(Expectation<'a>),
-    // 入れ子の分岐も代入を拒否するが、Unit の診断は外側の合流や入力型の検査に残す。
-    Input,
-}
-
-impl<'a> ExpressionUse<'a> {
-    pub(super) fn expectation(self) -> Expectation<'a> {
-        match self {
-            Self::Checked(expectation) => expectation,
-            Self::Input => Expectation::AnyValue,
-        }
-    }
 }
 
 /// 確定待ちの整数リテラル 1 個です。
@@ -1965,15 +1949,7 @@ pub(crate) fn type_expression(
     expectation: Expectation<'_>,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
-    type_expression_for(expr, ExpressionUse::Checked(expectation), cx)
-}
-
-fn type_expression_for(
-    expr: &Expression,
-    usage: ExpressionUse<'_>,
-    cx: &mut TypingContext<'_>,
-) -> TypeResult {
-    let result = type_expression_inner(expr, usage, cx);
+    let result = type_expression_inner(expr, expectation, cx);
     if let TypeResult::Known(ty) = &result {
         record_known_expression(expr.span(), ty, cx);
     }
@@ -1999,7 +1975,7 @@ fn type_propagation(
         );
     }
     // Unit も入力型の不一致として疑問符の位置に報告する。
-    let Some(ty) = resolve_input_type(operand, cx) else {
+    let Some(ty) = operand_type(operand, None, cx) else {
         return TypeResult::Poisoned;
     };
     if in_cleanup || ty.contains_unknown() {
@@ -2076,10 +2052,9 @@ fn type_propagation(
 
 fn type_expression_inner(
     expr: &Expression,
-    usage: ExpressionUse<'_>,
+    expectation: Expectation<'_>,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
-    let expectation = usage.expectation();
     // 数値リテラルを先に見ます。`-128i8` は単項マイナスの式ではなく 1 個のリテラルです
     if let Some(result) = type_literal_expression(expr, cx.literals, cx.diagnostics) {
         return result;
@@ -2242,7 +2217,7 @@ fn type_expression_inner(
             cx.report("`if` as a value is unsupported".to_string(), expr.span());
             TypeResult::Poisoned
         }
-        Expression::ValueIf { .. } => super::value_if::type_if(expr, usage, cx),
+        Expression::ValueIf { .. } => super::value_if::type_if(expr, expectation, cx),
         Expression::LetIn {
             name, value, body, ..
         } => super::value_if::type_binding(name, value, body, expectation, cx),
@@ -2255,7 +2230,7 @@ fn type_expression_inner(
             Span::new(token.span.start, close.end),
             scrutinee,
             arms,
-            usage,
+            expectation,
             cx,
         ),
         Expression::ArrayLiteral { elements, .. } => {
@@ -2348,8 +2323,7 @@ fn apply_prefix(
     match operator {
         "!" => {
             let bool_ty = ResolvedType::Bool;
-            let Some(ty) = resolve_typed_value(result, operand_expectation, || operand_span, cx)
-            else {
+            let Some(ty) = resolve_typed_value(result, operand_expectation, cx) else {
                 return TypeResult::Poisoned;
             };
             if ty != bool_ty {
@@ -2365,8 +2339,7 @@ fn apply_prefix(
             TypeResult::Known(bool_ty)
         }
         "-" => {
-            let Some(ty) = resolve_typed_value(result, operand_expectation, || operand_span, cx)
-            else {
+            let Some(ty) = resolve_typed_value(result, operand_expectation, cx) else {
                 return TypeResult::Poisoned;
             };
             if cx.globals.has_builtin_bound(&ty, traits::BuiltinBound::Neg) {
@@ -2417,9 +2390,6 @@ fn apply_prefix(
             let Some(ty) = finalize_operand(result, supply, cx) else {
                 return TypeResult::Poisoned;
             };
-            // Unitは非整数の一種として、二項bitwiseと同じ「`~`は受け付けない」診断で
-            // 拒否する。値位置でのUnit専用拒否は`resolve_value`が1箇所で持つ規則であり、
-            // ここでは重ねない。
             let ResolvedType::Int { width, signed } = &ty else {
                 let name = cx.show(&ty);
                 let message = if matches!(ty, ResolvedType::CInt(_)) {
@@ -2966,18 +2936,13 @@ fn known_type(result: &TypeResult) -> Option<ResolvedType> {
     }
 }
 
-/// 値が要る位置で式の型を決めます。
-///
-/// 値位置での `Unit` 拒否はここ 1 箇所です。式文だけが `Unit` を許すので、その位置は
-/// `Expectation::Statement` を渡してこの関数を通ります。散らすと、どの位置が値を要求するかの
-/// 判断が規則ごとにずれます。
 pub(crate) fn resolve_value(
     expr: &Expression,
     expectation: Expectation<'_>,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
     let result = type_expression(expr, expectation, cx);
-    resolve_typed_value(result, expectation, || expr.span(), cx)
+    resolve_typed_value(result, expectation, cx)
 }
 
 fn report_unit_value(span: Span, cx: &mut TypingContext<'_>) {
@@ -2994,23 +2959,16 @@ fn report_callable_binding(span: Span, cx: &mut TypingContext<'_>) {
 fn resolve_typed_value(
     result: TypeResult,
     expectation: Expectation<'_>,
-    span: impl FnOnce() -> Span,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
     let target = match expectation {
         Expectation::Value(ty) => Some(ty),
         Expectation::AnyValue | Expectation::Statement => None,
     };
-    let ty = match known_type(&result) {
-        Some(ty) => ty,
-        None => finalize_operand(result, target, cx)?,
-    };
-
-    if ty == ResolvedType::Unit && !matches!(expectation, Expectation::Statement) {
-        report_unit_value(span(), cx);
-        return None;
+    match result {
+        TypeResult::Known(ty) => Some(ty),
+        other => finalize_operand(other, target, cx),
     }
-    Some(ty)
 }
 
 /// オペランドを型付けして型を得ます。
@@ -3118,7 +3076,7 @@ pub(super) fn type_argument(
                         report_subslice_as_value(range, cx);
                     }
                 } else {
-                    recover_operand(place, cx);
+                    operand_type(place, None, cx);
                 }
             }
             Expression::ArrayLiteral { .. } if generic_call => {
@@ -3141,7 +3099,7 @@ pub(super) fn type_argument(
             if !matches!(expression, Expression::ReferenceArgument { .. }) =>
         {
             let supply = declared.map(|parameter| &parameter.ty);
-            type_missing_reference_operand(argument, supply, cx)?;
+            operand_type(argument, supply, cx)?;
             report_missing_reference(argument, cx);
             None
         }
@@ -3193,33 +3151,6 @@ fn report_passing_mismatch(passing: ParameterPassing, span: Span, cx: &mut Typin
         ParameterPassing::Reference(_) => "reference argument access does not match the parameter",
     };
     cx.report(message.to_string(), span);
-}
-
-// 回復時には代入を値として拒否するが、Unit を返す呼び出しには派生診断を出さない。
-pub(super) fn recover_operand(
-    expr: &Expression,
-    cx: &mut TypingContext<'_>,
-) -> Option<ResolvedType> {
-    let result = type_expression(expr, Expectation::AnyValue, cx);
-    finalize_operand(result, None, cx)
-}
-
-pub(super) fn resolve_input_type(
-    expr: &Expression,
-    cx: &mut TypingContext<'_>,
-) -> Option<ResolvedType> {
-    let result = type_expression_for(expr, ExpressionUse::Input, cx);
-    finalize_operand(result, None, cx)
-}
-
-fn type_missing_reference_operand(
-    argument: &Expression,
-    supply: Option<&ResolvedType>,
-    cx: &mut TypingContext<'_>,
-) -> Option<ResolvedType> {
-    let expectation = supply.map_or(Expectation::AnyValue, Expectation::Value);
-    let result = type_expression(argument, expectation, cx);
-    finalize_operand(result, supply, cx)
 }
 
 fn report_missing_reference(argument: &Expression, cx: &mut TypingContext<'_>) {
@@ -3609,7 +3540,7 @@ fn reference_place(
             if allow_slice && matches!(place, Expression::ArrayLiteral { .. }) {
                 check_without_array_context(place, cx);
             } else {
-                recover_operand(place, cx);
+                operand_type(place, None, cx);
             }
         }
         cx.report("reference argument requires a place".to_string(), amp);
@@ -3959,9 +3890,7 @@ fn type_direct_value_call_chain(
     let mut calls = calls.into_iter().rev().peekable();
     while let Some((site, id, signature, operand)) = calls.next() {
         let expected = &signature.params[0].ty;
-        let Some(actual) =
-            resolve_typed_value(result, Expectation::Value(expected), || operand, cx)
-        else {
+        let Some(actual) = resolve_typed_value(result, Expectation::Value(expected), cx) else {
             return Some(TypeResult::Poisoned);
         };
         if &actual != expected {
@@ -6474,11 +6403,9 @@ fn type_assign(
             "invalid left-hand side of assignment".to_string(),
             left.span(),
         );
-        // 形の誤りが根本原因。左辺を値として型付けすると`Unit`を返す呼び出しで値位置の拒否が、
-        // 右辺を左辺の型と比べると型不一致が派生するので、どちらも内側の誤りだけを拾う。
         // 左辺の型は右辺のリテラルへの手掛かりとしてだけ渡す。渡さないと`g() = 3000000000`
         // （`g`は`i64`を返す）のリテラルが既定の`i32`に収まらないという派生診断が出る。
-        let hint = recover_operand(left, cx).filter(|ty| *ty != ResolvedType::Unit);
+        let hint = operand_type(left, None, cx).filter(|ty| *ty != ResolvedType::Unit);
         operand_type(value, hint.as_ref(), cx);
         return TypeResult::Known(ResolvedType::Unit);
     };
@@ -6583,7 +6510,7 @@ fn type_compound_assign(
             "invalid left-hand side of assignment".to_string(),
             left.span(),
         );
-        let hint = recover_operand(left, cx).filter(|ty| *ty != ResolvedType::Unit);
+        let hint = operand_type(left, None, cx).filter(|ty| *ty != ResolvedType::Unit);
         operand_type(right, hint.as_ref(), cx);
         return TypeResult::Known(ResolvedType::Unit);
     };
@@ -9154,19 +9081,12 @@ mod tests {
     }
 
     #[test]
-    fn a_unit_returning_call_cannot_stand_where_a_value_is_needed() {
-        let source = "g()";
+    fn a_unit_returning_call_supplies_a_known_value() {
         let functions = [("g", signature(&[], ResolvedType::Unit))];
+        let typed = type_calling("g()", Expectation::AnyValue, &functions);
 
-        let typed = type_calling(source, Expectation::AnyValue, &functions);
-
-        assert!(
-            typed.only_message().contains("Unit"),
-            "{}",
-            typed.only_message()
-        );
-        assert_eq!(typed.diagnostics[0].span, at(source, source));
-        assert_eq!(typed.ty, None);
+        assert!(typed.diagnostics.is_empty(), "{:?}", typed.messages());
+        assert_eq!(typed.ty, Some(ResolvedType::Unit));
     }
 
     #[test]
@@ -9549,10 +9469,6 @@ mod tests {
 
     #[test]
     fn bitwise_not_rejects_a_unit_operand_the_same_way_binary_bitwise_operators_do() {
-        // design.mdの「Unitの値使用は既存診断」を、二項bitwiseと同じ既存形の診断
-        // (`` `~` does not accept `Unit` ``) で満たす。値位置でのUnit専用拒否
-        // (`` expected a value, found `Unit` ``) は`resolve_value`が1箇所で持ち、
-        // ここでは重ねない。
         let source = "~g()";
         let functions = [("g", signature(&[], ResolvedType::Unit))];
         let typed = type_calling(source, Expectation::AnyValue, &functions);

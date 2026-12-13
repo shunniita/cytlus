@@ -398,11 +398,13 @@ fn shape_mismatches_suppress_only_parameters_with_no_other_occurrences() {
 
 #[test]
 fn non_values_and_uncertain_arguments_suppress_undetermined_parameters() {
-    same_as_explicit(
+    rejects(
         "fn f<T>(a: T) {} fn u() {} fn g() { f(u()); }",
-        "f",
-        "i32",
-        &["expected a value, found `Unit`"],
+        &[("u()", "expected a value, found `Unit`")],
+    );
+    rejects(
+        "fn f<T>(a: T) {} fn u() {} fn g() { f::<i32>(u()); }",
+        &[("u()", "expected `i32`, found `Unit`")],
     );
     same_as_explicit(
         "fn f<T>(a: T) {} fn g() { f(undefined); }",

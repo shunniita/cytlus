@@ -401,3 +401,48 @@ fn value_if_in_literal_owns_its_plan_and_propagation_proof() {
         crate::cnames::CNames::build(validated);
     });
 }
+
+#[test]
+fn only_consumed_unit_tails_share_the_outer_match_result() {
+    let condition = "if true { true } else { false }";
+    let initializer = "if true { std.Result::<i32,i32>::Ok(1)? } else { 0 }";
+    let binding = format!("let a = {initializer} in u()");
+    let branch = format!("if ({condition}) {{ {binding} }} else {{ u() }}");
+    let outer = format!("match (true) {{ true => {branch}, false => u() }}");
+    for prefix in ["let x = ", ""] {
+        let source = format!(
+            "import std; fn u() {{}} fn g() -> std.Result<i32,i32> {{
+                {prefix}({outer}); return std.Result::<i32,i32>::Ok(1);
+            }}"
+        );
+        analyze(&source, |validated| {
+            let owner = body(validated, "g");
+            let result = |text| {
+                validated
+                    .propagation_evaluation_at(owner, site(&source, text))
+                    .unwrap()
+                    .result
+                    .as_ref()
+                    .map(|storage| storage.key)
+            };
+            let shared = result(&outer);
+            assert_eq!(
+                shared.map(|key| key.owner),
+                (!prefix.is_empty()).then(|| site(&source, &outer))
+            );
+            assert_eq!(result(&branch), shared);
+            assert_eq!(result(&binding), shared);
+            for text in [condition, initializer] {
+                assert_eq!(result(text).unwrap().owner, site(&source, text));
+            }
+            let requests = validated.body_evaluation_temp_requests(owner).unwrap();
+            assert_eq!(
+                requests
+                    .iter()
+                    .filter(|r| r.key.role == TempRole::PropagationResult)
+                    .count(),
+                2 + usize::from(shared.is_some())
+            );
+        });
+    }
+}

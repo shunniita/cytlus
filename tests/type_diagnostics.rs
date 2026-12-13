@@ -415,9 +415,7 @@ fn an_if_used_as_a_statement_stays_accepted() {
 }
 
 #[test]
-fn an_unresolved_return_type_still_leaves_value_position_violations_visible() {
-    // 戻り値型注釈の未定義と、値位置での Unit 呼び出しは独立した誤り。
-    // 片方を理由に他方の検査を省かない
+fn an_unresolved_return_type_does_not_reject_a_unit_value() {
     let source = concat!(
         "fn noop() -> Unit {}\n",
         "fn bad() -> Missing { return noop(); }\n",
@@ -426,13 +424,13 @@ fn an_unresolved_return_type_still_leaves_value_position_violations_visible() {
 
     let output = run(source, "unknown_return_unit_value");
 
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
     assert_eq!(
         error_lines(&output),
-        vec![
-            "error: undefined type name `Missing`",
-            "error: expected a value, found `Unit`",
-        ]
+        vec!["error: undefined type name `Missing`"]
     );
+    assert!(String::from_utf8_lossy(&output.stderr).contains("unknown_return_unit_value.cyt:2:13"));
 }
 
 #[test]

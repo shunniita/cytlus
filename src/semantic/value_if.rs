@@ -1,9 +1,9 @@
 use super::*;
-use typing::{Expectation, ExpressionUse, TypeResult, TypingContext};
+use typing::{Expectation, TypeResult, TypingContext};
 
 pub(super) fn type_if(
     expression: &Expression,
-    usage: ExpressionUse<'_>,
+    expectation: Expectation<'_>,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
     let Expression::ValueIf {
@@ -21,12 +21,12 @@ pub(super) fn type_if(
     for branch in [consequence, alternative] {
         cx.scopes.enter_scope();
         cx.defer_names.push_frame();
-        let ty = tagged_unions::resolve_branch(branch, usage.expectation(), cx);
+        let ty = tagged_unions::resolve_branch(branch, expectation, cx);
         results.push((branch.span(), ty));
         cx.defer_names.pop_frame();
         cx.scopes.leave_scope();
     }
-    let ty = tagged_unions::unify_results(expression.span(), &results, usage, cx);
+    let ty = tagged_unions::unify_branch_types(&results, expectation, cx);
     if cx.diagnostics.len() != before {
         return TypeResult::Poisoned;
     }

@@ -1,7 +1,7 @@
 use super::{
     BytesArgument, Expectation, StrBytesArgument, TypeResult, TypingContext, argument_place,
-    check_independent_calls, known_type, report_missing_reference, slice_parts,
-    type_bytes_argument, type_expression, type_missing_reference_operand, type_str_bytes_argument,
+    check_independent_calls, known_type, operand_type, report_missing_reference, slice_parts,
+    type_bytes_argument, type_expression, type_str_bytes_argument,
 };
 use crate::ast::Expression;
 use crate::diagnostic::Span;
@@ -447,12 +447,7 @@ fn check_branch_mismatch(
         Expression::Match { arms, .. } => arms.iter().map(|arm| branch(&arm.body)).collect(),
         _ => unreachable!(),
     };
-    crate::semantic::tagged_unions::unify_branch_types(
-        arg.span(),
-        &results,
-        Expectation::Value(&expected),
-        cx,
-    );
+    crate::semantic::tagged_unions::unify_branch_types(&results, Expectation::Value(&expected), cx);
 }
 
 fn check_missing_reference(
@@ -469,7 +464,7 @@ fn check_missing_reference(
         report_missing_reference(arg, cx);
         return Outcome::ShapeMismatch;
     }
-    let Some(ty) = type_missing_reference_operand(arg, supply, cx) else {
+    let Some(ty) = operand_type(arg, supply, cx) else {
         return Outcome::Uncertain;
     };
     let outcome = if before != Checkpoint::at(cx) {

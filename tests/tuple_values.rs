@@ -280,7 +280,6 @@ fn rejection_emits_diagnostics_with_no_partial_c_on_the_cli() {
         "fn wrong() -> (u8, bool) { return (42i32, true); }",
         "fn wrong() -> (u8, bool) { return (42, true, false); }",
         "fn wrong() { let p = (1,); }",
-        "fn unit() {} fn wrong() { let p = (unit(), true); }",
         "fn wrong(a: [u8; 9223372036854775807]) { let p = (a, true); }",
     ]
     .iter()
@@ -306,6 +305,10 @@ fn rejection_emits_diagnostics_with_no_partial_c_on_the_cli() {
 fn tuple_literals_construct_with_context_and_inference() {
     let source = "fn reading() -> (u8, bool) { return (42, true); } fn pass(p: (u8, bool)) -> (u8, bool) { return p; } fn main() -> i32 { let p = reading(); let q: (u8, bool) = (42, true); let r = (10, false, 30); let nested = ((1, true), 2); pass(q); pass((42, true)); let rows: [(u8, bool); 2] = [(1, true), (2, false)]; return (42); }";
     c99(&accepted(source), "literals");
+    c99(
+        &accepted("fn unit() {} fn f() { let p = (unit(), true); p.0; }"),
+        "inferred_unit",
+    );
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", source);
     c99(
@@ -325,11 +328,6 @@ fn tuple_literal_type_and_arity_mismatches_are_diagnosed() {
         "fn wrong() -> (u8, bool) { return (42, true, false); }",
         "expected 2 elements, found 3",
         "(42, true, false)",
-    );
-    rejected(
-        "fn unit() {} fn wrong() { let p = (unit(), true); }",
-        "expected a value, found `Unit`",
-        "unit()",
     );
     rejected(
         "#[move] struct Owned {} fn wrong(p: Owned) { let x = (p, true); }",
