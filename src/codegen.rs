@@ -2193,6 +2193,7 @@ impl<'a> CodeGenerator<'a> {
                 };
                 (text, Atom)
             }
+            Expression::UnitLiteral { .. } => (UNIT_VALUE.to_string(), Atom),
             Expression::Boolean { value, .. } => (value.to_string(), Atom),
             Expression::StringLiteral { value, .. } => {
                 (string_literal(value, self.names.string_names()), Postfix)
@@ -3254,6 +3255,7 @@ fn expression_at(expression: &Expression, target: Span) -> Option<&Expression> {
         | Expression::Identifier(_)
         | Expression::IntegerLiteral { .. }
         | Expression::FloatLiteral { .. }
+        | Expression::UnitLiteral { .. }
         | Expression::Boolean { .. }
         | Expression::StringLiteral { .. } => None,
     }

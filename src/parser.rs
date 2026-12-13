@@ -1742,7 +1742,9 @@ impl Parser {
         'operand: loop {
             let mut start = self.cur_token.span.start;
             loop {
-                let (frame, operand_precedence) = if self.cur_token_is(&TokenType::LParen) {
+                let (frame, operand_precedence) = if self.cur_token_is(&TokenType::LParen)
+                    && !self.peek_token_is(&TokenType::RParen)
+                {
                     let frame = ExpressionFrame::Group {
                         opening: self.cur_token.clone(),
                         condition: std::mem::replace(&mut self.in_condition, false),
@@ -2041,6 +2043,12 @@ impl Parser {
     fn parse_parenthesized_expression(&mut self) -> PResult<Expression> {
         let opening = self.cur_token.clone();
         self.next_token();
+        if self.cur_token_is(&TokenType::RParen) {
+            return Ok(Expression::UnitLiteral {
+                token: opening,
+                close: self.cur_token.clone(),
+            });
+        }
         let expression = self.parse_enclosed_expression()?;
         self.finish_parenthesized_expression(opening, expression)
     }
@@ -4802,6 +4810,52 @@ mod tests {
             panic!("expected an expression statement");
         };
         expression
+    }
+
+    #[test]
+    fn unit_literals_preserve_inner_spans_and_call_arity() {
+        let source = "fn g() { (); (()); (x); f(); f(()); return (); }";
+        let program = parse_ok(source);
+        let [plain, grouped, name, empty, one, ret] =
+            program.functions[0].body.statements.as_slice()
+        else {
+            panic!("expected five expressions and a return");
+        };
+        let check_unit = |expr: &Expression, start| {
+            let Expression::UnitLiteral { token, close } = expr else {
+                panic!("expected a unit literal: {expr:?}");
+            };
+            assert_eq!(token.span, Span::new(start, start + 1));
+            assert_eq!(close.span, Span::new(start + 1, start + 2));
+            assert_eq!(expr.span(), Span::new(start, start + 2));
+        };
+        check_unit(expression_statement(plain), source.find("();").unwrap());
+        check_unit(
+            expression_statement(grouped),
+            source.find("(())").unwrap() + 1,
+        );
+        let x = source.find('x').unwrap();
+        assert_eq!(expression_statement(name).span(), Span::new(x, x + 1));
+        for (statement, text, count) in [(empty, "f()", 0), (one, "f(())", 1)] {
+            let expr = expression_statement(statement);
+            let Expression::Call { arguments, .. } = expr else {
+                panic!("expected a call");
+            };
+            let start = source.find(text).unwrap();
+            assert_eq!(expr.span(), Span::new(start, start + text.len()));
+            assert_eq!(arguments.len(), count);
+            if let [argument] = arguments.as_slice() {
+                check_unit(argument, start + 2);
+            }
+        }
+        let Statement::Return {
+            return_value: Some(value),
+            ..
+        } = ret
+        else {
+            panic!("expected a return with a value");
+        };
+        check_unit(value, source.rfind("()").unwrap());
     }
 
     #[test]

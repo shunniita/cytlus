@@ -343,7 +343,8 @@ fn tuple_literal_preserves_grouping_and_call_lists_and_rejects_missing_elements(
         ),
         "groups",
     );
-    for syntax in ["()", "(1,)", "(1, true,)"] {
+    accepted("fn main() { let p = (); }");
+    for syntax in ["(1,)", "(1, true,)"] {
         assert!(
             compile(CompileInput {
                 source_name: "main.cyt",

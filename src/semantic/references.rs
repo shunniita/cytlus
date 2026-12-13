@@ -439,6 +439,7 @@ impl ReferenceTable {
             | Expression::AssociatedFunction { .. }
             | Expression::IntegerLiteral { .. }
             | Expression::FloatLiteral { .. }
+            | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
             | Expression::StringLiteral { .. } => {}
         }

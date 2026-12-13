@@ -2815,6 +2815,7 @@ fn collect_expression_declarations<'a>(
         | Expression::Identifier(_)
         | Expression::IntegerLiteral { .. }
         | Expression::FloatLiteral { .. }
+        | Expression::UnitLiteral { .. }
         | Expression::Boolean { .. }
         | Expression::StringLiteral { .. } => {}
         Expression::ReferenceArgument { place, .. } => {

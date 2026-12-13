@@ -774,6 +774,10 @@ pub enum Expression {
         type_name: Identifier,
         name: Identifier,
     },
+    UnitLiteral {
+        token: Token,
+        close: Token,
+    },
     /// 整数リテラル
     IntegerLiteral {
         /// トークン
@@ -798,7 +802,10 @@ pub enum Expression {
         value: bool,
     },
     /// 文字列リテラル。`value` はエスケープを復号済みのUTF-8テキストです。
-    StringLiteral { token: Token, value: String },
+    StringLiteral {
+        token: Token,
+        value: String,
+    },
     /// 構造体リテラル (インスタンス化)
     StructLiteral {
         /// トークン (構造体名に対応するトークン)
@@ -983,6 +990,7 @@ impl Expression {
                 type_name, close, ..
             } => Span::new(type_name.span().start, close.end),
             Expression::Identifier(name) => name.token.span,
+            Expression::UnitLiteral { token, close } => Span::new(token.span.start, close.span.end),
             Expression::IntegerLiteral { token, .. }
             | Expression::FloatLiteral { token, .. }
             | Expression::Boolean { token, .. }

@@ -521,11 +521,19 @@ fn tuple_assignments_stay_excluded_from_for_defer_single_and_value_expressions()
 }
 
 #[test]
-fn empty_singleton_and_trailing_comma_destinations_remain_syntax_errors() {
-    for lhs in ["()", "(a,)", "(a, b,)"] {
+fn unit_literal_is_not_an_assignment_destination() {
+    rejected(
+        "fn main() { () = (1, 2); }",
+        &[("invalid left-hand side of assignment", "()")],
+    );
+}
+
+#[test]
+fn singleton_and_trailing_comma_destinations_remain_syntax_errors() {
+    for lhs in ["(a,)", "(a, b,)"] {
         rejected(
             &format!("fn main() {{ let mut a = 0; let mut b = 0; {lhs} = (1, 2); }}"),
-            &[("expected an expression", ")")],
+            &[("expected an expression, found `)`", ")")],
         );
     }
 }

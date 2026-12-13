@@ -2097,6 +2097,7 @@ fn type_expression_inner(
             arguments,
             ..
         } => super::tagged_unions::type_constructor(expr.span(), type_name, variant, arguments, cx),
+        Expression::UnitLiteral { .. } => TypeResult::Known(ResolvedType::Unit),
         Expression::Boolean { .. } => TypeResult::Known(ResolvedType::Bool),
         Expression::StringLiteral { .. } => {
             cx.strings.literal_seen = true;

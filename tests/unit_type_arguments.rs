@@ -754,9 +754,99 @@ int main(void) { return exercise() != 7; }
 }
 
 #[test]
+fn unit_literal_errors_point_to_the_relevant_syntax() {
+    rejects(
+        "fn f(x: Unit) {} fn main() { f(); }",
+        &[("f", "`f` takes 1 argument(s) but 0 were supplied")],
+    );
+    rejects(
+        "fn f() {} fn main() { f(()); }",
+        &[("f", "`f` takes 0 argument(s) but 1 were supplied")],
+    );
+    rejects(
+        "fn main() { let p = (x,); }",
+        &[(")", "expected an expression, found `)`")],
+    );
+    rejects(
+        "fn f() -> () {}",
+        &[(")", "expected a tuple element type, found `)`")],
+    );
+    rejects(
+        "fn main() { match (true) { () => 0 }; }",
+        &[("()", "a tuple pattern needs at least two elements")],
+    );
+    rejects(
+        "fn main() { match (()) { _ => 0 }; }",
+        &[(
+            "()",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `Unit`",
+        )],
+    );
+    rejects(
+        "const X: i32 = ();",
+        &[("()", "expression is not allowed in a constant context")],
+    );
+    for source in [
+        "fn f() -> i32 { return (); }",
+        "fn main() { let f = fn() -> i32 { return (); }; }",
+    ] {
+        rejects(source, &[("()", "expected `i32`, found `Unit`")]);
+    }
+}
+
+#[test]
+fn unit_literals_are_initialized_and_returned_in_functions_and_closures() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn u() { mark(1); return (); mark(9); }
+fn id<T>(x: T) -> T { return x; }
+fn take(x: Unit) -> Unit { x; mark(2); return (); }
+#[export] fn exercise() -> i32 {
+    ();
+    let p = (());
+    take(p);
+    let f = fn() -> Unit { mark(3); return (); mark(9); };
+    f();
+    id(());
+    id(u());
+    id::<Unit>(());
+    let some = std.Option::<Unit>::Some(());
+    let none = std.Option::<Unit>::None();
+    let ok = std.Result::<Unit, i32>::Ok(());
+    match (some) { std.Option::Some(v) => take(v), std.Option::None() => mark(9) };
+    match (none) { std.Option::Some(_) => mark(9), std.Option::None() => mark(4) };
+    return match (ok) { std.Result::Ok(_) => 7, std.Result::Err(_) => 0 };
+}
+"#;
+    let driver = r#"
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) { return exercise() != 7; }
+"#;
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let program = run_c_matrix("unit_literal", source, profile, driver, 0, b"23124");
+        assert!(
+            program
+                .c
+                .contains("const unsigned char p = ((unsigned char)0);")
+        );
+        assert!(program.c.contains("(void)(((unsigned char)0));"));
+        assert_eq!(
+            program
+                .c
+                .matches("static void cytlus_generic_fn_1(unsigned char x) {")
+                .count(),
+            1
+        );
+        assert_eq!(program.c.matches("cytlus_generic_fn_1(").count(), 5);
+    }
+}
+
+#[test]
 fn inferred_unit_calls_share_explicit_specializations() {
     for source in [
         "fn unit() {} fn id<T>(x: T) -> T { return x; } fn main() { id(unit()); }",
+        "fn u() {} fn id<T>(x: T) -> T { return x; } fn main() { id(()); id(u()); }",
         "fn u() -> Unit {}
          fn id<T: Copy>(x: T) -> T { return x; }
          fn take<T>(x: std.Option<T>) {}

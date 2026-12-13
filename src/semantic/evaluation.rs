@@ -444,6 +444,7 @@ fn intrinsic_sensitive(expression: &Expression, model: &super::SemanticModel) ->
         | Expression::Identifier(_)
         | Expression::IntegerLiteral { .. }
         | Expression::FloatLiteral { .. }
+        | Expression::UnitLiteral { .. }
         | Expression::Boolean { .. }
         | Expression::StringLiteral { .. }
         | Expression::QualifiedName { .. }
@@ -949,6 +950,7 @@ impl EvaluationPlanner<'_> {
             Expression::Identifier(_)
             | Expression::IntegerLiteral { .. }
             | Expression::FloatLiteral { .. }
+            | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
             | Expression::StringLiteral { .. }
             | Expression::QualifiedName { .. }
@@ -1487,6 +1489,7 @@ pub(super) fn walk_node_pruned<'a>(
             Expression::Identifier(_)
             | Expression::IntegerLiteral { .. }
             | Expression::FloatLiteral { .. }
+            | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
             | Expression::StringLiteral { .. }
             | Expression::QualifiedName { .. }
