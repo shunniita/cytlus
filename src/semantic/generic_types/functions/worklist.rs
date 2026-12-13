@@ -372,6 +372,8 @@ pub(in crate::semantic) struct InstanceAnalysis {
     facts: usize,
     #[cfg(test)]
     edges: usize,
+    #[cfg(test)]
+    signature_counts: HashMap<FunctionId, (usize, usize)>,
 }
 
 impl InstanceAnalysis {
@@ -568,6 +570,8 @@ pub(in crate::semantic) fn check_instances_with_context(
         if key.is_some() {
             super::super::uses::collect_body(definition, &scope, &mut builder, diagnostics);
         }
+        #[cfg(test)]
+        let before = (builder.signature_builds, builder.signature_reuses);
         let deferred = super::super::uses::collect_body_calls(
             definition,
             &scope,
@@ -600,6 +604,14 @@ pub(in crate::semantic) fn check_instances_with_context(
                 );
             }
         }
+        #[cfg(test)]
+        result.signature_counts.insert(
+            id,
+            (
+                builder.signature_builds - before.0,
+                builder.signature_reuses - before.1,
+            ),
+        );
         if let Some(id) = active {
             concrete_errors.extend(diagnostics.drain(start..).map(|error| (id, error)));
         }

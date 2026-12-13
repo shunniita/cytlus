@@ -280,6 +280,8 @@ pub(super) struct Builder<'d, 'p> {
     pub(super) function_signatures: HashMap<super::functions::InstanceKey, SubstitutedSignature>,
     #[cfg(test)]
     pub(super) signature_builds: usize,
+    #[cfg(test)]
+    pub(super) signature_reuses: usize,
 }
 
 pub(in crate::semantic) fn instantiate<'p>(
@@ -309,6 +311,8 @@ impl<'d, 'p> Builder<'d, 'p> {
             function_signatures: HashMap::new(),
             #[cfg(test)]
             signature_builds: 0,
+            #[cfg(test)]
+            signature_reuses: 0,
             output: Instances {
                 singletons: vec![None; declarations.declarations.len()],
                 ..Instances::default()

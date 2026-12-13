@@ -11,6 +11,7 @@ use cytlus::{
 mod c_execution;
 
 const NON_VALUE: &str = "assignment does not produce a value";
+const POSITION: &str = "`Unit` is not allowed in this type position";
 
 fn rejects(source: &str, expected: &[(&str, &str)]) {
     let diagnostics = compile(CompileInput {
@@ -723,20 +724,32 @@ fn unit_return_expressions_require_values_even_in_deferred_blocks() {
 }
 
 fn rejects_return(source: &str, expected: &[(&str, &str)]) {
+    rejects_with_cli("return", source, expected);
+}
+
+fn rejects_with_cli(case: &str, source: &str, expected: &[(&str, &str)]) {
     rejects(source, expected);
-    let dir = unit_test_output().join("return_diagnostics");
+    let expected: Vec<_> = expected
+        .iter()
+        .map(|&(fragment, message)| (source.rfind(fragment).unwrap(), fragment, message))
+        .collect();
+    rejects_at_cli(case, source, &expected);
+}
+
+fn rejects_at_cli(case: &str, source: &str, expected: &[(usize, &str, &str)]) {
+    let dir = unit_test_output().join(format!("{case}_diagnostics"));
+    let file = format!("unit_{case}.cyt");
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("unit_return.cyt"), source).unwrap();
+    fs::write(dir.join(&file), source).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_cytlusc"))
         .current_dir(dir)
-        .arg("unit_return.cyt")
+        .arg(&file)
         .output()
         .unwrap();
     let mut stderr = String::new();
-    for &(fragment, message) in expected {
-        let start = source.rfind(fragment).unwrap();
+    for &(start, fragment, message) in expected {
         stderr.push_str(&format!(
-            "error: {message}\n --> unit_return.cyt:1:{}\n  |\n1 | {source}\n  | {}{}\n\n",
+            "error: {message}\n --> {file}:1:{}\n  |\n1 | {source}\n  | {}{}\n\n",
             start + 1,
             " ".repeat(start),
             "^".repeat(fragment.len()),
@@ -1110,8 +1123,60 @@ fn inferred_unit_keeps_independent_errors_and_checks_literals_and_bounds() {
 }
 
 #[test]
+fn repeated_unit_reference_errors_point_to_each_call_once() {
+    let source = concat!(
+        "import std; fn make() {} fn see<T>(a: &T) {} ",
+        "fn main() { let u = make(); let mut a = make(); let mut b = make(); ",
+        "see(&u); see(&u); see::<Unit>(&u); see::<Unit>(&u); ",
+        "std.swap(&mut a, &mut b); std.swap(&mut a, &mut b); }"
+    );
+    let mut expected = Vec::new();
+    for (call, fragment) in [
+        ("see(&u)", "see"),
+        ("<Unit>", "<Unit>"),
+        ("std.swap", "std.swap"),
+    ] {
+        let sites: Vec<_> = source.match_indices(call).collect();
+        assert_eq!(sites.len(), 2);
+        for (start, _) in sites {
+            expected.push((start, fragment, POSITION));
+        }
+    }
+    rejects_at_cli("references", source, &expected);
+    rejects_with_cli(
+        "references",
+        "fn see<T>(a: &T) {} fn main() { see(()); }",
+        &[(
+            "()",
+            "reference parameter requires an explicit reference argument with matching access",
+        )],
+    );
+}
+
+#[test]
+fn invalid_unit_references_cannot_drive_inference_or_hide_argument_errors() {
+    for (callee, site) in [("see", "see"), ("see::<Unit>", "<Unit>")] {
+        let source = format!(
+            "fn see<T>(a: &T) -> i32 {{ return 1; }} fn pair<T>(a: T, b: T) {{}} \
+             fn main() {{ let u = (); pair({callee}(&u), true); }}"
+        );
+        rejects_with_cli("inference", &source, &[(site, POSITION)]);
+        for assignment in ["x=1", "x+=1"] {
+            let source = format!(
+                "fn see<T>(a: &T, b: [i32; 1]) {{}} fn main() {{ let u = (); let mut x = 0; \
+                 {callee}(&u, [{assignment}]); }}"
+            );
+            rejects_with_cli(
+                "inference",
+                &source,
+                &[(site, POSITION), (assignment, NON_VALUE)],
+            );
+        }
+    }
+}
+
+#[test]
 fn unit_storage_keeps_reference_and_function_type_restrictions() {
-    const POSITION: &str = "`Unit` is not allowed in this type position";
     for ty in ["&Unit", "&mut Unit", "&[Unit]", "fn(Unit) -> i32"] {
         for params in ["", "<T>"] {
             rejects(

@@ -627,7 +627,13 @@ fn prepare_signature(
         .as_ref()
         .and_then(|key| builder.function_signatures.get(key))
     {
-        Some(substituted) => substituted.clone(),
+        Some(substituted) => {
+            #[cfg(test)]
+            {
+                builder.signature_reuses += 1;
+            }
+            substituted.clone()
+        }
         None => {
             let previous = builder.output.provenance.active.clone();
             if let Some(key) = &key {
