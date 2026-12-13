@@ -1610,6 +1610,7 @@ fn assert_slice_type(ty: &ResolvedType) {
     let ResolvedType::Slice { element, .. } = ty else {
         panic!("slice descriptor requires a slice type");
     };
+    assert_ne!(**element, ResolvedType::Unit);
     assert_value_type(element);
 }
 
@@ -1631,10 +1632,8 @@ fn assert_temp_type(request: &EvaluationTempRequest) {
 
 fn assert_value_type(ty: &ResolvedType) {
     match ty {
-        ResolvedType::OpaqueHandle(_) => {}
         ResolvedType::Slice { .. }
         | ResolvedType::CCallback { .. }
-        | ResolvedType::Unit
         | ResolvedType::Unknown
         | ResolvedType::OpaqueParameter { .. } => {
             panic!("evaluation storage requires a resolved value type")
@@ -1644,11 +1643,10 @@ fn assert_value_type(ty: &ResolvedType) {
             return_type,
         } => {
             for parameter in parameters {
+                assert_ne!(*parameter, ResolvedType::Unit);
                 assert_value_type(parameter);
             }
-            if **return_type != ResolvedType::Unit {
-                assert_value_type(return_type);
-            }
+            assert_value_type(return_type);
         }
         ResolvedType::Tuple(elements) => {
             assert!(elements.len() >= 2);
@@ -1660,7 +1658,9 @@ fn assert_value_type(ty: &ResolvedType) {
             assert!(*length > 0);
             assert_value_type(element);
         }
-        ResolvedType::Bool
+        ResolvedType::OpaqueHandle(_)
+        | ResolvedType::Unit
+        | ResolvedType::Bool
         | ResolvedType::Int { .. }
         | ResolvedType::CInt(_)
         | ResolvedType::Float(_)
@@ -2819,7 +2819,7 @@ fn validate_match_plan(
     assert!(!plan.result_type.contains_unknown());
     if is_statement {
         assert_eq!(plan.result_type, ResolvedType::Unit);
-    } else if plan.result_type != ResolvedType::Unit {
+    } else {
         assert_value_type(&plan.result_type);
     }
     assert_eq!(plan.result_type, match_site.result_type);
@@ -3886,6 +3886,98 @@ fn test(text: str) {
     }
 
     #[test]
+    fn evaluation_storage_accepts_unit_and_unit_arrays() {
+        assert_value_type(&ResolvedType::Unit);
+        assert_value_type(&array(ResolvedType::Unit, 2));
+    }
+
+    #[test]
+    fn evaluation_storage_rejects_unresolved_and_invalid_types() {
+        for ty in [
+            ResolvedType::Unknown,
+            array(ResolvedType::Unknown, 2),
+            array(ResolvedType::Unit, 0),
+            ResolvedType::Tuple(vec![ResolvedType::Unit]),
+        ] {
+            assert!(std::panic::catch_unwind(|| assert_value_type(&ty)).is_err());
+        }
+    }
+
+    #[test]
+    fn evaluation_storage_keeps_slice_and_function_parameter_restrictions() {
+        for element in [ResolvedType::Unit, array(ResolvedType::Unit, 2)] {
+            let slice = ResolvedType::Slice {
+                element: Box::new(element.clone()),
+                access: ReferenceAccess::Shared,
+            };
+            let function = ResolvedType::Function {
+                parameters: vec![element.clone()],
+                return_type: Box::new(ResolvedType::Unit),
+            };
+            let allowed = element != ResolvedType::Unit;
+            assert_eq!(
+                std::panic::catch_unwind(|| assert_slice_type(&slice)).is_ok(),
+                allowed
+            );
+            assert_eq!(
+                std::panic::catch_unwind(|| assert_value_type(&function)).is_ok(),
+                allowed
+            );
+        }
+    }
+
+    #[test]
+    fn completed_plans_capture_unit_and_unit_arrays() {
+        let source = "fn a() -> i32 { return 1; } fn b() -> i32 { return 2; }
+                      fn take(x: i32, y: i32) {} fn f() { take(a(), b()); }";
+        let program = parse(source);
+        let mut model = analyze_semantics(&program).unwrap();
+        let site = span(source, "take(a(), b())");
+        for ty in [ResolvedType::Unit, array(ResolvedType::Unit, 2)] {
+            // 型検査でUnitの引数を許す前に、計画への入力だけを差し替える。
+            let (_, ValueCandidate::Call { arguments }) = model
+                .evaluation_candidates
+                .values
+                .iter_mut()
+                .find(|(owner, _)| *owner == site)
+                .unwrap()
+            else {
+                panic!("expected a call candidate");
+            };
+            let CallOperand::Value(first) = &mut arguments[0] else {
+                panic!("expected a value argument");
+            };
+            first.ty = ty.clone();
+            let table = plan_evaluation(&program.functions, &model);
+            let [EvaluationPlan::OrderedValues { captures }] = table.plans_at(site) else {
+                panic!("expected ordered argument evaluation");
+            };
+            assert_eq!(captures.len(), 1);
+            assert_eq!(captures[0].operand(), span(source, "a()"));
+            assert_eq!(captures[0].ty(), &ty);
+            assert_eq!(table.requests.len(), 1);
+            assert_eq!(table.requests[0].ty, ty);
+        }
+    }
+
+    #[test]
+    fn completed_plans_reject_mismatched_unit_requests() {
+        let program = parse("fn a() -> i32 { return 1; } fn f() -> bool { return a() < a(); }");
+        let model = analyze_semantics(&program).unwrap();
+        assert_eq!(model.evaluation.requests[0].ty, int(IntWidth::W32, true));
+        for ty in [ResolvedType::Unit, array(ResolvedType::Unit, 2)] {
+            let mut invalid = model.evaluation.clone();
+            invalid.requests[0].ty = ty;
+            let error =
+                std::panic::catch_unwind(|| invalid.validate(&program, &model)).unwrap_err();
+            assert_eq!(
+                error.downcast_ref::<&str>(),
+                Some(&"orphan or mismatched evaluation temporary request")
+            );
+        }
+    }
+
+    #[test]
     fn completed_plan_invariants_reject_missing_duplicate_and_invalid_storage() {
         let source = "fn a() -> i32 { return 1; } fn f() -> bool { return a() < a(); }";
         let program = parse(source);
@@ -3912,12 +4004,7 @@ fn test(text: str) {
         let mut wrong_role = model.evaluation.clone();
         wrong_role.requests[0].key.role = TempRole::AggregateValue;
         reject(wrong_role);
-        for ty in [
-            ResolvedType::Unknown,
-            ResolvedType::Unit,
-            array(ResolvedType::Unknown, 2),
-            array(ResolvedType::Unit, 2),
-        ] {
+        for ty in [ResolvedType::Unknown, array(ResolvedType::Unknown, 2)] {
             let mut invalid = model.evaluation.clone();
             invalid.requests[0].ty = ty;
             reject(invalid);

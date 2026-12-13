@@ -910,8 +910,8 @@ pub struct MatchPlan {
 /// 型確定と感受性判定を終えた評価計画の共有契約です。
 ///
 /// 候補とは別の型で、型付けから直接生成側へ渡しません。同じsiteに複数の
-/// 種別が共存できます。完成時には全型がUnknown/Unitを含まないこと（statement matchの
-/// `MatchPlan.result_type` を除く）と、keyの用途・ordinalの一意性を検証します。
+/// 種別が共存できます。Unitとその配列は退避できます。完成時には型にUnknownが
+/// 残っていないこと、keyの用途・ordinalの一意性、退避要求と計画の一致を検証します。
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum EvaluationPlan {
     /// 感受性のあるオペランドの最後以外をソース順に退避します。
