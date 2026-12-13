@@ -46,6 +46,7 @@ struct CallStage<'a> {
 struct InfixRenderStep<'a> {
     site: Span,
     operator: &'a str,
+    unit_equality: bool,
     sequenced_helper: Option<&'a str>,
 }
 
@@ -1805,6 +1806,7 @@ impl<'a> CodeGenerator<'a> {
         let code = in_context(value, CExprContext::Value);
         if self.body().discards_move_value(expression.span())
             || self.is_unit_read(expression)
+            || self.is_unit_equality(expression)
             || matches!(
                 expression,
                 Expression::Constructor { .. }
@@ -2561,6 +2563,13 @@ impl<'a> CodeGenerator<'a> {
         })
     }
 
+    fn is_unit_equality(&self, expression: &Expression) -> bool {
+        matches!(expression, Expression::Infix { left, operator, right, .. }
+            if matches!(operator.as_str(), "==" | "!=")
+                && self.expression_type(left.span()) == Some(&ResolvedType::Unit)
+                && self.expression_type(right.span()) == Some(&ResolvedType::Unit))
+    }
+
     fn render_infix_tree(&self, expression: &Expression, replacements: &[(Span, CExpr)]) -> CExpr {
         enum Frame<'a> {
             Operand(&'a Expression),
@@ -2621,6 +2630,7 @@ impl<'a> CodeGenerator<'a> {
                             frames.push(Frame::Finish(InfixRenderStep {
                                 site,
                                 operator,
+                                unit_equality: self.is_unit_equality(operand),
                                 sequenced_helper,
                             }));
                             frames.push(Frame::Operand(right));
@@ -2962,8 +2972,16 @@ impl<'a> CodeGenerator<'a> {
         let InfixRenderStep {
             site,
             operator,
+            unit_equality,
             sequenced_helper,
         } = *step;
+        if unit_equality {
+            let result = u8::from(operator == "==");
+            return CExpr {
+                text: format!("(void)({}), (void)({}), {result}", left.text, right.text),
+                form: Comma,
+            };
+        }
         if self.body().strings().is_comparison(site) {
             let eq = self
                 .names

@@ -1876,7 +1876,11 @@ impl BinaryKind {
             BinaryKind::Arithmetic | BinaryKind::Ordering => ty.is_numeric(),
             BinaryKind::Remainder | BinaryKind::Shift | BinaryKind::Bitwise => ty.is_integer(),
             BinaryKind::Equality => {
-                ty.is_numeric() || matches!(ty, ResolvedType::Bool | ResolvedType::Str)
+                ty.is_numeric()
+                    || matches!(
+                        ty,
+                        ResolvedType::Bool | ResolvedType::Str | ResolvedType::Unit
+                    )
             }
             BinaryKind::Logical => *ty == ResolvedType::Bool,
         }
@@ -2474,6 +2478,13 @@ fn report_refused_operands(
     operands: [(&Expression, &ResolvedType); 2],
     cx: &mut TypingContext<'_>,
 ) -> bool {
+    // Unit との異種比較は、相手が等値比較できない型でも型不一致として報告する。
+    if matches!(kind, BinaryKind::Equality)
+        && operands.iter().any(|(_, ty)| **ty == ResolvedType::Unit)
+    {
+        return false;
+    }
+
     if let Some((_, ty @ ResolvedType::CInt(_))) = operands
         .iter()
         .find(|(_, ty)| matches!(ty, ResolvedType::CInt(_)))

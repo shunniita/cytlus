@@ -1176,6 +1176,122 @@ fn unit_storage_keeps_size_and_move_checks_after_substitution() {
 }
 
 #[test]
+fn unit_equality_requires_matching_types() {
+    for op in ["==", "!="] {
+        for (left, right, expected, found) in [
+            ("u()", "1", "Unit", "i32"),
+            ("true", "()", "bool", "Unit"),
+            ("()", "s", "Unit", "S"),
+        ] {
+            rejects(
+                &format!("struct S {{ x: i32 }} fn u() {{}} fn f(s: S) {{ {left} {op} {right}; }}"),
+                &[(op, &format!("expected `{expected}`, found `{found}`"))],
+            );
+        }
+    }
+}
+
+#[test]
+fn unit_equality_uses_the_operand_types_of_each_specialization() {
+    let source = r#"
+fn same(u: Unit) -> bool { return u == u; }
+fn different(u: Unit) -> bool { return u != u; }
+fn self_eq<T: Eq>(u: T) -> bool { return u == u; }
+fn self_ne<T: Eq>(u: T) -> bool { return u != u; }
+fn eq<T: Eq>(x: T, y: T) -> bool { return x == y; }
+fn ne<T: Eq>(x: T, y: T) -> bool { return x != y; }
+#[export] fn check() -> bool {
+    let u = ();
+    let equal = u == ();
+    u != u;
+    return equal && same(u) && !different(u) && self_eq::<Unit>(u) && !self_ne(u)
+        && eq(u, u) && !ne(u, u) && !eq(1, 2) && ne(1, 2);
+}
+"#;
+    let driver = "int main(void) { return !check(); }";
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let program = run_c_matrix("unit_equality", source, profile, driver, 0, b"");
+        let c = &program.c;
+        assert!(!c.contains("(void)equal;"), "{c}");
+        for op in [" == ", " != "] {
+            assert_eq!(c.matches(op).count(), 1, "{c}");
+        }
+        for result in [0, 1] {
+            let sequence = format!("return (void)(u), (void)(u), {result};");
+            assert_eq!(c.matches(&sequence).count(), 2, "{c}");
+        }
+        assert!(c.contains("(void)((void)(u), (void)(u), 0);"), "{c}");
+    }
+}
+
+#[test]
+fn unit_equality_evaluates_both_sides_once_until_failure() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn a() { mark(1); }
+fn b() { mark(2); }
+fn eq<T: Eq>(x: T, y: T) -> bool { return x == y; }
+fn ne<T: Eq>(x: T, y: T) -> bool { return x != y; }
+#[export] fn compare() -> bool {
+    a() == b(); mark(0);
+    a() != b(); mark(0);
+    eq(a(), b()); mark(0);
+    ne(a(), b()); mark(0);
+    let same = a() == b(); mark(0);
+    let different = a() != b(); mark(0);
+    let generic_same = eq(a(), b()); mark(0);
+    let generic_different = ne(a(), b()); mark(0);
+    return same && !different && generic_same && !generic_different;
+}
+fn first(fail: bool) -> std.Result<Unit, i32> {
+    mark(1);
+    if fail { return std.Result::<Unit, i32>::Err(7); }
+    return std.Result::<Unit, i32>::Ok(());
+}
+fn attempt(fail: bool) -> std.Result<bool, i32> {
+    let same = first(fail)? == b();
+    return std.Result::<bool, i32>::Ok(same);
+}
+#[export] fn try_eq(fail: bool) -> bool {
+    return match (attempt(fail)) { std.Result::Ok(x) => x, std.Result::Err(_) => false };
+}
+fn at(index: i32) -> Unit {
+    let cells: [Unit; 1] = [()];
+    mark(1);
+    return cells[index];
+}
+#[export] fn trap(index: i32) { at(index) != b(); }
+"#;
+    let driver = r#"
+#include <stdio.h>
+void mark(int32_t n) { putchar(n ? '0' + n : '|'); }
+int main(void) {
+    if (!compare() || !try_eq(false)) return 1;
+    mark(0);
+    if (try_eq(true)) return 1;
+    mark(0);
+    return 0;
+}
+"#;
+    run_c_matrix(
+        "unit_equality_effects",
+        source,
+        TargetProfile::Hosted,
+        driver,
+        0,
+        b"12|12|12|12|12|12|12|12|12|1|",
+    );
+    run_c_matrix(
+        "unit_equality_trap",
+        source,
+        TargetProfile::Freestanding,
+        &driver.replace("return 0;", "trap(1); return 0;"),
+        43,
+        b"12|12|12|12|12|12|12|12|12|1|1",
+    );
+}
+
+#[test]
 fn unit_annotations_require_unit_values_and_do_not_enable_other_operations() {
     for ty in ["Unit", "[Unit; 3]"] {
         rejects(
