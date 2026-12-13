@@ -108,6 +108,22 @@ pub(crate) enum Expectation<'a> {
     Statement,
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum ExpressionUse<'a> {
+    Checked(Expectation<'a>),
+    // 入れ子の分岐も代入を拒否するが、Unit の診断は外側の合流や入力型の検査に残す。
+    Input,
+}
+
+impl<'a> ExpressionUse<'a> {
+    pub(super) fn expectation(self) -> Expectation<'a> {
+        match self {
+            Self::Checked(expectation) => expectation,
+            Self::Input => Expectation::AnyValue,
+        }
+    }
+}
+
 /// 確定待ちの整数リテラル 1 個です。
 ///
 /// 値を運ぶのは、確定した型に収まるかを確定の時点で判定するためです。位置だけでは
@@ -1949,7 +1965,15 @@ pub(crate) fn type_expression(
     expectation: Expectation<'_>,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
-    let result = type_expression_inner(expr, expectation, cx);
+    type_expression_for(expr, ExpressionUse::Checked(expectation), cx)
+}
+
+fn type_expression_for(
+    expr: &Expression,
+    usage: ExpressionUse<'_>,
+    cx: &mut TypingContext<'_>,
+) -> TypeResult {
+    let result = type_expression_inner(expr, usage, cx);
     if let TypeResult::Known(ty) = &result {
         record_known_expression(expr.span(), ty, cx);
     }
@@ -1975,7 +1999,7 @@ fn type_propagation(
         );
     }
     // Unit も入力型の不一致として疑問符の位置に報告する。
-    let Some(ty) = resolve_value(operand, Expectation::Statement, cx) else {
+    let Some(ty) = resolve_input_type(operand, cx) else {
         return TypeResult::Poisoned;
     };
     if in_cleanup || ty.contains_unknown() {
@@ -2052,9 +2076,10 @@ fn type_propagation(
 
 fn type_expression_inner(
     expr: &Expression,
-    expectation: Expectation<'_>,
+    usage: ExpressionUse<'_>,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
+    let expectation = usage.expectation();
     // 数値リテラルを先に見ます。`-128i8` は単項マイナスの式ではなく 1 個のリテラルです
     if let Some(result) = type_literal_expression(expr, cx.literals, cx.diagnostics) {
         return result;
@@ -2217,7 +2242,7 @@ fn type_expression_inner(
             cx.report("`if` as a value is unsupported".to_string(), expr.span());
             TypeResult::Poisoned
         }
-        Expression::ValueIf { .. } => super::value_if::type_if(expr, expectation, cx),
+        Expression::ValueIf { .. } => super::value_if::type_if(expr, usage, cx),
         Expression::LetIn {
             name, value, body, ..
         } => super::value_if::type_binding(name, value, body, expectation, cx),
@@ -2230,7 +2255,7 @@ fn type_expression_inner(
             Span::new(token.span.start, close.end),
             scrutinee,
             arms,
-            expectation,
+            usage,
             cx,
         ),
         Expression::ArrayLiteral { elements, .. } => {
@@ -3176,6 +3201,14 @@ pub(super) fn recover_operand(
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
     let result = type_expression(expr, Expectation::AnyValue, cx);
+    finalize_operand(result, None, cx)
+}
+
+pub(super) fn resolve_input_type(
+    expr: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let result = type_expression_for(expr, ExpressionUse::Input, cx);
     finalize_operand(result, None, cx)
 }
 
