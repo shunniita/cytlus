@@ -1,7 +1,7 @@
 {
   "feature_name": "unit-type-arguments",
   "created_at": "2026-12-13T10:34:42+09:00",
-  "updated_at": "2026-12-13T10:48:45+09:00",
+  "updated_at": "2026-12-13T21:00:00+09:00",
   "language": "ja",
   "phase": "design-generated",
   "approvals": {
@@ -12,13 +12,22 @@
       "human_reviewed": true,
       "authorization_basis": "workflow-delegation.md",
       "artifact_path": "requirements.md",
-      "artifact_sha256": "31bbabdf7d98f6169edda1f35afee5bb525d1978e3444e377f08782b6271953c",
+      "artifact_sha256": "84546fd6a6367eaeb87e30dd2b140d5e826085f0a2360a1579d3df39d8739171",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
       "approved_at": "2026-12-13"
     },
     "design": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "5d5202eda8f5eb251892c7ef477fcbcddc5bd80b98133143222277d482e84909",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-13"
     },
     "tasks": {
       "generated": false,

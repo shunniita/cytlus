@@ -37,7 +37,7 @@ Cytlus で成功時に渡すデータがない処理を表すため、利用者�
 
 1. When 通常の関数の仮引数、ローカル変数、構造体のフィールド、列挙子の中身、固定長配列やタプルの要素に `Unit` を指定する, the Cytlus compiler shall それぞれの位置で `Unit` の値を受け渡しできるようにする。
 2. When `let x = u();` のように初期値が `Unit` で型注釈がない, the Cytlus compiler shall 変数の型を `Unit` とし、その値を読み出せるようにする。
-3. When 戻り型が省略または `Unit` の関数で `return ();` または `return u();` のように `Unit` の値を返す, the Cytlus compiler shall 式を評価してから関数を終了し、従来の `return;` と関数末尾への到達も引き続き認める。
+3. When 戻り型が省略または `Unit` の関数で `return ();` または `return u();` のように `Unit` の値を返す, the Cytlus compiler shall 式を評価してから関数を終了する。値を書かない `return;` と関数末尾への到達も、`Unit` の値を返す終了として認める。戻り型が `Unit` でない関数（generic関数の `T` と無名関数を含む）の `return;` は拒否する。
 4. If 値の受け渡しで一方が `Unit`、他方が異なる具体的な値型である, then the Cytlus compiler shall 暗黙に値を捨てたり補ったりせず、型の不一致を診断する。
 5. When `if` 式または `match` 式に値を返す経路があり、そのすべてが `Unit` の値を返す, the Cytlus compiler shall 分岐の網羅性など既存の条件を満たせば式全体を `Unit` の値として扱う。
 
