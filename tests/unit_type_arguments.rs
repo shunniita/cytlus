@@ -63,6 +63,108 @@ fn assignments_in_value_positions_highlight_only_the_assignment() {
 }
 
 #[test]
+fn deferred_arrays_reject_assignments_with_or_without_a_signature() {
+    for assignment in ["x=1", "x+=1"] {
+        for call in [
+            "id([@])",
+            "id(match (true) { true => [@], false => [1] })",
+            "id::<[i32;1]>(match (true) { true => [@], false => [1] })",
+            "see([@])",
+            "see::<[i32;1]>([@])",
+            "row([@], 1u8)",
+            "row::<u8>([@], 1u8)",
+            "id([id(@)])",
+        ] {
+            let call = call.replace('@', assignment);
+            let source = format!(
+                "fn id<T>(a:T) -> T {{ return a; }}
+                 fn see<T>(a:&T) {{}}
+                 fn row<T>(a:[T;1], b:T) {{}}
+                 fn main() {{ let mut x = 0; {call}; }}"
+            );
+            rejects(&source, &[(assignment, NON_VALUE)]);
+        }
+    }
+}
+
+#[test]
+fn another_argument_supplies_the_array_element_type_despite_an_assignment() {
+    for callee in ["row", "row::<u8>"] {
+        let source = format!(
+            "fn row<T>(a:[T;2], b:T) {{}} fn main() {{ let mut x = 0; {callee}([x=1,256], 1u8); }}"
+        );
+        rejects(
+            &source,
+            &[("x=1", NON_VALUE), ("256", "`256` does not fit in `u8`")],
+        );
+    }
+}
+
+#[test]
+fn deferred_value_if_arrays_keep_the_first_parse_error() {
+    for callee in ["id", "id::<[i32;1]>"] {
+        for (branch, operator) in [("[x=1]", "="), ("let n = 2 in [x+=n]", "+=")] {
+            let source = format!(
+                "fn id<T>(a:T) {{}} fn main() {{ let mut x = 0;
+                 {callee}(if true {{ {branch} }} else {{ [1] }}); }}"
+            );
+            rejects(
+                &source,
+                &[(
+                    operator,
+                    "assignment is not allowed in a value-if branch expression",
+                )],
+            );
+        }
+    }
+}
+
+#[test]
+fn deferred_errors_suppress_only_related_missing_parameters() {
+    rejects(
+        "fn pair<T,U>(a:T,b:[U;1]) {} fn main() { let mut x = 0; pair([x=1],[1]); }",
+        &[
+            (
+                "pair",
+                "cannot infer type argument `U` of `pair`; write them explicitly as `pair::<...>`",
+            ),
+            ("x=1", NON_VALUE),
+        ],
+    );
+    rejects(
+        "fn f<T,U>(a:[T;1],b:U,c:U) {} fn main() { let mut x = 0; f([x+=1],1u8,true); }",
+        &[
+            ("x+=1", NON_VALUE),
+            (
+                "true",
+                "conflicting types for type parameter `U` of `f`: `u8` from argument 2, `bool` from argument 3",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn deferred_array_recovery_respects_bindings_and_closure_statements() {
+    for arg in [
+        "[1]",
+        "[fn() -> i32 { let mut x = 0; x+=1; return x; }]",
+        "if true { let f = fn() -> i32 { let mut x = 0; x=1; return x; } in [f()] } else { [1] }",
+    ] {
+        rejects(
+            &format!("fn id<T>(a:T) {{}} fn main() {{ id({arg}); }}"),
+            &[(
+                "id",
+                "cannot infer type argument `T` of `id`; write them explicitly as `id::<...>`",
+            )],
+        );
+    }
+    rejects(
+        "fn id<T>(a:T) {} fn main() { let mut x = 0; id(match (2) { n => [x=n] }); }",
+        &[("x=n", NON_VALUE)],
+    );
+}
+
+#[test]
 fn propagation_and_match_require_values_even_in_statements() {
     for assignment in ["x=1", "x+=1"] {
         for body in [

@@ -4194,6 +4194,11 @@ fn check_independent_calls_in(argument: &Expression, cx: &mut TypingContext<'_>)
     walk_node_pruned(BodyNode::Expression(argument), &mut |node| {
         match node {
             BodyNode::Expression(
+                assignment @ (Expression::Assign { .. } | Expression::CompoundAssign { .. }),
+            ) => {
+                type_expression(assignment, Expectation::AnyValue, cx);
+            }
+            BodyNode::Expression(
                 call @ Expression::Call {
                     function,
                     type_arguments,
@@ -8836,6 +8841,9 @@ mod tests {
             ("T", "&id(1).other", 2),
             ("&T", "id(1)", 2),
             ("T", "[id(1)]", 2),
+            ("T", "missing=id(1)", 2),
+            ("T", "[missing=id(1)]", 2),
+            ("&T", "[missing+=id(1)]", 2),
             ("&T", "&id(1).bytes", 2),
             ("T", "id(1)", 2),
         ] {
