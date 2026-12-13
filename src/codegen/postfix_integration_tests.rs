@@ -112,6 +112,31 @@ fn unit_calls_materialize_once_only_in_value_contexts() {
 }
 
 #[test]
+fn unit_match_as_a_value_keeps_each_call_in_its_conditional_arm() {
+    let source = "
+        fn first() {}
+        fn second() {}
+        fn run(c: bool) { (match (c) { true => first(), false => second() }); }
+    ";
+    analyze(&[("main.cyt", source)], |validated| {
+        let body = function_body(validated, "run");
+        let Statement::Expression { expression, .. } = &validated.body_ast(body).1.statements[0]
+        else {
+            panic!("expected a match expression")
+        };
+        let mut generator = CodeGenerator::new(validated);
+        generator.current_body = Some(body);
+        let value = generator.evaluate_expression(expression);
+        assert!(generator.output.is_empty());
+        assert_eq!(value.form, CExprForm::Comma);
+        assert_eq!(
+            value.text.split_once(" ? ").unwrap().1,
+            "(first(), ((unsigned char)0)) : (second(), ((unsigned char)0))"
+        );
+    });
+}
+
+#[test]
 fn unit_calls_keep_inner_chain_types_and_skip_replaced_results() {
     let source = "
         fn next() -> i32 { return 1; }

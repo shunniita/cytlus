@@ -1783,11 +1783,11 @@ impl<'a> CodeGenerator<'a> {
                 .match_plan_at(expression.span())
                 .is_some_and(|plan| plan.result_type == ResolvedType::Unit)
         {
-            if self
+            if let Some(plan) = self
                 .validated
                 .propagation_evaluation_at(self.body_context(), expression.span())
-                .is_some()
             {
+                assert!(plan.result.is_none(), "discarded Unit match owns a result");
                 self.record_plan(expression.span(), EvaluationPlanKind::Propagation);
             }
             self.generate_expression_match_statement(expression.span(), scrutinee, arms);
@@ -1964,11 +1964,18 @@ impl<'a> CodeGenerator<'a> {
             return replacement.clone();
         }
 
-        let value = self.render_expression_before_extern_check(
-            expr,
-            replacements,
-            recognize_current_call_result,
-        );
+        let value = if let Expression::Match {
+            scrutinee, arms, ..
+        } = expr
+        {
+            self.render_match_expression(expr.span(), scrutinee, arms, replacements, demand)
+        } else {
+            self.render_expression_before_extern_check(
+                expr,
+                replacements,
+                recognize_current_call_result,
+            )
+        };
         let value = self.finish_call(expr, demand, value);
         self.wrap_extern_argument(expr.span(), value)
     }
@@ -2309,11 +2316,7 @@ impl<'a> CodeGenerator<'a> {
                     "branch and binding expressions are lowered before C expression rendering"
                 )
             }
-            Expression::Match {
-                scrutinee, arms, ..
-            } => {
-                return self.render_match_expression(expr.span(), scrutinee, arms, replacements);
-            }
+            Expression::Match { .. } => unreachable!("match rendering requires the result demand"),
             Expression::TupleLiteral { .. } => {
                 unreachable!("tuple literals have an ordered aggregate plan")
             }

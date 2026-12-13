@@ -59,6 +59,7 @@ impl CodeGenerator<'_> {
                 let result = self.evaluate_value_tail(
                     expression_at(expression, *consequence).unwrap(),
                     plan.result.as_ref(),
+                    CExprContext::Value,
                 );
                 self.indent_level -= 1;
                 self.emit("} else {");
@@ -66,6 +67,7 @@ impl CodeGenerator<'_> {
                 self.evaluate_value_tail(
                     expression_at(expression, *alternative).unwrap(),
                     plan.result.as_ref(),
+                    CExprContext::Value,
                 );
                 self.indent_level -= 1;
                 self.emit("}");
@@ -97,6 +99,7 @@ impl CodeGenerator<'_> {
                 let result = self.evaluate_value_tail(
                     expression_at(expression, *body).unwrap(),
                     plan.result.as_ref(),
+                    CExprContext::Value,
                 );
                 self.indent_level -= 1;
                 self.emit("}");
@@ -981,10 +984,11 @@ impl CodeGenerator<'_> {
         }
     }
 
-    fn evaluate_value_tail(
+    pub(super) fn evaluate_value_tail(
         &mut self,
         expression: &Expression,
         storage: Option<&EvaluationTempRequest>,
+        discard_context: CExprContext,
     ) -> CExpr {
         if let Some(storage) = storage {
             let value = self.evaluate_expression(expression);
@@ -994,7 +998,7 @@ impl CodeGenerator<'_> {
             self.save_propagation_value(storage, value, false)
         } else {
             let value = self.evaluate_expression_for(expression, Demand::Discard);
-            self.emit(&format!("(void)({});", value.text));
+            self.emit(&format!("(void)({});", in_context(value, discard_context)));
             CExpr {
                 text: "(void)0".into(),
                 form: CExprForm::Atom,

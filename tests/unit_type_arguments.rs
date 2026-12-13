@@ -433,6 +433,75 @@ fn run_c_matrix(
 }
 
 #[test]
+fn discarded_unit_match_tails_do_not_materialize_call_results() {
+    let source = r#"
+fn log(n: i32) {}
+fn r() -> std.Result<i32, i32> { return std.Result::<i32, i32>::Ok(1); }
+fn run(c: bool) -> std.Result<i32, i32> {
+    (if c { match (true) { _ => log(r()?) } } else { log(0) });
+    (if c { let b = c in match (b) { true => log(r()?), false => log(2) } } else { log(0) });
+    (if c { match (c) { true => log(3), false => log(4) } } else { log(0) });
+    return r();
+}
+"#;
+    let c = compile(CompileInput {
+        source_name: "main.cyt",
+        source,
+    })
+    .unwrap();
+    assert_eq!(c.matches("(void)(cytlus_log(cytlus_temp").count(), 2, "{c}");
+    assert!(
+        c.contains("? (void)(cytlus_log(3)) : (void)(cytlus_log(4))"),
+        "{c}"
+    );
+    assert!(!c.contains("((unsigned char)0)"), "{c}");
+}
+
+#[test]
+fn discarded_unit_matches_run_only_the_selected_arm_once() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn read_value(fail: bool) -> std.Result<i32, i32> {
+    mark(2);
+    if fail { return std.Result::<i32, i32>::Err(7); }
+    return std.Result::<i32, i32>::Ok(3);
+}
+fn run(fail: bool) -> std.Result<i32, i32> {
+    let mut x = 0;
+    (match (true) { true => x = std.Result::<i32,i32>::Ok(1)?, false => x = 2 });
+    mark(x);
+    (if x == 1 { match (true) { _ => mark(read_value(fail)?) } } else { mark(9) });
+    match (x) {
+        _ => {
+            (match (false) { true => x = 8, false => if true { let n = x in mark(n) } else { mark(9) } });
+            for (; x == 1; match (x) { 4 => mark(read_value(false)?), _ => mark(9) }) {
+                x = 4;
+            }
+        }
+    }
+    return std.Result::<i32,i32>::Ok(x);
+}
+#[export] fn exercise(fail: bool) -> i32 {
+    return match (run(fail)) { std.Result::Ok(n) => n, std.Result::Err(e) => e };
+}
+"#;
+    let driver = r#"
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) { return exercise(false) != 4 || exercise(true) != 7; }
+"#;
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let program = run_c_matrix("discard_match", source, profile, driver, 0, b"12312312");
+        assert!(
+            !program.c.contains("unsigned char cytlus_temp"),
+            "{}",
+            program.c
+        );
+        assert!(!program.c.contains("((unsigned char)0)"), "{}", program.c);
+    }
+}
+
+#[test]
 fn scalar_chains_ending_in_unit_spill_only_above_64_calls() {
     let nested = |depth: usize| {
         format!(
