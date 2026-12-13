@@ -342,7 +342,7 @@ fn format_temp_declaration(
 fn c_base_type(ty: &ResolvedType, validated: &ValidatedProgram, names: &CNames) -> String {
     match ty {
         ResolvedType::OpaqueHandle(id) => format!("struct {} *", validated.opaque_name(*id)),
-        ResolvedType::Unit => "void".to_string(),
+        ResolvedType::Unit => "unsigned char".to_string(),
         ResolvedType::Bool => "bool".to_string(),
         ResolvedType::Int { .. } => integer_name(ty),
         ResolvedType::CInt(kind) => kind.c_spelling().to_string(),

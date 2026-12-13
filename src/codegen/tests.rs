@@ -947,6 +947,35 @@ fn the_prelude_matches_the_single_source_of_truth() {
 }
 
 #[test]
+fn unit_storage_uses_unsigned_char_for_fields_parameters_and_temporaries() {
+    let program = parse_ok("fn done() {}");
+    let validated = validate_program(&program).expect("fixture must validate");
+    let generator = CodeGenerator::new(&validated);
+    let (id, _) = validated.defined_functions().next().unwrap();
+    let parameter = crate::types::ParameterType {
+        ty: ResolvedType::Unit,
+        passing: ParameterPassing::Value,
+    };
+    assert_eq!(
+        generator.format_parameter(id, &parameter, "arg"),
+        "unsigned char arg"
+    );
+    assert_eq!(
+        c_declarator(&ResolvedType::Unit, "field", &validated, &generator.names),
+        "unsigned char field"
+    );
+    assert_eq!(
+        c_temp_declarator(
+            &CTempType::Value(ResolvedType::Unit),
+            "tmp",
+            &validated,
+            &generator.names,
+        ),
+        "unsigned char tmp"
+    );
+}
+
+#[test]
 fn a_value_less_return_type_is_void_whether_written_or_omitted() {
     // 明示 `Unit` と省略はどちらも同じ型へ解決されるので、C表記も一致する。
     let written = "fn done() -> Unit {}";

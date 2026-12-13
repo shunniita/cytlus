@@ -1707,8 +1707,8 @@ fn array_type_candidate(ty: &ResolvedType, validated: &ValidatedProgram<'_>) -> 
         ResolvedType::Tuple(_) => "tuple".to_string(),
         ResolvedType::Struct(id) => validated.struct_name(*id).to_string(),
         ResolvedType::Enum(id) => validated.enum_schema(*id).name.clone(),
-        ResolvedType::Unit
-        | ResolvedType::Unknown
+        ResolvedType::Unit => "unit".to_string(),
+        ResolvedType::Unknown
         | ResolvedType::OpaqueParameter { .. }
         | ResolvedType::Array { .. }
         | ResolvedType::Slice { .. }
@@ -4215,6 +4215,38 @@ mod tests {
             assert_eq!(names.array_type(&grid), "cytlus_array_i32_2x3");
             assert_eq!(names.array_items(), "cytlus_items");
         });
+    }
+
+    #[test]
+    fn unit_storage_array_names_preserve_shape_and_avoid_collisions() {
+        let source = "fn cytlus_array_unit_2x3() {}";
+        let mut parser = Parser::new(Lexer::new(source.to_string()));
+        let program = parser.parse_program();
+        assert!(parser.diagnostics.is_empty());
+        let validated = validate_program(&program).unwrap();
+        let grid = |element| ResolvedType::Array {
+            element: Box::new(ResolvedType::Array {
+                element: Box::new(element),
+                length: 3,
+            }),
+            length: 2,
+        };
+        let units = grid(ResolvedType::Unit);
+        let bytes = grid(ResolvedType::Int {
+            width: IntWidth::W8,
+            signed: false,
+        });
+        assert_ne!(units, bytes);
+        let candidate = super::array_type_candidate(&units, &validated);
+        assert_eq!(candidate, "cytlus_array_unit_2x3");
+        assert_eq!(
+            super::array_type_candidate(&bytes, &validated),
+            "cytlus_array_u8_2x3"
+        );
+        assert_eq!(
+            registry_for(source).allocate(&candidate, NamePosition::FileScope),
+            "cytlus_array_unit_2x3_0"
+        );
     }
 
     #[test]

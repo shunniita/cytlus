@@ -1655,7 +1655,8 @@ const OVERSIZED: u64 = OBJECT_SIZE_LIMIT + 1;
 fn object_size_lower_bound(ty: &ResolvedType, named_sizes: &HashMap<NamedTypeId, u64>) -> u64 {
     match ty {
         ResolvedType::OpaqueHandle(_) => 0,
-        ResolvedType::Bool
+        ResolvedType::Unit
+        | ResolvedType::Bool
         | ResolvedType::Int {
             width: IntWidth::W8,
             ..
@@ -1692,9 +1693,6 @@ fn object_size_lower_bound(ty: &ResolvedType, named_sizes: &HashMap<NamedTypeId,
         ResolvedType::Array { element, length } => object_size_lower_bound(element, named_sizes)
             .saturating_mul(*length)
             .min(OVERSIZED),
-        ResolvedType::Unit => {
-            unreachable!("an object has a concrete value type")
-        }
     }
 }
 
@@ -6251,6 +6249,27 @@ mod tests {
                 .collect::<Vec<_>>(),
             "{source}"
         );
+    }
+
+    #[test]
+    fn unit_storage_counts_one_byte_in_nested_aggregates() {
+        let sizes = HashMap::new();
+        let size = |ty: &ResolvedType| object_size_lower_bound(ty, &sizes);
+        let array = |element, length| ResolvedType::Array {
+            element: Box::new(element),
+            length,
+        };
+        assert_eq!(size(&ResolvedType::Unit), 1);
+        let row = array(ResolvedType::Unit, 3);
+        assert_eq!(size(&array(row.clone(), 2)), 6);
+        let huge = array(row, OBJECT_SIZE_LIMIT / 3 + 1);
+        assert!(aggregate_size_exceeds_limit(&huge, &sizes));
+        assert!(!aggregate_size_exceeds_limit(&array(huge, 2), &sizes));
+
+        let full = array(ResolvedType::Unit, OBJECT_SIZE_LIMIT);
+        assert_eq!(size(&full), OBJECT_SIZE_LIMIT);
+        let tuple = ResolvedType::Tuple(vec![full, ResolvedType::Unit]);
+        assert!(aggregate_size_exceeds_limit(&tuple, &sizes));
     }
 
     #[test]
