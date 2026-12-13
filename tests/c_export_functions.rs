@@ -806,7 +806,7 @@ fn exported_bodies_and_calls_keep_normal_diagnostics_and_locations() {
             "fn target() -> i32 { return true; }",
             "expected `i32`, found `bool`",
         ),
-        ("fn target() { return 1; }", "cannot return a value"),
+        ("fn target() { return 1; }", "expected `Unit`, found `i32`"),
         (
             "fn target(value: bool) -> i32 { if value { return 1; } }",
             "does not return a value on every path",

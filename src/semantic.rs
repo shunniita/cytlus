@@ -4688,18 +4688,6 @@ fn check_returned_value(
     return_type: &ResolvedType,
     cx: &mut typing::TypingContext<'_>,
 ) {
-    if *return_type == ResolvedType::Unit {
-        // 値を先に型付けする。値そのものの誤りは優先順位の上位で、返却側との噛み合わせは
-        // 5 段目の下位である。先に返却側を報告すると同じ構文要素へ 2 件並ぶ。
-        if typing::resolve_value(value, typing::Expectation::Statement, cx).is_some() {
-            cx.diagnostics.push(Diagnostic::new(
-                "a function without a return type cannot return a value",
-                value.span(),
-            ));
-        }
-        return;
-    }
-
     // 戻り値型が決まらなかった関数は宣言時に診断済みなので、返却側は報告しない。
     if return_type.contains_unknown() {
         if cx.globals.source_types.concrete_check {
@@ -5053,10 +5041,10 @@ fn analyze_statements<'a>(
                 if let Some(value) = return_value {
                     let mut cx = context(scopes, globals, names, out);
                     if deferred {
-                        // 戻り値型を期待として渡す。`Statement`では配列literalが型注釈なしの診断を重ねる。
-                        let expectation = match return_type {
-                            ResolvedType::Unit => typing::Expectation::Statement,
-                            ty => typing::Expectation::Value(ty),
+                        let expectation = if return_type.contains_unknown() {
+                            typing::Expectation::AnyValue
+                        } else {
+                            typing::Expectation::Value(return_type)
                         };
                         typing::resolve_value(value, expectation, &mut cx);
                     } else {
@@ -7893,17 +7881,17 @@ mod tests {
     }
 
     #[test]
-    fn a_function_without_a_return_type_cannot_return_a_value() {
-        let source = "fn nothing() { return 1; }\n";
+    fn unit_returns_reject_a_number_at_the_returned_expression() {
+        for source in [
+            "fn nothing() { return 1; }",
+            "fn nothing() -> Unit { return 1; }",
+        ] {
+            let diagnostics = analyze_source(source);
 
-        let diagnostics = analyze_source(source);
-
-        assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
-        assert!(
-            diagnostics[0].message.contains("cannot return a value"),
-            "{diagnostics:?}"
-        );
-        assert_eq!(diagnostics[0].span, at(source, "1"));
+            assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+            assert_eq!(diagnostics[0].message, "expected `Unit`, found `i32`");
+            assert_eq!(diagnostics[0].span, at(source, "1"));
+        }
     }
 
     #[test]

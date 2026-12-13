@@ -1435,7 +1435,15 @@ impl<'a> CodeGenerator<'a> {
 
     fn generate_return(&mut self, value: Option<&Expression>) {
         let value = value.map(|value| self.evaluate_expression(value));
-        self.generate_prepared_return(value);
+        if *self.body_return().1 == ResolvedType::Unit {
+            if let Some(value) = value {
+                let code = in_context(value, CExprContext::Value);
+                self.emit(&format!("(void)({code});"));
+            }
+            self.generate_prepared_return(None);
+        } else {
+            self.generate_prepared_return(value);
+        }
     }
 
     fn generate_prepared_return(&mut self, value: Option<CExpr>) {

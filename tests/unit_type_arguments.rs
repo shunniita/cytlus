@@ -637,6 +637,44 @@ fn unit_reads_and_discarded_branches_do_not_produce_unused_values() {
 }
 
 #[test]
+fn unit_return_expressions_require_values_even_in_deferred_blocks() {
+    for assignment in ["x = 1", "x += 1"] {
+        let body = format!("let mut x = 0; return {assignment};");
+        rejects(&format!("fn f() {{ {body} }}"), &[(assignment, NON_VALUE)]);
+        rejects(
+            &format!("fn f() -> Unit {{ defer {{ {body} }} }}"),
+            &[
+                ("return", "`return` is not allowed inside `defer`"),
+                (assignment, NON_VALUE),
+            ],
+        );
+    }
+}
+
+#[test]
+fn unit_return_expressions_run_once_before_cleanup_in_each_body() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn u() { mark(1); }
+fn normal() { defer mark(2); return u(); mark(3); }
+#[export] fn exercise() -> i32 {
+    let f = fn() -> Unit { defer mark(4); return u(); mark(5); };
+    normal();
+    f();
+    return 6;
+}
+"#;
+    let driver = r#"
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) { return exercise() != 6; }
+"#;
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        run_c_matrix("unit_return", source, profile, driver, 0, b"1214");
+    }
+}
+
+#[test]
 fn unit_calls_in_tuples_and_nested_branches_run_once_in_order() {
     let source = r#"
 extern "C" fn mark(n: i32);
