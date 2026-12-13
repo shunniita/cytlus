@@ -20,7 +20,6 @@ enum Outcome {
     Bound,
     Literal,
     ShapeMismatch,
-    Unit,
     Function,
     Uncertain,
 }
@@ -180,7 +179,7 @@ fn suppressed(
             continue;
         }
         match outcome {
-            Some(Outcome::Unit | Outcome::Function | Outcome::Uncertain) => return true,
+            Some(Outcome::Function | Outcome::Uncertain) => return true,
             Some(Outcome::ShapeMismatch) => shape = true,
             _ => other = true,
         }
@@ -295,7 +294,6 @@ impl Inference<'_> {
         let outcome = match &result {
             TypeResult::Poisoned => Outcome::Uncertain,
             TypeResult::Known(ty) if ty.contains_unknown() => Outcome::Uncertain,
-            TypeResult::Known(ResolvedType::Unit) => Outcome::Unit,
             TypeResult::Known(ResolvedType::Function { .. }) => Outcome::Function,
             TypeResult::Known(ty) => self.unify(&param.ty, ty, position),
             TypeResult::PendingInt { .. } => self.literal(&param.ty, Literal::Integer, position),
@@ -328,10 +326,8 @@ impl Argument<'_> {
         };
         match self {
             Self::Typed(outcome) => {
-                match outcome {
-                    Outcome::Unit => super::report_unit_value(arg.span(), cx),
-                    Outcome::Function => super::report_callable_binding(arg.span(), cx),
-                    _ => {}
+                if outcome == Outcome::Function {
+                    super::report_callable_binding(arg.span(), cx);
                 }
                 Some(outcome)
             }
@@ -464,13 +460,11 @@ fn check_missing_reference(
         report_missing_reference(arg, cx);
         return Outcome::ShapeMismatch;
     }
-    let Some(ty) = operand_type(arg, supply, cx) else {
+    if operand_type(arg, supply, cx).is_none() {
         return Outcome::Uncertain;
-    };
+    }
     let outcome = if before != Checkpoint::at(cx) {
         Outcome::Uncertain
-    } else if ty == ResolvedType::Unit {
-        Outcome::Unit
     } else {
         Outcome::ShapeMismatch
     };

@@ -397,15 +397,39 @@ fn shape_mismatches_suppress_only_parameters_with_no_other_occurrences() {
 }
 
 #[test]
-fn non_values_and_uncertain_arguments_suppress_undetermined_parameters() {
-    rejects(
+fn unit_calls_bind_value_parameters_but_do_not_supply_references() {
+    same_as_explicit(
         "fn f<T>(a: T) {} fn u() {} fn g() { f(u()); }",
-        &[("u()", "expected a value, found `Unit`")],
+        "f",
+        "Unit",
+        &[],
     );
     rejects(
         "fn f<T>(a: T) {} fn u() {} fn g() { f::<i32>(u()); }",
         &[("u()", "expected `i32`, found `Unit`")],
     );
+    rejects(
+        "fn f<T>(a: &T, b: [T; 2]) {} fn u() {} fn g() { f(u(), [1, 2]); }",
+        &[
+            (
+                "f",
+                "cannot infer type argument `T` of `f`; write them explicitly as `f::<...>`",
+            ),
+            ("u()", REFERENCE),
+        ],
+    );
+    rejects(
+        "fn f<T>(a: &T, b: [T; 2]) {} fn u() {} fn g() { f::<i32>(u(), [1, 2]); }",
+        &[("u()", REFERENCE)],
+    );
+    rejects(
+        &format!("{SEE} fn u() {{}} fn g() {{ see(u()); }}"),
+        &[("u()", REFERENCE)],
+    );
+}
+
+#[test]
+fn non_values_and_uncertain_arguments_suppress_undetermined_parameters() {
     same_as_explicit(
         "fn f<T>(a: T) {} fn g() { f(undefined); }",
         "f",
@@ -419,26 +443,14 @@ fn non_values_and_uncertain_arguments_suppress_undetermined_parameters() {
         &[UNDEFINED],
     );
     same_as_explicit(
-        &format!("{SEE} fn u() {{}} fn g() {{ see(u()); }}"),
-        "see",
-        "i32",
-        &[REFERENCE],
-    );
-    same_as_explicit(
         &format!("{SEE} fn g() {{ see([1, 2]); }}"),
         "see",
         "[i32; 2]",
         &[REFERENCE],
     );
-    for (arg, error) in [
-        ("cb", CALLABLE),
-        ("undefined", UNDEFINED),
-        ("u()", REFERENCE),
-    ] {
+    for (arg, error) in [("cb", CALLABLE), ("undefined", UNDEFINED)] {
         same_as_explicit(
-            &format!(
-                "fn f<T>(a: &T, b: [T; 2]) {{}} fn u() {{}} fn g() {{ {CB} f({arg}, [1, 2]); }}"
-            ),
+            &format!("fn f<T>(a: &T, b: [T; 2]) {{}} fn g() {{ {CB} f({arg}, [1, 2]); }}"),
             "f",
             "i32",
             &[error],

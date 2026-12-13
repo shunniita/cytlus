@@ -2945,10 +2945,6 @@ pub(crate) fn resolve_value(
     resolve_typed_value(result, expectation, cx)
 }
 
-fn report_unit_value(span: Span, cx: &mut TypingContext<'_>) {
-    cx.report("expected a value, found `Unit`".to_string(), span);
-}
-
 fn report_callable_binding(span: Span, cx: &mut TypingContext<'_>) {
     cx.report(
         "callable bindings are only allowed as callees or matching call arguments".to_string(),
@@ -8799,7 +8795,7 @@ mod tests {
     }
 
     #[test]
-    fn only_uncertain_inference_operands_prevent_preparation() {
+    fn uncertain_or_conflicting_inference_operands_prevent_preparation() {
         for (param, arg, prepared) in [
             ("T", "undefined", false),
             ("T", "match (true) { true => 1 }", false),
@@ -8808,7 +8804,7 @@ mod tests {
             ("&T", "256", true),
             ("&[T; 2]", "[1, 300]", true),
             ("T", "&s.bytes", true),
-            ("T", "u()", true),
+            ("T", "u()", false),
             ("T", "fn(x: i32) -> i32 { return x; }", true),
         ] {
             let source = format!(

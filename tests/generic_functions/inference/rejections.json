@@ -54,7 +54,7 @@
   },
   {
     "source": "inference_rejected_callable.cyt",
-    "type_arguments_determined": true,
+    "type_arguments_determined": false,
     "diagnostics": [
       [
         4,
@@ -68,8 +68,8 @@
       ],
       [
         5,
-        10,
-        "expected `u8`, found `Unit`"
+        18,
+        "conflicting types for type parameter `T` of `many`: `Unit` from argument 1, `u8` from argument 2"
       ],
       [
         6,
@@ -203,11 +203,6 @@
     "source": "inference_rejected_values.cyt",
     "type_arguments_determined": false,
     "diagnostics": [
-      [
-        4,
-        8,
-        "expected a value, found `Unit`"
-      ],
       [
         5,
         8,

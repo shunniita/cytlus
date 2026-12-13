@@ -754,6 +754,72 @@ int main(void) { return exercise() != 7; }
 }
 
 #[test]
+fn inferred_unit_calls_share_explicit_specializations() {
+    for source in [
+        "fn unit() {} fn id<T>(x: T) -> T { return x; } fn main() { id(unit()); }",
+        "fn u() -> Unit {}
+         fn id<T: Copy>(x: T) -> T { return x; }
+         fn take<T>(x: std.Option<T>) {}
+         fn main() {
+             let x = id(u());
+             id::<Unit>(x);
+             let some = std.Option::<Unit>::Some(x);
+             take(some);
+             take::<Unit>(some);
+         }",
+    ] {
+        let explicit = source
+            .replace("id(", "id::<Unit>(")
+            .replace("take(", "take::<Unit>(");
+        for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+            let generate = |source: &str| {
+                let mut files = InMemoryModuleSource::new();
+                files.add_file("main.cyt", source);
+                compile_program_with_header("main.cyt", &files, profile).unwrap()
+            };
+            let inferred = generate(source);
+            let specified = generate(&explicit);
+            assert_eq!(inferred.c, specified.c);
+            assert_eq!(inferred.header, specified.header);
+        }
+    }
+}
+
+#[test]
+fn inferred_unit_keeps_independent_errors_and_checks_literals_and_bounds() {
+    rejects(
+        "fn make<T>() -> T { return make::<T>(); } fn g() { let x: Unit = make(); }",
+        &[(
+            "make",
+            "cannot infer type argument `T` of `make`; write them explicitly as `make::<...>`",
+        )],
+    );
+    rejects(
+        "fn u() {} fn f<T,U,V>(a:T,b:U,c:U,d:[V;1]) {}
+         fn g() { let mut x = 0; f(x=1,u(),2u8,[1]); }",
+        &[
+            (
+                "f",
+                "cannot infer type argument `V` of `f`; write them explicitly as `f::<...>`",
+            ),
+            ("x=1", NON_VALUE),
+            (
+                "2u8",
+                "conflicting types for type parameter `U` of `f`: `Unit` from argument 2, `u8` from argument 3",
+            ),
+        ],
+    );
+    rejects(
+        "fn u() {} fn pair<T>(a:T,b:T) {} fn g() { pair(u(),0); }",
+        &[("0", "expected `Unit`, found `i32`")],
+    );
+    rejects(
+        "fn u() {} fn ord<T: Ord>(a:T) {} fn g() { ord(u()); }",
+        &[("ord", "`Unit` does not satisfy built-in bound `Ord`")],
+    );
+}
+
+#[test]
 fn unit_storage_keeps_reference_and_function_type_restrictions() {
     const POSITION: &str = "`Unit` is not allowed in this type position";
     for ty in ["&Unit", "&mut Unit", "&[Unit]", "fn(Unit) -> i32"] {
