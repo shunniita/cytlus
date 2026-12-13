@@ -2,15 +2,15 @@
 
 番号順に実施する。各小タスクとタスク10の完了には、個別の観測に加えて `cargo test`、`cargo clippy --all-targets -- -D warnings`、同じ作業版のCLIによる開始版との比較がすべて終了0になることを要する。親は全ての子の完了後に判定する。1.1では既存比較器、1.2以降は末尾の切替表を使う。結果を変える実装・試験・比較用の期待値は同じタスクで切り替える。
 
-- [ ] 1. 開始版の互換性と検証環境を固定する
-- [ ] 1.1 開始版のコンパイラと標準検証の記録を用意する
+- [x] 1. 開始版の互換性と検証環境を固定する
+- [x] 1.1 開始版のコンパイラと標準検証の記録を用意する
   - 設計が指定する `9ca568d` を独立した作業ツリーに固定する。ローカルで Rust、Clippy、PowerShell、Python 3、GCC、Clang、`cccc` の版とパス、対応規格・最適化を実測する。Linux CI の GCC 14・clang-18 はここでは設定を確認し、8.4と10で対象版の実行ログと照合する。両版のビルド先・ログを分ける。
   - 同じ条件で両版の `cytlusc` を作る。変更前の対象ファイルの複雑度を測り、開始版で `pwsh -NoProfile -File tests/run_compact.ps1` を他のビルドや試験と重ねずに実行して所要時間を計る。
   - 完了時に、両版のソースの差、実行ファイルのハッシュ、標準検証の段別結果・全ログ・終了コード・秒数が残る。既存の比較器で明示形を保存し、開始版どうしと変更前の作業版で一致する。
   - _Boundary: Verification_
   - _Requirements: 6.1, 6.3_
 
-- [ ] 1.2 明示形と非Unitのプログラムを両出力形式で比較する
+- [x] 1.2 明示形と非Unitのプログラムを両出力形式で比較する
   - リポジトリ外の一時ラッパーから既存の型引数推論の比較器の入力収集・観測処理を再利用する。開始版の `tests/` 以下の全 `.cyt` と import 先を固定し、明示形に限定する受理例の絞り込みと旧仕様固有の除外を適用しない。暗黙の呼び出し、通常の文呼び出し、拒否例も含める。
   - ファイルにない下表と設計の検証に用いる埋め込み・生成例から、代入、返却、型位置、汎用呼び出し、分岐、ABIの対照入力も固定する。hosted と `--freestanding` ごとに同じ相対パスで、終了コード、生成C、位置を含む診断をバイト単位で比べる。公開ヘッダーも別に保存する。
   - 末尾の切替表を入力ごとの比較データに展開する。同じ入力に複数の切替点を持たせる。特に `many(unit(), 1u8, 2u8)` は開始版、6.1、6.4の3状態を別々に固定する。切替前、途中、最終の取り違え、混在入力の別の診断の欠落も不一致とする。
@@ -363,3 +363,12 @@
 | `src/semantic/generic_types/functions/tests.rs:581` | 配列内の `id::<Unit>(0)` で `0` に `` expected `Unit`, found `i32` `` |
 
 直接指定の試験も6.3で切り替える。`semantic.rs`、`tagged_unions.rs`、`tuple_values.rs`、`generic_types_contract.rs`、`functions/tests.rs` の格納例を成功と独立の誤りに分け、`closures.rs`、`nonescaping_closures.rs`、`c_callbacks.rs`、`extern_repr_c_references.rs`、`repr_c_structs.rs`、`readonly_array_slices.rs` の禁止位置を照合する。
+
+## Implementation Notes
+
+- 開始版と検証環境（タスク1.1）: 開始版は `9ca568d`（作業ツリー `target/wt-unit-start`、`cytlusc.exe` の SHA-256 `517a85ea0f5198e317518e09c897df705e63cfa26cb09f90706b6d6e76b82ad9`）。作業版 `58a732b` との差は仕様の6ファイルだけ。ローカルは Rust 1.100.1、Clippy 0.1.100、PowerShell 7.6.9、Python 3.14.10、GCC 16.2.0、Clang 23.1.6、cccc 1.8.0。GCC・Clang × C99/C11/C17/C23 × `-O0`/`-O2` の16構成で hosted の実行と freestanding のオブジェクト生成が成功。Linux CI は Ubuntu 24.04、GCC 14、clang-18（`.github/workflows/ci.yml`）。
+- 開始版の標準検証（タスク1.1）: `target/wt-unit-start` で `pwsh -NoProfile -File tests/run_compact.ps1` を単独で実行し、29段すべて成功、終了0、1,706.664秒（2026-12-13）。作業版の `cargo test` は3,216件成功、clippy は終了0。
+- 変更前の複雑度（タスク1.1）: 設計の変更予定ファイル56件で最大の認知的複雑度63（`src/semantic/evaluation.rs` の `expression`）、循環的複雑度65（`src/codegen.rs` の `render_expression_without_ordered_values`）。
+- 開始版の観測（タスク1.1）: `tests/generic_functions/inference_compat.py save --source-root target/wt-unit-start` で、784入力・260エントリ・513観測（除外0件）をリポジトリの外（`%USERPROFILE%/.cache/cytlus/unit-start-observations`、`manifest.json` の SHA-256 `d9137a1d81d78c21c6d9b2a80f5b499a15a7f11e6b8f5d6cc1a931c70f2eb5a5`）に保存した。ログは同じ場所の `unit-start-logs`。開始版どうし・作業版とも513件一致。
+- 固定の比較集合（タスク1.2）: 比較器はリポジトリの外の `%USERPROFILE%/AI-Temp/work/unit-impl/keep/unit-compat/`（`compat.py`、`cases.py`、`pin.py`、`README.md`、固定データ `start/`）。開始版の全 `.cyt` 784件と対照237件の1,021入力、両出力形式で2,042観測、公開ヘッダー1,365件。`start/manifest.json` の SHA-256 は `0b73908f45029c9ee8d71585df04a0451d229805b52909a40f9a8d5f4d37e83b`。各タスクはリポジトリ直下で PATH を設定し `cargo build && python3 -B "$K/compat.py" compare --through <タスク番号>` を実行する。成功に変わる入力は、そのタスクで独立に確かめた C・ヘッダーを `pin.py` で登録する。後のタスクで期待値を直すときは、該当する1件だけを理由を添えて直し、実測から一括で作り直さない。写しを `%USERPROFILE%/.cache/cytlus/unit-compat/` に置く。
+- 値の分岐の中の代入（タスク1.2のレビューで判明）: 開始版の構文解析は、値の `if` の枝と、その中の `let in`・`match` の腕・配列リテラルにある代入を、構文の段階で `assignment is not allowed in a value-if branch expression` として拒否し、最初の代入で解析を止める（`src/parser.rs` の1928行・2131行、`in_value_branch`）。要件1.4は代入をその位置で拒否することを求めるだけなので、この拒否を残す。切替表の2.2・2.3の行のうち、値の `if` の枝の中の代入は開始版の構文の診断のままとし、比較器の期待値もそう直す。`if` の外の `match` の腕と、型検査に届く配列の代入は、切替表どおり代入の非値の診断にする。
