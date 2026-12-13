@@ -299,7 +299,7 @@ fn cli_reports_source_diagnostics_without_writing_c_in_both_profiles() {
         ),
         (
             "fn take(f: fn(Unit) -> Unit) {} fn main() {}",
-            "`Unit` holds no value, so it cannot be used here",
+            "`Unit` is not allowed in this type position",
             1,
         ),
         (

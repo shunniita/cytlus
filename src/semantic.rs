@@ -538,7 +538,7 @@ fn validate_fixed_name(
 /// 一意なフィールドと、重複した2件目以降が書いた型構文を分けて返します。
 ///
 /// 重複した名前はスキーマへ載せられませんが、そこに書かれた型は名前の重複とは独立した
-/// 記述です。捨てると、同じ宣言の中の未解決型やUnitフィールドが報告されなくなります。
+/// 記述です。捨てると、同じ宣言の中の未解決型が報告されなくなります。
 /// 仮引数はソース上のarityを保つため重複も索引へ残しており、型が解決されるのはその副産物です。
 fn collect_unique_fields(
     definition: &StructDef,
@@ -563,6 +563,9 @@ fn collect_unique_fields(
                 &field.name.value,
                 field.name.token.span,
             );
+            if definition.repr_c.is_some() {
+                validate_unindexed_repr_c_unit(&field.field_type, diagnostics);
+            }
         }
     }
 
@@ -2049,7 +2052,17 @@ impl TypePosition {
     const fn allows_unit(self) -> bool {
         matches!(
             self,
-            Self::ReturnType | Self::BoundaryReturn | Self::ClosureReturn
+            Self::ReturnType
+                | Self::BoundaryReturn
+                | Self::ClosureReturn
+                | Self::LetAnnotation
+                | Self::Parameter
+                | Self::StructField
+                | Self::EnumPayload
+                | Self::ArrayElement
+                | Self::LocalArrayElement
+                | Self::TupleElement
+                | Self::TypeArgument
         )
     }
 
@@ -3287,6 +3300,30 @@ fn validate_repr_c_field_name(field: &Identifier, diagnostics: &mut Vec<Diagnost
     }
 }
 
+const REPR_C_FIELD_TYPE: &str = "`#[repr(C)]` struct fields must be fixed-width integers, f32, f64, bool or `#[repr(C)]` structs";
+const REPR_C_GENERIC_FIELD: &str = "generic types cannot be used in `#[repr(C)]` struct fields";
+
+// スキーマに残らないフィールドでは、内部格納の解禁で失われる Unit の診断だけを補う。
+fn validate_unindexed_repr_c_unit(syntax: &TypeSyntax, diagnostics: &mut Vec<Diagnostic>) {
+    fn violation(syntax: &TypeSyntax) -> Option<&'static str> {
+        match syntax {
+            TypeSyntax::Array { element, .. } => violation(element),
+            TypeSyntax::Named {
+                module: None, name, ..
+            } if name == "Unit" => Some(REPR_C_FIELD_TYPE),
+            TypeSyntax::Named { arguments, .. } => arguments
+                .iter()
+                .find_map(violation)
+                .map(|_| REPR_C_GENERIC_FIELD),
+            _ => None,
+        }
+    }
+
+    if let Some(message) = violation(syntax) {
+        diagnostics.push(Diagnostic::new(message, syntax.span()));
+    }
+}
+
 fn validate_repr_c_field(
     syntax: &TypeSyntax,
     ty: &ResolvedType,
@@ -3296,10 +3333,7 @@ fn validate_repr_c_field(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     if contains_generic(ty) {
-        diagnostics.push(Diagnostic::new(
-            "generic types cannot be used in `#[repr(C)]` struct fields",
-            syntax.span(),
-        ));
+        diagnostics.push(Diagnostic::new(REPR_C_GENERIC_FIELD, syntax.span()));
         return;
     }
     let accepted = match ty {
@@ -3313,11 +3347,7 @@ fn validate_repr_c_field(
     let enum_value = matches!(ty, ResolvedType::Enum(_) | ResolvedType::Struct(_))
         && move_kinds.contains_enum(ty);
     if !accepted && (!move_kinds.contains_move(ty) || enum_value) {
-        diagnostics.push(Diagnostic::new(
-            "`#[repr(C)]` struct fields must be fixed-width integers, f32, f64, bool or `#[repr(C)]` structs"
-                .to_string(),
-            syntax.span(),
-        ));
+        diagnostics.push(Diagnostic::new(REPR_C_FIELD_TYPE, syntax.span()));
     }
 }
 
@@ -3846,7 +3876,7 @@ fn resolve_named(
     if name == "Unit" {
         if !position.allows_unit() {
             diagnostics.push(Diagnostic::new(
-                "`Unit` holds no value, so it cannot be used here".to_string(),
+                "`Unit` is not allowed in this type position".to_string(),
                 span,
             ));
             return ResolvedType::Unknown;
@@ -5113,7 +5143,6 @@ fn analyze_statements<'a>(
                 }
             }
             Statement::Expression { expression, .. } => {
-                // 式文だけが `Unit` を許す位置
                 typing::resolve_value(
                     expression,
                     typing::Expectation::Statement,
@@ -5856,12 +5885,6 @@ mod tests {
         }
     }
 
-    const VALUE_POSITIONS: [TypePosition; 3] = [
-        TypePosition::LetAnnotation,
-        TypePosition::Parameter,
-        TypePosition::StructField,
-    ];
-
     const ALL_POSITIONS: [TypePosition; 4] = [
         TypePosition::LetAnnotation,
         TypePosition::Parameter,
@@ -5940,22 +5963,24 @@ mod tests {
     }
 
     #[test]
-    fn unit_is_rejected_everywhere_except_the_return_position() {
-        let unit = named_ty("Unit", 0);
-
-        for position in VALUE_POSITIONS {
-            expect_single_rejection(
-                &unit,
-                position,
-                &[],
-                Span::new(0, 4),
-                "Unit in a value position",
-            );
+    fn unit_resolves_in_storage_and_return_positions() {
+        for position in [
+            TypePosition::LetAnnotation,
+            TypePosition::Parameter,
+            TypePosition::StructField,
+            TypePosition::EnumPayload,
+            TypePosition::ArrayElement,
+            TypePosition::LocalArrayElement,
+            TypePosition::TupleElement,
+            TypePosition::TypeArgument,
+            TypePosition::ReturnType,
+            TypePosition::BoundaryReturn,
+            TypePosition::ClosureReturn,
+        ] {
+            let (ty, diagnostics) = resolve_alone(&named_ty("Unit", 0), position, &[]);
+            assert_eq!(ty, ResolvedType::Unit, "{position:?}");
+            assert!(diagnostics.is_empty(), "{position:?}: {diagnostics:?}");
         }
-
-        let (resolved, diagnostics) = resolve_alone(&unit, TypePosition::ReturnType, &[]);
-        assert_eq!(resolved, ResolvedType::Unit);
-        assert!(diagnostics.is_empty(), "{diagnostics:?}");
     }
 
     /// 書かれた位置によらず拒否される注釈と、診断が指すべき位置。
@@ -5984,21 +6009,6 @@ mod tests {
                 ),
                 Span::new(7, 8),
             ),
-            (
-                "Unit as a direct array element",
-                array_ty(named_ty("Unit", 1), 3, Span::new(7, 8), Span::new(0, 9)),
-                Span::new(1, 5),
-            ),
-            (
-                "Unit nested inside an array",
-                array_ty(
-                    array_ty(named_ty("Unit", 2), 3, Span::new(8, 9), Span::new(1, 10)),
-                    2,
-                    Span::new(12, 13),
-                    Span::new(0, 14),
-                ),
-                Span::new(2, 6),
-            ),
         ]
     }
 
@@ -6013,29 +6023,31 @@ mod tests {
 
     #[test]
     fn a_valid_nested_array_keeps_its_element_type_and_each_length() {
-        let nested = array_ty(
-            array_ty(named_ty("i32", 2), 3, Span::new(8, 9), Span::new(1, 10)),
-            2,
-            Span::new(12, 13),
-            Span::new(0, 14),
-        );
-
-        let (resolved, diagnostics) = resolve_alone(&nested, TypePosition::LetAnnotation, &[]);
-
-        assert!(diagnostics.is_empty(), "{diagnostics:?}");
-        assert_eq!(
-            resolved,
-            ResolvedType::Array {
-                element: Box::new(ResolvedType::Array {
-                    element: Box::new(ResolvedType::Int {
-                        width: IntWidth::W32,
-                        signed: true
-                    }),
-                    length: 3,
-                }),
-                length: 2,
+        for (name, ty) in [
+            ("i32", int_ty(IntWidth::W32, true)),
+            ("Unit", ResolvedType::Unit),
+        ] {
+            let nested = array_ty(
+                array_ty(named_ty(name, 2), 3, Span::new(8, 9), Span::new(1, 10)),
+                2,
+                Span::new(12, 13),
+                Span::new(0, 14),
+            );
+            for position in ALL_POSITIONS {
+                let (resolved, diagnostics) = resolve_alone(&nested, position, &[]);
+                assert!(diagnostics.is_empty(), "{diagnostics:?}");
+                assert_eq!(
+                    resolved,
+                    ResolvedType::Array {
+                        element: Box::new(ResolvedType::Array {
+                            element: Box::new(ty.clone()),
+                            length: 3,
+                        }),
+                        length: 2,
+                    }
+                );
             }
-        );
+        }
     }
 
     #[test]
@@ -6929,11 +6941,6 @@ mod tests {
         // 4.3 が位置ごとの規則を持つ。ここではローカル注釈がその規則を通ることを確かめる。
         let cases = [
             (
-                "Unit",
-                "fn main() -> i32 { let x: Unit = 0; return 0; }\n",
-                "Unit",
-            ),
-            (
                 "void",
                 "fn main() -> i32 { let x: void = 0; return 0; }\n",
                 "void",
@@ -6942,11 +6949,6 @@ mod tests {
                 "zero length",
                 "fn main() -> i32 { let x: [i32; 0] = 0; return 0; }\n",
                 "0]",
-            ),
-            (
-                "Unit element",
-                "fn main() -> i32 { let x: [Unit; 3] = 0; return 0; }\n",
-                "Unit",
             ),
             (
                 "undefined struct",
@@ -7641,15 +7643,15 @@ mod tests {
     }
 
     #[test]
-    fn a_duplicate_struct_field_annotated_with_unit_is_still_rejected() {
-        let source = "struct S { x: i32, x: Unit }\nfn main() -> i32 { return 0; }\n";
-
-        let diagnostics = analyze_source(source);
-
-        assert_eq!(diagnostics.len(), 2, "{diagnostics:?}");
-        assert!(
-            diagnostics[1].message.contains("`Unit` holds no value"),
-            "{diagnostics:?}"
+    fn a_duplicate_unit_field_reports_only_the_duplicate_name() {
+        let source = "struct S { x: i32, x: Unit }";
+        let start = source.rfind('x').unwrap();
+        assert_eq!(
+            analyze_source(source),
+            [Diagnostic::new(
+                "duplicate field declaration `x`",
+                Span::new(start, start + 1)
+            )]
         );
     }
 
@@ -8775,8 +8777,7 @@ mod tests {
     }
 
     #[test]
-    fn a_statement_position_expression_may_have_no_value() {
-        // 式文だけが Unit を許す。呼び出しの結果を捨てる書き方は従来どおり通る
+    fn a_statement_may_discard_a_unit_call() {
         let source = "fn nothing() { }\nfn main() -> i32 { nothing(); return 0; }\n";
 
         assert!(

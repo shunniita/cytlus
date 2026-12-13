@@ -715,3 +715,205 @@ int main(void) { return exercise(true) != 5 || exercise(false) != 5; }
         }
     }
 }
+
+#[test]
+fn explicit_unit_storage_and_specializations_preserve_values_and_effects() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn u() { mark(1); }
+fn id<T>(x: T) -> T { return x; }
+fn relay<T: Copy>(x: T) -> T { return id::<T>(x); }
+struct Box<T> { value: T }
+enum Wrapped<A, B> { Pair(Box<A>, B) }
+struct Row { x: Unit, cells: [Unit; 2] }
+fn inspect<T: Copy>(cells: &[T; 2]) -> T { mark(2); return cells[0]; }
+fn use_unit(x: Unit) { x; mark(3); }
+fn unpack(b: Box<Unit>, n: i32) -> i32 { use_unit(b.value); return n; }
+#[export] fn exercise() -> i32 {
+    let x: Unit = id::<Unit>(u());
+    let pair: (Unit, bool) = (relay::<Unit>(x), true);
+    let cells: [Unit; 2] = [pair.0, x];
+    let row = Row { x: x, cells: cells };
+    inspect::<Unit>(&row.cells);
+    let w = Wrapped::<Unit, i32>::Pair(Box::<Unit> { value: row.cells[0] }, relay::<i32>(7));
+    let n = match (w) { Wrapped::Pair(b, k) => unpack(b, k) };
+    let some = std.Option::<Unit>::Some(u());
+    let v = match (some) { std.Option::Some(a) => a, std.Option::None() => u() };
+    use_unit(v);
+    return match (some) { std.Option::Some(_) => n, std.Option::None() => 0 };
+}
+"#;
+    let driver = r#"
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) { return exercise() != 7; }
+"#;
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        run_c_matrix("unit_storage", source, profile, driver, 0, b"12313");
+    }
+}
+
+#[test]
+fn unit_storage_keeps_reference_and_function_type_restrictions() {
+    const POSITION: &str = "`Unit` is not allowed in this type position";
+    for ty in ["&Unit", "&mut Unit", "&[Unit]", "fn(Unit) -> i32"] {
+        for params in ["", "<T>"] {
+            rejects(
+                &format!("fn f{params}(x: {ty}) {{}}"),
+                &[("Unit", POSITION)],
+            );
+        }
+    }
+    rejects("fn f() { let x = 1 as Unit; }", &[("Unit", POSITION)]);
+    rejects(
+        "fn see<T>(a: &T) {} fn f(u: Unit) { see::<Unit>(&u); }",
+        &[("<Unit>", POSITION)],
+    );
+    rejects(
+        "fn f<T>(x: fn(T) -> i32) {}",
+        &[(
+            "T",
+            "function signature types cannot depend on type parameters",
+        )],
+    );
+    rejects(
+        "fn f<T>(x: &[T]) {}",
+        &[(
+            "[T]",
+            "slice element types cannot depend on type parameters",
+        )],
+    );
+    for source in [
+        "fn f(a: &(Unit, i32)) {}",
+        "fn f<T>() {} fn g() { f::<(Unit, i32)>(); }",
+    ] {
+        rejects(
+            source,
+            &[(
+                "(Unit, i32)",
+                "tuple types are only supported in ordinary value declarations",
+            )],
+        );
+    }
+}
+
+#[test]
+fn unit_storage_keeps_size_and_move_checks_after_substitution() {
+    rejects(
+        "struct Box<T> { x: T } fn f(a: Box<[[Unit; 2]; 4611686018427387904]>) {}",
+        &[(
+            "[[Unit; 2]; 4611686018427387904]",
+            "object size exceeds the Cytlus limit of 9223372036854775807 bytes",
+        )],
+    );
+    rejects(
+        "#[move] struct M<T> { x: T } fn f(a: [M<Unit>; 2]) {}",
+        &[(
+            "[M<Unit>; 2]",
+            "array element types cannot contain move types",
+        )],
+    );
+    rejects(
+        "#[move] struct M { x: Unit } fn take(m: M) {} fn f(m: M) { take(m); take(m); }",
+        &[("m", "use of moved value")],
+    );
+}
+
+#[test]
+fn unit_annotations_require_unit_values_and_do_not_enable_other_operations() {
+    for ty in ["Unit", "[Unit; 3]"] {
+        rejects(
+            &format!("fn f() {{ let x: {ty} = 0; }}"),
+            &[("0", &format!("expected `{ty}`, found `i32`"))],
+        );
+    }
+    for op in ["<", "+"] {
+        let message = format!("`{op}` does not accept `Unit`");
+        rejects(
+            &format!("fn f(x: Unit, y: Unit) {{ x {op} y; }}"),
+            &[("x", &message), ("y", &message)],
+        );
+    }
+    rejects(
+        "fn f(x: Unit) { if x {} }",
+        &[("x", "expected `bool`, found `Unit`")],
+    );
+}
+
+#[test]
+fn duplicate_repr_c_fields_keep_unit_storage_diagnostics() {
+    let duplicate = ("x", "duplicate field declaration `x`");
+    let field = "`#[repr(C)]` struct fields must be fixed-width integers, f32, f64, bool or `#[repr(C)]` structs";
+    for prefix in ["", "struct Wrap<T> { value: T }\n"] {
+        for ty in ["Unit", "[Unit; 2]", "[[Unit; 2]; 3]"] {
+            rejects(
+                &format!("{prefix}#[repr(C)] struct P {{ x: i32, x: {ty} }}"),
+                &[duplicate, (ty, field)],
+            );
+        }
+        rejects(
+            &format!("{prefix}#[repr(C)] struct P {{ x: Unit, x: i32 }}"),
+            &[("Unit", field), duplicate],
+        );
+        rejects(
+            &format!("{prefix}#[repr(C)] struct P {{ x: i32, x: [Unit; 0] }}"),
+            &[
+                duplicate,
+                ("[Unit; 0]", field),
+                ("0", "an array type cannot declare zero elements"),
+            ],
+        );
+        rejects(
+            &format!("{prefix}#[repr(C)] struct P {{ x: i32, x: [i32; 2] }}"),
+            &[duplicate],
+        );
+        rejects(
+            &format!("{prefix}#[repr(C)] struct P {{ x: i32, x: &i32 }}"),
+            &[
+                duplicate,
+                (
+                    "&",
+                    "reference types are only allowed as function parameter types",
+                ),
+            ],
+        );
+    }
+    rejects(
+        "#[export] fn take(p: P) {}\n#[repr(C)] struct P { x: i32, x: Unit }",
+        &[duplicate, ("Unit", field)],
+    );
+    rejects(
+        "extern \"C\" fn take(p: P);\n#[repr(C)] struct P { x: i32, x: [Unit; 2] }",
+        &[duplicate, ("[Unit; 2]", field)],
+    );
+    rejects(
+        "struct Wrap<T> { value: T }\n#[repr(C)] struct P { x: i32, x: Wrap<Unit> }",
+        &[
+            duplicate,
+            (
+                "Wrap<Unit>",
+                "generic types cannot be used in `#[repr(C)]` struct fields",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn unit_storage_cannot_cross_c_parameter_boundaries() {
+    for (signature, kind) in [
+        ("extern \"C\" fn f(a: TYPE);", "external"),
+        ("#[export] fn f(a: TYPE) {}", "exported"),
+    ] {
+        rejects(
+            &signature.replace("TYPE", "Unit"),
+            &[("Unit", "`Unit` is not allowed in this type position")],
+        );
+        let message = format!(
+            "{kind} function types must be fixed-width integers, C integer types, f32, f64, bool or `#[repr(C)]` structs (Unit is allowed only as a return type)"
+        );
+        rejects(
+            &signature.replace("TYPE", "[Unit; 2]"),
+            &[("[Unit; 2]", &message)],
+        );
+    }
+}

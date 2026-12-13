@@ -1071,8 +1071,8 @@ fn closed_diagnostics_are_reported_only_at_declaration() {
     for (argument, text, message) in [
         (
             "Unit",
-            "Unit",
-            "`Unit` holds no value, so it cannot be used here",
+            "leaf::<Unit>()",
+            "`Unit` does not satisfy built-in bound `Ord`",
         ),
         (
             "bool",

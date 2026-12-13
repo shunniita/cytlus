@@ -183,7 +183,7 @@ fn normal_entry_points_reject_concrete_and_unused_body_bound_failures() {
 }
 
 #[test]
-fn an_invalid_type_argument_does_not_hide_a_siblings_bound_failure() {
+fn unit_satisfies_copy_while_sibling_ord_failures_are_preserved() {
     for (parameters, arguments, closed_bound_error) in [
         ("A: Copy, B: Ord", "Unit, [T; 1]", None),
         (
@@ -198,21 +198,14 @@ fn an_invalid_type_argument_does_not_hide_a_siblings_bound_failure() {
         );
         let call_start = source.find(&call).unwrap();
         let call_span = Span::new(call_start, call_start + call.len());
-        let unit_start = source.find("Unit").unwrap();
         let mut expected = Vec::new();
         if let Some(message) = closed_bound_error {
             expected.push(Diagnostic::new(message, call_span));
         }
-        expected.extend([
-            Diagnostic::new(
-                "`[i32; 1]` does not satisfy built-in bound `Ord` (in outer::<i32>, requested at main.cyt:3:13)",
-                call_span,
-            ),
-            Diagnostic::new(
-                "`Unit` holds no value, so it cannot be used here",
-                Span::new(unit_start, unit_start + "Unit".len()),
-            ),
-        ]);
+        expected.push(Diagnostic::new(
+            "`[i32; 1]` does not satisfy built-in bound `Ord` (in outer::<i32>, requested at main.cyt:3:13)",
+            call_span,
+        ));
         for profile in PROFILES {
             assert_eq!(
                 compile_with_profile(input(&source), profile)

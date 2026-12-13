@@ -167,10 +167,7 @@ fn external_callback_types_reject_unsupported_values_at_inner_spans() {
     }
     rejected(
         "extern \"C\" fn install(handler: fn(Unit) -> Unit);",
-        &[(
-            "fn(|Unit",
-            "`Unit` holds no value, so it cannot be used here",
-        )],
+        &[("fn(|Unit", "`Unit` is not allowed in this type position")],
     );
     rejected(
         "extern \"C\" fn install(handler: fn(fn(i32) -> Unit) -> Unit);",
@@ -725,7 +722,7 @@ fn callback_values_reject_unsupported_types_at_the_type() {
     );
     rejected(
         "#[callback] fn bad(value: Unit) {}",
-        &[("Unit", "`Unit` holds no value, so it cannot be used here")],
+        &[("Unit", "`Unit` is not allowed in this type position")],
     );
 }
 

@@ -285,13 +285,11 @@ fn unsupported_field_types_are_reported_at_the_type_annotation() {
 }
 
 #[test]
-fn a_unit_field_keeps_only_the_existing_diagnostic() {
-    let source = "#[repr(C)] struct P { x: Unit }";
-    let diagnostic = only_at(source, "Unit");
-    assert!(
-        diagnostic.message.contains("holds no value"),
-        "{diagnostic:?}"
-    );
+fn unit_storage_is_not_a_c_compatible_field() {
+    for ty in ["Unit", "[Unit; 2]"] {
+        let source = format!("#[repr(C)] struct P {{ x: {ty} }}");
+        assert_eq!(only_at(&source, ty).message, FIELD_TYPE_MESSAGE);
+    }
 }
 
 #[test]

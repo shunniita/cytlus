@@ -119,7 +119,7 @@ fn invalid_slice_declarations_report_at_the_declaration() {
         ),
         (
             "fn f(xs: &[Unit]) {}",
-            "`Unit` holds no value, so it cannot be used here",
+            "`Unit` is not allowed in this type position",
             "Unit",
         ),
         (

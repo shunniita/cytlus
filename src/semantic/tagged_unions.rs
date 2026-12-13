@@ -917,9 +917,17 @@ mod tests {
     }
 
     #[test]
+    fn unit_payload_has_one_field() {
+        let (globals, _, diagnostics) = resolve(&parse("enum E { Value(Unit) }"));
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        let payload = &globals.enums[0].variants[0].payload;
+        assert_eq!(payload.len(), 1);
+        assert_eq!(payload[0].ty, ResolvedType::Unit);
+    }
+
+    #[test]
     fn invalid_payloads_have_one_diagnostic_without_cycle_cascades() {
         for (source, message) in [
-            ("enum E { Value(Unit) }", "holds no value"),
             ("enum E { Value(&i32) }", "reference types are only allowed"),
             ("enum E { Value(Missing) }", "undefined type name `Missing`"),
             (

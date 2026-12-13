@@ -383,7 +383,13 @@ pub(super) fn collect_with_constants<'a>(
         match declaration.id {
             NamedTypeDeclId::Struct(source) => {
                 let definition = &program.structs[source];
-                collect_unique_fields(definition, diagnostics);
+                let (fields, duplicates) = collect_unique_fields(definition, diagnostics);
+                // 重複があると構造体全体の具体化が止まり、各名前の先頭の宣言も ABI 検査に届かない。
+                if definition.repr_c.is_some() && !duplicates.is_empty() {
+                    for (_, syntax) in &fields {
+                        validate_unindexed_repr_c_unit(syntax, diagnostics);
+                    }
+                }
                 if !declaration.parameters.is_empty()
                     && let Some(span) = definition.repr_c
                 {
@@ -717,7 +723,7 @@ impl TypeDeclarations<'_> {
             }
             if name == "Unit" || name == "void" {
                 let message = if name == "Unit" {
-                    "`Unit` holds no value, so it cannot be used here"
+                    "`Unit` is not allowed in this type position"
                 } else {
                     "`void` is not a Cytlus type name"
                 };

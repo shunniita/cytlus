@@ -141,11 +141,6 @@ fn calls_substitute_before_checking_literals_and_arguments() {
             "only allowed as function parameter",
         ),
         (
-            "fn f<T>() {} fn g<T>() { f::<Unit>(); }",
-            "Unit",
-            "holds no value",
-        ),
-        (
             "fn f<T>() {} fn g<T>() { checked_add::<i32>(1, 2); }",
             "<i32>",
             "built-in operations",
@@ -178,7 +173,6 @@ fn closed_types_and_substituted_signatures_are_checked_in_unused_bodies() {
             "[Owned; 1]",
             "array element types",
         ),
-        ("fn f<T>(x: Unit) {}", "Unit", "holds no value"),
         (
             "#[move] struct Owned {} fn f<T>() {} fn g<T>() { f::<[Owned; 1]>(); }",
             "[Owned; 1]",
@@ -212,6 +206,8 @@ fn closed_types_and_substituted_signatures_are_checked_in_unused_bodies() {
         }
     }
     assert_eq!(check("fn f<T>() -> Unit {}"), []);
+    assert_eq!(check("fn f<T>(x: Unit) {}"), []);
+    assert_eq!(check("fn f<T>() {} fn g<T>() { f::<Unit>(); }"), []);
 }
 
 #[test]
@@ -575,10 +571,14 @@ fn call_targets_are_discovered_after_their_context_types_are_known() {
         assert_eq!(diagnostics, [], "{source}");
         assert_eq!(calls.generic_calls.len(), 2, "{source}");
     }
-    rejects(
-        "fn id<T>(x: T) -> T { return x; } fn pass<T>(x: T) {} fn f<T>() { pass::<[i32; 1]>([id::<Unit>(0)]); }",
-        "Unit",
-        "holds no value",
+    let source = "fn id<T>(x: T) -> T { return x; } fn pass<T>(x: T) {} fn f<T>() { pass::<[i32; 1]>([id::<Unit>(0)]); }";
+    let start = source.find('0').unwrap();
+    assert_eq!(
+        check(source),
+        [Diagnostic::new(
+            "expected `Unit`, found `i32`",
+            Span::new(start, start + 1),
+        )]
     );
 }
 

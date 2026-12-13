@@ -107,8 +107,7 @@ fn empty_single_and_trailing_tuple_type_elements_are_rejected() {
 }
 
 #[test]
-fn tuple_element_validation_rejects_unit_references_and_move_values() {
-    rejected("fn wrong(p: (Unit, bool)) {}", "holds no value", "Unit");
+fn tuple_element_validation_rejects_references_and_move_values() {
     rejected(
         "fn wrong(p: (&i32, bool)) {}",
         "reference types are only allowed",
@@ -272,7 +271,6 @@ fn tuple_names_avoid_source_declaration_collisions() {
 fn rejection_emits_diagnostics_with_no_partial_c_on_the_cli() {
     for (index, source) in [
         "fn wrong(p: ()) {}",
-        "fn wrong(p: (Unit, bool)) {}",
         "#[move] struct Owned {} fn wrong(p: (Owned, bool)) {}",
         "extern \"C\" fn wrong(p: (i32, bool));",
         "fn wrong(p: (i32, bool)) -> (bool, i32) { return p; }",
@@ -305,6 +303,7 @@ fn rejection_emits_diagnostics_with_no_partial_c_on_the_cli() {
 fn tuple_literals_construct_with_context_and_inference() {
     let source = "fn reading() -> (u8, bool) { return (42, true); } fn pass(p: (u8, bool)) -> (u8, bool) { return p; } fn main() -> i32 { let p = reading(); let q: (u8, bool) = (42, true); let r = (10, false, 30); let nested = ((1, true), 2); pass(q); pass((42, true)); let rows: [(u8, bool); 2] = [(1, true), (2, false)]; return (42); }";
     c99(&accepted(source), "literals");
+    c99(&accepted("fn wrong(p: (Unit, bool)) {}"), "explicit_unit");
     c99(
         &accepted("fn unit() {} fn f() { let p = (unit(), true); p.0; }"),
         "inferred_unit",
