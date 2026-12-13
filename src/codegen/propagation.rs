@@ -1,5 +1,6 @@
 use super::{
-    CExpr, CExprContext, CExprForm, CodeGenerator, OperandSide, expression_at, in_context,
+    CExpr, CExprContext, CExprForm, CodeGenerator, Demand, OperandSide, UNIT_VALUE, expression_at,
+    in_context,
 };
 use std::collections::HashSet;
 
@@ -15,6 +16,14 @@ fn uses_legacy_left(operands: &[PropagationOperand]) -> bool {
 
 impl CodeGenerator<'_> {
     pub(super) fn evaluate_expression(&mut self, expression: &Expression) -> CExpr {
+        self.evaluate_expression_for(expression, Demand::Value)
+    }
+
+    pub(super) fn evaluate_expression_for(
+        &mut self,
+        expression: &Expression,
+        demand: Demand,
+    ) -> CExpr {
         let Some(plan) = self
             .validated
             .propagation_evaluation_at(self.body_context(), expression.span())
@@ -29,7 +38,7 @@ impl CodeGenerator<'_> {
             {
                 return self.render_propagation_array(expression, &[]);
             }
-            return self.render_expression_with(expression, &[], true);
+            return self.render_expression_for(expression, &[], true, demand);
         };
         self.record_plan(expression.span(), EvaluationPlanKind::Propagation);
         let value = match &plan.action {
@@ -180,6 +189,16 @@ impl CodeGenerator<'_> {
                 let storage = plan.result.as_ref();
                 self.evaluate_match_expression(expression.span(), scrutinee, arms, storage)
             }
+        };
+        // 伝播時は先行引数が退避済みなので、呼び出しを文にして括弧の入れ子を増やさない。
+        let value = if self.needs_unit_value(expression, demand) {
+            self.emit(&format!("{};", value.text));
+            CExpr {
+                text: UNIT_VALUE.into(),
+                form: CExprForm::Atom,
+            }
+        } else {
+            value
         };
         self.wrap_extern_argument(expression.span(), value)
     }
@@ -556,15 +575,9 @@ impl CodeGenerator<'_> {
         expression: &Expression,
         replacements: &[(crate::diagnostic::Span, CExpr)],
     ) -> CExpr {
-        let ty = &self
-            .validated
-            .body_analysis(self.body_context())
-            .unwrap()
-            .expression_types
-            .iter()
-            .find(|(site, _)| *site == expression.span())
-            .expect("typed array literal")
-            .1;
+        let ty = self
+            .expression_type(expression.span())
+            .expect("typed array literal");
         let initializer = self.generate_initializer_with(expression, replacements);
         CExpr {
             text: format!("({}){initializer}", self.names.array_type(ty)),
@@ -973,13 +986,14 @@ impl CodeGenerator<'_> {
         expression: &Expression,
         storage: Option<&EvaluationTempRequest>,
     ) -> CExpr {
-        let value = self.evaluate_expression(expression);
         if let Some(storage) = storage {
+            let value = self.evaluate_expression(expression);
             if value.text == self.temp_for(storage.key) {
                 return value;
             }
             self.save_propagation_value(storage, value, false)
         } else {
+            let value = self.evaluate_expression_for(expression, Demand::Discard);
             self.emit(&format!("(void)({});", value.text));
             CExpr {
                 text: "(void)0".into(),

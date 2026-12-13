@@ -30,6 +30,14 @@ struct CExpr {
     form: CExprForm,
 }
 
+const UNIT_VALUE: &str = "((unsigned char)0)";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Demand {
+    Value,
+    Discard,
+}
+
 struct InfixRenderStep<'a> {
     site: Span,
     operator: &'a str,
@@ -1780,8 +1788,10 @@ impl<'a> CodeGenerator<'a> {
             self.generate_expression_match_statement(expression.span(), scrutinee, arms);
             return;
         }
-        let code = in_context(self.evaluate_expression(expression), CExprContext::Value);
+        let value = self.evaluate_expression_for(expression, Demand::Discard);
+        let code = in_context(value, CExprContext::Value);
         if self.body().discards_move_value(expression.span())
+            || self.is_unit_read(expression)
             || matches!(
                 expression,
                 Expression::Constructor { .. }
@@ -1793,6 +1803,19 @@ impl<'a> CodeGenerator<'a> {
         } else {
             self.emit(&format!("{code};"));
         }
+    }
+
+    fn is_unit_read(&self, expression: &Expression) -> bool {
+        !matches!(
+            expression,
+            Expression::Call { .. }
+                | Expression::MethodCall { .. }
+                | Expression::Assign { .. }
+                | Expression::CompoundAssign { .. }
+                | Expression::If { .. }
+                | Expression::ValueIf { .. }
+                | Expression::LetIn { .. }
+        ) && self.expression_type(expression.span()) == Some(&ResolvedType::Unit)
     }
 
     fn enter_loop(&mut self) {
@@ -1911,6 +1934,21 @@ impl<'a> CodeGenerator<'a> {
         replacements: &[(Span, CExpr)],
         recognize_current_call_result: bool,
     ) -> CExpr {
+        self.render_expression_for(
+            expr,
+            replacements,
+            recognize_current_call_result,
+            Demand::Value,
+        )
+    }
+
+    fn render_expression_for(
+        &self,
+        expr: &Expression,
+        replacements: &[(Span, CExpr)],
+        recognize_current_call_result: bool,
+        demand: Demand,
+    ) -> CExpr {
         // A replacement is local to this render traversal. Returning here also prevents the
         // replaced call or anchor from being evaluated a second time through its children.
         if let Some((_, replacement)) = replacements
@@ -1926,7 +1964,36 @@ impl<'a> CodeGenerator<'a> {
             replacements,
             recognize_current_call_result,
         );
+        let value = self.finish_call(expr, demand, value);
         self.wrap_extern_argument(expr.span(), value)
+    }
+
+    fn expression_type(&self, site: Span) -> Option<&ResolvedType> {
+        self.validated
+            .body_analysis(self.body_context())?
+            .expression_types
+            .iter()
+            .find_map(|(span, ty)| (*span == site).then_some(ty))
+    }
+
+    fn needs_unit_value(&self, expr: &Expression, demand: Demand) -> bool {
+        demand == Demand::Value
+            && matches!(
+                expr,
+                Expression::Call { .. } | Expression::MethodCall { .. }
+            )
+            && self.expression_type(expr.span()) == Some(&ResolvedType::Unit)
+    }
+
+    fn finish_call(&self, expr: &Expression, demand: Demand, raw: CExpr) -> CExpr {
+        if self.needs_unit_value(expr, demand) {
+            CExpr {
+                text: format!("{}, {UNIT_VALUE}", raw.text),
+                form: CExprForm::Comma,
+            }
+        } else {
+            raw
+        }
     }
 
     fn render_expression_before_extern_check(
