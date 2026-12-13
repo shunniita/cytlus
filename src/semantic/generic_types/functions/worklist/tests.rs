@@ -775,6 +775,100 @@ fn site(source: &str, text: &str) -> Span {
     Span::new(start, start + text.len())
 }
 
+fn check_unit_position(source: &str, already_reported: &[SemanticDiagnostic]) -> InstanceAnalysis {
+    let mut program = parse(source);
+    crate::trait_paths::rewrite(&mut program);
+    let (mut bodies, declared, signatures) = check_function_bodies(&program, None);
+    assert_eq!(declared, []);
+    // Unit の推論を解禁する前に、解決済みの see の型引数だけを差し替える。
+    for target in bodies.call_functions.generic_targets.values_mut() {
+        if program.functions[target.function.0].name.value == "see" {
+            let inferred = target.inferred.as_mut().unwrap();
+            inferred.0[0] = SymbolicType::Primitive(ResolvedType::Unit);
+        }
+    }
+    check_instances(&program, None, &bodies, already_reported, &signatures, None)
+}
+
+#[test]
+fn invalid_unit_position_stops_before_reserving_a_shared_instance() {
+    let source = "fn see<T>(v: &T) {} fn main() { let v = 1i32; see(&v); see(&v); }";
+    let result = check_unit_position(source, &[]);
+    let calls = &result.inputs.as_ref().unwrap().globals.source_types.calls;
+    assert_eq!(calls.len(), 2);
+    for call in calls.values() {
+        assert_eq!(call.type_arguments, [ResolvedType::Unit]);
+        assert!(call.invalid_position);
+        assert_eq!(call.instance, None);
+    }
+    assert_eq!(result.instance_declarations, []);
+    assert_eq!(result.edges, 0);
+    assert_eq!(
+        result.bodies.keys().copied().collect::<Vec<_>>(),
+        [FunctionId(1)]
+    );
+    let expected: Vec<_> = source
+        .match_indices("see(&v)")
+        .map(|(start, _)| {
+            SemanticDiagnostic::new(
+                "`Unit` is not allowed in this type position",
+                Span::new(start, start + 3),
+            )
+        })
+        .collect();
+    assert_eq!(result.diagnostics, expected);
+
+    let valid = analyze(&parse(source));
+    assert_eq!(valid.diagnostics, []);
+    assert_eq!(valid.instance_declarations, [FunctionId(0)]);
+    assert_eq!(valid.edges, 2);
+    assert_eq!(valid.bodies.len(), 2);
+    let calls = &valid.inputs.as_ref().unwrap().globals.source_types.calls;
+    assert_eq!(calls.len(), 2);
+    for call in calls.values() {
+        assert_eq!(call.instance, Some(FunctionId(2)));
+    }
+}
+
+#[test]
+fn unit_position_errors_are_scoped_to_the_caller_and_skip_declared_errors() {
+    let source = "fn see<T>(v: &T) {} fn relay<T>(v: T) { see(&v); }
+                  fn main() { relay(1i32); relay(true); relay(2i32); }";
+    let span = site(source, "see");
+    let message = "`Unit` is not allowed in this type position";
+    let result = check_unit_position(source, &[]);
+    assert_eq!(result.instance_declarations, [FunctionId(1), FunctionId(1)]);
+    assert_eq!(result.edges, 3);
+    assert_eq!(
+        result.diagnostics,
+        ["i32", "bool"]
+            .map(|ty| SemanticDiagnostic::new(format!("{message} (in relay::<{ty}>)"), span))
+    );
+    // 診断キーは報告箇所のコード位置を含むため、同じ規則で発生した診断を渡す。
+    let declared = &result.diagnostics[..1];
+    assert_eq!(check_unit_position(source, declared).diagnostics, []);
+}
+
+#[test]
+fn failed_bound_skips_the_signature_and_unit_position_diagnostic() {
+    let source = "fn see<T: Ord>(v: &T) {} fn main() { let v = 1i32; see(&v); }";
+    let result = check_unit_position(source, &[]);
+    let span = site(source, "see(&v)");
+    let call = &result.inputs.as_ref().unwrap().globals.source_types.calls[&span];
+    assert_eq!(call.type_arguments, [ResolvedType::Unit]);
+    assert!(call.bound_failed);
+    assert!(!call.invalid_position);
+    assert!(call.signature.params.is_empty());
+    assert_eq!(call.signature.return_type, ResolvedType::Unknown);
+    assert_eq!(
+        result.diagnostics,
+        [SemanticDiagnostic::new(
+            "`Unit` does not satisfy built-in bound `Ord`",
+            span,
+        )]
+    );
+}
+
 #[test]
 fn concrete_argument_snapshot_includes_new_types_in_the_body_and_literals() {
     use TypeArgumentState::{Invalid, Valid};

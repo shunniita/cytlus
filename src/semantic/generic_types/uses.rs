@@ -564,13 +564,17 @@ pub(super) fn prepare_call(
             .any(|state| *state != TypeArgumentState::Valid)
     });
     let declaration_rejected = deferred_after_error.is_some();
-    let signature = if declaration_rejected || bound_failed || unready_arguments {
-        FunctionSignature {
-            params: Vec::new(),
-            return_type: ResolvedType::Unknown,
-        }
+    let (signature, invalid_position) = if declaration_rejected || bound_failed || unready_arguments
+    {
+        (
+            FunctionSignature {
+                params: Vec::new(),
+                return_type: ResolvedType::Unknown,
+            },
+            false,
+        )
     } else {
-        let (signature, invalid_position) = prepare_signature(
+        prepare_signature(
             builder,
             caller,
             &raw.raw_signatures[target.0],
@@ -578,15 +582,14 @@ pub(super) fn prepare_call(
             &type_arguments,
             explicit_span,
             diagnostics,
-        );
-        if invalid_position {
-            diagnostics.push(Diagnostic::new(
-                "`Unit` is not allowed in this type position",
-                explicit_span,
-            ));
-        }
-        signature
+        )
     };
+    if invalid_position {
+        diagnostics.push(Diagnostic::new(
+            "`Unit` is not allowed in this type position",
+            explicit_span,
+        ));
+    }
     builder.output.source_uses.active_calls_mut().insert(
         site,
         GenericCall {
@@ -596,6 +599,7 @@ pub(super) fn prepare_call(
             inferred: inferred.clone(),
             type_arguments,
             bound_failed,
+            invalid_position,
             declaration_rejected,
             argument_states,
             signature,
@@ -857,6 +861,10 @@ mod tests {
         let message = "`Unit` is not allowed in this type position";
         let start = source.find("<T>(&x").unwrap();
         assert_eq!(written.explicit_span, Span::new(start, start + 3));
+        for call in [&inferred, &written] {
+            assert!(call.invalid_position);
+            assert!(!call.can_instantiate());
+        }
         assert_eq!(
             diagnostics,
             [

@@ -4128,7 +4128,7 @@ fn type_call(
         && !check_prepared_call_bounds(id, prepared, type_arguments, call, cx)
     {
         cx.unusable_generic_calls += 1;
-        if recover_arguments {
+        if prepared.invalid_position || recover_arguments {
             check_independent_calls(arguments, cx);
         }
         return TypeResult::Poisoned;
@@ -4673,6 +4673,9 @@ fn check_prepared_call_bounds(
     call: Span,
     cx: &mut TypingContext<'_>,
 ) -> bool {
+    if prepared.invalid_position {
+        return false;
+    }
     let globals = cx.globals;
     if prepared.argument_states.is_some() {
         return !rejected_generic_call(prepared)
@@ -4889,7 +4892,8 @@ fn call_signature(
 }
 
 fn rejected_generic_call(prepared: &GenericCall) -> bool {
-    prepared.bound_failed
+    prepared.invalid_position
+        || prepared.bound_failed
         || prepared.declaration_rejected
         || prepared
             .argument_states
@@ -8972,6 +8976,59 @@ mod tests {
         assert_eq!(typed.diagnostics, []);
         assert_eq!(typed.ty, Some(ResolvedType::Bool));
         assert_eq!(typed.unusable_generic_calls, 1);
+    }
+
+    #[test]
+    fn invalid_unit_position_recovers_arguments_without_a_result() {
+        let source = "fn outer(v: i32) { see::<i32>(&v, id::<i32>(true)); }
+                      fn see<T>(v: &T, n: i32) -> i32 { return n; }
+                      fn id<T>(x: T) -> T { return x; }";
+        let (see, mut globals) = generic_expression(source);
+        let start = source.find("true").unwrap();
+        let expected = Diagnostic::new("expected `i32`, found `bool`", Span::new(start, start + 4));
+        for states in [None, Some(vec![TypeArgumentState::Valid])] {
+            let call = globals.source_types.calls.get_mut(&see.span()).unwrap();
+            call.type_arguments[0] = ResolvedType::Unit;
+            call.signature.params[0].ty = ResolvedType::Unit;
+            call.invalid_position = true;
+            call.argument_states = states;
+            assert!(rejected_generic_call(call));
+            assert!(unusable_generic_call(call));
+            let typed = type_with_globals(&see, Expectation::AnyValue, &[], &globals);
+            assert_eq!(typed.ty, None);
+            assert_eq!(typed.unusable_generic_calls, 1);
+            assert_eq!(typed.diagnostics, std::slice::from_ref(&expected));
+            assert!(!typed.calls.generic_targets.contains_key(&see.span()));
+            assert!(!typed.calls.generic_calls.contains_key(&see.span()));
+        }
+    }
+
+    #[test]
+    fn invalid_unit_position_cannot_supply_an_inference_candidate() {
+        let (expr, mut globals) = generic_expression(
+            "fn outer(v: i32) { id(see(&v)); }
+             fn see<T>(v: &T) -> i32 { return 1; }
+             fn id<T>(x: T) -> T { return x; }",
+        );
+        let Expression::Call { arguments, .. } = &expr else {
+            unreachable!()
+        };
+        let outer = globals.source_types.calls.remove(&expr.span()).unwrap();
+        assert!(outer.inferred.is_some());
+        let see = globals
+            .source_types
+            .calls
+            .get_mut(&arguments[0].span())
+            .unwrap();
+        see.type_arguments[0] = ResolvedType::Unit;
+        see.signature.params[0].ty = ResolvedType::Unit;
+        see.invalid_position = true;
+        let bindings = [("v", ResolvedType::Unit)];
+        let typed = type_with_globals(&expr, Expectation::AnyValue, &bindings, &globals);
+        assert_eq!(typed.ty, None);
+        assert_eq!(typed.diagnostics, []);
+        assert_eq!(typed.unusable_generic_calls, 2);
+        assert!(typed.calls.generic_targets.is_empty());
     }
 
     #[test]
