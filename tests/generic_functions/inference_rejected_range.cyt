@@ -1,0 +1,6 @@
+fn many<T>(a: T, b: T, c: T) {}
+fn main() {
+    let x = 1u8;
+    std.max(x, 256);
+    many(256, 1u8, 300);
+}

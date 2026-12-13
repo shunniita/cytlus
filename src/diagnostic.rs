@@ -53,10 +53,16 @@ impl Diagnostic {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct DiagnosticRule {
+    location: &'static std::panic::Location<'static>,
+    subject: usize,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct SemanticDiagnostic {
     pub(crate) diagnostic: Diagnostic,
-    rule: &'static std::panic::Location<'static>,
+    rule: DiagnosticRule,
 }
 
 impl SemanticDiagnostic {
@@ -64,11 +70,19 @@ impl SemanticDiagnostic {
     pub(crate) fn new(message: impl Into<String>, span: Span) -> Self {
         Self {
             diagnostic: Diagnostic::new(message, span),
-            rule: std::panic::Location::caller(),
+            rule: DiagnosticRule {
+                location: std::panic::Location::caller(),
+                subject: 0,
+            },
         }
     }
 
-    pub(crate) fn key(&self) -> (Span, &'static std::panic::Location<'static>) {
+    pub(crate) fn with_subject(mut self, subject: usize) -> Self {
+        self.rule.subject = subject;
+        self
+    }
+
+    pub(crate) fn key(&self) -> (Span, DiagnosticRule) {
         (self.span, self.rule)
     }
 }

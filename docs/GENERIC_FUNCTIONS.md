@@ -4,7 +4,7 @@ Cytlusの汎用関数は、同じ処理を異なる型の値に適用できま�
 
 ## 型を指定して呼び出す
 
-`fn first<T>(a: T, b: T) -> T` はトップレベルで型仮引数 `T` を宣言します。呼び出しでは `first::<i32>(40, 99)` のように全型引数を宣言順に指定します。置換後の仮引数型に従って値を検査し、値引数は左から右に1回ずつ評価します。この例の終了コードは42です。
+`fn first<T>(a: T, b: T) -> T` はトップレベルで型仮引数 `T` を宣言します。呼び出しでは `first(40, 99)` のように実引数から型を推論させるか、`first::<i32>(40, 99)` のように全型引数を宣言順に指定します。置換後の仮引数型に従って値を検査し、値引数は左から右に1回ずつ評価します。この例の終了コードは42です。
 
 <!-- gt-example: first -->
 ```cytlus
@@ -23,7 +23,62 @@ fn main() -> i32 {
 }
 ```
 
-配列や `Box<i32>` のような具体化済みの型も指定できます。汎用関数の本体では `other::<T>(value)` のように型仮引数を渡せます。直接importしたモジュールの公開関数は `support.first::<i32>(40, 99)` の形式で呼び出します。型引数の推論、省略、`_`、既定値、const仮引数、関数値は使えません。
+配列や `Box<i32>` のような具体化済みの型も指定できます。汎用関数の本体では `other::<T>(value)` のように型仮引数を渡せます。直接importしたモジュールの公開関数も `support.first(40, 99)` または `support.first::<i32>(40, 99)` で呼び出せます。型引数は全部省略するか、すべてを宣言順に指定します。一部だけの指定、推論用の `_`、既定値、const仮引数、関数値は使えません。
+
+## 実引数から型を決める
+
+`first(40, 99)` のように型引数を省略すると、実引数の型から型引数を決めます。変数や関数の戻り値のほか、`&T`、`&mut T`、`[T; N]`、`std.Option<T>` などの対応する位置も照合します。同じ型仮引数に異なる型が対応すると、矛盾として拒否します。推論後の型検査、境界、具体化、値の評価順は、型引数を明示した場合と同じです。本体で `other(value)` と呼ぶ場合も、`value` の型仮引数 `T` をそのまま推論し、[型引数を検査する時点](#型引数を検査する時点)に従います。
+
+同じ型仮引数に対応する実引数のうち、接尾辞なしの数値リテラル式は、それ以外の実引数から決まった型で検査します。たとえば `std.min(x_u8, 0)` は `u8`、`std.unwrap_or(opt_u8, 0)` は `Option` の中の `u8` を使います。その型仮引数について推論に使う実引数が数値リテラル式だけなら、整数は `i32`、浮動小数点は `f64` になり、両者が混ざると矛盾になります。次の例の終了コードは42です。
+
+<!-- gt-example: inferred -->
+```cytlus
+fn first<T>(a: T, b: T) -> T {
+    let mut result = b;
+    result = a;
+    return result;
+}
+fn main() -> i32 {
+    let x_u8: u8 = 40;
+    let opt_u8 = std.Option::<u8>::None();
+    let x_f32: f32 = 1.5;
+    if first(1.5, 2.5) != 1.5 { return 1; }
+    if std.max(x_f32, -0.5 * 2.0) != x_f32 { return 2; }
+    if std.unwrap_or(opt_u8, 2 * 20) != x_u8 { return 3; }
+    return (std.min(x_u8, 2 * 50) as i32) + first(2, 3);
+}
+```
+
+ここでいう整数リテラル式には `42`、`-1`、`(300)`、`2 * 50`、`1 << 2`、`wrapping_add(1, 2)` を含み、浮動小数点では `1.5` や `-0.5 * 2.0` を含みます。`-(1 + 2)` と `-(1.5 + 2.0)` はこの扱いの対象ではなく、推論時にはそれぞれ `i32`、`f64` になります。`if b { 1 } else { 2 }` も対象ではなく、`i32` になります。推論した型の範囲外のリテラルは、明示した場合と同じ位置で拒否します。`std.max(x_u8, 255 + 1)` の加算は、明示した場合と同じく実行時に桁あふれを検査します。
+
+配列リテラル自体からは型引数を決めません。別の実引数から型が決まれば、その型で配列リテラルを検査できます。型が決まっている配列変数からは要素型を推論します。次の例はこの二つと全型引数を明示する書き方を比べ、終了コード42を返します。
+
+<!-- gt-example: array-inference -->
+```cytlus
+fn row<T: Copy>(values: [T; 2], seed: T) -> [T; 2] {
+    return [values[0], seed];
+}
+fn main() -> i32 {
+    let values: [i32; 2] = [40, 99];
+    let inferred = row(values, 2);
+    let literal = row([40, 99], 2i32);
+    let explicit = row::<i32>([40, 99], 2);
+    return inferred[0] + literal[1] + explicit[1] - 2;
+}
+```
+
+型仮引数の出現位置を含む仮引数に渡す場合、値を持たない式や関数値も推論には使わず、型引数を明示した場合と同じ診断で拒否します。具体的な関数型を宣言した仮引数へのコールバックの受け渡しは、通常の規則に従います。代入先、戻り値の位置、外側の仮引数などの期待型は推論に使わず、内側の呼び出しも独立して型を決めます。戻り型にだけ現れる型仮引数は、次のように明示してください。この例の終了コードは42です。
+
+<!-- gt-example: explicit-return -->
+```cytlus
+fn empty<T>() -> std.Option<T> { return std.Option::<T>::None(); }
+fn main() -> i32 {
+    let value: std.Option<u8> = empty::<u8>();
+    return std.unwrap_or(value, 42) as i32;
+}
+```
+
+[推論できない場合と矛盾する場合](#推論できない場合と矛盾する場合)に、期待型を使わない呼び出しを含む拒否例と診断を載せています。型引数付きstruct・enumの構築には引き続き全型引数が必要で、`std.Option::<u8>::None()` の型引数は省略できません。トレイト関数のパス呼び出しも `Score::<T>::score(value)` の形式を使います。
 
 ## 長さを固定して要素の型を変える
 
@@ -200,12 +255,154 @@ fn main() {
 error: `bool` does not satisfy built-in bound `Ord`
 ```
 
-型引数を省略した呼び出しは拒否されます。
+### 推論できない場合と矛盾する場合
 
-<!-- gt-example: omitted -->
+型引数が決まらなければ、その型仮引数を挙げて明示を求めます。矛盾する場合は、型仮引数と食い違う型を示します。以下の診断の位置と順序は、掲載例から検証しています。
+
+戻り型の `T` は、代入先の `std.Option<u8>` からは決まりません。`empty::<u8>()` と明示すれば、上の実行例のように使えます。
+
+<!-- gt-example: unresolved -->
+```cytlus
+fn empty<T>() -> std.Option<T> { return std.Option::<T>::None(); }
+fn main() { let value: std.Option<u8> = empty(); }
+```
+
+```text
+error: cannot infer type argument `T` of `empty`; write them explicitly as `empty::<...>`
+ --> main.cyt:2:41
+  |
+2 | fn main() { let value: std.Option<u8> = empty(); }
+  |                                         ^^^^^
+```
+
+配列リテラルだけでは `T` が決まりません。`row::<i32>([1, 2])` と明示すれば渡せます。
+
+<!-- gt-example: array-unresolved -->
+```cytlus
+fn row<T>(values: [T; 2]) -> [T; 2] { return values; }
+fn main() { let values = row([1, 2]); }
+```
+
+```text
+error: cannot infer type argument `T` of `row`; write them explicitly as `row::<...>`
+ --> main.cyt:2:26
+  |
+2 | fn main() { let values = row([1, 2]); }
+  |                          ^^^
+```
+
+同じ `T` に `u8` と `i32` が対応すると、後の実引数に矛盾を診断します。
+
+<!-- gt-example: inference-conflict -->
 ```cytlus
 fn first<T>(a: T, b: T) -> T { return a; }
-fn main() -> i32 { return first(1, 2); }
+fn main() { first(1u8, 2i32); }
+```
+
+```text
+error: conflicting types for type parameter `T` of `first`: `u8` from argument 1, `i32` from argument 2
+ --> main.cyt:2:24
+  |
+2 | fn main() { first(1u8, 2i32); }
+  |                        ^^^^
+```
+
+同じ型仮引数に対応する実引数で、接尾辞なしの整数と浮動小数点が混ざると、既定の `i32` と `f64` が矛盾します。
+
+<!-- gt-example: numeric-conflict -->
+```cytlus
+fn first<T>(a: T, b: T) -> T { return a; }
+fn main() { first(1, 1.5); }
+```
+
+```text
+error: conflicting types for type parameter `T` of `first`: `i32` from argument 1, `f64` from argument 2
+ --> main.cyt:2:22
+  |
+2 | fn main() { first(1, 1.5); }
+  |                      ^^^
+```
+
+代入先が `u8` でも `id(1)` は `i32` です。`id::<u8>(1)` と明示すれば代入できます。
+
+<!-- gt-example: expected-type -->
+```cytlus
+fn id<T>(value: T) -> T { return value; }
+fn main() { let value: u8 = id(1); }
+```
+
+```text
+error: expected `u8`, found `i32`
+ --> main.cyt:2:29
+  |
+2 | fn main() { let value: u8 = id(1); }
+  |                             ^^^^^
+```
+
+`if` の枝は期待型なしで `i32` になります。もう一方の `x_u8` に合わせて枝を検査し直さないので、`u8` と `i32` が矛盾します。`std.min::<u8>(x_u8, if b { 1 } else { 2 })` なら枝を `u8` として検査できます。
+
+<!-- gt-example: branch-conflict -->
+```cytlus
+fn main() {
+    let x_u8: u8 = 1;
+    let b = true;
+    std.min(x_u8, if b { 1 } else { 2 });
+}
+```
+
+```text
+error: conflicting types for type parameter `T` of `min`: `u8` from argument 1, `i32` from argument 2
+ --> main.cyt:4:19
+  |
+4 |     std.min(x_u8, if b { 1 } else { 2 });
+  |                   ^^^^^^^^^^^^^^^^^^^^^
+```
+
+型引数の一部だけの指定は、型引数の個数の不一致になります。
+
+<!-- gt-example: partial-type-args -->
+```cytlus
+fn first<T, U>(a: T, b: U) -> T { return a; }
+fn main() { first::<i32>(1, true); }
+```
+
+```text
+error: expected 2 type argument(s), found 1
+ --> main.cyt:2:20
+  |
+2 | fn main() { first::<i32>(1, true); }
+  |                    ^^^^^
+```
+
+`_` は推論を求める型引数として使えません。
+
+<!-- gt-example: placeholder-type-arg -->
+```cytlus
+fn id<T>(value: T) -> T { return value; }
+fn main() { id::<_>(1); }
+```
+
+```text
+error: `_` is not allowed in explicit function type arguments
+ --> main.cyt:2:18
+  |
+2 | fn main() { id::<_>(1); }
+  |                  ^
+```
+
+配列リテラル、代入先の型、`if` の枝を型引数で指定した例です。終了コードは42です。
+
+<!-- gt-example: explicit-resolution -->
+```cytlus
+fn id<T>(value: T) -> T { return value; }
+fn row<T>(values: [T; 2]) -> [T; 2] { return values; }
+fn main() -> i32 {
+    let values = row::<i32>([40, 2]);
+    let value: u8 = id::<u8>(1);
+    let b = true;
+    let bounded = std.min::<u8>(value, if b { 1 } else { 2 });
+    return values[0] + values[1] + (bounded as i32) - 1;
+}
 ```
 
 同じ型引数のまま戻る自己再帰や相互再帰は使えます。同じ宣言へ異なる型引数で戻る静的な呼び出し経路は、通常関数を経由する場合や実行時に通らない分岐にある場合にも拒否されます。この例では `repeat::<i32>` から `repeat::<bool>` へ再入します。診断には再入を要求した位置と経路が含まれます。

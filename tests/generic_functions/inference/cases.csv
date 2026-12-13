@@ -1,0 +1,16 @@
+id,function,value,expect,trace
+same_module,inference_run,0,40,
+imported_module,inference_run,1,40,
+std_min,inference_run,2,0,
+std_option,inference_run,3,7,
+integer_default,inference_run,4,1,
+float_default,inference_run,5,15,
+array_literal,inference_run,6,4,
+array_branch,inference_run,7,6,
+concrete_parameter,inference_run,8,255,
+nested_call,inference_run,9,17,
+generic_body,inference_run,10,23,
+evaluation_order,inference_run,11,8,1;2
+mutable_reference,inference_run,12,20,
+overflow,inference_run,13,trap,
+std_min_i32,inference_run,14,12,

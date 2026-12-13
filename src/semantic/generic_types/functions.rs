@@ -5,6 +5,7 @@ use super::*;
 pub(in crate::semantic) struct GenericCallTarget {
     pub(in crate::semantic) function: FunctionId,
     pub(in crate::semantic) deferred_after_error: Option<Vec<bool>>,
+    pub(in crate::semantic) inferred: Option<InferredTypeArguments>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -12,6 +13,7 @@ pub(in crate::semantic) struct GenericCall {
     pub(in crate::semantic) target: FunctionId,
     pub(in crate::semantic) instance: Option<FunctionId>,
     pub(in crate::semantic) explicit_span: Span,
+    pub(in crate::semantic) inferred: Option<InferredTypeArguments>,
     pub(in crate::semantic) type_arguments: Vec<ResolvedType>,
     pub(in crate::semantic) bound_failed: bool,
     pub(in crate::semantic) declaration_rejected: bool,
@@ -225,7 +227,7 @@ pub(in crate::semantic) fn type_declaration_bodies(
         instance_typing: None,
         iterator_check,
     };
-    if has_explicit_calls(program) {
+    if has_generic_calls(program) {
         prepare_calls(
             program,
             &declarations,
@@ -237,9 +239,7 @@ pub(in crate::semantic) fn type_declaration_bodies(
     }
     let mut inputs = function_check_inputs(program, &declarations, raw, builder, &mut diagnostics);
     let sizes = function_size_limits(&mut inputs, &mut diagnostics);
-    if (0..program.functions.len())
-        .any(|index| inputs.globals.has_builtin_bounds(FunctionId(index)))
-    {
+    if has_builtin_bounds(program, &inputs.globals) {
         inputs.globals.source_types.argument_sizes =
             Some(FunctionSizeLimits::new(&inputs, sizes.clone()));
     }
@@ -263,6 +263,11 @@ pub(in crate::semantic) fn type_declaration_bodies(
     }));
     (bodies, inputs, diagnostics, signature_errors)
 }
+
+fn has_builtin_bounds(program: &Program, globals: &ResolvedGlobals) -> bool {
+    (0..program.functions.len()).any(|index| globals.has_builtin_bounds(FunctionId(index)))
+}
+
 fn function_size_limits(
     inputs: &mut GlobalInputs,
     diagnostics: &mut Vec<Diagnostic>,
@@ -296,22 +301,43 @@ pub(in crate::semantic) fn suppress_aggregate_size_diagnostics_on_other_errors(
     }
 }
 
-pub(crate) fn has_explicit_calls(program: &Program) -> bool {
-    program
-        .functions
-        .iter()
-        .any(|function| has_explicit_body_calls(&function.body))
+pub(crate) fn has_generic_calls(program: &Program) -> bool {
+    let mut generic_functions = HashMap::new();
+    for function in &program.functions {
+        if function.owner == FunctionOwner::TopLevel && !function.type_parameters.is_empty() {
+            let key = (function.module, function.name.value.as_str());
+            *generic_functions.entry(key).or_insert(false) |= function.public.is_some();
+        }
+    }
+    program.functions.iter().any(|caller| {
+        has_generic_body_calls(&caller.body, &|callee| match callee {
+            Expression::Identifier(name) => {
+                generic_functions.contains_key(&(caller.module, name.value.as_str()))
+            }
+            Expression::QualifiedName { module, name } => {
+                crate::ast::Import::resolve(&program.imports, caller.module, &module.value)
+                    .is_some_and(|target| {
+                        generic_functions.get(&(target, name.value.as_str())) == Some(&true)
+                    })
+            }
+            _ => false,
+        })
+    })
 }
 
-fn has_explicit_body_calls(body: &BlockStatement) -> bool {
+fn has_generic_body_calls(
+    body: &BlockStatement,
+    is_generic: &impl Fn(&Expression) -> bool,
+) -> bool {
     body_expressions(body)
         .into_iter()
         .any(|expression| match expression {
             Expression::Call {
-                type_arguments: Some(_),
+                function,
+                type_arguments,
                 ..
-            } => true,
-            Expression::FunctionLiteral { body, .. } => has_explicit_body_calls(body),
+            } => type_arguments.is_some() || is_generic(function),
+            Expression::FunctionLiteral { body, .. } => has_generic_body_calls(body, is_generic),
             _ => false,
         })
 }
@@ -326,16 +352,14 @@ fn prepare_calls(
 ) {
     loop {
         // ローカル値に隠れた汎用関数の置換署名から診断が出ないように、本体の名前解決を先に行う
-        let mut discarded = Vec::new();
-        let mut probe = function_check_inputs(
+        let targets = probe_call_targets(
             program,
             declarations,
-            raw.clone(),
-            builder.clone(),
-            &mut discarded,
+            raw,
+            builder,
+            checking,
+            &mut Vec::new(),
         );
-        let targets =
-            check_bodies(program, &mut probe, checking, &mut discarded).generic_call_targets();
         let prepared = builder.output.source_uses.calls.len();
         super::uses::collect_calls(program, raw, &targets, builder, diagnostics);
         // 外側の置換署名が配列リテラルの期待型を与えると、内側の呼び出しを検査できる
@@ -343,6 +367,29 @@ fn prepare_calls(
             break;
         }
     }
+}
+
+fn probe_call_targets(
+    program: &Program,
+    declarations: &TypeDeclarations<'_>,
+    raw: &RawFunctions,
+    builder: &Builder<'_, '_>,
+    checking: &BodyCheckContext<'_>,
+    discarded: &mut Vec<Diagnostic>,
+) -> HashMap<Span, GenericCallTarget> {
+    let mut probe = function_check_inputs(
+        program,
+        declarations,
+        raw.clone(),
+        builder.clone(),
+        discarded,
+    );
+    if has_builtin_bounds(program, &probe.globals) {
+        let sizes = function_size_limits(&mut probe, discarded);
+        probe.globals.source_types.argument_sizes = Some(FunctionSizeLimits::new(&probe, sizes));
+    }
+    probe.globals.source_types.probing_calls = true;
+    check_bodies(program, &mut probe, checking, discarded).generic_call_targets()
 }
 
 fn function_check_inputs(

@@ -8,39 +8,103 @@
 
 `std` はモジュール名として予約されています。コンパイルの入口となるrootファイルと同じディレクトリに大小文字まで一致する `std.cyt` があるとエラーになり、同梱版を置き換えることはできません。予約の詳細は[言語仕様の標準OptionとResult](LANGUAGE_SPEC.md#標準optionとresult)を参照してください。
 
-関数は `std.min::<i32>(a, b)` のように、`std.` と型引数を付けて呼び出します。次の例では、交換後の `value` が50になり、`clamp` が上限の42を返します。`unwrap_or` はその42を `Some` から取り出します。
+関数は `std.min(a, b)` のように `std.` を付けて呼び出せます。型引数は実引数から推論するか、`std.min::<i32>(a, b)` のようにすべてを宣言順に指定します。一部だけの指定や推論用の `_` は使えません。次の例では、交換後の `value` が50になり、`clamp` が上限の42を返します。`unwrap_or` はその42を `Some` から取り出します。
 
 <!-- traits-example: std-core-introduction -->
 ```cytlus
 fn main() -> i32 {
     let mut value: i32 = 40;
     let mut limit: i32 = 50;
-    std.swap::<i32>(&mut value, &mut limit);
+    std.swap(&mut value, &mut limit);
     let bounded = std.clamp::<i32>(value, 0, 42);
     let input = std.Option::<i32>::Some(bounded);
-    return std.unwrap_or::<i32>(input, 0);
+    return std.unwrap_or(input, 0);
 }
 ```
 
 終了コードは42です。
 
-通常の式で同梱の汎用関数を呼ぶときは、型引数を省略するとエラーになります。次の例では `min::<i32>` と書きます。
+`&mut T` や `std.Option<T>` の内側からも型引数を決めます。同じ型仮引数に対応する実引数のうち、接尾辞なしの数値リテラル式は、ほかの実引数から決まった型で検査します。その型仮引数について推論に使う実引数がリテラル式だけなら、整数は `i32`、浮動小数点は `f64` です。
+
+<!-- traits-example: std-core-inference -->
+```cytlus
+fn main() -> i32 {
+    let x_u8: u8 = 40;
+    let opt_u8 = std.Option::<u8>::Some(x_u8);
+    let x_f32: f32 = 1.5;
+    if std.min(1.5, 2.5) != 1.5 { return 1; }
+    if std.max(x_f32, -0.5 * 2.0) != x_f32 { return 2; }
+    return (std.min(x_u8, 2 * 50) as i32) + (std.unwrap_or(opt_u8, 2) as i32) - std.min(38, 99);
+}
+```
+
+終了コードは42です。
+
+`2 * 50`、`1 << 2`、`wrapping_add(1, 2)` や `-0.5 * 2.0` も接尾辞なしの数値リテラル式として扱います。`-(1 + 2)` と `-(1.5 + 2.0)` は含まず、推論時にはそれぞれ `i32`、`f64` になります。`if` 式も含みません。範囲外のリテラルは明示時と同じ位置で拒否し、`std.max(x_u8, 255 + 1)` の桁あふれは実行時に検査します。配列リテラル自体は推論に使いません。他の実引数から型が決まれば、その型で検査します。型仮引数の出現位置を含む仮引数に渡す値を持たない式と関数値も、推論に使わず、明示した場合と同じ診断で拒否します。具体的な関数型を宣言した仮引数へのコールバックは通常の規則に従います。[汎用関数ガイド](GENERIC_FUNCTIONS.md#実引数から型を決める)に配列を含む実行例があります。
+
+代入先・戻り値の位置・外側の仮引数などの期待型は推論に使いません。戻り型だけに型仮引数がある関数も同じです。次の `empty()` は、代入先が `std.Option<u8>` でも `T` が決まらず、明示を求めます。構築子 `std.Option::<T>::None()` では引き続き型引数を明示します。トレイト関数のパス呼び出しでも省略できません。
 
 掲載する診断は hosted と freestanding で共通です。ファイル名は `main.cyt` と表記します。
 
-<!-- traits-example: std-core-omitted-type-args -->
+<!-- traits-example: std-core-unresolved-type-args -->
 ```cytlus
+fn empty<T>() -> std.Option<T> { return std.Option::<T>::None(); }
+fn main() { let value: std.Option<u8> = empty(); }
+```
+
+```text
+error: cannot infer type argument `T` of `empty`; write them explicitly as `empty::<...>`
+ --> main.cyt:2:41
+  |
+2 | fn main() { let value: std.Option<u8> = empty(); }
+  |                                         ^^^^^
+```
+
+型引数を明示すると解消できます。
+
+<!-- traits-example: std-core-explicit-return -->
+```cytlus
+fn empty<T>() -> std.Option<T> { return std.Option::<T>::None(); }
 fn main() -> i32 {
-    return std.min(1, 2);
+    let value: std.Option<u8> = empty::<u8>();
+    return std.unwrap_or(value, 42) as i32;
+}
+```
+
+終了コードは42です。
+
+`if` 式の枝は期待型なしで `i32` になります。次の呼び出しでは、もう一方の `u8` と矛盾します。`std.min::<u8>(x_u8, if b { 1 } else { 2 })` と明示すれば、枝を `u8` として検査できます。
+
+<!-- traits-example: std-core-inference-conflict -->
+```cytlus
+fn main() {
+    let x_u8: u8 = 1;
+    let b = true;
+    std.min(x_u8, if b { 1 } else { 2 });
 }
 ```
 
 ```text
-error: generic function requires explicit type arguments
- --> main.cyt:2:12
+error: conflicting types for type parameter `T` of `min`: `u8` from argument 1, `i32` from argument 2
+ --> main.cyt:4:19
   |
-2 |     return std.min(1, 2);
-  |            ^^^^^^^
+4 |     std.min(x_u8, if b { 1 } else { 2 });
+  |                   ^^^^^^^^^^^^^^^^^^^^^
+```
+
+同じ型仮引数に対応する実引数が接尾辞なしの整数と浮動小数点だけなら、既定の `i32` と `f64` が矛盾します。
+
+<!-- traits-example: std-core-numeric-conflict -->
+```cytlus
+fn main() { std.min(1, 1.5); }
+```
+
+```text
+error: conflicting types for type parameter `T` of `min`: `i32` from argument 1, `f64` from argument 2
+ --> main.cyt:1:24
+  |
+1 | fn main() { std.min(1, 1.5); }
+  |                        ^^^
 ```
 
 ## 比較

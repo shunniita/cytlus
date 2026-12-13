@@ -1,0 +1,5 @@
+fn first<T>(a: T, b: T) -> T { return a; }
+fn mismatch<T>(x: T) { first(x, 1); }
+fn range<T>(x: T) { first(x, 2147483648); }
+fn shift<T>(x: T) { first(x, 1 << 32); }
+fn main() { mismatch(1u8); range(1u8); shift(1u8); }

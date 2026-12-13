@@ -1,0 +1,5 @@
+#[move]
+struct Owned { value: i32 }
+fn id<T>(x: T) -> T { return x; }
+fn outer<T>(x: T) { let xs: [T; 1] = [x]; id(xs); }
+fn main() { outer(Owned { value: 1 }); }

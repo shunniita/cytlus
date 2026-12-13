@@ -1,0 +1,49 @@
+{
+  "feature_name": "generic-type-argument-inference",
+  "created_at": "2026-12-12T00:00:00+09:00",
+  "updated_at": "2026-12-12T23:30:00+09:00",
+  "language": "ja",
+  "phase": "tasks-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "c2c4de5aaeca2557695ac21abc4c8ac5dc8f3e7c4360d364276878586869847d",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-12"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "GO",
+      "artifact_path": "design.md",
+      "artifact_sha256": "2af75fdab224b80d802889de9864fcf6dff838e2eaa1f13cb24ce4a6e952f465",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-12"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "workflow-delegation.md",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "3ce299f8c059768fb2baae6fec972f5f6b7f1fec1de9fdb8ee835a0dc05a1d30",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-12"
+    }
+  },
+  "ready_for_implementation": true
+}

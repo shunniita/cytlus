@@ -1,0 +1,50 @@
+import matrix_support;
+
+extern "C" fn record(value: i32);
+fn id<T>(x: T) -> T { return x; }
+fn first<T>(a: T, b: T) -> T { return matrix_support.first(a, b); }
+fn row<T>(seed: T, xs: [T; 2]) -> [T; 2] { id(seed); return xs; }
+fn concrete<T>(seed: T, n: u8) -> u8 { id(seed); return n; }
+fn forward<T>(x: T) -> T { return id(x); }
+fn mark<T>(n: i32, x: T) -> T { record(n); return x; }
+
+#[export]
+fn inference_run(which: i32) -> i32 {
+    if which == 0 { return first(40, 99); }
+    if which == 1 { return matrix_support.first(40, 99); }
+    if which == 2 {
+        let x = 9u8;
+        return std.min(x, 0) as i32;
+    }
+    if which == 3 {
+        let opt = std.Option::<u8>::None();
+        return std.unwrap_or(opt, 7) as i32;
+    }
+    if which == 4 { return first(1, 2); }
+    if which == 5 {
+        if first(1.5, 2.5) == 1.5 { return 15; }
+        return 0;
+    }
+    if which == 6 { let xs = row(9u8, [4, 5]); return xs[0] as i32; }
+    if which == 7 {
+        let xs = row(9u8, if true { let n = 1u8 in [6, n] } else { [8, 9] });
+        return xs[0] as i32;
+    }
+    if which == 8 { return concrete(42, 255) as i32; }
+    if which == 9 { return id::<i32>(id(17)); }
+    if which == 10 { return forward(23); }
+    if which == 11 { return first(mark(1, 8), mark(2, 9)); }
+    if which == 12 {
+        let mut a = 10;
+        let mut b = 20;
+        std.swap(&mut a, &mut b);
+        return a;
+    }
+    if which == 14 {
+        let a = 12;
+        let b = 34;
+        return std.min(a, b);
+    }
+    let x = 1u8;
+    return std.max(x, 255 + 1) as i32;
+}

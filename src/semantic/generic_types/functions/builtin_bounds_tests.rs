@@ -80,6 +80,49 @@ fn declaration_inputs(program: &Program) -> GlobalInputs {
 }
 
 #[test]
+fn probe_rejects_prepared_calls_that_violate_builtin_bounds() {
+    let source = "fn bad<T: Add>(x: T) -> T { return x; }
+        fn caller() { let a = bad::<bool>(true); let b = bad::<i32>(1); }";
+    let program = program(source, &[]);
+    let mut diagnostics = Vec::new();
+    let declarations = super::super::collect(&program, &mut diagnostics);
+    let raw = collect_function_declarations(&program, &declarations, &mut diagnostics);
+    let mut builder = Builder::new(&program, &declarations, &mut diagnostics);
+    super::super::uses::collect(&program, &mut builder, &mut diagnostics);
+    builder
+        .output
+        .source_uses
+        .set_function_scopes(&program, &raw);
+    let checking = BodyCheckContext {
+        checked_operations: None,
+        instance_typing: None,
+        iterator_check: Default::default(),
+    };
+    let probe = |builder: &Builder<'_, '_>, discarded: &mut Vec<Diagnostic>| {
+        probe_call_targets(&program, &declarations, &raw, builder, &checking, discarded)
+    };
+    let invalid = site(source, "bad::<bool>(true)");
+    let valid = site(source, "bad::<i32>(1)");
+    let targets = probe(&builder, &mut Vec::new());
+    super::super::uses::collect_calls(&program, &raw, &targets, &mut builder, &mut diagnostics);
+    assert_eq!(diagnostics, []);
+    assert!(builder.output.source_uses.calls.contains_key(&invalid));
+    assert!(builder.output.source_uses.calls.contains_key(&valid));
+
+    let mut discarded = Vec::new();
+    let targets = probe(&builder, &mut discarded);
+    assert_eq!(
+        discarded,
+        [Diagnostic::new(
+            "`bool` does not satisfy built-in bound `Add`",
+            invalid,
+        )]
+    );
+    assert!(!targets.contains_key(&invalid));
+    assert!(targets.contains_key(&valid));
+}
+
+#[test]
 fn bounds_resolve_in_parameter_and_written_order() {
     let program = program(
         "import Ord; import support; struct Eq {} trait Score {}

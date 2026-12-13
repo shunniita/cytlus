@@ -1,0 +1,2 @@
+fn add<T: Add>(a: T, b: T) -> T { return a + b; }
+fn main() { add(true, false); }

@@ -47,6 +47,7 @@ pub(in crate::semantic) struct SourceTypeUses {
     pub(in crate::semantic) active: Option<FunctionId>,
     pub(super) instance_types: std::collections::BTreeMap<FunctionId, Vec<(Span, ResolvedType)>>,
     pub(super) instance_calls: std::collections::BTreeMap<FunctionId, HashMap<Span, GenericCall>>,
+    pub(in crate::semantic) probing_calls: bool,
     pub(in crate::semantic) concrete_check: bool,
     pub(in crate::semantic) argument_sizes: Option<super::functions::FunctionSizeLimits>,
 }
@@ -503,7 +504,7 @@ impl<'d, 'p> Builder<'d, 'p> {
         }
     }
 
-    fn resolve_symbolic(
+    pub(super) fn resolve_symbolic(
         &mut self,
         ty: &SymbolicType,
         arguments: &[ResolvedType],
