@@ -956,12 +956,26 @@ fn a_value_less_return_type_is_void_whether_written_or_omitted() {
     for source in [written, omitted] {
         let program = parse_ok(source);
         let validated = validate_program(&program).expect("fixture must validate");
-        let names = CNames::build(&validated);
-        let ty = validated.resolved_type_at(span_of(source, "done"));
-        rendered.push(c_declarator(ty, "done", &validated, &names));
+        let generator = CodeGenerator::new(&validated);
+        let (id, _) = validated.defined_functions().next().unwrap();
+        rendered.push(generator.format_abi_declarator_with_type(id, "done", |_| {
+            panic!("a Unit return must not resolve the storage type")
+        }));
     }
 
     assert_eq!(rendered, vec!["void done", "void done"]);
+}
+
+#[test]
+fn callback_return_does_not_use_the_storage_type() {
+    let callback = ResolvedType::CCallback {
+        parameters: vec![],
+        return_type: Box::new(ResolvedType::Unit),
+    };
+    let declaration = format_declaration(&callback, "cb", |_| {
+        panic!("a Unit return must not resolve the storage type")
+    });
+    assert_eq!(declaration, "void (*cb)(void)");
 }
 
 #[test]

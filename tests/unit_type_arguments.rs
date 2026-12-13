@@ -1,4 +1,14 @@
-use cytlus::{CompileInput, compile};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use cytlus::modules::InMemoryModuleSource;
+use cytlus::{
+    CompileInput, ProgramWithHeader, TargetProfile, compile, compile_program_with_header,
+};
+
+#[path = "iterator_for/run_c.rs"]
+mod c_execution;
 
 const NON_VALUE: &str = "assignment does not produce a value";
 
@@ -329,5 +339,148 @@ fn assignments_are_allowed_in_statements_and_for_clauses() {
             source: &source,
         })
         .unwrap();
+    }
+}
+
+fn check_command(dir: &Path, step: &str, command: &mut Command, exit: i32, stdout: &[u8]) {
+    let output = command.current_dir(dir).output().unwrap();
+    let record = format!("{command:?}\n{output:?}\n");
+    fs::write(dir.join(format!("{step}.log")), &record).unwrap();
+    assert_eq!(
+        (
+            output.status.code(),
+            output.stdout.as_slice(),
+            output.stderr.as_slice()
+        ),
+        (Some(exit), stdout, &[][..]),
+        "{}\n{record}",
+        dir.display()
+    );
+}
+
+fn run_c_configuration(dir: &Path, cc: &str, standard: &str, opt: &str, exit: i32, stdout: &[u8]) {
+    let dir = dir.join(format!("{cc}-{standard}-{opt}"));
+    fs::create_dir_all(&dir).unwrap();
+    let compiler = || {
+        let mut command = Command::new(cc);
+        command.arg(format!("-std={standard}")).arg(opt).args([
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic-errors",
+        ]);
+        command
+    };
+    check_command(
+        &dir,
+        "compile",
+        compiler().args(["-c", "../generated.c", "-o", "generated.o"]),
+        0,
+        b"",
+    );
+    check_command(
+        &dir,
+        "link",
+        compiler().args(["../driver.c", "generated.o", "-o", "run.exe"]),
+        0,
+        b"",
+    );
+    check_command(
+        &dir,
+        "run",
+        &mut Command::new(dir.join("run.exe")),
+        exit,
+        stdout,
+    );
+}
+
+fn run_c_matrix(
+    case: &str,
+    source: &str,
+    profile: TargetProfile,
+    driver: &str,
+    exit: i32,
+    stdout: &[u8],
+) -> ProgramWithHeader {
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", source);
+    let program = compile_program_with_header("main.cyt", &files, profile).unwrap();
+    let root = std::env::var_os("CYTLUS_UNIT_TEST_OUTPUT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("unit_type_arguments"));
+    let dir = std::path::absolute(root)
+        .unwrap()
+        .join(case)
+        .join(format!("{profile:?}"));
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("main.cyt"), source).unwrap();
+    fs::write(dir.join("generated.c"), &program.c).unwrap();
+    fs::write(dir.join("exports.h"), &program.header).unwrap();
+    let handler = include_str!("traits/matrix/handler.c");
+    fs::write(
+        dir.join("driver.c"),
+        format!("#include \"exports.h\"\n{driver}\n{handler}"),
+    )
+    .unwrap();
+    for cc in ["gcc", "clang"] {
+        for standard in ["c99", "c11", "c17", "c23"] {
+            for opt in ["-O0", "-O2"] {
+                run_c_configuration(&dir, cc, standard, opt, exit, stdout);
+            }
+        }
+    }
+    program
+}
+
+#[test]
+fn unit_returns_preserve_the_c_abi_and_call_the_callback_through_a_closure() {
+    let driver = r#"
+#include <stdio.h>
+static int calls;
+void signal_event(void) { ++calls; putchar('T'); }
+void dispatch(void (*cb)(void), const char *text) { putchar(text[0]); cb(); }
+int main(void) { fire(); return calls != 1 || version() != 7; }
+"#;
+    for (case, result) in [("omitted", ""), ("explicit", " -> Unit")] {
+        let source = format!(
+            r#"
+extern "C" fn signal_event(){result};
+extern "C" fn dispatch(cb: fn() -> Unit, text: str){result};
+#[callback] fn tick(){result} {{ signal_event(); }}
+fn relay<T>(){result} {{ dispatch(tick, "A"); }}
+fn invoke(f: fn() -> Unit){result} {{ f(); }}
+#[export] fn fire(){result} {{
+    let enabled = true;
+    invoke(fn() -> Unit {{ if enabled {{ relay::<i32>(); }} }});
+}}
+#[export] fn version() -> i32 {{ return 7; }}
+"#
+        );
+        for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+            let ProgramWithHeader { c, header } =
+                run_c_matrix(case, &source, profile, driver, 0, b"AT");
+            assert!(header.contains("void fire(void);"), "{header}");
+            assert!(header.contains("int32_t version(void);"), "{header}");
+            for declaration in [
+                "void fire(void);",
+                "void fire(void) {",
+                "extern void signal_event(void);",
+                "extern void dispatch(void (*cb)(void), const char *text);",
+                "static inline void cytlus_extern_dispatch(void (*cb)(void),",
+                "static void cytlus_callback_0(void) {\n    tick();\n}",
+                "void (*cytlus_call)(const void *);",
+                "static void cytlus_closure_0(const void *cytlus_environment);",
+                "static void cytlus_closure_0(const void *cytlus_environment) {",
+            ] {
+                assert!(c.contains(declaration), "{declaration}\n{c}");
+            }
+            assert_eq!(
+                c.matches("static void cytlus_generic_fn_").count(),
+                2,
+                "{c}"
+            );
+            let handwritten = "void fire(void);\nvoid signal_event(void);\nvoid dispatch(void (*cb)(void), const char *text);";
+            c_execution::run_c(&format!("{handwritten}\n{c}\n{driver}"), 0);
+        }
     }
 }

@@ -253,10 +253,6 @@ fn negated_integer_literal_span(expr: &Expression) -> Option<crate::diagnostic::
     }
 }
 
-/// 解決済みの型と名前からCの宣言を組み立てます。
-///
-/// 戻り値位置では名前に関数名を渡します。`Unit` は明示しても省略しても同じ型へ
-/// 解決されるので、ここでも両者を区別せず `void` を出します。
 #[cfg(test)]
 fn c_declarator(
     ty: &ResolvedType,
@@ -265,6 +261,13 @@ fn c_declarator(
     names: &CNames,
 ) -> String {
     format_declaration(ty, name, |ty| c_base_type(ty, validated, names))
+}
+
+fn c_return_type(ty: &ResolvedType, resolve: impl FnOnce(&ResolvedType) -> String) -> String {
+    match ty {
+        ResolvedType::Unit => "void".to_owned(),
+        _ => resolve(ty),
+    }
 }
 
 fn format_declaration(
@@ -292,7 +295,7 @@ fn format_declaration(
         } else {
             params.join(", ")
         };
-        format!("{} (*{name})({params})", c_type(return_type))
+        format!("{} (*{name})({params})", c_return_type(return_type, c_type))
     } else if name.is_empty() {
         c_type(ty)
     } else {
@@ -335,8 +338,7 @@ fn format_temp_declaration(
 
 /// 宣言のうち、名前より前に置く部分を返します。
 ///
-/// スカラはpreludeのtypedefと同じ綴りを使います。`Unit` は明示した戻り値型でも
-/// 省略した戻り値型でも `void` を使います。
+/// スカラはpreludeのtypedefと同じ綴りを使います。
 fn c_base_type(ty: &ResolvedType, validated: &ValidatedProgram, names: &CNames) -> String {
     match ty {
         ResolvedType::OpaqueHandle(id) => format!("struct {} *", validated.opaque_name(*id)),
@@ -1163,7 +1165,10 @@ impl<'a> CodeGenerator<'a> {
         let return_type = abi_return
             .as_ref()
             .unwrap_or(&self.validated.function_signature(func_id).return_type);
-        format_declaration(return_type, name, c_type)
+        match return_type {
+            ResolvedType::Unit => format!("void {name}"),
+            _ => format_declaration(return_type, name, c_type),
+        }
     }
 
     fn format_parameter(

@@ -47,7 +47,7 @@ impl CodeGenerator<'_> {
                 };
                 format!(
                     "static {}({parameters}) {{\n    {result};\n}}",
-                    self.c_decl(&signature.return_type, &names.function)
+                    self.format_abi_declarator(*id, &names.function)
                 )
             })
             .collect();
