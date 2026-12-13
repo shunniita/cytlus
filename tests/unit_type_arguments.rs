@@ -637,6 +637,74 @@ fn unit_reads_and_discarded_branches_do_not_produce_unused_values() {
 }
 
 #[test]
+fn bare_returns_require_a_known_unit_body_and_an_allowed_exit() {
+    for source in [
+        "fn f() -> i32 { return; }",
+        "fn f<T>() -> T { return; }",
+        "fn f<T>() -> T { return; } fn main() { f::<Unit>(); }",
+        "fn main() { let f = fn() -> i32 { return; }; f(); }",
+    ] {
+        rejects(
+            source,
+            &[("return", "bare return requires a `Unit` return type")],
+        );
+    }
+    rejects(
+        "fn f() -> Missing { return; }",
+        &[("Missing", "undefined type name `Missing`")],
+    );
+    rejects(
+        "fn test() -> i32 { defer { return; } }",
+        &[
+            ("test", "`test` does not return a value on every path"),
+            ("return", "`return` is not allowed inside `defer`"),
+        ],
+    );
+    rejects(
+        "fn test() -> std.Result<i32, i32> { errdefer { return; } }",
+        &[
+            ("test", "`test` does not return a value on every path"),
+            ("return", "`return` is not allowed inside `errdefer`"),
+        ],
+    );
+    rejects(
+        "fn f() { return }",
+        &[("}", "expected an expression, found `}`")],
+    );
+    rejects(
+        "fn f() { return",
+        &[("", "expected an expression, found end of input")],
+    );
+}
+
+#[test]
+fn bare_returns_and_fallthrough_run_cleanup_once_in_each_unit_body() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn implicit(stop: bool) { defer mark(1); if stop { return; } mark(2); }
+#[export] fn explicit(stop: bool) -> Unit { defer mark(3); if stop { return; } mark(4); }
+#[export] fn exercise() -> i32 {
+    let early = fn() -> Unit { defer mark(5); return; mark(6); };
+    let end = fn() -> Unit { defer mark(7); mark(8); };
+    let a: Unit = implicit(true);
+    implicit(false);
+    let b: Unit = early();
+    end();
+    a; b;
+    return 9;
+}
+"#;
+    let driver = r#"
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) { explicit(1); explicit(0); return exercise() != 9; }
+"#;
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        run_c_matrix("bare_return", source, profile, driver, 0, b"343121587");
+    }
+}
+
+#[test]
 fn unit_return_expressions_require_values_even_in_deferred_blocks() {
     for assignment in ["x = 1", "x += 1"] {
         let body = format!("let mut x = 0; return {assignment};");

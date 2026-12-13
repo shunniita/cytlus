@@ -1541,14 +1541,18 @@ impl Parser {
     /// `return` 文を解析します。
     ///
     /// # 構文
-    /// `return <expr>;`
+    /// `return;` または `return <expr>;`
     fn parse_return_statement(&mut self) -> PResult<Statement> {
         let token = self.cur_token.clone();
         self.next_token();
 
-        let return_value = Some(self.parse_expression(Precedence::Lowest)?);
-
-        self.expect_peek(TokenType::Semicolon, "`;` after the return value")?;
+        let return_value = if self.cur_token_is(&TokenType::Semicolon) {
+            None
+        } else {
+            let value = self.parse_expression(Precedence::Lowest)?;
+            self.expect_peek(TokenType::Semicolon, "`;` after the return value")?;
+            Some(value)
+        };
 
         Ok(Statement::Return {
             token,
@@ -4810,6 +4814,27 @@ mod tests {
             panic!("expected an expression statement");
         };
         expression
+    }
+
+    #[test]
+    fn bare_return_stops_at_the_semicolon_and_preserves_the_keyword() {
+        let source = "fn f() { return; return (); }";
+        let program = parse_ok(source);
+        let [
+            Statement::Return {
+                token,
+                return_value: None,
+            },
+            Statement::Return {
+                return_value: Some(Expression::UnitLiteral { .. }),
+                ..
+            },
+        ] = program.functions[0].body.statements.as_slice()
+        else {
+            panic!("expected a bare return followed by a Unit value return");
+        };
+        let start = source.find("return").unwrap();
+        assert_eq!(token.span, Span::new(start, start + "return".len()));
     }
 
     #[test]

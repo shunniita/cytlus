@@ -5064,10 +5064,9 @@ fn analyze_statements<'a>(
                 token,
                 return_value,
             } => {
-                let deferred = !out.defer_names.references.is_empty();
-                if let Some(error) = out.defer_names.forbidden_exit(token) {
-                    out.diagnostics.push(error);
-                }
+                let forbidden = out.defer_names.forbidden_exit(token);
+                let deferred = forbidden.is_some();
+                out.diagnostics.extend(forbidden);
                 if let Some(value) = return_value {
                     let mut cx = context(scopes, globals, names, out);
                     if deferred {
@@ -5080,6 +5079,14 @@ fn analyze_statements<'a>(
                     } else {
                         check_returned_value(value, return_type, &mut cx);
                     }
+                } else if !deferred
+                    && *return_type != ResolvedType::Unit
+                    && !return_type.contains_unknown()
+                {
+                    out.diagnostics.push(Diagnostic::new(
+                        "bare return requires a `Unit` return type",
+                        token.span,
+                    ));
                 }
             }
             Statement::While {
@@ -6174,7 +6181,6 @@ mod tests {
             "struct Point { x: i32, y: Later }\n",
             "struct Later { flag: bool }\n",
             "fn identity(value: Point) -> Later { return value; }\n",
-            // 引数なし `return;` は構文解析がまだ受理しないため、戻り値省略だけを見る
             "fn nothing() { let ignored: i32 = 0; }\n"
         ));
         let mut diagnostics = Vec::new();
