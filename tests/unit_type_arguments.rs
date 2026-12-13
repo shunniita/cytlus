@@ -395,6 +395,12 @@ fn run_c_configuration(dir: &Path, cc: &str, standard: &str, opt: &str, exit: i3
     );
 }
 
+fn unit_test_output() -> PathBuf {
+    std::env::var_os("CYTLUS_UNIT_TEST_OUTPUT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("unit_type_arguments"))
+}
+
 fn run_c_matrix(
     case: &str,
     source: &str,
@@ -406,10 +412,7 @@ fn run_c_matrix(
     let mut files = InMemoryModuleSource::new();
     files.add_file("main.cyt", source);
     let program = compile_program_with_header("main.cyt", &files, profile).unwrap();
-    let root = std::env::var_os("CYTLUS_UNIT_TEST_OUTPUT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("unit_type_arguments"));
-    let dir = std::path::absolute(root)
+    let dir = std::path::absolute(unit_test_output())
         .unwrap()
         .join(case)
         .join(format!("{profile:?}"));
@@ -719,27 +722,156 @@ fn unit_return_expressions_require_values_even_in_deferred_blocks() {
     }
 }
 
+fn rejects_return(source: &str, expected: &[(&str, &str)]) {
+    rejects(source, expected);
+    let dir = unit_test_output().join("return_diagnostics");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("unit_return.cyt"), source).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_cytlusc"))
+        .current_dir(dir)
+        .arg("unit_return.cyt")
+        .output()
+        .unwrap();
+    let mut stderr = String::new();
+    for &(fragment, message) in expected {
+        let start = source.rfind(fragment).unwrap();
+        stderr.push_str(&format!(
+            "error: {message}\n --> unit_return.cyt:1:{}\n  |\n1 | {source}\n  | {}{}\n\n",
+            start + 1,
+            " ".repeat(start),
+            "^".repeat(fragment.len()),
+        ));
+    }
+    assert_eq!(output.status.code(), Some(1), "{source}");
+    assert!(output.stdout.is_empty(), "{source}");
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        stderr,
+        "{source}"
+    );
+}
+
+#[test]
+fn return_diagnostics_preserve_independent_errors_at_the_cli() {
+    rejects_return(
+        "fn u() {} fn main() { let f = fn() -> i32 { return u(); }; }",
+        &[("u()", "expected `i32`, found `Unit`")],
+    );
+    for source in [
+        "fn f() { return 1; }",
+        "fn f() -> Unit { return 1; }",
+        "fn main() { let f = fn() -> Unit { return 1; }; }",
+    ] {
+        rejects_return(source, &[("1", "expected `Unit`, found `i32`")]);
+    }
+    for source in [
+        "fn f<T>() -> T { return (); }",
+        "fn main() { f::<Unit>(); } fn f<T>() -> T { return (); }",
+    ] {
+        rejects_return(source, &[("()", "expected `T`, found `Unit`")]);
+    }
+    rejects_return(
+        "fn main() { let f = fn() -> Missing { return; }; }",
+        &[("Missing", "undefined type name `Missing`")],
+    );
+    let undefined = ("missing", "undefined function `missing`");
+    rejects_return(
+        "fn f() -> Missing { return missing(); }",
+        &[("Missing", "undefined type name `Missing`"), undefined],
+    );
+    rejects_return(
+        "fn f() -> Unit { defer { return missing(); } }",
+        &[
+            ("return", "`return` is not allowed inside `defer`"),
+            undefined,
+        ],
+    );
+    for assignment in ["x = 1", "x += 1"] {
+        rejects_return(
+            &format!(
+                "fn main() {{ let f = fn() -> Unit {{ let mut x = 0; return {assignment}; }}; }}"
+            ),
+            &[(assignment, NON_VALUE)],
+        );
+    }
+}
+
 #[test]
 fn unit_return_expressions_run_once_before_cleanup_in_each_body() {
     let source = r#"
 extern "C" fn mark(n: i32);
 fn u() { mark(1); }
-fn normal() { defer mark(2); return u(); mark(3); }
+fn implicit(literal: bool) {
+    defer mark(2);
+    if literal { return (); }
+    return u();
+    mark(9);
+}
+fn explicit(literal: bool) -> Unit {
+    defer mark(3);
+    if literal { return (); }
+    return u();
+    mark(9);
+}
+fn traced<T>(x: T) -> T { mark(5); return x; }
+fn id<T>(x: T) -> T {
+    defer mark(7);
+    defer mark(6);
+    return traced(x);
+    mark(9);
+}
 #[export] fn exercise() -> i32 {
-    let f = fn() -> Unit { defer mark(4); return u(); mark(5); };
-    normal();
-    f();
-    return 6;
+    let literal = fn() -> Unit { defer mark(4); return (); mark(9); };
+    let call = fn() -> Unit { defer mark(4); return u(); mark(9); };
+    implicit(true);
+    implicit(false);
+    explicit(true);
+    explicit(false);
+    literal();
+    call();
+    let a: Unit = id::<Unit>(u());
+    mark(8);
+    let b: Unit = id(u());
+    a; b;
+    return 8;
 }
 "#;
     let driver = r#"
 #include <stdio.h>
 void mark(int32_t n) { putchar('0' + n); }
-int main(void) { return exercise() != 6; }
+int main(void) { return exercise() != 8; }
 "#;
+    let trace = concat!("212", "313", "414", "1567", "8", "1567");
     for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
-        run_c_matrix("unit_return", source, profile, driver, 0, b"1214");
+        run_c_matrix("unit_return", source, profile, driver, 0, trace.as_bytes());
     }
+}
+
+#[test]
+fn hosted_startup_returns_zero_after_the_return_expression_and_cleanup() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn u() { mark(1); }
+fn main() -> Unit {
+    defer mark(3);
+    defer mark(2);
+    return u();
+    mark(9);
+}
+"#;
+    let driver = r#"
+#include <stdint.h>
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+"#;
+    run_c_matrix(
+        "unit_startup",
+        source,
+        TargetProfile::Hosted,
+        driver,
+        0,
+        b"123",
+    );
 }
 
 #[test]
