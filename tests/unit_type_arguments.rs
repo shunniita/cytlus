@@ -433,6 +433,48 @@ fn run_c_matrix(
 }
 
 #[test]
+fn scalar_chains_ending_in_unit_spill_only_above_64_calls() {
+    let nested = |depth: usize| {
+        format!(
+            "accept({}42{})",
+            "relay(".repeat(depth - 1),
+            ")".repeat(depth - 1)
+        )
+    };
+    let source = format!(
+        r#"
+extern "C" fn mark();
+fn relay(x: i32) -> i32 {{ return x; }}
+fn accept(x: i32) {{ if x == 42 {{ mark(); }} }}
+#[export] fn run_chains() {{ {}; {}; }}
+"#,
+        nested(64),
+        nested(65),
+    );
+    let driver = r#"
+static int calls;
+void mark(void) { ++calls; }
+int main(void) { run_chains(); return calls != 2; }
+"#;
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let program = run_c_matrix("scalar_chains", &source, profile, driver, 0, b"");
+        let c = program.c;
+        assert!(c.contains(&format!("{};", nested(64))), "{c}");
+        assert!(c.contains("i64 cytlus_prefix_spills_i64[1];"), "{c}");
+        assert_eq!(
+            c.matches("cytlus_prefix_spills_i64[0] = relay((i32)cytlus_prefix_spills_i64[0])")
+                .count(),
+            64,
+            "{c}"
+        );
+        assert!(
+            c.contains("accept((i32)cytlus_prefix_spills_i64[0]));"),
+            "{c}"
+        );
+    }
+}
+
+#[test]
 fn unit_returns_preserve_the_c_abi_and_call_the_callback_through_a_closure() {
     let driver = r#"
 #include <stdio.h>

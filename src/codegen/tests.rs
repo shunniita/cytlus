@@ -947,6 +947,110 @@ fn the_prelude_matches_the_single_source_of_truth() {
 }
 
 #[test]
+fn unit_call_sequence_discards_the_seed_and_finishes_only_the_outer_call() {
+    let program = parse_ok("fn run() { seed(); } fn seed() {}");
+    let validated = validate_program(&program).unwrap();
+    let mut generator = CodeGenerator::new(&validated);
+    let (id, _) = validated.defined_functions().next().unwrap();
+    generator.current_body = Some(crate::types::BodyId::Function(
+        crate::types::BodyOwner::Concrete(id),
+    ));
+    let Statement::Expression { expression, .. } = &program.functions[0].body.statements[0] else {
+        unreachable!()
+    };
+    let mut stages = Vec::new();
+    for _ in 0..65 {
+        stages.push(
+            generator
+                .call_stage("step", &ResolvedType::Unit, stages.last())
+                .unwrap(),
+        );
+    }
+    assert!(
+        generator
+            .render_call_sequence(expression, &stages[..64], &[])
+            .is_none()
+    );
+    let raw = generator
+        .render_call_sequence(expression, &stages, &[])
+        .unwrap();
+    let call = "step(((unsigned char)0))";
+    let group = format!("({})", vec![call; 32].join(", "));
+    let expected = format!(
+        "((void)((seed(), ((unsigned char)0))){}), {group}, ({call}, {call})",
+        format!(", {call}").repeat(31)
+    );
+    assert_eq!(raw.form, CExprForm::Comma);
+    assert_eq!(
+        generator
+            .finish_call(expression, Demand::Discard, raw.clone())
+            .text,
+        expected
+    );
+    assert_eq!(
+        generator.finish_call(expression, Demand::Value, raw).text,
+        format!("{expected}, ((unsigned char)0)")
+    );
+    assert_eq!(
+        generator.expression_spills.get(),
+        [0; ExpressionSpill::ALL.len()]
+    );
+}
+
+#[test]
+fn mixed_call_sequence_spills_only_scalars_and_resets_the_kind_at_unit() {
+    let program = parse_ok("fn run() { seed(); } fn seed() -> i32 { return 1; }");
+    let validated = validate_program(&program).unwrap();
+    let generator = CodeGenerator::new(&validated);
+    let Statement::Expression { expression, .. } = &program.functions[0].body.statements[0] else {
+        unreachable!()
+    };
+    let signed = i(IntWidth::W32, true);
+    let byte = i(IntWidth::W8, false);
+    let mut stages = vec![generator.call_stage("end", &signed, None).unwrap()];
+    assert!(generator.call_stage("bad", &byte, stages.last()).is_none());
+    for _ in 0..16 {
+        for (name, ty) in [
+            ("produce_i", &ResolvedType::Unit),
+            ("consume_u", &byte),
+            ("produce_u", &ResolvedType::Unit),
+            ("consume_i", &signed),
+        ] {
+            stages.push(generator.call_stage(name, ty, stages.last()).unwrap());
+        }
+    }
+    let replacement = CExpr {
+        text: "saved".into(),
+        form: CExprForm::Atom,
+    };
+    let raw = generator
+        .render_call_sequence(expression, &stages, &[(expression.span(), replacement)])
+        .unwrap();
+    let si = "cytlus_prefix_spills_i64[0]";
+    let ui = "cytlus_call_spills_u64[0]";
+    let mut expected = vec![format!("{si} = saved")];
+    for _ in 0..16 {
+        expected.extend([
+            format!("consume_i((i32){si})"),
+            format!("{ui} = produce_u(((unsigned char)0))"),
+            format!("consume_u((u8){ui})"),
+            format!("{si} = produce_i(((unsigned char)0))"),
+        ]);
+    }
+    expected.push(format!("end((i32){si})"));
+    assert_eq!(
+        raw.text,
+        format!(
+            "({}), ({}), ({})",
+            expected[..32].join(", "),
+            expected[32..64].join(", "),
+            expected[64..].join(", ")
+        )
+    );
+    assert_eq!(generator.expression_spills.get().iter().sum::<usize>(), 2);
+}
+
+#[test]
 fn unit_storage_uses_unsigned_char_for_fields_parameters_and_temporaries() {
     let program = parse_ok("fn done() {}");
     let validated = validate_program(&program).expect("fixture must validate");

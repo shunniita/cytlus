@@ -38,6 +38,11 @@ enum Demand {
     Discard,
 }
 
+struct CallStage<'a> {
+    function: &'a str,
+    scalar: Option<(ExpressionSpill, String)>,
+}
+
 struct InfixRenderStep<'a> {
     site: Span,
     operator: &'a str,
@@ -2395,7 +2400,6 @@ impl<'a> CodeGenerator<'a> {
     ) -> Option<CExpr> {
         let mut expression = root;
         let mut stages = Vec::new();
-        let mut spill_kind = None;
         while let Expression::Call { arguments, .. } = expression {
             if !std::ptr::eq(root, expression)
                 && (replacements
@@ -2420,26 +2424,46 @@ impl<'a> CodeGenerator<'a> {
             if parameter.passing != ParameterPassing::Value {
                 break;
             }
-            let kind = match parameter.ty {
-                ResolvedType::Bool => ExpressionSpill::Bool,
-                ResolvedType::Int { signed: true, .. } => ExpressionSpill::I64,
-                ResolvedType::Int { signed: false, .. } => ExpressionSpill::U64,
-                ResolvedType::Float(FloatWidth::F32) => ExpressionSpill::F32,
-                ResolvedType::Float(FloatWidth::F64) => ExpressionSpill::F64,
-                _ => break,
-            };
-            if spill_kind.is_some_and(|prior| prior != kind) {
+            let Some(stage) =
+                self.call_stage(self.names.function_c_name(id), &parameter.ty, stages.last())
+            else {
                 break;
-            }
-            spill_kind = Some(kind);
-            stages.push((self.names.function_c_name(id), self.c_type(&parameter.ty)));
+            };
+            stages.push(stage);
             expression = argument;
         }
-        if stages.len() <= 64 {
+        self.render_call_sequence(expression, &stages, replacements)
+    }
+
+    fn call_stage<'f>(
+        &self,
+        function: &'f str,
+        ty: &ResolvedType,
+        outer: Option<&CallStage<'_>>,
+    ) -> Option<CallStage<'f>> {
+        let kind = match ty {
+            ResolvedType::Unit => {
+                return Some(CallStage {
+                    function,
+                    scalar: None,
+                });
+            }
+            ResolvedType::Bool => ExpressionSpill::Bool,
+            ResolvedType::Int { signed: true, .. } => ExpressionSpill::I64,
+            ResolvedType::Int { signed: false, .. } => ExpressionSpill::U64,
+            ResolvedType::Float(FloatWidth::F32) => ExpressionSpill::F32,
+            ResolvedType::Float(FloatWidth::F64) => ExpressionSpill::F64,
+            _ => return None,
+        };
+        if let Some((prior, _)) = outer.and_then(|stage| stage.scalar.as_ref())
+            && *prior != kind
+        {
             return None;
         }
-        self.render_call_sequence(expression, &stages, spill_kind?, replacements)
-            .into()
+        Some(CallStage {
+            function,
+            scalar: Some((kind, self.c_type(ty))),
+        })
     }
 
     fn render_sequenced_prefix(
@@ -2479,39 +2503,50 @@ impl<'a> CodeGenerator<'a> {
             else {
                 break;
             };
-            helpers.push((helper, self.c_type(&ty)));
+            helpers.push(CallStage {
+                function: helper,
+                scalar: Some((ExpressionSpill::I64, self.c_type(&ty))),
+            });
             operand = right;
         }
-        if helpers.len() <= 64 {
-            return None;
-        }
-        Some(self.render_call_sequence(operand, &helpers, ExpressionSpill::I64, replacements))
+        self.render_call_sequence(operand, &helpers, replacements)
     }
 
     fn render_call_sequence(
         &self,
         operand: &Expression,
-        stages: &[(&str, String)],
-        kind: ExpressionSpill,
+        stages: &[CallStage<'_>],
         replacements: &[(Span, CExpr)],
-    ) -> CExpr {
-        let operand =
+    ) -> Option<CExpr> {
+        if stages.len() <= 64 {
+            return None;
+        }
+        let mut value =
             self.expression_in_with(operand, CExprContext::AssignmentValue, replacements, true);
-        let spill = self.next_expression_spill(kind);
-        let mut sequence = vec![format!("{spill} = {operand}")];
-        let ((outer, outer_ty), inner) = stages.split_first().expect("nonempty call sequence");
-        // 退避先は64bit幅で共有するため、狭い仮引数へ渡すときは明示して処理系の縮小警告を避ける
-        sequence.extend(
-            inner
-                .iter()
-                .rev()
-                .map(|(helper, ty)| format!("{spill} = {helper}(({ty}){spill})")),
-        );
-        sequence.push(format!("{outer}(({outer_ty}){spill})"));
-        CExpr {
+        let mut spills: [Option<String>; ExpressionSpill::ALL.len()] = Default::default();
+        let mut sequence = Vec::with_capacity(stages.len() + 1);
+        for stage in stages.iter().rev() {
+            if let Some((kind, ty)) = &stage.scalar {
+                let spill =
+                    spills[*kind as usize].get_or_insert_with(|| self.next_expression_spill(*kind));
+                sequence.push(format!("{spill} = {value}"));
+                // 退避先は64bit幅で共有するため、狭い仮引数へ渡すときは明示して処理系の縮小警告を避ける
+                value = format!("{}(({ty}){spill})", stage.function);
+            } else {
+                // 初期式だけが値を持ち、途中の Unit 呼び出しは C では void のまま。
+                sequence.push(if sequence.is_empty() {
+                    format!("(void)({value})")
+                } else {
+                    value
+                });
+                value = format!("{}({UNIT_VALUE})", stage.function);
+            }
+        }
+        sequence.push(value);
+        Some(CExpr {
             text: join_c_expression_groups(sequence, ", "),
             form: CExprForm::Comma,
-        }
+        })
     }
 
     fn render_infix_tree(&self, expression: &Expression, replacements: &[(Span, CExpr)]) -> CExpr {
