@@ -711,7 +711,7 @@ impl TypeDeclarations<'_> {
                 return check_arity(name, 0, arguments.len(), span, diagnostics)
                     .then_some(SymbolicType::Primitive(ty));
             }
-            if name == "Unit" && !position.requires_a_value() {
+            if name == "Unit" && position.allows_unit() {
                 return check_arity(name, 0, arguments.len(), span, diagnostics)
                     .then_some(SymbolicType::Primitive(ResolvedType::Unit));
             }
@@ -808,13 +808,7 @@ impl TypeDeclarations<'_> {
         for seed in &self.closed_uses {
             debug_assert!(!seed.ty.depends_on_parameter() && seed.ty.is_well_formed(self, 0));
             debug_assert!(seed.span.start <= seed.span.end);
-            debug_assert!(matches!(
-                seed.position,
-                TypePosition::StructField
-                    | TypePosition::EnumPayload
-                    | TypePosition::ArrayElement
-                    | TypePosition::TypeArgument
-            ));
+            debug_assert!(seed.position.is_closed_use_root());
         }
     }
 }

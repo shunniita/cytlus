@@ -187,7 +187,7 @@ impl Instances {
         }
         for usage in &self.closed_uses {
             debug_assert!(usage.span.start <= usage.span.end);
-            debug_assert!(usage.position.requires_a_value());
+            debug_assert!(usage.position.is_closed_use_root());
         }
     }
 
@@ -261,11 +261,13 @@ fn depends_on_failed(ty: &ResolvedType, failed: &HashSet<NamedTypeId>) -> bool {
 #[derive(Clone)]
 pub(super) struct SubstitutedSignature {
     pub(super) signature: FunctionSignature,
+    pub(super) invalid_position: bool,
     pub(super) aggregates: Vec<(Span, ResolvedType)>,
 }
 
 pub(super) struct SignatureUse {
     pub(super) site: Span,
+    pub(super) invalid_position: bool,
     pub(super) aggregates: Vec<(Span, ResolvedType)>,
 }
 
@@ -276,6 +278,8 @@ pub(super) struct Builder<'d, 'p> {
     pub(super) bound_globals: Option<ResolvedGlobals>,
     pub(super) output: Instances,
     pub(super) function_signatures: HashMap<super::functions::InstanceKey, SubstitutedSignature>,
+    #[cfg(test)]
+    pub(super) signature_builds: usize,
 }
 
 pub(in crate::semantic) fn instantiate<'p>(
@@ -303,6 +307,8 @@ impl<'d, 'p> Builder<'d, 'p> {
             declarations,
             bound_globals: None,
             function_signatures: HashMap::new(),
+            #[cfg(test)]
+            signature_builds: 0,
             output: Instances {
                 singletons: vec![None; declarations.declarations.len()],
                 ..Instances::default()
@@ -714,7 +720,14 @@ impl<'d, 'p> Builder<'d, 'p> {
         ) else {
             return ResolvedType::Unknown;
         };
-        self.resolve_symbolic_use(&symbolic, arguments, Some(use_site), diagnostics)
+        let ty = self.resolve_symbolic_use(&symbolic, arguments, Some(use_site), diagnostics);
+        if matches!(symbolic, SymbolicType::Parameter(_))
+            && ty == ResolvedType::Unit
+            && !position.allows_unit()
+        {
+            use_site.invalid_position = true;
+        }
+        ty
     }
 
     pub(super) fn source_struct(

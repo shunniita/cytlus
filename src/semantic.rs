@@ -2046,11 +2046,17 @@ pub(crate) enum TypePosition {
 }
 
 impl TypePosition {
-    /// 値を持つ型だけを置ける位置かどうかを返します。
-    const fn requires_a_value(self) -> bool {
-        !matches!(
+    const fn allows_unit(self) -> bool {
+        matches!(
             self,
             Self::ReturnType | Self::BoundaryReturn | Self::ClosureReturn
+        )
+    }
+
+    const fn is_closed_use_root(self) -> bool {
+        matches!(
+            self,
+            Self::StructField | Self::EnumPayload | Self::ArrayElement | Self::TypeArgument
         )
     }
 
@@ -3838,7 +3844,7 @@ fn resolve_named(
     }
 
     if name == "Unit" {
-        if position.requires_a_value() {
+        if !position.allows_unit() {
             diagnostics.push(Diagnostic::new(
                 "`Unit` holds no value, so it cannot be used here".to_string(),
                 span,

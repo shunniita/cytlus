@@ -570,7 +570,7 @@ pub(super) fn prepare_call(
             return_type: ResolvedType::Unknown,
         }
     } else {
-        prepare_signature(
+        let (signature, invalid_position) = prepare_signature(
             builder,
             caller,
             &raw.raw_signatures[target.0],
@@ -578,7 +578,14 @@ pub(super) fn prepare_call(
             &type_arguments,
             explicit_span,
             diagnostics,
-        )
+        );
+        if invalid_position {
+            diagnostics.push(Diagnostic::new(
+                "`Unit` is not allowed in this type position",
+                explicit_span,
+            ));
+        }
+        signature
     };
     builder.output.source_uses.active_calls_mut().insert(
         site,
@@ -604,7 +611,7 @@ fn prepare_signature(
     type_arguments: &[ResolvedType],
     explicit_span: Span,
     diagnostics: &mut Vec<Diagnostic>,
-) -> FunctionSignature {
+) -> (FunctionSignature, bool) {
     let key = (builder.output.source_uses.concrete_check
         && !type_arguments.iter().any(ResolvedType::contains_unknown))
     .then(|| super::functions::InstanceKey {
@@ -650,7 +657,7 @@ fn prepare_signature(
             substituted
         }
     };
-    substituted.signature
+    (substituted.signature, substituted.invalid_position)
 }
 
 fn missing_valid_bound(
@@ -688,6 +695,10 @@ fn substituted_signature(
     site: Span,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> SubstitutedSignature {
+    #[cfg(test)]
+    {
+        builder.signature_builds += 1;
+    }
     let scope = FunctionTypeScope {
         module: raw.module,
         declaration: target,
@@ -696,6 +707,7 @@ fn substituted_signature(
     };
     let mut use_site = SignatureUse {
         site,
+        invalid_position: false,
         aggregates: Vec::new(),
     };
     let mut resolve = |syntax: &TypeSyntax, position| {
@@ -742,6 +754,7 @@ fn substituted_signature(
             params,
             return_type,
         },
+        invalid_position: use_site.invalid_position,
         aggregates: use_site.aggregates,
     }
 }
@@ -788,6 +801,7 @@ mod tests {
             }
         }
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        builder.output.provenance.active = Some(TypeOwner::Function(scope.declaration));
         let deferred = collect_body_calls(
             caller,
             &scope,
@@ -797,6 +811,10 @@ mod tests {
             &mut diagnostics,
         );
         assert!(deferred.is_empty());
+        assert_eq!(
+            builder.output.provenance.active,
+            Some(TypeOwner::Function(scope.declaration))
+        );
         let mut calls: Vec<_> = builder.output.source_uses.calls.into_values().collect();
         assert_eq!(calls.len(), 2);
         calls.sort_by_key(|call| call.explicit_span.start);
@@ -804,13 +822,14 @@ mod tests {
         let prepared = calls.pop().unwrap();
         assert_eq!(prepared.inferred.as_ref(), Some(&inferred));
         assert!(written.inferred.is_none());
-        let start = source.find("id(x)").unwrap();
+        let start = source.find("id(").unwrap();
         assert_eq!(prepared.explicit_span, Span::new(start, start + 2));
         assert_eq!(Some(written.explicit_span), written_span);
         assert_eq!(prepared.target, written.target);
         assert_eq!(prepared.type_arguments, written.type_arguments);
         assert_eq!(prepared.signature, written.signature);
-        if concrete.is_some() && prepared.can_instantiate() {
+        if concrete.is_some() && prepared.arguments_ready() {
+            assert_eq!(builder.signature_builds, 1);
             let key = InstanceKey {
                 declaration: prepared.target,
                 arguments: prepared.type_arguments.clone(),
@@ -823,8 +842,58 @@ mod tests {
         } else {
             assert!(builder.function_signatures.is_empty());
         }
-        diagnostics.sort_by_key(|d| d.span.start);
         (prepared, written, diagnostics)
+    }
+
+    #[test]
+    fn substituted_unit_references_report_once_per_use_of_the_same_signature() {
+        let source = "fn id<U>(a: &U, b: &mut U) -> U { return a; }
+                      fn f<T>(x: T, v: T) { let mut y = v; id(&x, &mut y); id::<T>(&x, &mut y); }";
+        let (inferred, written, diagnostics) = prepare_pair(
+            source,
+            InferredTypeArguments(vec![SymbolicType::Parameter(0)]),
+            Some(&[ResolvedType::Unit]),
+        );
+        let message = "`Unit` is not allowed in this type position";
+        let start = source.find("<T>(&x").unwrap();
+        assert_eq!(written.explicit_span, Span::new(start, start + 3));
+        assert_eq!(
+            diagnostics,
+            [
+                Diagnostic::new(message, inferred.explicit_span),
+                Diagnostic::new(message, written.explicit_span),
+            ]
+        );
+        assert_eq!(
+            inferred.signature.params,
+            [ReferenceAccess::Shared, ReferenceAccess::Mutable].map(|access| ParameterType {
+                ty: ResolvedType::Unit,
+                passing: ParameterPassing::Reference(access),
+            })
+        );
+    }
+
+    #[test]
+    fn substituted_unit_array_elements_do_not_inherit_the_reference_position() {
+        let source = "fn id<U>(a: &[U; 2]) -> U { return a[0]; }
+                      fn f<T>(x: [T; 2]) { id(&x); id::<T>(&x); }";
+        let (call, _, diagnostics) = prepare_pair(
+            source,
+            InferredTypeArguments(vec![SymbolicType::Parameter(0)]),
+            Some(&[ResolvedType::Unit]),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert_eq!(call.signature.return_type, ResolvedType::Unit);
+        assert_eq!(
+            call.signature.params,
+            [ParameterType {
+                ty: ResolvedType::Array {
+                    element: Box::new(ResolvedType::Unit),
+                    length: 2,
+                },
+                passing: ParameterPassing::Reference(ReferenceAccess::Shared),
+            }]
+        );
     }
 
     #[test]
@@ -1003,6 +1072,7 @@ mod tests {
                 );
                 let mut use_site = SignatureUse {
                     site: Span::new(0, 0),
+                    invalid_position: false,
                     aggregates: Vec::new(),
                 };
                 let substituted = builder.substituted_type(
