@@ -2,7 +2,8 @@ use super::evaluation::{AggregateCandidate, TypedOperand};
 use super::patterns::{check_arm_pattern, check_coverage};
 use super::type_names::{NameStatus, TypeName};
 use super::typing::{
-    Expectation, TypeResult, TypingContext, operand_type, resolve_value, type_reference_place,
+    Expectation, TypeResult, TypingContext, operand_type, recover_operand, resolve_value,
+    type_reference_place,
 };
 use super::{
     Diagnostic, EnumSchema, GlobalLookup, HashSet, Identifier, ModuleId, NamedTypeResolver,
@@ -493,7 +494,7 @@ fn check_match_subject(scrutinee: &Expression, cx: &mut TypingContext<'_>) -> Ma
     } = scrutinee
     {
         if *access == ReferenceAccess::Mutable {
-            resolve_value(place, Expectation::Statement, cx);
+            recover_operand(place, cx);
             cx.report(
                 "mutable reference cannot be used as an observed `match` subject; use `&place`"
                     .to_string(),

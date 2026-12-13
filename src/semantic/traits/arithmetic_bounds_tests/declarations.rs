@@ -258,7 +258,7 @@ fn bounded_compound_assignments_use_existing_place_and_value_rules() {
         (
             "let mut x = a; let n = (x += y);",
             "x += y",
-            "expected a value, found `Unit`",
+            "assignment does not produce a value",
         ),
         (
             "let mut x = a; x += missing;",

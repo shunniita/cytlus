@@ -2164,7 +2164,7 @@ fn main() -> i32 {
 ```
 
 ```text
-error: expected a value, found `Unit`
+error: assignment does not produce a value
 ```
 
 比較の右オペランドに複合代入が入る場合も、値として使用できません。
@@ -2178,7 +2178,7 @@ fn main() {
 }
 ```
 ```text
-error: `==` does not accept `Unit`
+error: assignment does not produce a value
 ```
 
 ##### タプル添字への代入（未対応）

@@ -7841,7 +7841,11 @@ mod tests {
         let diagnostics = analyze_source(value_position);
 
         assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
-        assert!(diagnostics[0].message.contains("Unit"), "{diagnostics:?}");
+        assert_eq!(
+            diagnostics[0].message,
+            "assignment does not produce a value"
+        );
+        assert_eq!(diagnostics[0].span, at(value_position, "y = 1"));
     }
 
     #[test]
@@ -7987,10 +7991,6 @@ mod tests {
             ),
             // 値を持たない左辺でも、値位置の`Unit`拒否ではなく代入先の誤りとして報告する
             ("fn g() {} fn main() -> i32 { g() = 1; return 0; }\n", "g()"),
-            (
-                "fn main() -> i32 { let mut x: i32 = 0; (x = 1) = 2; return 0; }\n",
-                "x = 1",
-            ),
             // 代入できない式との型不一致は、代入先の誤りから派生するので重ねない
             (
                 "fn g() -> i32 { return 0; } fn main() -> i32 { g() = true; return 0; }\n",
@@ -8014,6 +8014,24 @@ mod tests {
                 "{source}"
             );
             assert_eq!(diagnostics[0].span, at_last(source, fragment), "{source}");
+        }
+    }
+
+    #[test]
+    fn assignment_as_a_destination_is_neither_a_place_nor_a_value() {
+        let source = "fn main() -> i32 { let mut x: i32 = 0; (x = 1) = 2; return 0; }\n";
+        let diagnostics = analyze_source(source);
+        assert_eq!(diagnostics.len(), 2, "{diagnostics:?}");
+        assert_eq!(
+            diagnostics[0].message,
+            "invalid left-hand side of assignment"
+        );
+        assert_eq!(
+            diagnostics[1].message,
+            "assignment does not produce a value"
+        );
+        for diagnostic in diagnostics {
+            assert_eq!(diagnostic.span, at(source, "x = 1"));
         }
     }
 

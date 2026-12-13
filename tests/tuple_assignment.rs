@@ -508,15 +508,14 @@ fn tuple_assignments_stay_excluded_from_for_defer_single_and_value_expressions()
         "fn main() { let mut a = 0; let mut b = 0; let pair = ((a, b) = (1, 2)); }",
         &[
             ("invalid left-hand side", "(a, b)"),
-            ("expected a value, found `Unit`", "(a, b) = (1, 2)"),
+            ("assignment does not produce a value", "(a, b) = (1, 2)"),
         ],
     );
     rejected(
         "fn main() { let mut a = 0; let mut b = 0; for (; ((a, b) = (1, 2)) == (1, 2); a = a + 1) {} }",
         &[
             ("invalid left-hand side", "(a, b)"),
-            ("`==` does not accept `Unit`", "(a, b) = (1, 2)"),
-            ("`==` does not accept `(i32, i32)`", "(1, 2)"),
+            ("assignment does not produce a value", "(a, b) = (1, 2)"),
         ],
     );
 }

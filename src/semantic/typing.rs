@@ -2239,13 +2239,19 @@ fn type_expression_inner(
         Expression::TupleLiteral { elements, .. } => {
             type_tuple_literal(expr.span(), elements, expectation, cx)
         }
-        Expression::Assign { left, value, .. } => type_assign(expr.span(), left, value, cx),
+        Expression::Assign { left, value, .. } => {
+            let result = type_assign(expr.span(), left, value, cx);
+            assignment_result(result, expectation, expr.span(), cx)
+        }
         Expression::CompoundAssign {
             token,
             operator,
             left,
             right,
-        } => type_compound_assign(expr.span(), token, operator, left, right, cx),
+        } => {
+            let result = type_compound_assign(expr.span(), token, operator, left, right, cx);
+            assignment_result(result, expectation, expr.span(), cx)
+        }
         Expression::Cast {
             operand, target, ..
         } => type_cast(expr.span(), operand, target, cx),
@@ -3087,7 +3093,7 @@ pub(super) fn type_argument(
                         report_subslice_as_value(range, cx);
                     }
                 } else {
-                    resolve_value(place, Expectation::Statement, cx);
+                    recover_operand(place, cx);
                 }
             }
             Expression::ArrayLiteral { .. } if generic_call => {
@@ -3162,6 +3168,15 @@ fn report_passing_mismatch(passing: ParameterPassing, span: Span, cx: &mut Typin
         ParameterPassing::Reference(_) => "reference argument access does not match the parameter",
     };
     cx.report(message.to_string(), span);
+}
+
+// 回復時には代入を値として拒否するが、Unit を返す呼び出しには派生診断を出さない。
+pub(super) fn recover_operand(
+    expr: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let result = type_expression(expr, Expectation::AnyValue, cx);
+    finalize_operand(result, None, cx)
 }
 
 fn type_missing_reference_operand(
@@ -3561,7 +3576,7 @@ fn reference_place(
             if allow_slice && matches!(place, Expression::ArrayLiteral { .. }) {
                 check_without_array_context(place, cx);
             } else {
-                resolve_value(place, Expectation::Statement, cx);
+                recover_operand(place, cx);
             }
         }
         cx.report("reference argument requires a place".to_string(), amp);
@@ -4334,6 +4349,10 @@ fn type_callback_argument(
             (None, name)
         }
         Expression::QualifiedName { module, name } => (Some(module), name),
+        Expression::Assign { .. } | Expression::CompoundAssign { .. } => {
+            type_expression(argument, Expectation::AnyValue, cx);
+            return false;
+        }
         _ => {
             cx.report(shape_error.to_string(), argument.span());
             return false;
@@ -6378,14 +6397,20 @@ fn assignment_place(left: &Expression) -> AssignTarget<'_> {
     }
 }
 
-/// 代入式の型を決めます。
-///
-/// 代入そのものは値を持たないので `Unit` です。値が要る位置に書けば、値位置の `Unit` 拒否が
-/// そのまま働きます。
-///
-/// 場所・配列型・可変性の診断は、右辺の型付けを止めない。右辺の型不一致は代入先の可変性から
-/// 派生するものではなく独立した原因なので、場所の診断があっても`Known(Unit)`を返して外側の
-/// 型検査（例: `let y: i32 = x = 1;`の値位置`Unit`拒否）をそのまま働かせる。
+// 場所や可変性の誤りとは独立に値の使用を診断する。辺の型検査が失敗した場合は重ねない。
+fn assignment_result(
+    result: TypeResult,
+    expectation: Expectation<'_>,
+    site: Span,
+    cx: &mut TypingContext<'_>,
+) -> TypeResult {
+    if matches!(expectation, Expectation::Statement) || matches!(result, TypeResult::Poisoned) {
+        return result;
+    }
+    cx.report("assignment does not produce a value".to_string(), site);
+    TypeResult::Poisoned
+}
+
 fn type_assign(
     assignment: Span,
     left: &Expression,
@@ -6411,13 +6436,13 @@ fn type_assign(
         // 右辺を左辺の型と比べると型不一致が派生するので、どちらも内側の誤りだけを拾う。
         // 左辺の型は右辺のリテラルへの手掛かりとしてだけ渡す。渡さないと`g() = 3000000000`
         // （`g`は`i64`を返す）のリテラルが既定の`i32`に収まらないという派生診断が出る。
-        let hint =
-            resolve_value(left, Expectation::Statement, cx).filter(|ty| *ty != ResolvedType::Unit);
+        let hint = recover_operand(left, cx).filter(|ty| *ty != ResolvedType::Unit);
         operand_type(value, hint.as_ref(), cx);
         return TypeResult::Known(ResolvedType::Unit);
     };
 
     let Some(target) = slice_place_type(left, cx) else {
+        check_without_array_context(value, cx);
         return TypeResult::Poisoned;
     };
     // `str` の内容は束縛の可変性によらず不変なので、可変性の診断より先に拒否する。
@@ -6489,9 +6514,6 @@ fn type_assign(
 }
 
 /// 複合代入式（`x += 1`, `arr[i] <<= 2` 等）の型を検査し、計画を登録します。
-///
-/// 代入そのものは値を持たないため `Unit` を返します。値位置に置かれた場合は
-/// 通常代入と同様に外側の式から `Unit` 拒否の診断が出力されます。
 fn type_compound_assign(
     site: Span,
     token: &Token,
@@ -6519,8 +6541,7 @@ fn type_compound_assign(
             "invalid left-hand side of assignment".to_string(),
             left.span(),
         );
-        let hint =
-            resolve_value(left, Expectation::Statement, cx).filter(|ty| *ty != ResolvedType::Unit);
+        let hint = recover_operand(left, cx).filter(|ty| *ty != ResolvedType::Unit);
         operand_type(right, hint.as_ref(), cx);
         return TypeResult::Known(ResolvedType::Unit);
     };
