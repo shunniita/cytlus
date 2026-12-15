@@ -427,14 +427,18 @@ fn run_c_matrix(
         format!("#include \"exports.h\"\n{driver}\n{handler}"),
     )
     .unwrap();
+    run_configurations(&dir, exit, stdout);
+    program
+}
+
+fn run_configurations(dir: &Path, exit: i32, stdout: &[u8]) {
     for cc in ["gcc", "clang"] {
         for standard in ["c99", "c11", "c17", "c23"] {
             for opt in ["-O0", "-O2"] {
-                run_c_configuration(&dir, cc, standard, opt, exit, stdout);
+                run_c_configuration(dir, cc, standard, opt, exit, stdout);
             }
         }
     }
-    program
 }
 
 #[test]
@@ -564,7 +568,8 @@ extern "C" fn signal_event(){result};
 extern "C" fn dispatch(cb: fn() -> Unit, text: str){result};
 #[callback] fn tick(){result} {{ signal_event(); }}
 fn relay<T>(){result} {{ dispatch(tick, "A"); }}
-fn invoke(f: fn() -> Unit){result} {{ f(); }}
+fn consume(x: Unit) {{ x; }}
+fn invoke(f: fn() -> Unit){result} {{ consume(f()); }}
 #[export] fn fire(){result} {{
     let enabled = true;
     invoke(fn() -> Unit {{ if enabled {{ relay::<i32>(); }} }});
@@ -575,6 +580,12 @@ fn invoke(f: fn() -> Unit){result} {{ f(); }}
         for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
             let ProgramWithHeader { c, header } =
                 run_c_matrix(case, &source, profile, driver, 0, b"AT");
+            check_cli_unit_abi(case, profile, &c, &header, driver);
+            assert!(
+                !header.contains("cytlus_") && !header.contains("unsigned char"),
+                "{header}"
+            );
+            assert!(c.contains("void consume(unsigned char x) {"), "{c}");
             assert!(header.contains("void fire(void);"), "{header}");
             assert!(header.contains("int32_t version(void);"), "{header}");
             for declaration in [
@@ -2021,5 +2032,71 @@ fn step(x: Unit) -> Unit {
         let max = chain_parentheses(&c);
         assert!(max <= 256, "{max}");
         record_chain_depth(&case, profile, max, c.contains("cytlus_prefix_spills"));
+    }
+}
+
+fn check_cli_unit_abi(case: &str, profile: TargetProfile, c: &str, header: &str, driver: &str) {
+    let dir = std::path::absolute(unit_test_output())
+        .unwrap()
+        .join(case)
+        .join(format!("{profile:?}"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_cytlusc"));
+    if profile == TargetProfile::Freestanding {
+        cmd.arg("--freestanding");
+    }
+    check_command(
+        &dir,
+        "emit",
+        cmd.args(["main.cyt", "--emit-header", "public.h"]),
+        0,
+        format!("{c}\n").as_bytes(),
+    );
+    assert_eq!(fs::read(dir.join("public.h")).unwrap(), header.as_bytes());
+    let handwritten = "#include <stdint.h>\nvoid fire(void);\nint32_t version(void);\nvoid signal_event(void);\nvoid dispatch(void (*cb)(void), const char *text);";
+    for (name, declarations) in [
+        ("public", "#include \"../public.h\""),
+        ("handwritten", handwritten),
+    ] {
+        let lane = dir.join(name);
+        fs::create_dir_all(&lane).unwrap();
+        fs::write(lane.join("generated.c"), c).unwrap();
+        let handler = include_str!("traits/matrix/handler.c");
+        fs::write(
+            lane.join("driver.c"),
+            format!("{declarations}\n{driver}\n{handler}"),
+        )
+        .unwrap();
+        run_configurations(&lane, 0, b"AT");
+    }
+}
+
+#[test]
+fn unit_storage_is_rejected_at_the_declared_abi_type() {
+    let types = "struct Inner { x: Unit } struct Outer { y: Inner }";
+    for (index, ty) in [
+        "Unit",
+        "[Unit; 2]",
+        "Inner",
+        "Outer",
+        "[Inner; 2]",
+        "[[Unit; 2]; 3]",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for (kind, declaration) in [
+            ("external", "extern \"C\" fn f(a: TYPE);"),
+            ("exported", "#[export] fn f(a: TYPE) {}"),
+            ("field", "#[repr(C)] struct P { x: TYPE }"),
+        ] {
+            let message = match (kind, ty) {
+                ("field", _) => "`#[repr(C)]` struct fields must be fixed-width integers, f32, f64, bool or `#[repr(C)]` structs".to_owned(),
+                (_, "Unit") => POSITION.to_owned(),
+                (_, "Inner" | "Outer") => format!("struct `{ty}` must be declared with `#[repr(C)]` to be used in {kind} function types"),
+                _ => format!("{kind} function types must be fixed-width integers, C integer types, f32, f64, bool or `#[repr(C)]` structs (Unit is allowed only as a return type)"),
+            };
+            let source = format!("{types} {}", declaration.replace("TYPE", ty));
+            rejects_with_cli(&format!("abi_{kind}_{index}"), &source, &[(ty, &message)]);
+        }
     }
 }
