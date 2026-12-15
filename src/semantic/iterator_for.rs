@@ -23,6 +23,20 @@ impl<'a> Checking<'a> {
         }
     }
 
+    pub(super) fn bundled_io(self) -> Option<ModuleId> {
+        self.sources?.bundled_io_module
+    }
+
+    pub(super) fn bundled_io_with_errors(self, diagnostics: &[Diagnostic]) -> Option<ModuleId> {
+        let module = self.bundled_io()?;
+        let file = self.sources?.files().get(module.0)?;
+        let range = file.base..=file.base + file.source.len();
+        diagnostics
+            .iter()
+            .any(|d| range.contains(&d.span.start))
+            .then_some(module)
+    }
+
     pub(super) fn has_deferred_step(self, start: usize) -> bool {
         self.step_sites.is_some_and(|sites| sites.contains(&start))
     }

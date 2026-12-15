@@ -212,6 +212,31 @@ impl TraitTable {
         }
     }
 
+    pub(super) fn print_trait(
+        &self,
+        module: ModuleId,
+        stream: EnumId,
+        result: EnumId,
+    ) -> Option<TraitId> {
+        let id = self.named(module, "Print")?;
+        let definition = &self.traits[id.0];
+        let [signature] = definition.signatures.as_slice() else {
+            return None;
+        };
+        let value = |id| {
+            SelfOrType::Type(ParameterType {
+                ty: ResolvedType::Enum(id),
+                passing: ParameterPassing::Value,
+            })
+        };
+        (definition.public
+            && definition.module == module
+            && signature.name == "write"
+            && signature.params == [SelfOrType::RefSelf { mutable: false }, value(stream)]
+            && signature.ret == value(result))
+        .then_some(id)
+    }
+
     pub(super) fn lookup(&self, id: TraitId, ty: &ResolvedType) -> Option<&ImplEntry> {
         self.impls.get(&(id, ty.clone()))
     }
@@ -541,6 +566,12 @@ impl ResolvedGlobals {
             .iter()
             .map(|definition| resolve_trait(definition, self, move_kinds, diagnostics))
             .collect();
+        if let Some(module) = self.source_types.bundled_io {
+            self.io = io::IoBindings::resolve(program, self, module);
+            if self.io.is_none() {
+                diagnostics.push(io::invalid_bindings(program, module));
+            }
+        }
         self.traits.impls = resolve_impls(program, self, move_kinds, diagnostics);
     }
 
@@ -987,6 +1018,7 @@ pub(super) fn suppress_self_copy_errors(program: &Program, diagnostics: &mut Vec
 }
 
 fn impl_type(
+    trait_id: TraitId,
     definition: &crate::ast::ImplDef,
     globals: &ResolvedGlobals,
     move_kinds: &moves::MoveKinds,
@@ -1003,6 +1035,14 @@ fn impl_type(
         );
         if ty.contains_unknown() {
             return None;
+        }
+        if ty == ResolvedType::Str
+            && globals
+                .io
+                .as_ref()
+                .is_some_and(|io| io.module == definition.module && io.print_trait == trait_id)
+        {
+            return Some(ty);
         }
         if matches!(
             ty,
@@ -1073,7 +1113,7 @@ fn resolve_impls(
                 continue;
             }
         };
-        let Some(ty) = impl_type(definition, globals, move_kinds, diagnostics) else {
+        let Some(ty) = impl_type(id, definition, globals, move_kinds, diagnostics) else {
             continue;
         };
         let resolved_trait = &globals.traits.traits[id.0];

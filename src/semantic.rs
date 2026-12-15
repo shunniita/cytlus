@@ -18,6 +18,7 @@ pub(crate) mod const_eval;
 mod evaluation;
 pub(crate) mod extern_buffers;
 mod generic_types;
+mod io;
 mod iterator_for;
 pub(crate) use iterator_for::{SourceClassification, classify_provisional_sources};
 mod moves;
@@ -655,6 +656,7 @@ type BoundsSites = Vec<(Span, BoundsSite)>;
 /// 本体別の型付け結果と、生成側が必要とする判断を意味解析から渡します。
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SemanticModel {
+    io: Option<io::IoBindings>,
     pub(crate) extern_layouts: HashMap<FunctionId, ExternCLayout>,
     extern_arguments: extern_buffers::ExternArgumentTable,
     nullable_opaque_returns: HashMap<FunctionId, NullableOpaqueReturn>,
@@ -1206,6 +1208,10 @@ fn analyze_prepared_pipeline(
     if generic_types::requires_instantiation(program) {
         return analyze_generic_semantics(program, checked, facts, diagnostics, iterator_check);
     }
+    // A valid bundled io always instantiates std.Result<Unit, Error>.
+    if let Some(module) = iterator_check.bundled_io() {
+        return Err(vec![io::invalid_bindings(program, module).diagnostic]);
+    }
     let mut declarations = DeclarationTypes::default();
     let mut references = references::ReferenceTable::default();
 
@@ -1434,6 +1440,7 @@ fn analyze_generic_semantics(
         &mut diagnostics,
     );
     let mut instances = generic_types::instantiate(program, &declarations, &mut diagnostics);
+    instances.source_uses.bundled_io = iterator_check.bundled_io();
     instances.standard_module = checked.map(|checked| checked.standard_module);
     let functions = generic_types::check_globals(
         program,
@@ -1443,6 +1450,12 @@ fn analyze_generic_semantics(
         &mut diagnostics,
     );
     let frozen = generic_types::freeze(program, instances, &mut diagnostics);
+    // A declaration error can prevent freezing before the resolved io checks run.
+    if frozen.is_none()
+        && let Some(module) = iterator_check.bundled_io_with_errors(&diagnostics)
+    {
+        diagnostics.push(io::invalid_bindings(program, module));
+    }
     let inputs = frozen.map(|frozen| {
         generic_types::finish_globals(program, &declarations, frozen, functions, &mut diagnostics)
     });
@@ -1605,6 +1618,7 @@ fn build_body_model(
     opaque_tags.sort_unstable_by_key(|(id, _)| *id);
     opaque_tags.dedup_by_key(|(id, _)| *id);
     let model = SemanticModel {
+        io: globals.io,
         extern_layouts: globals.extern_layouts,
         extern_arguments: Default::default(),
         nullable_opaque_returns: globals.nullable_opaque_returns,
@@ -2267,6 +2281,7 @@ struct TypeDeclarationInfo {
 /// 型を解決したあとのglobal表です。
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) struct ResolvedGlobals {
+    io: Option<io::IoBindings>,
     callback_functions: HashSet<FunctionId>,
     extern_layouts: HashMap<FunctionId, ExternCLayout>,
     nullable_opaque_returns: HashMap<FunctionId, NullableOpaqueReturn>,
@@ -3003,6 +3018,7 @@ fn resolve_globals(
     }
 
     let mut globals = ResolvedGlobals {
+        io: None,
         callback_functions: c_callbacks::definition_ids(&raw.raw_signatures),
         extern_layouts: raw.extern_layouts.clone(),
         nullable_opaque_returns: HashMap::new(),
@@ -4539,6 +4555,7 @@ fn record_used_type(used_types: &mut Vec<ResolvedType>, ty: &ResolvedType) {
 
 fn constant_typing_globals(program: &Program, index: &const_eval::ConstIndex) -> ResolvedGlobals {
     ResolvedGlobals {
+        io: None,
         callback_functions: HashSet::new(),
         extern_layouts: HashMap::new(),
         nullable_opaque_returns: HashMap::new(),

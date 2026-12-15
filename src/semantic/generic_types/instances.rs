@@ -36,6 +36,7 @@ pub(super) struct ClosedTypeUse {
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(in crate::semantic) struct SourceTypeUses {
+    pub(in crate::semantic) bundled_io: Option<ModuleId>,
     pub(in crate::semantic) entries: Vec<(Span, ResolvedType)>,
     complete: bool,
     pub(in crate::semantic) parameters: Vec<Vec<Identifier>>,
@@ -156,7 +157,7 @@ pub(in crate::semantic) struct Instances {
     pub(super) struct_origins: Vec<ConcreteOrigin>,
     pub(super) enum_origins: Vec<ConcreteOrigin>,
     pub(super) singletons: Vec<Option<NamedTypeId>>,
-    pub(super) source_uses: SourceTypeUses,
+    pub(in crate::semantic) source_uses: SourceTypeUses,
     pub(super) closed_uses: Vec<ClosedTypeUse>,
     aggregate_uses: Vec<(Span, ResolvedType)>,
     pub(super) provenance: TypeProvenance,

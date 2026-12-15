@@ -1114,11 +1114,12 @@ impl<'a> Loader<'a> {
             self.source_map.push(self.root_path, "");
         }
         self.diagnostics.sort_by_key(|d| d.span.start);
-        let loaded = LoadedProgram {
+        let mut loaded = LoadedProgram {
             program,
             sources: std::mem::take(&mut self.source_map),
             bundled_io_module: self.bundled_io_module,
         };
+        loaded.sources.bundled_io_module = loaded.bundled_io_module;
         (loaded, bundled_std, matches)
     }
 }

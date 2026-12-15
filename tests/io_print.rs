@@ -120,13 +120,14 @@ fn main() -> i32 {
 
 #[test]
 fn io_print_test_candidate_survives_iterator_replay_only_on_hosted() {
+    let candidate = format!("{BUNDLED_IO}\n{IO_CANDIDATE}");
     let files = sources(&[("main.cyt", IO_ROOT)]);
     let loaded =
-        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, IO_CANDIDATE).unwrap();
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate).unwrap();
     let id = loaded.bundled_io_module.unwrap();
     assert_eq!(loaded.sources.files()[id.0].display_path, "/stdlib/io.cyt");
-    assert_eq!(loaded.sources.files()[id.0].source, IO_CANDIDATE);
-    let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, IO_CANDIDATE)
+    assert_eq!(loaded.sources.files()[id.0].source, candidate);
+    let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
         .unwrap();
     assert!(c.contains("ping"));
     let failure = compile_program_with_test_io(
@@ -226,5 +227,104 @@ fn main() -> i32 {{
         let expected = format!("function `{leaf}` is not public in module `io`");
         let found: Vec<_> = failure.diagnostics.iter().map(|d| &d.message).collect();
         assert_eq!(found, [&expected], "{leaf}");
+    }
+}
+
+const SIMPLE_ROOT: &str = "import io; fn main() -> i32 { return 0; }";
+const STR_IMPL: &str = "impl Print for str {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        value;
+        dest;
+        return std.Result::<Unit, Error>::Err(Error::Write());
+    }
+}";
+
+fn candidate_errors(root: &str, candidate: &str, local: Option<&str>) -> Vec<String> {
+    let mut files = sources(&[("main.cyt", root)]);
+    if let Some(local) = local {
+        files.add_file("io.cyt", local);
+    }
+    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, candidate)
+        .unwrap_err()
+        .diagnostics
+        .into_iter()
+        .map(|d| d.message)
+        .collect()
+}
+
+#[test]
+fn io_print_str_impl_requires_both_bundled_identities() {
+    let candidate = format!("{BUNDLED_IO}\n{STR_IMPL}");
+    let files = sources(&[("main.cyt", SIMPLE_ROOT)]);
+    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
+        .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+    let generic = r#"import io;
+fn show<T: io.Print>(value: T) {
+    let _ = io.Print::<T>::write(&value, io.Stream::Out());
+}
+fn main() -> i32 { show::<str>("hello"); return 0; }"#;
+    let files = sources(&[("main.cyt", generic)]);
+    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
+        .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+    let unsupported = "impl requires a concrete implementation type";
+    assert_eq!(
+        candidate_errors(SIMPLE_ROOT, BUNDLED_IO, Some(&candidate)),
+        [unsupported]
+    );
+    let orphan = "import io; impl io.Print for i32 {} fn main() -> i32 { return 0; }";
+    let errors = candidate_errors(orphan, &candidate, None);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("must be in the trait's or the type's declaring module")),
+        "{errors:?}"
+    );
+    let root = "import io; impl io.Print for str {} fn main() -> i32 { return 0; }";
+    assert_eq!(candidate_errors(root, &candidate, None), [unsupported]);
+    let other =
+        format!("{candidate}\ntrait Other {{ fn check(value: &Self); }} impl Other for str {{}}");
+    assert_eq!(candidate_errors(SIMPLE_ROOT, &other, None), [unsupported]);
+    let duplicate = format!("{candidate}\n{STR_IMPL}");
+    let errors = candidate_errors(SIMPLE_ROOT, &duplicate, None);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].starts_with("duplicate impl for trait "),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn io_print_invalid_bundled_declarations_stop_generation() {
+    let tail = &BUNDLED_IO[BUNDLED_IO.find("fn leaf_flush(").unwrap()..];
+    let flush = &tail[..=tail.find('}').unwrap()];
+    for candidate in [
+        BUNDLED_IO.replace(flush, ""),
+        format!("{BUNDLED_IO}\n{flush}"),
+        BUNDLED_IO.replace("value: i64", "value: u64"),
+        BUNDLED_IO.replacen(
+            "-> std.Result<Unit, Error> {",
+            "-> std.Result<bool, Error> {",
+            1,
+        ),
+        BUNDLED_IO.replace(
+            "fn leaf_line(line: Newline, dest: Stream)",
+            "fn leaf_line(line: Newline, dest: Newline)",
+        ),
+        BUNDLED_IO.replace("fn leaf_bool", "pub fn leaf_bool"),
+        BUNDLED_IO.replace("data: &[u8]", "data: &[i8]"),
+        BUNDLED_IO.replace("value: &Self", "value: Self"),
+        BUNDLED_IO.replace("pub trait Print", "trait Print"),
+        BUNDLED_IO.replace("Out, Err", "Out, Other"),
+        BUNDLED_IO.replace("Native, Lf", "Native, Lf(i32)"),
+        BUNDLED_IO.replace("InvalidUtf8, Write", "InvalidText, Write"),
+        IO_CANDIDATE.to_owned(),
+    ] {
+        let errors = candidate_errors(SIMPLE_ROOT, &candidate, None);
+        assert!(
+            errors
+                .iter()
+                .any(|e| e == "internal error: inconsistent bundled io declarations"),
+            "{errors:?}"
+        );
     }
 }

@@ -7067,6 +7067,7 @@ mod tests {
         functions: &[(&str, FunctionSignature)],
     ) -> ResolvedGlobals {
         ResolvedGlobals {
+            io: None,
             callback_functions: HashSet::new(),
             extern_layouts: HashMap::new(),
             nullable_opaque_returns: HashMap::new(),
