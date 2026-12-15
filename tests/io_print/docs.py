@@ -3,22 +3,22 @@
 Each `<!-- io-example: NAME -->` block (optionally `NAME --freestanding`) is followed either by
 the documented rejection (a text block with the exact diagnostics) or by its exit code and the
 expected standard output and standard error. Accepted examples run in the hosted profile with
-GCC and Clang; a stream the document does not show must be empty.
+the native compiler matrix; a stream the document does not show must be empty.
 """
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import re
-import shutil
-import subprocess
 import sys
+
+import matrix
+import run
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCUMENTS = [ROOT / "docs/LANGUAGE_SPEC.md", ROOT / "docs/TRAITS.md"]
 HELLO = ROOT / "examples/hello.cyt"
 HELLO_EXAMPLE = "io-hello"
-WARNINGS = ["-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
 NATIVE = b"\r\n" if os.name == "nt" else b"\n"
 MARKER = re.compile(r"^<!-- io-example: ([a-z0-9-]+)( --freestanding)? -->\n```cytlus\n(.*?)^```$", re.M | re.S)
 EXIT = re.compile(r"\n\n終了コードは([0-9]+)です。")
@@ -66,15 +66,16 @@ def read_examples(document):
     return examples
 
 
-def main():
-    subprocess.run(["cargo", "build", "--quiet"], cwd=ROOT, check=True)
-    compiler = ROOT / ("target/debug/cytlusc.exe" if os.name == "nt" else "target/debug/cytlusc")
-    tools = {}
-    for name in ("gcc", "clang"):
-        executable = shutil.which(name)
-        require(executable is not None, f"{name}: executable not found on PATH")
-        tools[name] = Path(executable).resolve()
-    out = ROOT / "target/test-logs/io-docs" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+def check_example(example, exe, execute):
+    proc = execute([exe], label=example["name"], cwd=Path(exe).parent, timeout=60)
+    actual = proc.returncode, proc.stdout, proc.stderr
+    expected = example["exit"], example["stdout"], example["stderr"]
+    require(actual == expected, f"{example['name']}: expected {expected!r}, got {actual!r}")
+
+
+def main(out=None):
+    compiler = run.build_cytlusc()
+    out = out or ROOT / "target/test-logs/io-docs" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     out.mkdir(parents=True)
 
     examples = [example for document in DOCUMENTS for example in read_examples(document)]
@@ -91,8 +92,7 @@ def main():
         directory.mkdir()
         (directory / "main.cyt").write_text(example["source"], encoding="utf-8", newline="\n")
         flags = ["--freestanding"] if example["freestanding"] else []
-        transpile = subprocess.run([compiler, *flags, "main.cyt"], cwd=directory, capture_output=True, timeout=60)
-        (directory / "transpile.stderr").write_bytes(transpile.stderr)
+        transpile = matrix.transpile(directory, compiler, "main.cyt", flags, output="main.c", check=False)
         if "diagnostics" in example:
             stderr = transpile.stderr.decode("utf-8").replace("\r\n", "\n").rstrip("\n") + "\n"
             require(transpile.returncode == 1 and not transpile.stdout and stderr == example["diagnostics"],
@@ -102,26 +102,16 @@ def main():
             continue
         require(transpile.returncode == 0 and transpile.stdout and not transpile.stderr,
                 f"{example['name']}: transpilation failed: {transpile.stderr!r}")
-        (directory / "main.c").write_bytes(transpile.stdout)
-        for cc, executable in tools.items():
-            # MSYS2 cc1 exits silently unless the compiler's own directory leads PATH.
-            env = dict(os.environ, PATH=str(executable.parent) + os.pathsep + os.environ.get("PATH", ""))
-            program = directory / (cc + (".exe" if os.name == "nt" else ""))
-            built = subprocess.run([executable, *WARNINGS, "main.c", "-o", program], cwd=directory,
-                                   capture_output=True, env=env, timeout=120)
-            require(built.returncode == 0 and not built.stderr, f"{example['name']}-{cc}: build failed: {built.stderr!r}")
-            run = subprocess.run([program], cwd=directory, capture_output=True, timeout=60)
-            (directory / (cc + ".stdout")).write_bytes(run.stdout)
-            (directory / (cc + ".stderr")).write_bytes(run.stderr)
-            actual = (run.returncode, run.stdout, run.stderr)
-            expected = (example["exit"], example["stdout"], example["stderr"])
-            require(actual == expected, f"{example['name']}-{cc}: expected {expected!r}, got {actual!r}; logs: {directory}")
-            results.append({"example": example["name"], "compiler": cc, "exit": run.returncode})
+        counts = matrix.verify(directory, lambda exe, execute: check_example(example, exe, execute),
+                               1, source="main.c")
+        results.append({"example": example["name"], "configurations": counts})
 
-    (out / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     accepted = sum(1 for example in examples if "exit" in example)
-    print(f"PASS io docs: {accepted} accepted examples, {accepted * len(tools)} executions; "
+    require(accepted == 7 and len(results) == 10, "expected 7 accepted and 3 rejected examples")
+    (out / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    print(f"PASS io docs: {accepted} accepted examples, {accepted * len(matrix.configurations())} executions; "
           f"{len(examples) - accepted} rejected examples; {HELLO.name} matches {HELLO_EXAMPLE}; logs: {out}")
+    return results
 
 
 if __name__ == "__main__":

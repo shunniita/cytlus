@@ -1,13 +1,13 @@
-"""Check io.Print implementations through public cytlusc on Windows and WSL. Run with Windows Python."""
+"""Check io.Print implementations through public cytlusc on Windows and Linux."""
 
 import argparse
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+import matrix
 import verify_bytes
 
 ROOT = Path.home() / "AI-Temp" / "work" / "io-print-7-2"
@@ -151,15 +151,14 @@ def generate(directory):
         dispatch.append(f"case {index}: return case{index}();")
     (directory / "traits.cyt").write_bytes("\n".join(source).encode())
     (directory / "driver.c").write_bytes((DRIVER % "\n".join(dispatch)).encode())
-    with (directory / "generated.c").open("wb") as out:
-        subprocess.run([compiler, "traits.cyt"], cwd=directory, stdout=out, check=True, timeout=120)
+    matrix.transpile(directory, compiler, "traits.cyt")
 
 
-def check(exe):
+def check(exe, execute):
     native = b"\r\n" if os.name == "nt" else b"\n"
     count = 0
     for index, (name, _, out, err) in enumerate(cases(native)):
-        proc = subprocess.run([exe, str(index)], capture_output=True, timeout=10)
+        proc = execute([exe, str(index)], label=name, timeout=10)
         actual = proc.returncode, proc.stdout, proc.stderr
         if actual != (0, out, err):
             raise RuntimeError(f"{name}: expected {(0, out, err)!r}, got {actual!r}")
@@ -171,25 +170,14 @@ def check(exe):
 
 def verify(directory, full):
     generate(directory)
-    builds = 0
-    for platform, exe in verify_bytes.drivers(directory, full):
-        if platform == "wsl":
-            subprocess.run(["wsl", "-e", "python3", "-B", "-c",
-                            "import sys, verify_traits; verify_traits.check(sys.argv[1])", exe],
-                           cwd=Path(__file__).parent, check=True, timeout=300)
-        else:
-            check(exe)
-        builds += 1
-    if builds != (34 if full else 5):
-        raise RuntimeError(f"unexpected build count: {builds}")
-    print(f"PASS {builds} builds")
+    return matrix.verify(directory, check, 39, full)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--quick", action="store_true", help="C11 without optimization (default)")
-    mode.add_argument("--full", action="store_true", help="all 34 configurations")
+    mode.add_argument("--full", action="store_true", help="all native configurations")
     args = parser.parse_args()
     ROOT.mkdir(parents=True, exist_ok=True)
     try:

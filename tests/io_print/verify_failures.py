@@ -1,15 +1,15 @@
-"""Check public io failures, cleanup order and output surviving a trap on Windows and WSL."""
+"""Check public io failures, cleanup order and output surviving a trap on Windows and Linux."""
 
 import argparse
 import os
 from pathlib import Path
 import signal
-import subprocess
 import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from verify_bytes import PRELUDE, drivers, runtime
+import matrix
+from verify_bytes import PRELUDE, runtime
 
 ROOT = Path.home() / "AI-Temp" / "work" / "io-print-7-3"
 MESSAGE = b"before-trap-no-newline"
@@ -137,8 +137,7 @@ def generate(directory, compiler, name, external, template, driver):
         source += template.format(suffix=suffix, prefix=prefix)
     (directory / name).write_bytes(source.encode())
     (directory / "driver.c").write_bytes(driver.encode())
-    with (directory / "generated.c").open("wb") as out:
-        subprocess.run([compiler, name], cwd=directory, stdout=out, check=True, timeout=120)
+    matrix.transpile(directory, compiler, name)
 
 
 def cases(windows):
@@ -156,7 +155,7 @@ def cases(windows):
     yield "explicit-failure", (3, 0, 1, 0, 1), 3, b"pending"
 
 
-def check(exe, trap):
+def check(exe, execute, trap):
     windows = os.name == "nt"
     if trap:
         abnormal = (3, 0xC0000409) if windows else (-signal.SIGABRT,)
@@ -166,7 +165,7 @@ def check(exe, trap):
     for err in (0, 1):
         for name, args, status, data in tests:
             cmd = [exe, str(err), *map(str, args)]
-            proc = subprocess.run(cmd, cwd=Path(exe).parent, capture_output=True, timeout=10)
+            proc = execute(cmd, cwd=Path(exe).parent, label=name, timeout=10)
             streams = (b"", data) if err else (data, b"")
             actual = proc.returncode, proc.stdout, proc.stderr
             codes = status if isinstance(status, tuple) else (status,)
@@ -176,24 +175,23 @@ def check(exe, trap):
 
 
 def verify(directory, full, trap):
-    count = 0
-    for platform, exe in drivers(directory, full):
-        if platform == "wsl":
-            subprocess.run(["wsl", "-e", "python3", "-B", "-c",
-                            "import sys, verify_failures; verify_failures.check(sys.argv[1], sys.argv[2]=='1')",
-                            exe, str(int(trap))], cwd=Path(__file__).parent, check=True, timeout=120)
-        else:
-            check(exe, trap)
-        count += 1
-    if count != (34 if full else 5):
-        raise RuntimeError(f"unexpected build count: {count}")
+    return matrix.verify(directory, lambda exe, execute: check(exe, execute, trap),
+                         4 if trap else 20, full)
+
+
+def run_checks(directory, full):
+    compiler = runtime.run.build_cytlusc()
+    inject, trap = directory / "inject", directory / "trap"
+    generate(inject, compiler, "failures.cyt", "record", PROBE, INJECT)
+    generate(trap, compiler, "trap.cyt", "observe", TRAP, STANDALONE)
+    return verify(inject, full, False), verify(trap, full, True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--quick", action="store_true", help="C11 without optimization (default)")
-    mode.add_argument("--full", action="store_true", help="all 34 configurations")
+    mode.add_argument("--full", action="store_true", help="all native configurations")
     args = parser.parse_args()
     ROOT.mkdir(parents=True, exist_ok=True)
     try:
@@ -201,12 +199,7 @@ def main():
             for key in ("TEMP", "TMP", "TMPDIR"):
                 os.environ[key] = tmp
             tempfile.tempdir = tmp
-            compiler = runtime.run.build_cytlusc()
-            inject, trap = Path(tmp) / "inject", Path(tmp) / "trap"
-            generate(inject, compiler, "failures.cyt", "record", PROBE, INJECT)
-            generate(trap, compiler, "trap.cyt", "observe", TRAP, STANDALONE)
-            verify(inject, args.full, False)
-            verify(trap, args.full, True)
+            run_checks(Path(tmp), args.full)
     finally:
         if not any(ROOT.iterdir()):
             ROOT.rmdir()

@@ -592,6 +592,14 @@ function Get-CompactValidationSteps {
             SummaryKind  = 'Case'
             NotRunReason = $msvcUnavailableReason
         }
+        [pscustomobject]@{
+            Name         = 'io-print'
+            FilePath     = Resolve-CompactCommandPath -Name 'python3'
+            ArgumentList = @('-B', (Join-Path $RepositoryRoot 'tests/io_print/run.py'), 'suite',
+                             '--evidence-dir', (Join-Path $LogDirectory 'io-print'))
+            SummaryKind  = 'Case'
+            TimeoutMilliseconds = 1800000
+        }
     )
 }
 

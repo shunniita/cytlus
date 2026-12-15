@@ -9,7 +9,8 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from verify_bytes import PRELUDE, drivers, runtime
+import matrix
+from verify_bytes import PRELUDE, runtime
 
 ROOT = Path.home() / "AI-Temp" / "work" / "io-print-7-4"
 SOURCE = PRELUDE + r"""
@@ -127,14 +128,14 @@ WINDOWS_CASES = (
 )
 
 
-def check_windows(exe):
+def check_windows(exe, execute):
     count = 0
     for err in (0, 1):
         for binary in (0, 1):
             nl = b"\n" if binary else b"\r\n"
             for name, fault, calls, status, body in WINDOWS_CASES:
-                proc = subprocess.run([exe, str(err), str(binary), str(fault), calls],
-                                      capture_output=True, timeout=10)
+                proc = execute([exe, str(err), str(binary), str(fault), calls],
+                               label=name, timeout=10)
                 data = b"pre" + nl + body + b"post" + nl
                 wanted = (status, *((b"", data) if err else (data, b"")))
                 actual = proc.returncode, proc.stdout, proc.stderr
@@ -144,7 +145,7 @@ def check_windows(exe):
     print(f"PASS windows {count} cases", flush=True)
 
 
-def check_linux(exe):
+def check_linux(exe, execute):
     # A full stdout buffer fails at fflush; unbuffered stderr fails at fwrite.
     ignored = (3, 2)
     for err in (0, 1):
@@ -153,9 +154,9 @@ def check_linux(exe):
             os.close(read)
             null = subprocess.DEVNULL
             try:
-                proc = subprocess.run([exe, str(err)], stdin=null,
-                                      stdout=null if err else write, stderr=write if err else null,
-                                      preexec_fn=lambda: signal.signal(signal.SIGPIPE, handler), timeout=10)
+                proc = execute([exe, str(err)], label=f"stream={err} handler={handler}", stdin=null,
+                               stdout=null if err else write, stderr=write if err else null,
+                               preexec_fn=lambda: signal.signal(signal.SIGPIPE, handler), timeout=10)
             finally:
                 os.close(write)
             wanted = -signal.SIGPIPE if handler == signal.SIG_DFL else ignored[err]
@@ -170,27 +171,16 @@ def verify(directory, full):
     compiler = runtime.run.build_cytlusc()
     (directory / "interop.cyt").write_bytes(SOURCE.encode())
     (directory / "driver.c").write_bytes(DRIVER.encode())
-    with (directory / "generated.c").open("wb") as out:
-        subprocess.run([compiler, "interop.cyt"], cwd=directory, stdout=out, check=True, timeout=120)
-    count = 0
-    for platform, exe in drivers(directory, full):
-        if platform == "wsl":
-            subprocess.run(["wsl", "-e", "python3", "-B", "-c",
-                            "import sys, verify_os_interop; verify_os_interop.check_linux(sys.argv[1])", exe],
-                           cwd=Path(__file__).parent, check=True, timeout=120)
-        else:
-            check_windows(exe)
-        count += 1
-    if count != (34 if full else 5):
-        raise RuntimeError(f"unexpected build count: {count}")
-    print(f"PASS {count} builds")
+    matrix.transpile(directory, compiler, "interop.cyt")
+    return matrix.verify(directory, check_windows if os.name == "nt" else check_linux,
+                         40 if os.name == "nt" else 4, full)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--quick", action="store_true", help="C11 without optimization (default)")
-    mode.add_argument("--full", action="store_true", help="all 34 configurations")
+    mode.add_argument("--full", action="store_true", help="all native configurations")
     args = parser.parse_args()
     ROOT.mkdir(parents=True, exist_ok=True)
     try:

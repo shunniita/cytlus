@@ -1,13 +1,13 @@
-"""Check public cytlusc output on Windows and WSL. Run with Windows Python."""
+"""Check public cytlusc output on Windows and Linux."""
 
 import argparse
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+import matrix
 import verify_runtime as runtime
 from utf8_fixtures import ALL_CASES, verify_fixtures
 
@@ -125,15 +125,14 @@ def generate(directory):
     dispatch = [f"case {i}: return {call};" for i, call in enumerate(exports(source))]
     (directory / "bytes.cyt").write_bytes("\n".join(source).encode())
     (directory / "driver.c").write_bytes((DRIVER % "\n".join(dispatch)).encode())
-    with (directory / "generated.c").open("wb") as out:
-        subprocess.run([compiler, "bytes.cyt"], cwd=directory, stdout=out, check=True, timeout=120)
+    matrix.transpile(directory, compiler, "bytes.cyt")
 
 
-def check(exe):
+def check(exe, execute):
     native = b"\r\n" if os.name == "nt" else b"\n"
     count = 0
     for index, (name, status, data) in enumerate(expected(native)):
-        proc = subprocess.run([exe, str(index)], capture_output=True, timeout=10)
+        proc = execute([exe, str(index)], label=name, timeout=10)
         streams = (b"", data) if name.startswith("io.e") else (data, b"")
         actual = proc.returncode, proc.stdout, proc.stderr
         if actual != (status, *streams):
@@ -144,44 +143,19 @@ def check(exe):
     print(f"PASS {count} cases", flush=True)
 
 
-def drivers(directory, full):
-    for platform, cmd, env, mock, exe in runtime.builds(directory):
-        quick = ("-std=c11" in cmd and "-O0" in cmd) or "/Od" in cmd
-        if mock or not (full or quick):
-            continue
-        build = ["driver.c" if Path(arg).name == runtime.SOURCE.name else arg for arg in cmd]
-        if platform == "wsl":
-            build = ["wsl", "-e", "env", "TMPDIR=" + exe.rsplit("/", 1)[0], *build]
-        print(subprocess.list2cmdline(build), flush=True)
-        subprocess.run(build, cwd=directory, env=env, check=True, timeout=180)
-        yield platform, exe
-
-
 def verify(directory, full):
     errors = verify_fixtures()
     if errors or len(ALL_CASES) != 82 or sum(c.valid for c in ALL_CASES) != 20:
         raise RuntimeError(f"expected 20 valid and 62 invalid fixtures: {errors}")
     generate(directory)
-    builds = 0
-    for platform, exe in drivers(directory, full):
-        if platform == "wsl":
-            # Capture inside Linux to avoid one WSL startup per test.
-            subprocess.run(["wsl", "-e", "python3", "-B", "-c",
-                            "import sys, verify_bytes; verify_bytes.check(sys.argv[1])", exe],
-                           cwd=Path(__file__).parent, check=True, timeout=300)
-        else:
-            check(exe)
-        builds += 1
-    if builds != (34 if full else 5):
-        raise RuntimeError(f"unexpected build count: {builds}")
-    print(f"PASS {builds} builds")
+    return matrix.verify(directory, check, 756, full)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--quick", action="store_true", help="C11 without optimization (default)")
-    mode.add_argument("--full", action="store_true", help="all 34 configurations")
+    mode.add_argument("--full", action="store_true", help="all native configurations")
     args = parser.parse_args()
     ROOT.mkdir(parents=True, exist_ok=True)
     try:

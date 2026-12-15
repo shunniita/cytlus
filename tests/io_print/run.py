@@ -772,6 +772,11 @@ def cmd_baseline_selftest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_suite(args: argparse.Namespace) -> int:
+    import suite
+    return suite.main(args)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="io-print verification harness")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -792,6 +797,11 @@ def main() -> int:
     p_self = sub.add_parser("baseline-selftest", help="Verify baseline comparison detects 1-byte mutation and missing cases")
     p_self.add_argument("--baseline", help="Baseline JSON path")
     p_self.set_defaults(func=cmd_baseline_selftest)
+
+    suite = sub.add_parser("suite", help="Run the native io-print matrix and documentation")
+    suite.add_argument("--evidence-dir", type=Path)
+    suite.add_argument("--include-wsl", action="store_true")
+    suite.set_defaults(func=cmd_suite)
 
     args = parser.parse_args()
     return args.func(args)
