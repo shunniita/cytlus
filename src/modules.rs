@@ -705,7 +705,7 @@ struct Loader<'a> {
     root_alias: Option<&'a str>,
     check_local_std: bool,
     profile: TargetProfile,
-    bundled_io_source: Option<&'a str>,
+    bundled_io_source: &'a str,
     bundled_io_module: Option<ModuleId>,
     source_map: SourceMap,
     diagnostics: Vec<Diagnostic>,
@@ -754,7 +754,7 @@ impl<'a> Loader<'a> {
             root_alias: None,
             check_local_std,
             profile,
-            bundled_io_source: None,
+            bundled_io_source: include_str!("stdlib/io.cyt"),
             bundled_io_module: None,
             source_map: SourceMap::new(),
             diagnostics: Vec::new(),
@@ -779,13 +779,13 @@ impl<'a> Loader<'a> {
     fn load_import(&mut self, name: &str, span: Span) -> Option<ModuleId> {
         let file_name = format!("{name}.cyt");
         let local = self.sources.try_exists_exact(self.root_dir, &file_name);
-        let input = match (local, self.bundled_io_source) {
-            (Ok(true), _) => ModuleInput::File(&file_name),
-            (Ok(false), _) if name == "bytes" => ModuleInput::BundledBytes,
-            (Ok(false), Some(source)) if name == "io" && self.profile == TargetProfile::Hosted => {
-                ModuleInput::BundledIo(source)
+        let input = match local {
+            Ok(true) => ModuleInput::File(&file_name),
+            Ok(false) if name == "bytes" => ModuleInput::BundledBytes,
+            Ok(false) if name == "io" && self.profile == TargetProfile::Hosted => {
+                ModuleInput::BundledIo(self.bundled_io_source)
             }
-            (Ok(false), _) => {
+            Ok(false) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
                     format!("module file `{path}` was not found"),
@@ -793,7 +793,7 @@ impl<'a> Loader<'a> {
                 ));
                 return None;
             }
-            (Err(error), _) => {
+            Err(error) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
                     format!("could not inspect module file `{path}`: {error}"),
@@ -1232,7 +1232,9 @@ fn load_provisional_iterators_with_check(
         check_local_std,
         profile,
     );
-    loader.bundled_io_source = bundled_io_source;
+    if let Some(source) = bundled_io_source {
+        loader.bundled_io_source = source;
+    }
     let (mut loaded, bundled_std, matches) = loader.load_syntax(root_file_name);
     if loader.diagnostics.is_empty() || !loader.iterator_candidates.is_empty() {
         associated_paths::classify(&mut loaded.program, &matches);
@@ -1391,16 +1393,19 @@ mod tests {
             ),
             (false, "could not read module file `io.cyt`: read failed"),
         ] {
-            let failure = load_program_with_test_io(
+            let sources = FailingIo { lookup_error };
+            let candidate = load_program_with_test_io(
                 "main.cyt",
-                &FailingIo { lookup_error },
+                &sources,
                 TargetProfile::Hosted,
                 "pub fn ping() {}",
-            )
-            .unwrap_err();
-            assert_eq!(failure.diagnostics.len(), 1);
-            assert_eq!(failure.diagnostics[0].message, expected);
-            assert_eq!(failure.sources.files().len(), 1);
+            );
+            for failure in [candidate, load_program("main.cyt", &sources)] {
+                let failure = failure.unwrap_err();
+                assert_eq!(failure.diagnostics.len(), 1);
+                assert_eq!(failure.diagnostics[0].message, expected);
+                assert_eq!(failure.sources.files().len(), 1);
+            }
         }
     }
 

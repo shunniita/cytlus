@@ -101,15 +101,170 @@ fn io_print_missing_local_module_diagnostics_match_across_entries_and_profiles()
     );
 }
 
+/// Runs the real `cytlusc` on `files` in a fresh directory; returns (exit, stdout, stderr, header).
+fn run_cli(
+    files: &[(&str, &str)],
+    freestanding: bool,
+    header: bool,
+) -> (i32, Vec<u8>, String, Option<Vec<u8>>) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static CASE: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "cytlus-io-print-cli-{}-{}",
+        std::process::id(),
+        CASE.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, text) in files {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+    let header_path = dir.join("exports.h");
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_cytlusc"));
+    if freestanding {
+        command.arg("--freestanding");
+    }
+    command.arg(dir.join("main.cyt"));
+    if header {
+        command.arg("--emit-header").arg(&header_path);
+    }
+    let output = command.output().unwrap();
+    let written = header.then(|| std::fs::read(&header_path).ok()).flatten();
+    std::fs::remove_dir_all(dir).unwrap();
+    (
+        output.status.code().unwrap(),
+        output.stdout,
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+        written,
+    )
+}
+
+/// The CLI with and without a header agrees with the library on success, failure and profile.
+fn assert_cli_agrees(files: &[(&str, &str)], results: &[Result<String, Vec<(String, usize)>>]) {
+    for (result, freestanding) in results.iter().zip([false, true]) {
+        for header in [false, true] {
+            let (exit, stdout, stderr, _) = run_cli(files, freestanding, header);
+            match result {
+                Ok(c) => {
+                    assert_eq!((exit, stderr.as_str()), (0, ""), "{freestanding}");
+                    // The CLI ends the generated C with one newline.
+                    let expected = format!("{c}\n");
+                    assert_eq!(
+                        String::from_utf8(stdout).unwrap(),
+                        expected,
+                        "{freestanding}"
+                    );
+                }
+                Err(expected) => {
+                    assert_eq!((exit, stdout.len()), (1, 0), "{freestanding}");
+                    for (message, _) in expected {
+                        let file_free = message.rsplit('`').next().unwrap();
+                        assert!(stderr.contains(file_free), "{message}\n{stderr}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+const IO_USE_ROOT: &str = "import io;
+fn main() -> i32 {
+    let buf: [u8; 1] = [0];
+    for _ in buf {}
+    return match (io.print(1)) { std.Result::Ok(_) => 0, std.Result::Err(_) => 1 };
+}
+";
+
 #[test]
-fn io_print_unresolved_io_import_stays_unselected_until_bundled_io_exists() {
-    let root = "import io;\nfn main() -> i32 {\n    return 0;\n}\n";
-    let results = assert_entries_agree(root, &[("main.cyt", root)]);
-    let expected = Err(vec![("module file `io.cyt` was not found".to_owned(), 7)]);
-    assert!(
-        results.iter().all(|result| *result == expected),
-        "{results:?}"
+fn io_print_io_import_selects_bundled_io_only_on_hosted() {
+    let files = [("main.cyt", IO_USE_ROOT)];
+    let results = assert_entries_agree(IO_USE_ROOT, &files);
+    let c = results[0].as_ref().expect("hosted selects bundled io");
+    assert!(c.contains("// IO Runtime"), "{c}");
+    assert_eq!(
+        results[1],
+        Err(vec![("module file `io.cyt` was not found".to_owned(), 7)])
     );
+    let memory = compile(CompileInput {
+        source_name: "main.cyt",
+        source: IO_USE_ROOT,
+    })
+    .map_err(|failure| messages(&failure.diagnostics));
+    assert_eq!(memory, results[0]);
+    let loaded = load_program_with_test_io(
+        "main.cyt",
+        &sources(&files),
+        TargetProfile::Hosted,
+        BUNDLED_IO,
+    )
+    .unwrap();
+    let bundled = loaded.bundled_io_module.unwrap();
+    assert_eq!(
+        loaded.sources.files()[bundled.0].display_path,
+        "/stdlib/io.cyt"
+    );
+    assert_cli_agrees(&files, &results);
+}
+
+#[test]
+fn io_print_local_io_wins_and_its_failures_never_fall_back_in_every_entry() {
+    // Only the local module has `ping`; only the bundled one would satisfy IO_USE_ROOT.
+    for (root, local, ok) in [
+        (IO_ROOT, "pub fn ping() -> i32 { return 7; }", true),
+        (IO_USE_ROOT, "pub fn other() {}", false),
+        (IO_USE_ROOT, "pub fn print( {", false),
+    ] {
+        let files = [("main.cyt", root), ("io.cyt", local)];
+        let results = assert_entries_agree(root, &files);
+        for result in &results {
+            assert_eq!(result.is_ok(), ok, "{local}: {result:?}");
+            if let Ok(c) = result {
+                assert!(c.contains("ping") && !c.contains("// IO Runtime"), "{c}");
+            }
+        }
+        if !ok {
+            assert_eq!(results[0], results[1], "{local}");
+        }
+        let failure = compile_program("main.cyt", &sources(&files), TargetProfile::Hosted);
+        if let Err(failure) = failure {
+            let paths: Vec<_> = failure
+                .sources
+                .files()
+                .iter()
+                .map(|f| &f.display_path)
+                .collect();
+            assert_eq!(paths[..2], ["main.cyt", "io.cyt"], "{local}");
+            assert!(!paths.contains(&&"/stdlib/io.cyt".to_owned()), "{paths:?}");
+        }
+        assert_cli_agrees(&files, &results);
+    }
+}
+
+#[test]
+fn io_print_hello_world_runs_through_every_public_entry() {
+    const HELLO: &str = "import io;
+fn greet() -> std.Result<Unit, io.Error> {
+    io.println(\"Hello, world!\")?;
+    return io.print(42);
+}
+fn main() -> i32 {
+    return match (greet()) { std.Result::Ok(_) => 0, std.Result::Err(_) => 1 };
+}
+";
+    let files = [("main.cyt", HELLO)];
+    let results = assert_entries_agree(HELLO, &files);
+    let c = results[0]
+        .clone()
+        .unwrap_or_else(|errors| panic!("{errors:?}"));
+    let memory = compile(CompileInput {
+        source_name: "main.cyt",
+        source: HELLO,
+    })
+    .unwrap();
+    assert_eq!(memory, c);
+    assert_cli_agrees(&files, &results);
+    let native: &[u8] = if cfg!(windows) { b"\r\n" } else { b"\n" };
+    let stdout = [b"Hello, world!".as_slice(), native, b"42"].concat();
+    assert_eq!(run_generated(&c), (0, stdout, Vec::new()));
 }
 
 const IO_CANDIDATE: &str = "pub fn ping() -> i32 { return 7; }";
@@ -551,13 +706,35 @@ fn io_print_each_leaf_runs_with_only_its_runtime() {
 
 #[test]
 fn io_print_unused_io_import_matches_output_without_it() {
-    let main = "fn main() -> i32 { return 0; }";
-    let files = sources(&[("main.cyt", main)]);
-    let without = compile_program("main.cyt", &files, TargetProfile::Hosted).unwrap();
-    let files = sources(&[("main.cyt", &format!("import io; {main}"))]);
-    let with = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+    let main = "#[export] fn add(a: i32, b: i32) -> i32 { return a + b; }
+fn main() -> i32 { return add(1, 2); }";
+    let with_import = format!("import io;\n{main}");
+    let header = |root: &str| {
+        let output = compile_program_with_header(
+            "main.cyt",
+            &sources(&[("main.cyt", root)]),
+            TargetProfile::Hosted,
+        )
         .unwrap();
-    assert_eq!(with, without);
+        (output.c, output.header)
+    };
+    let without = header(main);
+    assert_eq!(header(&with_import), without);
+    let memory = |source| {
+        compile(CompileInput {
+            source_name: "main.cyt",
+            source,
+        })
+        .unwrap()
+    };
+    assert_eq!(memory(&with_import), without.0);
+    let cli = |root: &str| run_cli(&[("main.cyt", root)], false, true);
+    let (exit, stdout, stderr, written) = cli(&with_import);
+    assert_eq!((exit, stderr.as_str()), (0, ""));
+    assert_eq!((stdout, written), {
+        let (_, stdout, _, written) = cli(main);
+        (stdout, written)
+    });
 }
 
 fn reached(root: &str) -> (Vec<IoLeaf>, IoRuntimeNeeds) {
