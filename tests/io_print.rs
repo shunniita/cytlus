@@ -159,3 +159,72 @@ fn io_print_local_errors_are_identical_with_and_without_candidate() {
         assert_eq!(failure.sources.files().len(), 2);
     }
 }
+
+const BUNDLED_IO: &str = include_str!("../src/stdlib/io.cyt");
+
+const IO_LEAVES: [(&str, &str); 7] = [
+    ("leaf_signed", "1, s"),
+    ("leaf_unsigned", "1, s"),
+    ("leaf_bool", "true, s"),
+    ("leaf_text", "\"x\", s"),
+    ("leaf_bytes", "&buf, s"),
+    ("leaf_line", "io.Newline::Lf(), s"),
+    ("leaf_flush", "s"),
+];
+
+#[test]
+fn io_print_bundled_declarations_resolve_and_accept_external_print_impls() {
+    let root = "import std;
+import io;
+struct Item { n: i32 }
+impl io.Print for Item {
+    fn write(value: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        value;
+        dest;
+        return std.Result::<Unit, io.Error>::Err(io.Error::Write());
+    }
+}
+fn pick(s: io.Stream, line: io.Newline, e: io.Error) -> i32 {
+    s;
+    line;
+    e;
+    return 0;
+}
+fn main() -> i32 {
+    let item = Item { n: 1 };
+    item;
+    pick(io.Stream::Err(), io.Newline::CrLf(), io.Error::InvalidUtf8());
+    return pick(io.Stream::Out(), io.Newline::Native(), io.Error::Flush());
+}
+";
+    let files = sources(&[("main.cyt", root)]);
+    let loaded =
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO).unwrap();
+    let id = loaded.bundled_io_module.unwrap();
+    assert_eq!(loaded.sources.files()[id.0].source, BUNDLED_IO);
+    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+        .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+}
+
+#[test]
+fn io_print_bundled_leaves_reject_direct_external_calls() {
+    for (leaf, args) in IO_LEAVES {
+        let root = format!(
+            "import io;
+fn main() -> i32 {{
+    let buf: [u8; 1] = [0];
+    let s = io.Stream::Out();
+    let _ = io.{leaf}({args});
+    return buf[0] as i32;
+}}
+"
+        );
+        let files = sources(&[("main.cyt", &root)]);
+        let failure =
+            compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+                .unwrap_err();
+        let expected = format!("function `{leaf}` is not public in module `io`");
+        let found: Vec<_> = failure.diagnostics.iter().map(|d| &d.message).collect();
+        assert_eq!(found, [&expected], "{leaf}");
+    }
+}

@@ -1,0 +1,51 @@
+import std;
+
+pub enum Stream { Out, Err }
+pub enum Newline { Native, Lf, CrLf }
+pub enum Error { InvalidUtf8, Write, Flush }
+
+pub trait Print {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error>;
+}
+
+// Leaf bodies are stand-ins: code generation replaces them, and they fail if ever emitted unreplaced.
+fn leaf_signed(value: i64, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_unsigned(value: u64, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_bool(value: bool, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_text(value: str, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_bytes(data: &[u8], dest: Stream) -> std.Result<Unit, Error> {
+    data.len;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_line(line: Newline, dest: Stream) -> std.Result<Unit, Error> {
+    line;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_flush(dest: Stream) -> std.Result<Unit, Error> {
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Flush());
+}
