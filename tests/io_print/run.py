@@ -2,11 +2,15 @@
 """io-print 仕様の検証基盤。
 
 1.1 実行環境の確認・最小 C ビルド検証 (env-check)
+1.2 開始版固定・バイト比較・自己診断 (baseline-capture / baseline-compare / baseline-selftest)
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import copy
+import hashlib
 import json
 import os
 import platform
@@ -432,6 +436,342 @@ def cmd_env_check(args: argparse.Namespace) -> int:
     return 0 if not failed and not missing else 1
 
 
+def run_cmd_bytes(
+    cmd: list[str],
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+    timeout: int = 120,
+) -> dict[str, Any]:
+    proc = subprocess.run(
+        cmd,
+        cwd=str(cwd) if cwd else None,
+        env=env,
+        capture_output=True,
+        timeout=timeout,
+    )
+    return {
+        "cmd": cmd,
+        "returncode": proc.returncode,
+        "stdout": proc.stdout,
+        "stderr": proc.stderr,
+    }
+
+
+def encode_bytes_record(data: bytes) -> dict[str, Any]:
+    return {
+        "len": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "b64": base64.b64encode(data).decode("ascii"),
+    }
+
+
+def decode_bytes_record(rec: dict[str, Any]) -> bytes:
+    raw = base64.b64decode(rec["b64"].encode("ascii"))
+    if len(raw) != rec["len"] or hashlib.sha256(raw).hexdigest() != rec["sha256"]:
+        raise ValueError("corrupted bytes record")
+    return raw
+
+
+def git_rev_head() -> str:
+    res = run_cmd(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"])
+    return res["stdout"].strip() if res["returncode"] == 0 else "unknown"
+
+
+def build_cytlusc() -> Path:
+    res = run_cmd(["cargo", "build", "--bin", "cytlusc"], cwd=REPO_ROOT, timeout=300)
+    if res["returncode"] != 0:
+        raise RuntimeError(f"cargo build --bin cytlusc failed:\n{res['stderr']}")
+    exe_name = "cytlusc.exe" if platform.system() == "Windows" else "cytlusc"
+    exe = REPO_ROOT / "target" / "debug" / exe_name
+    if not exe.exists():
+        raise RuntimeError(f"cytlusc binary not found at {exe}")
+    return exe
+
+
+BASELINE_CASES: list[dict[str, Any]] = [
+    {
+        "id": "non_io_hello",
+        "files": {
+            "main.cyt": (
+                "fn add(x: i32, y: i32) -> i32 {\n"
+                "    return x + y;\n"
+                "}\n"
+                "fn main() -> i32 {\n"
+                "    return add(10, 20);\n"
+                "}\n"
+            )
+        },
+        "entry": "main.cyt",
+        "freestanding": False,
+        "emit_header": False,
+        "expect_ok": True,
+    },
+    {
+        "id": "non_io_header",
+        "files": {
+            "main.cyt": (
+                "#[export] fn add_exported(a: i32, b: i32) -> i32 {\n"
+                "    return a + b;\n"
+                "}\n"
+                "fn main() -> i32 {\n"
+                "    return add_exported(1, 2);\n"
+                "}\n"
+            )
+        },
+        "entry": "main.cyt",
+        "freestanding": False,
+        "emit_header": True,
+        "expect_ok": True,
+    },
+    {
+        "id": "local_io_override",
+        "files": {
+            "io.cyt": "pub fn ping() -> i32 {\n    return 7;\n}\n",
+            "main.cyt": "import io;\nfn main() -> i32 {\n    return io.ping();\n}\n",
+        },
+        "entry": "main.cyt",
+        "freestanding": False,
+        "emit_header": False,
+        "expect_ok": True,
+    },
+    {
+        "id": "local_io_missing_fn",
+        "files": {
+            "io.cyt": "pub fn ping() -> i32 {\n    return 7;\n}\n",
+            "main.cyt": "import io;\nfn main() -> i32 {\n    return io.missing();\n}\n",
+        },
+        "entry": "main.cyt",
+        "freestanding": False,
+        "emit_header": False,
+        "expect_ok": False,
+    },
+    {
+        "id": "freestanding_non_io",
+        "files": {
+            "main.cyt": "fn main() -> i32 {\n    return 0;\n}\n",
+        },
+        "entry": "main.cyt",
+        "freestanding": True,
+        "emit_header": False,
+        "expect_ok": True,
+    },
+    {
+        "id": "freestanding_import_io",
+        "files": {
+            "main.cyt": "import io;\nfn main() -> i32 {\n    return 0;\n}\n",
+        },
+        "entry": "main.cyt",
+        "freestanding": True,
+        "emit_header": False,
+        "expect_ok": False,
+    },
+    {
+        "id": "bundled_bytes_control",
+        "files": {
+            "main.cyt": (
+                "import bytes;\n"
+                "fn main() -> i32 {\n"
+                "    let mut buf: [u8; 4] = [0, 0, 0, 0];\n"
+                "    bytes.fill(&mut buf, 42);\n"
+                "    return buf[0] as i32;\n"
+                "}\n"
+            ),
+        },
+        "entry": "main.cyt",
+        "freestanding": False,
+        "emit_header": False,
+        "expect_ok": True,
+    },
+]
+
+
+def normalize_case_stderr(raw: bytes, case_dir: Path) -> bytes:
+    """Normalize ephemeral temp directory prefix in diagnostics while preserving exact bytes elsewhere."""
+    prefix_win = str(case_dir).encode("utf-8")
+    prefix_posix = str(case_dir).replace("\\", "/").encode("utf-8")
+    out = raw.replace(prefix_win, b"<CASE_DIR>").replace(prefix_posix, b"<CASE_DIR>")
+    return out
+
+
+def capture_baseline_cases(cytlusc: Path) -> dict[str, Any]:
+    cases_out: dict[str, Any] = {}
+    with tempfile.TemporaryDirectory(prefix="io_print_base_") as tmp:
+        root = Path(tmp)
+        for spec in BASELINE_CASES:
+            case_dir = root / spec["id"]
+            case_dir.mkdir(parents=True, exist_ok=True)
+            for rel, content in spec["files"].items():
+                p = case_dir / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(content, encoding="utf-8", newline="\n")
+
+            cmd = [str(cytlusc)]
+            if spec["freestanding"]:
+                cmd.append("--freestanding")
+            cmd.append(str(case_dir / spec["entry"]))
+            hdr_file = case_dir / "cytlus_exports.h"
+            if spec["emit_header"]:
+                cmd.extend(["--emit-header", str(hdr_file)])
+
+            res = run_cmd_bytes(cmd)
+            ok = res["returncode"] == 0
+            if ok != spec["expect_ok"]:
+                raise RuntimeError(
+                    f"baseline case {spec['id']} expected ok={spec['expect_ok']}, got rc={res['returncode']}\n"
+                    f"stderr={res['stderr'].decode('utf-8', errors='replace')}"
+                )
+
+            header_rec: dict[str, Any] | None = None
+            if spec["emit_header"]:
+                if hdr_file.exists():
+                    header_rec = encode_bytes_record(hdr_file.read_bytes())
+
+            cases_out[spec["id"]] = {
+                "config": {
+                    "freestanding": spec["freestanding"],
+                    "emit_header": spec["emit_header"],
+                    "entry": spec["entry"],
+                    "files": spec["files"],
+                },
+                "returncode": res["returncode"],
+                "stdout": encode_bytes_record(res["stdout"]),
+                "stderr": encode_bytes_record(normalize_case_stderr(res["stderr"], case_dir)),
+                "header": header_rec,
+            }
+
+    return {
+        "schema_version": 1,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "revision": git_rev_head(),
+        "host_platform": platform.platform(),
+        "cases": cases_out,
+    }
+
+
+def compare_baseline_snapshots(expected: dict[str, Any], actual: dict[str, Any]) -> list[str]:
+    diffs: list[str] = []
+    exp_cases = expected.get("cases", {})
+    act_cases = actual.get("cases", {})
+
+    for cid in sorted(set(exp_cases.keys()) | set(act_cases.keys())):
+        if cid not in act_cases:
+            diffs.append(f"MISSING case in actual: {cid}")
+            continue
+        if cid not in exp_cases:
+            diffs.append(f"UNEXPECTED extra case in actual: {cid}")
+            continue
+        ec = exp_cases[cid]
+        ac = act_cases[cid]
+        if ec["returncode"] != ac["returncode"]:
+            diffs.append(f"{cid}: returncode mismatch expected={ec['returncode']} actual={ac['returncode']}")
+        for field in ("stdout", "stderr"):
+            eb = decode_bytes_record(ec[field])
+            ab = decode_bytes_record(ac[field])
+            if eb != ab:
+                diffs.append(
+                    f"{cid}: {field} byte mismatch expected_len={len(eb)}({ec[field]['sha256'][:12]}) "
+                    f"actual_len={len(ab)}({ac[field]['sha256'][:12]})"
+                )
+        eh = ec.get("header")
+        ah = ac.get("header")
+        if (eh is None) != (ah is None):
+            diffs.append(f"{cid}: header presence mismatch expected={eh is not None} actual={ah is not None}")
+        elif eh is not None and ah is not None:
+            eb = decode_bytes_record(eh)
+            ab = decode_bytes_record(ah)
+            if eb != ab:
+                diffs.append(
+                    f"{cid}: header byte mismatch expected_len={len(eb)}({eh['sha256'][:12]}) "
+                    f"actual_len={len(ab)}({ah['sha256'][:12]})"
+                )
+    return diffs
+
+
+def cmd_baseline_capture(args: argparse.Namespace) -> int:
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = Path(args.output) if args.output else (EVIDENCE_DIR / "baseline.json")
+    if out_path.exists() and not args.force:
+        print(f"ERROR: baseline already exists at {out_path}. Refusing to overwrite without --force.", file=sys.stderr)
+        return 2
+    cytlusc = build_cytlusc()
+    snap = capture_baseline_cases(cytlusc)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"baseline-capture: {len(snap['cases'])} cases saved at rev {snap['revision'][:8]} -> {out_path}")
+    return 0
+
+
+def cmd_baseline_compare(args: argparse.Namespace) -> int:
+    base_path = Path(args.baseline) if args.baseline else (EVIDENCE_DIR / "baseline.json")
+    if not base_path.exists():
+        print(f"ERROR: baseline not found at {base_path}", file=sys.stderr)
+        return 2
+    expected = json.loads(base_path.read_text(encoding="utf-8"))
+    cytlusc = build_cytlusc()
+    actual = capture_baseline_cases(cytlusc)
+    diffs = compare_baseline_snapshots(expected, actual)
+    if diffs:
+        print(f"baseline-compare: FAILED ({len(diffs)} diffs)")
+        for d in diffs:
+            print(f"  - {d}")
+        return 1
+    print(f"baseline-compare: PASS ({len(actual['cases'])} cases byte-identical to rev {expected['revision'][:8]})")
+    return 0
+
+
+def cmd_baseline_selftest(args: argparse.Namespace) -> int:
+    base_path = Path(args.baseline) if args.baseline else (EVIDENCE_DIR / "baseline.json")
+    if not base_path.exists():
+        print(f"ERROR: baseline not found at {base_path}", file=sys.stderr)
+        return 2
+    expected = json.loads(base_path.read_text(encoding="utf-8"))
+    cytlusc = build_cytlusc()
+    actual = capture_baseline_cases(cytlusc)
+
+    # 1) Same revision must match
+    diffs_same = compare_baseline_snapshots(expected, actual)
+    if diffs_same:
+        print(f"selftest FAIL: same revision differed: {diffs_same}", file=sys.stderr)
+        return 1
+
+    # 2) 1-byte mutation in stdout must be detected
+    mutated = copy.deepcopy(actual)
+    orig_bytes = decode_bytes_record(mutated["cases"]["non_io_hello"]["stdout"])
+    flipped = bytes([orig_bytes[0] ^ 0x01]) + orig_bytes[1:]
+    mutated["cases"]["non_io_hello"]["stdout"] = encode_bytes_record(flipped)
+    diffs_mut = compare_baseline_snapshots(expected, mutated)
+    if not diffs_mut:
+        print("selftest FAIL: 1-byte mutation was not detected", file=sys.stderr)
+        return 1
+
+    # 3) Missing case must be detected
+    missing_case = copy.deepcopy(actual)
+    del missing_case["cases"]["freestanding_non_io"]
+    diffs_miss = compare_baseline_snapshots(expected, missing_case)
+    if not diffs_miss or not any("MISSING case" in d for d in diffs_miss):
+        print("selftest FAIL: missing case was not detected", file=sys.stderr)
+        return 1
+
+    # 4) Separate raw stdout/stderr capture check (including NUL, LF, CRLF)
+    probe = run_cmd_bytes(
+        [
+            sys.executable,
+            "-c",
+            r'import sys; sys.stdout.buffer.write(b"a\x00\nb\r\n"); sys.stderr.buffer.write(b"e\x00\n")',
+        ]
+    )
+    if probe["returncode"] != 0 or probe["stdout"] != b"a\x00\nb\r\n" or probe["stderr"] != b"e\x00\n":
+        print(f"selftest FAIL: raw stdout/stderr capture mismatch: {probe}", file=sys.stderr)
+        return 1
+
+    print(
+        "baseline-selftest: PASS "
+        f"(same=0 diffs, 1-byte-mutation={len(diffs_mut)} diff, missing-case={len(diffs_miss)} diff, raw-io=ok)"
+    )
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="io-print verification harness")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -439,6 +779,19 @@ def main() -> int:
     p_env = sub.add_parser("env-check", help="Check toolchains and minimal C build matrix")
     p_env.add_argument("--output", help="Output JSON path")
     p_env.set_defaults(func=cmd_env_check)
+
+    p_cap = sub.add_parser("baseline-capture", help="Capture baseline artifacts for non-io/local/freestanding cases")
+    p_cap.add_argument("--output", help="Output baseline JSON path")
+    p_cap.add_argument("--force", action="store_true", help="Overwrite existing baseline file")
+    p_cap.set_defaults(func=cmd_baseline_capture)
+
+    p_cmp = sub.add_parser("baseline-compare", help="Compare current cytlusc outputs against saved baseline")
+    p_cmp.add_argument("--baseline", help="Baseline JSON path")
+    p_cmp.set_defaults(func=cmd_baseline_compare)
+
+    p_self = sub.add_parser("baseline-selftest", help="Verify baseline comparison detects 1-byte mutation and missing cases")
+    p_self.add_argument("--baseline", help="Baseline JSON path")
+    p_self.set_defaults(func=cmd_baseline_selftest)
 
     args = parser.parse_args()
     return args.func(args)
