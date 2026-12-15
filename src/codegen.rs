@@ -562,6 +562,7 @@ impl<'a> CodeGenerator<'a> {
             .type_definitions()
             .iter()
             .any(|definition| matches!(definition, TypeDefinition::Slice(_)))
+            || self.keep_set.io_needs() != keep_set.io_needs()
             || self.validated.has_callables()
             || !self.validated.callback_arguments().is_empty()
             || self.validated.uses_c_int(&keep_set) != self.names.size_fits_uintmax_name().is_some()
@@ -593,6 +594,11 @@ impl<'a> CodeGenerator<'a> {
         }
         let uses_c_int = self.validated.uses_c_int(&self.keep_set);
         let entry_guard = self.emit_entry_prelude(uses_c_int);
+        for &header in self.names.io.headers() {
+            if header != "#include <limits.h>" || !self.output.iter().any(|line| line == header) {
+                self.emit(header);
+            }
+        }
         let float_checks_at = self.output.len();
         self.emit("");
         self.emit("// Basic Type Definitions");

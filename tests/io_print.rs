@@ -849,3 +849,82 @@ fn io_print_invalid_empty_line_declarations_stop_generation() {
         );
     }
 }
+
+#[test]
+fn io_print_windows_names_remain_available_without_a_writer() {
+    for (root, other) in [
+        ("import io; #[export] fn close() {}", ""),
+        (
+            "import lib; #[export] fn close() {}",
+            "import io; fn dead() { io.print(1); }",
+        ),
+    ] {
+        let files = sources(&[("main.cyt", root), ("lib.cyt", other)]);
+        let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+            .unwrap();
+        assert!(c.contains("void close(void)"), "{c}");
+        for absent in [
+            "#include <io.h>",
+            "#include <fcntl.h>",
+            "cytlus_io_write_bytes",
+        ] {
+            assert!(!c.contains(absent), "{c}");
+        }
+    }
+}
+
+#[test]
+fn io_print_writer_rejects_fixed_crt_names_before_placeholder_generation() {
+    let root = r#"import io;
+extern "C" fn close();
+#[export] fn O_BINARY() { close(); io.print(1); }
+"#;
+    let files = sources(&[("main.cyt", root)]);
+    let failure =
+        compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+            .unwrap_err();
+    assert_eq!(failure.diagnostics.len(), 2, "{:?}", failure.diagnostics);
+    for (d, name) in failure.diagnostics.iter().zip(["close", "O_BINARY"]) {
+        assert_eq!(
+            d.message,
+            format!("fixed C name `{name}` conflicts with a Windows CRT header name")
+        );
+        let start = root.find(name).unwrap();
+        assert_eq!(
+            d.span,
+            cytlus::diagnostic::Span::new(start, start + name.len())
+        );
+    }
+}
+
+#[test]
+fn io_print_preserves_existing_stdio_fixed_name_diagnostics() {
+    for body in ["", "io.flush();"] {
+        for (decl, name, expected) in [
+            (
+                "#[export] fn fflush() {}",
+                "fflush",
+                "exported function names must be unreserved ASCII C symbols, starting with a letter and at most 31 characters",
+            ),
+            (
+                "extern \"C\" fn stdout();",
+                "stdout",
+                "`stdout` is a macro from a C header the generated code includes and cannot be used as a function name",
+            ),
+        ] {
+            let root = format!("import io; {decl} fn main() {{ {body} }}");
+            let files = sources(&[("main.cyt", &root)]);
+            let failure =
+                compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+                    .unwrap_err();
+            assert_eq!(failure.diagnostics.len(), 1, "{:?}", failure.diagnostics);
+            let d = &failure.diagnostics[0];
+            let start = root.find(name).unwrap();
+            assert_eq!(
+                d.span,
+                cytlus::diagnostic::Span::new(start, start + name.len())
+            );
+            assert_eq!(d.message, expected);
+        }
+    }
+}

@@ -1,0 +1,108 @@
+use super::{NamePosition, NameRegistry};
+use crate::reachability::IoRuntimeNeeds;
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct IoNames {
+    pub write_bytes: Option<String>,
+    pub flush: Option<String>,
+    pub write_signed: Option<String>,
+    pub write_unsigned: Option<String>,
+    pub write_bool: Option<String>,
+    pub write_newline: Option<String>,
+    pub validate_utf8: Option<String>,
+}
+
+impl IoNames {
+    pub(super) fn allocate(needs: IoRuntimeNeeds, registry: &mut NameRegistry) -> Self {
+        if !needs.needs_any() {
+            return Self::default();
+        }
+        let mut helper =
+            |needed: bool, base| needed.then(|| registry.allocate(base, NamePosition::FileScope));
+        Self {
+            write_bytes: helper(needs.write_bytes, "cytlus_io_write_bytes"),
+            flush: helper(needs.flush, "cytlus_io_flush"),
+            write_signed: helper(needs.signed_fmt, "cytlus_io_write_signed"),
+            write_unsigned: helper(needs.unsigned_fmt, "cytlus_io_write_unsigned"),
+            write_bool: helper(needs.bool_fmt, "cytlus_io_write_bool"),
+            write_newline: helper(needs.newline, "cytlus_io_write_newline"),
+            validate_utf8: helper(needs.utf8_validate, "cytlus_io_validate_utf8"),
+        }
+    }
+
+    // Hosted already includes stdio.h. Explicit flush needs no descriptor operations.
+    pub(crate) fn headers(&self) -> &'static [&'static str] {
+        if self.write_bytes.is_some() {
+            &[
+                "#ifdef _WIN32",
+                "#include <limits.h>",
+                "#include <io.h>",
+                "#include <fcntl.h>",
+                "#endif",
+            ]
+        } else {
+            &[]
+        }
+    }
+}
+
+// stdio and limits already have policies. Include CRT aliases without leading
+// underscores as well: these are valid source names until the writer is needed.
+pub(crate) fn io_header_conflict(name: &str, position: NamePosition) -> bool {
+    const MACROS: &[&str] = &[
+        "F_OK",
+        "X_OK",
+        "W_OK",
+        "R_OK",
+        "_O_BINARY",
+        "O_RDONLY",
+        "O_WRONLY",
+        "O_RDWR",
+        "O_APPEND",
+        "O_CREAT",
+        "O_TRUNC",
+        "O_EXCL",
+        "O_TEXT",
+        "O_BINARY",
+        "O_RAW",
+        "O_TEMPORARY",
+        "O_NOINHERIT",
+        "O_SEQUENTIAL",
+        "O_RANDOM",
+        "O_ACCMODE",
+    ];
+    const FUNCTIONS: &[&str] = &[
+        "_fileno",
+        "_dup",
+        "_setmode",
+        "_write",
+        "_close",
+        "access",
+        "chmod",
+        "chsize",
+        "close",
+        "creat",
+        "creat64",
+        "dup",
+        "dup2",
+        "eof",
+        "filelength",
+        "isatty",
+        "locking",
+        "lseek",
+        "lseek64",
+        "mktemp",
+        "open",
+        "open64",
+        "read",
+        "setmode",
+        "sopen",
+        "tell",
+        "umask",
+        "unlink",
+        "write",
+    ];
+    MACROS.contains(&name)
+        || (position != NamePosition::Member && matches!(name, "off_t" | "off64_t"))
+        || (position == NamePosition::FileScope && FUNCTIONS.contains(&name))
+}

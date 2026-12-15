@@ -1,4 +1,6 @@
 mod closures;
+mod io;
+pub(crate) use io::io_header_conflict;
 
 use crate::ast::{BlockStatement, DeferBody, Expression, FunctionDef, ModuleId, Statement};
 use crate::cmacros::limits_macro_kind;
@@ -184,6 +186,7 @@ pub(crate) struct CallbackEntryNames {
 
 /// ソースの字面と出力位置を、生成 C で使う名前へ写します。
 pub struct CNames {
+    pub(crate) io: io::IoNames,
     pub(crate) closures: closures::ClosureNames,
     renamed: Vec<(String, NamePosition, String)>,
     functions: Vec<(FunctionId, String)>,
@@ -855,6 +858,7 @@ impl CNames {
         let saturating_helpers = allocate_saturating_helpers(validated, &mut registry);
 
         let mut names = Self {
+            io: io::IoNames::allocate(keep_set.io_needs(), &mut registry),
             closures,
             renamed,
             functions,
@@ -1040,21 +1044,26 @@ impl CNames {
         declarations: &[SourceDeclaration<'_>],
         registry: &mut NameRegistry,
     ) {
+        let writer = self.io.write_bytes.is_some();
         for (id, name) in &mut self.functions {
             if matches!(validated.function(*id), FunctionDeclaration::Defined(function) if function.export.is_none())
             {
-                rename_conditional_header_name(name, NamePosition::FileScope, registry);
+                rename_conditional_header_name(name, NamePosition::FileScope, registry, writer);
             }
         }
         for (id, name) in &mut self.structs {
             let source = &validated.program().structs[validated.struct_source_index(*id)];
             if source.repr_c.is_none() {
-                rename_conditional_header_name(name, NamePosition::FileScope, registry);
+                rename_conditional_header_name(name, NamePosition::FileScope, registry, writer);
             }
         }
         for declaration in declarations {
             if declaration.position == NamePosition::FileScope
-                || !is_conditional_header_remapped(declaration.spelling, declaration.position)
+                || !is_conditional_header_remapped(
+                    declaration.spelling,
+                    declaration.position,
+                    writer,
+                )
                 || self.renamed.iter().any(|(source, position, _)| {
                     source == declaration.spelling && *position == declaration.position
                 })
@@ -1062,7 +1071,7 @@ impl CNames {
                 continue;
             }
             let mut name = declaration.spelling.to_string();
-            rename_conditional_header_name(&mut name, declaration.position, registry);
+            rename_conditional_header_name(&mut name, declaration.position, registry, writer);
             self.renamed
                 .push((declaration.spelling.to_string(), declaration.position, name));
         }
@@ -1481,16 +1490,19 @@ impl CNames {
     }
 }
 
-fn is_conditional_header_remapped(name: &str, position: NamePosition) -> bool {
-    limits_macro_kind(name).is_some() || is_stddef_remapped(name, position)
+fn is_conditional_header_remapped(name: &str, position: NamePosition, writer: bool) -> bool {
+    limits_macro_kind(name).is_some()
+        || is_stddef_remapped(name, position)
+        || (writer && io_header_conflict(name, position))
 }
 
 fn rename_conditional_header_name(
     name: &mut String,
     position: NamePosition,
     registry: &mut NameRegistry,
+    writer: bool,
 ) {
-    if is_conditional_header_remapped(name, position) {
+    if is_conditional_header_remapped(name, position, writer) {
         *name = registry.allocate(&format!("cytlus_{name}"), position);
     }
 }
@@ -2939,6 +2951,98 @@ mod tests {
     use crate::validated::validate_program;
 
     #[test]
+    fn io_names_follow_kept_leaves_and_stay_out_of_export_headers() {
+        let mut sources = crate::modules::InMemoryModuleSource::new();
+        sources.add_file(
+            "main.cyt",
+            r#"import io;
+            fn cytlus_io_flush() {}
+            fn close() {}
+            #[export] fn show() { cytlus_io_flush(); close(); io.print(42); io.flush(); }
+        "#,
+        );
+        let loaded = crate::modules::load_program_with_test_io(
+            "main.cyt",
+            &sources,
+            crate::TargetProfile::Hosted,
+            include_str!("stdlib/io.cyt"),
+        )
+        .unwrap();
+        let checked =
+            crate::ast::Import::resolve(&loaded.program.imports, crate::ast::ModuleId(0), "std")
+                .map(
+                    |standard_module| crate::checked_operations::CheckedOperations {
+                        standard_module,
+                        helper_module: None,
+                    },
+                );
+        let validated = crate::analyze_program_with_sources(
+            &loaded.program,
+            checked,
+            None,
+            Some(&loaded.sources),
+        )
+        .unwrap();
+        let names = CNames::build(&validated);
+        assert_eq!(
+            names.io,
+            super::io::IoNames {
+                flush: Some("cytlus_io_flush_0".into()),
+                write_bytes: Some("cytlus_io_write_bytes".into()),
+                write_signed: Some("cytlus_io_write_signed".into()),
+                ..Default::default()
+            }
+        );
+        for (id, function) in validated.defined_functions() {
+            if function.name.value == "close" || function.name.value == "cytlus_io_flush" {
+                assert_ne!(names.function_c_name(id), "close");
+                assert_ne!(
+                    names.function_c_name(id),
+                    names.io.flush.as_deref().unwrap()
+                );
+            }
+        }
+        assert_eq!(
+            names.io.headers(),
+            [
+                "#ifdef _WIN32",
+                "#include <limits.h>",
+                "#include <io.h>",
+                "#include <fcntl.h>",
+                "#endif"
+            ]
+        );
+        let generator = crate::CodeGenerator::new(&validated);
+        let mut plain = crate::modules::InMemoryModuleSource::new();
+        plain.add_file("main.cyt", "#[export] fn show() {}");
+        let baseline =
+            crate::compile_program_with_header("main.cyt", &plain, crate::TargetProfile::Hosted)
+                .unwrap();
+        assert!(baseline.header.contains("void show(void);"));
+        assert_eq!(generator.generate_export_header(), baseline.header);
+    }
+
+    #[test]
+    fn io_flush_alone_does_not_allocate_writer_dependencies() {
+        let mut registry = NameRegistry::seed([], 63);
+        let mut needs = crate::reachability::IoRuntimeNeeds::default();
+        assert_eq!(
+            super::io::IoNames::allocate(needs, &mut registry),
+            Default::default()
+        );
+        needs.flush = true;
+        let names = super::io::IoNames::allocate(needs, &mut registry);
+        assert_eq!(
+            names,
+            super::io::IoNames {
+                flush: Some("cytlus_io_flush".into()),
+                ..Default::default()
+            }
+        );
+        assert!(names.headers().is_empty());
+    }
+
+    #[test]
     fn indexed_sites_preserve_record_order_and_exact_containment() {
         let sites = super::SitesBySpan::new([
             (Span::new(40, 50), "late"),
@@ -4054,6 +4158,7 @@ mod tests {
     #[should_panic(expected = "remapped C name was not allocated")]
     fn a_missing_remap_is_an_invariant_failure() {
         let names = CNames {
+            io: Default::default(),
             closures: Default::default(),
             renamed: Vec::new(),
             functions: Vec::new(),
