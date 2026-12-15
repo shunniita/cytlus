@@ -1,6 +1,7 @@
 use cytlus::modules::{
     InMemoryModuleSource, compile_program_with_test_io, load_program_with_test_io,
 };
+use cytlus::reachability::IoRuntimeNeeds;
 use cytlus::types::FunctionId;
 use cytlus::validated::IoLeaf;
 use cytlus::{
@@ -410,6 +411,150 @@ fn io_print_checked_instances_and_empty_lines_never_emit_placeholders() {
             "{body}"
         );
     }
+}
+
+fn reached(root: &str) -> (Vec<IoLeaf>, IoRuntimeNeeds) {
+    let files = sources(&[("main.cyt", root)]);
+    let loaded =
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO).unwrap();
+    let (leaves, kept) =
+        cytlus::inspect_test_io(&loaded).unwrap_or_else(|errors| panic!("{:?}", messages(&errors)));
+    let mut selected: Vec<_> = leaves
+        .into_iter()
+        .enumerate()
+        .filter(|(id, _)| kept.keeps_function(FunctionId(*id)))
+        .filter_map(|(_, kind)| kind)
+        .collect();
+    selected.sort_by_key(|kind| *kind as u8);
+    (selected, kept.io_needs())
+}
+
+#[test]
+fn io_print_runtime_needs_follow_direct_empty_line_and_trait_paths() {
+    let none = IoRuntimeNeeds::default();
+    let write = IoRuntimeNeeds {
+        write_bytes: true,
+        ..none
+    };
+    let cases = [
+        (
+            "io.flush();",
+            vec![IoLeaf::Flush],
+            IoRuntimeNeeds {
+                flush: true,
+                ..none
+            },
+        ),
+        (
+            "let buf: [u8; 2] = [1, 2]; io.eprint_bytes(&buf);",
+            vec![IoLeaf::Bytes],
+            IoRuntimeNeeds {
+                utf8_validate: true,
+                ..write
+            },
+        ),
+        (
+            "io.println();",
+            vec![IoLeaf::Line],
+            IoRuntimeNeeds {
+                newline: true,
+                ..write
+            },
+        ),
+        (
+            "io.eprintln_with(io.Newline::Lf());",
+            vec![IoLeaf::Line],
+            IoRuntimeNeeds {
+                newline: true,
+                ..write
+            },
+        ),
+        (
+            "io.print(42);",
+            vec![IoLeaf::Signed],
+            IoRuntimeNeeds {
+                signed_fmt: true,
+                ..write
+            },
+        ),
+        (
+            "io.print(true);",
+            vec![IoLeaf::Bool],
+            IoRuntimeNeeds {
+                bool_fmt: true,
+                ..write
+            },
+        ),
+        (r#"io.print("hi");"#, vec![IoLeaf::Text], write),
+        (
+            "show::<u16>(7);",
+            vec![IoLeaf::Unsigned],
+            IoRuntimeNeeds {
+                unsigned_fmt: true,
+                ..write
+            },
+        ),
+        (
+            "io.println(Item { n: -1 });",
+            vec![IoLeaf::Signed, IoLeaf::Line],
+            IoRuntimeNeeds {
+                signed_fmt: true,
+                newline: true,
+                ..write
+            },
+        ),
+        (
+            "io.flush(); io.print(1);",
+            vec![IoLeaf::Signed, IoLeaf::Flush],
+            IoRuntimeNeeds {
+                signed_fmt: true,
+                flush: true,
+                ..write
+            },
+        ),
+        ("", vec![], none),
+    ];
+    for (body, leaves, needs) in cases {
+        let root = format!(
+            "import std;
+import io;
+struct Item {{ n: i32 }}
+impl io.Print for Item {{
+    fn write(value: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {{
+        dest;
+        return io.print(value.n);
+    }}
+}}
+fn show<T: io.Print>(x: T) {{
+    io.print(x);
+}}
+fn main() -> i32 {{ {body} return 0; }}"
+        );
+        assert_eq!(reached(&root), (leaves, needs), "{body}");
+        assert_eq!(needs.needs_any(), !body.is_empty(), "{body}");
+    }
+}
+
+#[test]
+fn io_print_unused_import_and_dead_functions_add_no_runtime_needs() {
+    assert_eq!(
+        reached("import io; fn main() -> i32 { return 0; }"),
+        (vec![], IoRuntimeNeeds::default())
+    );
+    let files = sources(&[
+        (
+            "main.cyt",
+            "import io; import lib; fn main() -> i32 { return 0; }",
+        ),
+        (
+            "lib.cyt",
+            "import io; fn dead() { io.print(1); io.println(); io.flush(); } pub fn unused() { dead(); }",
+        ),
+    ]);
+    let loaded =
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO).unwrap();
+    let (_, kept) = cytlus::inspect_test_io(&loaded).unwrap();
+    assert!(!kept.io_needs().needs_any());
 }
 
 #[test]

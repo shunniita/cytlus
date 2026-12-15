@@ -1,8 +1,43 @@
 use crate::ast::ModuleId;
 use crate::diagnostic::Span;
 use crate::types::{BodyId, BodyOwner, CallTarget, FunctionId, ResolvedType};
-use crate::validated::{FunctionDeclaration, ValidatedProgram};
+use crate::validated::{FunctionDeclaration, IoLeaf, ValidatedProgram};
 use std::collections::HashSet;
+
+/// Runtime pieces the retained bundled io leaves depend on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct IoRuntimeNeeds {
+    pub signed_fmt: bool,
+    pub unsigned_fmt: bool,
+    pub bool_fmt: bool,
+    pub utf8_validate: bool,
+    pub newline: bool,
+    pub write_bytes: bool,
+    pub flush: bool,
+}
+
+impl IoRuntimeNeeds {
+    fn add(&mut self, leaf: IoLeaf) {
+        match leaf {
+            IoLeaf::Signed => self.signed_fmt = true,
+            IoLeaf::Unsigned => self.unsigned_fmt = true,
+            IoLeaf::Bool => self.bool_fmt = true,
+            IoLeaf::Text => {}
+            IoLeaf::Bytes => self.utf8_validate = true,
+            IoLeaf::Line => self.newline = true,
+            // Explicit flush never writes, so it alone must not pull in the writer.
+            IoLeaf::Flush => {
+                self.flush = true;
+                return;
+            }
+        }
+        self.write_bytes = true;
+    }
+
+    pub fn needs_any(&self) -> bool {
+        *self != Self::default()
+    }
+}
 
 #[derive(Debug)]
 pub enum KeepSet {
@@ -14,6 +49,7 @@ pub enum KeepSet {
         types: Vec<ResolvedType>,
         kept_ranges: Vec<Span>,
         uses_str: bool,
+        io_needs: IoRuntimeNeeds,
     },
 }
 
@@ -134,6 +170,12 @@ impl KeepSet {
                 .map(ResolvedType::Enum),
         );
         let (types, uses_str) = used_type_closure(validated, type_worklist);
+        let mut io_needs = IoRuntimeNeeds::default();
+        for (index, _) in functions.iter().enumerate().filter(|(_, kept)| **kept) {
+            if let Some(leaf) = validated.io_leaf(FunctionId(index)) {
+                io_needs.add(leaf);
+            }
+        }
         Self::Selected {
             functions,
             bodies,
@@ -141,6 +183,7 @@ impl KeepSet {
             types,
             kept_ranges,
             uses_str,
+            io_needs,
         }
     }
 
@@ -226,6 +269,14 @@ impl KeepSet {
         match self {
             Self::All => true,
             Self::Selected { uses_str, .. } => *uses_str,
+        }
+    }
+
+    /// `All` only arises without imports, so no bundled io leaf can be present.
+    pub fn io_needs(&self) -> IoRuntimeNeeds {
+        match self {
+            Self::All => IoRuntimeNeeds::default(),
+            Self::Selected { io_needs, .. } => *io_needs,
         }
     }
 }
@@ -690,6 +741,115 @@ mod tests {
         }));
     }
 
+    fn io_needs(files: &[(&str, &str)]) -> IoRuntimeNeeds {
+        let mut sources = InMemoryModuleSource::new();
+        for &(path, source) in files {
+            sources.add_file(path, source);
+        }
+        let loaded = crate::modules::load_program_with_test_io(
+            "root.cyt",
+            &sources,
+            crate::TargetProfile::Hosted,
+            include_str!("stdlib/io.cyt"),
+        )
+        .expect("load must succeed");
+        let (_, kept) = crate::inspect_test_io(&loaded).expect("validation must succeed");
+        kept.io_needs()
+    }
+
+    #[test]
+    fn io_needs_close_each_leaf_over_its_runtime_pieces() {
+        let write = IoRuntimeNeeds {
+            write_bytes: true,
+            ..IoRuntimeNeeds::default()
+        };
+        for (body, expected) in [
+            (
+                "io.print(42);",
+                IoRuntimeNeeds {
+                    signed_fmt: true,
+                    ..write
+                },
+            ),
+            (
+                "io.print(42 as u64);",
+                IoRuntimeNeeds {
+                    unsigned_fmt: true,
+                    ..write
+                },
+            ),
+            (
+                "io.print(true);",
+                IoRuntimeNeeds {
+                    bool_fmt: true,
+                    ..write
+                },
+            ),
+            ("io.print(\"hi\");", write),
+            (
+                "let buf: [u8; 1] = [1]; io.print_bytes(&buf);",
+                IoRuntimeNeeds {
+                    utf8_validate: true,
+                    ..write
+                },
+            ),
+            (
+                "io.println();",
+                IoRuntimeNeeds {
+                    newline: true,
+                    ..write
+                },
+            ),
+            (
+                "io.flush();",
+                IoRuntimeNeeds {
+                    flush: true,
+                    ..IoRuntimeNeeds::default()
+                },
+            ),
+        ] {
+            let root = format!("import io; fn main() -> i32 {{ {body} return 0; }}");
+            let needs = io_needs(&[("root.cyt", &root)]);
+            assert_eq!(needs, expected, "{body}");
+            assert!(needs.needs_any(), "{body}");
+        }
+    }
+
+    #[test]
+    fn io_needs_ignore_unused_imports_and_unreached_functions() {
+        for files in [
+            &[("root.cyt", "import io; fn main() {}")][..],
+            &[
+                ("root.cyt", "import io; import lib; fn main() {}"),
+                (
+                    "lib.cyt",
+                    "import io; fn dead() { io.print(1); io.flush(); } pub fn unused() { dead(); }",
+                ),
+            ][..],
+        ] {
+            assert!(!io_needs(files).needs_any(), "{files:?}");
+        }
+    }
+
+    #[test]
+    fn io_needs_follow_private_functions_across_modules() {
+        let needs = io_needs(&[
+            ("root.cyt", "import lib; fn main() { lib.run(); }"),
+            (
+                "lib.cyt",
+                "import io; fn hidden() { io.eprintln_with(io.Newline::Lf()); } pub fn run() { hidden(); }",
+            ),
+        ]);
+        assert_eq!(
+            needs,
+            IoRuntimeNeeds {
+                newline: true,
+                write_bytes: true,
+                ..IoRuntimeNeeds::default()
+            }
+        );
+    }
+
     #[test]
     fn single_file_keeps_all_candidates() {
         let (_, kept) = compute(&[("root.cyt", "fn main() {}")]);
@@ -699,6 +859,7 @@ mod tests {
         assert!(kept.keeps_type(&ResolvedType::Struct(StructId(100))));
         assert!(kept.keeps_site(Span::new(100, 200)));
         assert!(kept.uses_str());
+        assert!(!kept.io_needs().needs_any());
         assert!(!kept.keeps_body(BodyId::Literal {
             owner: BodyOwner::Concrete(FunctionId(0)),
             site: Span::new(0, 1),
