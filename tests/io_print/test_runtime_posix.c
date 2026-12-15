@@ -3,6 +3,8 @@
  * With CYTLUS_IO_TEST_MOCK, fwrite/ferror/fflush are replaced by recorders that
  * inject failures; otherwise the real streams are used and the caller checks bytes.
  */
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -70,6 +72,11 @@ int main(void) {
     static const unsigned char text[] = {'a', 0, 'b', '\r', '\n'};
     int stream;
 
+    /* The format fragments are covered by test_runtime_format.c. */
+    (void)cytlus_io_write_signed;
+    (void)cytlus_io_write_unsigned;
+    (void)cytlus_io_write_bool;
+    (void)cytlus_io_write_newline;
     for (stream = 0; stream < 2; stream++) {
         FILE *fp = stream == 0 ? stdout : stderr;
 
@@ -134,6 +141,11 @@ int main(int argc, char **argv) {
     static const unsigned char err[] = {'e', '\r', '\n'};
     int code = 0;
 
+    /* The format fragments are covered by test_runtime_format.c. */
+    (void)cytlus_io_write_signed;
+    (void)cytlus_io_write_unsigned;
+    (void)cytlus_io_write_bool;
+    (void)cytlus_io_write_newline;
     if (argc != 2) {
         return 100;
     }

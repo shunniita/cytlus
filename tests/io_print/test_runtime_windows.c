@@ -1,4 +1,6 @@
 /* Record the exact order and arguments of the Windows CRT calls. */
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <limits.h>
 #include <io.h>
@@ -103,6 +105,11 @@ static void run_case(int stream, const char *name, const char *sequence, int len
 }
 
 int main(void) {
+    /* The format fragments are covered by test_runtime_format.c. */
+    (void)cytlus_io_write_signed;
+    (void)cytlus_io_write_unsigned;
+    (void)cytlus_io_write_bool;
+    (void)cytlus_io_write_newline;
     for (int stream = 0; stream < 2; stream++) {
         run_case(stream, "flush error", "F", 5, 3);
         run_case(stream, "empty", "F", 0, 0);

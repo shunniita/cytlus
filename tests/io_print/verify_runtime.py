@@ -1,4 +1,4 @@
-"""Build the hosted write/flush runtime driver on every target compiler and check both modes."""
+"""Build the hosted runtime drivers on every target compiler and check their bytes."""
 
 import os
 import shutil
@@ -12,11 +12,22 @@ sys.dont_write_bytecode = True
 import run
 
 SOURCE = Path(__file__).resolve().with_name("test_runtime_posix.c")
-ROOT = Path.home() / "AI-Temp" / "work" / "io-print-5-2"
+ROOT = Path.home() / "AI-Temp" / "work" / "io-print-5-3"
 UCRT64 = r"C:\msys64\ucrt64\bin"
 STRICT = ["-Wall", "-Wextra", "-Wpedantic", "-Wunused", "-Werror"]
 WINDOWS_MOCK = SOURCE.with_name("test_runtime_windows.c")
 EXPECTED_WRITE = (b"a\x00b\n", b"e\r\n")
+FORMAT = SOURCE.with_name("test_runtime_format.c")
+FORMAT_VALUES = [
+    0, -128, 127, -32768, 32767, -2**31, 2**31 - 1, -2**63, 2**63 - 1,
+    0, 255, 65535, 2**32 - 1, 2**64 - 1,
+    "true", "false",
+]
+
+
+def expected_format(native):
+    body = b"".join(str(value).encode() + b"\n" for value in FORMAT_VALUES)
+    return body + b"a\x00b\n" + b"a\nb\rc\r\nd\n" + b"\n" + b"\r\n" + native + b"\n" + native
 
 
 def windows_env():
@@ -94,6 +105,13 @@ def verify(directory):
             expect(execute(platform, [], directory, f"'{exe}' write-stdout >/dev/full"), (3, b"", b""), "write to /dev/full")
             expect(execute(platform, [], directory, f"'{exe}' flush-stdout >/dev/full"), (3, b"", b""), "flush to /dev/full")
             count += 2
+        path = run.win_to_wsl_path if platform == "wsl" else str
+        fmt = [path(FORMAT) if arg == path(SOURCE) else arg for arg in command]
+        print(subprocess.list2cmdline(fmt), flush=True)
+        subprocess.run(["wsl", "-e", *fmt] if platform == "wsl" else fmt, cwd=directory, env=env, check=True, timeout=180)
+        wanted = expected_format(b"\r\n" if platform == "windows" else b"\n")
+        expect(execute(platform, [exe], directory), (0, wanted, wanted), "format")
+        count += 1
     print(f"PASS {count} cases")
 
 
