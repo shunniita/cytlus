@@ -118,6 +118,26 @@ fn compile_loaded(
     })
 }
 
+/// Inspect the checked source IDs without exposing a generator for placeholder bodies.
+#[doc(hidden)]
+pub fn inspect_test_io(
+    loaded: &modules::LoadedProgram,
+) -> Result<(Vec<Option<validated::IoLeaf>>, reachability::KeepSet), Vec<Diagnostic>> {
+    // The test loader reserves std and resolves its import, but drops BundledStd.
+    let checked = ast::Import::resolve(&loaded.program.imports, ast::ModuleId(0), "std").map(
+        |standard_module| checked_operations::CheckedOperations {
+            standard_module,
+            helper_module: None,
+        },
+    );
+    let validated =
+        analyze_program_with_sources(&loaded.program, checked, None, Some(&loaded.sources))?;
+    let leaves = (0..validated.function_count())
+        .map(|index| validated.io_leaf(types::FunctionId(index)))
+        .collect();
+    Ok((leaves, reachability::KeepSet::compute(&validated)))
+}
+
 fn compile_loaded_with<T>(
     mut loaded: modules::LoadedProgram,
     bundled_std: Option<modules::BundledStd>,
@@ -163,6 +183,20 @@ fn compile_loaded_with<T>(
             });
         }
     };
+    // Until leaf lowering is available, never emit the placeholder bodies.
+    if loaded.sources.bundled_io_module.is_some()
+        && let Some((_, function)) = validated
+            .defined_functions()
+            .find(|(id, _)| keep_set.keeps_function(*id) && validated.io_leaf(*id).is_some())
+    {
+        return Err(ProgramFailure {
+            sources: loaded.sources,
+            diagnostics: vec![Diagnostic::new(
+                "internal error: bundled io code generation is not implemented",
+                function.name.token.span,
+            )],
+        });
+    }
     Ok(render(&mut CodeGenerator::with_entry_plan(
         &validated, profile, plan, keep_set,
     )))

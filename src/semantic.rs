@@ -19,6 +19,7 @@ mod evaluation;
 pub(crate) mod extern_buffers;
 mod generic_types;
 mod io;
+pub use io::IoLeaf;
 mod iterator_for;
 pub(crate) use iterator_for::{SourceClassification, classify_provisional_sources};
 mod moves;
@@ -702,6 +703,10 @@ pub(crate) struct NullableOpaqueReturn {
 }
 
 impl SemanticModel {
+    pub(crate) fn io_leaf(&self, id: FunctionId) -> Option<IoLeaf> {
+        self.io.as_ref()?.leaf(id)
+    }
+
     pub(crate) fn extern_argument_check_at(
         &self,
         site: Span,

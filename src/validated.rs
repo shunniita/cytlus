@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use crate::ast::{ExternFunctionDecl, FunctionDef, FunctionOwner, ModuleId, Program};
 use crate::checked_operations::{CheckedOperation, CheckedOperations};
 use crate::diagnostic::{Diagnostic, Span};
+pub use crate::semantic::IoLeaf;
 use crate::semantic::{
     FunctionSignature, SemanticModel, analyze_for_compilation_with_sources,
     analyze_function_instances_with_sources, has_generic_calls,
@@ -256,6 +257,11 @@ impl<'a> ValidatedProgram<'a> {
 
     pub(crate) fn function_signature(&self, id: FunctionId) -> &FunctionSignature {
         &self.semantic.signatures[id.0]
+    }
+
+    /// Returns the checked bundled io leaf for a function in this program.
+    pub fn io_leaf(&self, function_id: FunctionId) -> Option<IoLeaf> {
+        self.semantic.io_leaf(function_id)
     }
 
     pub(crate) fn checked_shift(&self, id: FunctionId) -> Option<CheckedShift<'_>> {

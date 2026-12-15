@@ -1,6 +1,8 @@
 use cytlus::modules::{
     InMemoryModuleSource, compile_program_with_test_io, load_program_with_test_io,
 };
+use cytlus::types::FunctionId;
+use cytlus::validated::IoLeaf;
 use cytlus::{
     CompileInput, TargetProfile, compile, compile_program, compile_program_with_header,
     compile_with_profile,
@@ -263,9 +265,7 @@ fn show<T: io.Print>(value: T) {
     let _ = io.Print::<T>::write(&value, io.Stream::Out());
 }
 fn main() -> i32 { show::<str>("hello"); return 0; }"#;
-    let files = sources(&[("main.cyt", generic)]);
-    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, candidate)
-        .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+    assert_types_with_bundled_io(generic);
     let unsupported = "impl requires a concrete implementation type";
     assert_eq!(
         candidate_errors(SIMPLE_ROOT, BUNDLED_IO, Some(candidate)),
@@ -329,10 +329,110 @@ fn io_print_invalid_bundled_declarations_stop_generation() {
     }
 }
 
+#[test]
+fn io_print_classifies_only_checked_bundled_ids() {
+    let root = "import io; fn leaf_signed() {} fn main() -> i32 { leaf_signed(); return 0; }";
+    let files = sources(&[("main.cyt", root)]);
+    let loaded =
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO).unwrap();
+    let module = loaded.bundled_io_module.unwrap();
+    let (leaves, _) = cytlus::inspect_test_io(&loaded).unwrap();
+    let expected = [
+        ("leaf_signed", IoLeaf::Signed),
+        ("leaf_unsigned", IoLeaf::Unsigned),
+        ("leaf_bool", IoLeaf::Bool),
+        ("leaf_text", IoLeaf::Text),
+        ("leaf_bytes", IoLeaf::Bytes),
+        ("leaf_line", IoLeaf::Line),
+        ("leaf_flush", IoLeaf::Flush),
+    ];
+    assert_eq!(leaves.iter().flatten().count(), expected.len());
+    for (name, kind) in expected {
+        let index = loaded
+            .program
+            .functions
+            .iter()
+            .position(|f| f.module == module && f.name.value == name)
+            .unwrap();
+        assert_eq!(leaves[index], Some(kind), "{name}");
+    }
+    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO).unwrap();
+
+    let files = sources(&[
+        (
+            "main.cyt",
+            "import io; fn main() -> i32 { return io.leaf_signed(); }",
+        ),
+        ("io.cyt", "pub fn leaf_signed() -> i32 { return 1; }"),
+    ]);
+    let local =
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO).unwrap();
+    assert!(
+        cytlus::inspect_test_io(&local)
+            .unwrap()
+            .0
+            .iter()
+            .all(Option::is_none)
+    );
+    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO).unwrap();
+}
+
+#[test]
+fn io_print_checked_instances_and_empty_lines_never_emit_placeholders() {
+    for (body, expected) in [
+        ("io.print(42);", IoLeaf::Signed),
+        ("let item = true; io.print_ref(&item);", IoLeaf::Bool),
+        ("io.println();", IoLeaf::Line),
+        ("io.print(42 as u64);", IoLeaf::Unsigned),
+        (r#"io.print("hello");"#, IoLeaf::Text),
+        (
+            "let buf: [u8; 1] = [1]; io.print_bytes(&buf);",
+            IoLeaf::Bytes,
+        ),
+        ("io.flush();", IoLeaf::Flush),
+    ] {
+        let root = format!("import io; fn main() -> i32 {{ {body} return 0; }}");
+        let files = sources(&[("main.cyt", &root)]);
+        let loaded =
+            load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+                .unwrap();
+        let (leaves, kept) = cytlus::inspect_test_io(&loaded).unwrap();
+        let selected: Vec<_> = leaves
+            .into_iter()
+            .enumerate()
+            .filter(|(id, _)| kept.keeps_function(FunctionId(*id)))
+            .filter_map(|(_, kind)| kind)
+            .collect();
+        assert_eq!(selected, [expected], "{body}");
+        assert_eq!(
+            candidate_errors(&root, BUNDLED_IO, None),
+            ["internal error: bundled io code generation is not implemented"],
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn io_print_ref_checks_mutable_overlap_before_generation() {
+    let root = "import io; import std;
+fn change(x: &mut i32) -> i32 { x = 2; return x; }
+fn check(x: i32, result: std.Result<Unit, io.Error>) { x; result; }
+fn main() -> i32 {
+    let mut n = 1;
+    check(change(&mut n), io.print_ref(&n));
+    return 0;
+}";
+    assert_eq!(
+        candidate_errors(root, BUNDLED_IO, None),
+        ["place overlaps a mutable reference call in the same full expression"]
+    );
+}
+
 fn assert_types_with_bundled_io(root: &str) {
     let files = sources(&[("main.cyt", root)]);
-    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
-        .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+    let loaded =
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO).unwrap();
+    cytlus::inspect_test_io(&loaded).unwrap_or_else(|errors| panic!("{:?}", messages(&errors)));
 }
 
 #[test]

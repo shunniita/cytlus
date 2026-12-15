@@ -2,7 +2,7 @@ use super::*;
 use crate::ast::Import;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum IoLeaf {
+pub enum IoLeaf {
     Signed,
     Unsigned,
     Bool,
@@ -39,6 +39,12 @@ fn unique<T>(mut matches: impl Iterator<Item = T>) -> Option<T> {
 }
 
 impl IoBindings {
+    pub(super) fn leaf(&self, id: FunctionId) -> Option<IoLeaf> {
+        self.leaves
+            .iter()
+            .find_map(|&(function, kind)| (function == id).then_some(kind))
+    }
+
     pub(super) fn resolve(
         program: &Program,
         globals: &ResolvedGlobals,
