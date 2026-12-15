@@ -10,9 +10,10 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 import run
+from utf8_fixtures import ALL_CASES
 
 SOURCE = Path(__file__).resolve().with_name("test_runtime_posix.c")
-ROOT = Path.home() / "AI-Temp" / "work" / "io-print-5-3"
+ROOT = Path.home() / "AI-Temp" / "work" / "io-print-5-4"
 UCRT64 = r"C:\msys64\ucrt64\bin"
 STRICT = ["-Wall", "-Wextra", "-Wpedantic", "-Wunused", "-Werror"]
 WINDOWS_MOCK = SOURCE.with_name("test_runtime_windows.c")
@@ -79,7 +80,31 @@ def expect(actual, wanted, label):
         raise RuntimeError(f"{label}: expected {wanted!r}, got {actual!r}")
 
 
+def prepare_utf8(directory):
+    runtime = (SOURCE.parents[2] / "src/codegen/io_runtime.c").read_text(encoding="utf-8")
+    section = runtime.split("/* cytlus-io:begin validate_utf8 */")[1].split("/* cytlus-io:end validate_utf8 */")[0]
+    (directory / "validate_utf8.h").write_text(section, encoding="ascii")
+    with (directory / "utf8_cases.h").open("w", encoding="ascii") as out:
+        for case in ALL_CASES:
+            data = ", ".join(map(str, case.buffer)) or "0"
+            print(f"{{ static const unsigned char buf[] = {{{data}}};", file=out)
+            print(f"if (check(buf + {case.start}, {len(case.data)}, {int(case.valid)})) {{", file=out)
+            print(f'    fputs("{case.id}", stderr); return 1; }} }}', file=out)
+
+
+def verify_utf8(platform, command, env, exe, directory):
+    path = run.win_to_wsl_path if platform == "wsl" else str
+    source = path(SOURCE.with_name("test_runtime_utf8.c"))
+    args = [source if arg == path(SOURCE) else arg for arg in command]
+    args.append(("/I" if Path(args[0]).name.lower() == "cl.exe" else "-I") + path(directory))
+    print(subprocess.list2cmdline(args), flush=True)
+    build = ["wsl", "-e", *args] if platform == "wsl" else args
+    subprocess.run(build, cwd=directory, env=env, check=True, timeout=180)
+    expect(execute(platform, [exe], directory), (0, b"", b""), f"utf8 {len(ALL_CASES)} cases + NULL")
+
+
 def verify(directory):
+    prepare_utf8(directory)
     count = 0
     for platform, command, env, mock, exe in builds(directory):
         print(subprocess.list2cmdline(command), flush=True)
@@ -112,6 +137,8 @@ def verify(directory):
         wanted = expected_format(b"\r\n" if platform == "windows" else b"\n")
         expect(execute(platform, [exe], directory), (0, wanted, wanted), "format")
         count += 1
+        verify_utf8(platform, command, env, exe, directory)
+        count += len(ALL_CASES) + 1
     print(f"PASS {count} cases")
 
 

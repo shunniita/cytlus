@@ -124,3 +124,38 @@ static int cytlus_io_write_newline(int cytlus_io_stream, int cytlus_io_line) {
         : cytlus_io_write_bytes(cytlus_io_stream, (const unsigned char *)"\n", 1);
 }
 /* cytlus-io:end write_newline */
+
+/* cytlus-io:begin validate_utf8 */
+static inline int cytlus_io_validate_utf8(const unsigned char *cytlus_io_ptr, size_t cytlus_io_len) {
+    while (cytlus_io_len != 0) {
+        unsigned char cytlus_io_lead = *cytlus_io_ptr++;
+        --cytlus_io_len;
+        if (cytlus_io_lead <= 0x7f) {
+            continue;
+        }
+        if (cytlus_io_lead < 0xc2 || cytlus_io_lead > 0xf4) {
+            return 1;
+        }
+        size_t cytlus_io_tail = 1u + (cytlus_io_lead >= 0xe0) + (cytlus_io_lead >= 0xf0);
+        if (cytlus_io_len < cytlus_io_tail) {
+            return 1;
+        }
+        /* Exclude overlong encodings, surrogates and values above U+10FFFF. */
+        unsigned char cytlus_io_second = *cytlus_io_ptr;
+        if ((cytlus_io_lead == 0xe0 && cytlus_io_second < 0xa0) ||
+            (cytlus_io_lead == 0xed && cytlus_io_second > 0x9f) ||
+            (cytlus_io_lead == 0xf0 && cytlus_io_second < 0x90) ||
+            (cytlus_io_lead == 0xf4 && cytlus_io_second > 0x8f)) {
+            return 1;
+        }
+        for (size_t cytlus_io_i = 0; cytlus_io_i < cytlus_io_tail; ++cytlus_io_i) {
+            if ((cytlus_io_ptr[cytlus_io_i] & 0xc0) != 0x80) {
+                return 1;
+            }
+        }
+        cytlus_io_ptr += cytlus_io_tail;
+        cytlus_io_len -= cytlus_io_tail;
+    }
+    return 0;
+}
+/* cytlus-io:end validate_utf8 */
