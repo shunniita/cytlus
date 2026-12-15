@@ -137,7 +137,7 @@ gcc -std=c11 output.c -o program
 echo $?
 ```
 
-The example returns `10 + 20` from `main`. The program prints nothing, and `echo $?` shows its exit status, `30`.
+The example writes `Hello, world!` and the platform newline to standard output with the bundled `io` module, and `echo $?` shows its exit status, `0`. If the write fails, the exit status is `1`. [Standard output and standard error](docs/LANGUAGE_SPEC.md#標準出力と標準エラーへの出力)
 
 A hosted program starts at a parameterless `main` in the root file. Use `fn main() {}` to exit successfully. An `i32` result is returned to the C runtime when it fits in the target's `int`. Larger or smaller values yield that environment's `EXIT_FAILURE`. Calling `main()` from Cytlus preserves the declared return type and the full value. See [startup and C name collisions](docs/LANGUAGE_SPEC.md#hostedの起動関数).
 

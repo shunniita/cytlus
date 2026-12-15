@@ -4068,6 +4068,308 @@ fn main() -> i32 {
 }
 ```
 
+## 標準出力と標準エラーへの出力
+
+hostedでは `import io;` で同梱モジュール `io` を読み込み、標準出力と標準エラーへ値を1つずつ書き出せます。Cのラッパー関数やヒープは使いません。次のHello Worldは `examples/hello.cyt` と同じ内容です。
+
+<!-- io-example: io-hello -->
+```cytlus
+import io;
+
+fn main() -> i32 {
+    return match (io.println("Hello, world!")) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}
+```
+
+終了コードは0です。標準出力は次のとおりです。行末は環境標準の改行です。
+
+```text
+Hello, world!
+```
+
+### 公開する型
+
+| 型 | 列挙子 | 意味 |
+|---|---|---|
+| `io.Stream` | `Out`、`Err` | 出力先。`Out` は標準出力、`Err` は標準エラー |
+| `io.Newline` | `Native`、`Lf`、`CrLf` | 追加する改行。`Native` は実行環境の標準 |
+| `io.Error` | `InvalidUtf8`、`Write`、`Flush` | 失敗の種類 |
+
+列挙子は `io.Newline::Lf()` や `io.Error::Write()` のように書きます。出力用トレイト `io.Print` は[TRAITS.md](TRAITS.md#出力用トレイト-ioprint)で説明します。
+
+### 出力操作
+
+戻り型はすべて `std.Result<Unit, io.Error>` です。対になった関数は、左が標準出力、右が標準エラーに書きます。`T` には `io.Print` を実装した型を指定します。型引数は引数から推論するので、`io.print(42)` のように書けます。
+
+| 関数 | 引数 | 動作 |
+|---|---|---|
+| `print` / `eprint` | `x: T` | 値を出力する |
+| `println` / `eprintln` | `x: T` または引数なし | 値の後に環境標準の改行を出力する。引数なしなら改行だけを出力する |
+| `println_with` / `eprintln_with` | `x: T, line: io.Newline` または `line: io.Newline` | 値の後に指定した改行を出力する。改行の指定だけなら改行だけを出力する |
+| `print_ref` / `eprint_ref` | `x: &T` | 共有借用した値を出力する |
+| `println_ref` / `eprintln_ref` | `x: &T, line: io.Newline` | 共有借用した値の後に指定した改行を出力する |
+| `print_bytes` / `eprint_bytes` | `data: &[u8]` | 指定範囲をUTF-8として検証してから出力する |
+| `println_bytes` / `eprintln_bytes` | `data: &[u8], line: io.Newline` | 検証に成功した範囲の後に指定した改行を出力する |
+| `write_str` | `text: str, dest: io.Stream` | 文字列を指定した出力先に書く |
+| `write_bytes` | `data: &[u8], dest: io.Stream` | 指定範囲をUTF-8として検証し、指定した出力先に書く |
+| `flush` / `eflush` | なし | 出力先の保留分を送り出す。文字や改行は追加しない |
+
+1回の呼び出しで渡せる出力対象は1つです。改行なしの出力で値を省略した場合や、出力対象を2つ以上渡した場合は、呼び出し位置で引数の個数を診断します。改行の指定は出力対象に数えません。出力対象の式は1回だけ評価し、値が得られてから出力を始めます。同じ出力先へ続けて出力すると、空白や区切りを挟まずにそのまま連結します。
+
+### 出力できる値
+
+- **固定幅整数**: `i8`、`i16`、`i32`、`i64`、`u8`、`u16`、`u32`、`u64` は、ASCIIの10進数で出力します。符号 `-` は負数にだけ付け、先行ゼロや桁区切りは付けません。ゼロは `0` です。
+- **`bool`**: `true` または `false` を出力します。
+- **`str`**: 埋め込みNULを含め、全バイトを順に出力します。終端のNULは付けません。
+- **`&[u8]`**: `print_bytes` 系と `write_bytes` に渡します。指定範囲を独立したUTF-8列として[RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)に従って検証し、妥当なら同じバイト列を出力します。空の範囲も妥当です。多バイト文字が範囲の端で途切れる場合、継続バイトが単独で現れる場合、過長形式、サロゲート、U+10FFFFを超える値は不正です。不正なら本文も改行も出力せず、`Err(io.Error::InvalidUtf8())` を返します。妥当な先頭部分だけを出力したり、代替文字に置き換えたりはしません。
+- **利用者定義型**: `io.Print` を実装したstructとenumを渡せます。
+
+`&[u8]` は型引数に使えないので、`print` や `println` には渡せません。Cの整数型、`f32`・`f64`、`io.Print` を実装していない型は、固定幅整数や文字列へ暗黙に変換せず、呼び出し位置で診断します。
+
+<!-- io-example: io-unsupported -->
+```cytlus
+import io;
+
+fn main() -> i32 {
+    let ratio: f64 = 0.5;
+    return match (io.print(ratio)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}
+```
+
+```text
+error: `f64` does not implement `Print`
+ --> main.cyt:5:19
+  |
+5 |     return match (io.print(ratio)) {
+  |                   ^^^^^^^^
+```
+
+次の例は、整数・真偽値・空行を標準出力に、`done` を標準エラーに書きます。
+
+<!-- io-example: io-values -->
+```cytlus
+import io;
+
+fn report() -> std.Result<Unit, io.Error> {
+    let low: i8 = -128;
+    io.print("answer=")?;
+    io.println(42)?;
+    io.print(low)?;
+    io.print(" ")?;
+    io.println(18446744073709551615u64)?;
+    io.println()?;
+    io.println(true)?;
+    io.eprintln("done")?;
+    return io.flush();
+}
+
+fn main() -> i32 {
+    return match (report()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}
+```
+
+終了コードは0です。標準出力は次のとおりです。行末は環境標準の改行です。
+
+```text
+answer=42
+-128 18446744073709551615
+
+true
+```
+
+標準エラーは次のとおりです。行末は環境標準の改行です。
+
+```text
+done
+```
+
+次の例は、`あい` のUTF-8列から先頭の1文字分を改行付きで出力し、2文字目の途中で切った範囲を渡して `InvalidUtf8` を受け取ります。不正な範囲の呼び出しは何も出力しません。
+
+<!-- io-example: io-bytes -->
+```cytlus
+import io;
+
+fn code(result: std.Result<Unit, io.Error>) -> i32 {
+    return match (result) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(e) => match (e) {
+            io.Error::InvalidUtf8() => 1,
+            io.Error::Write() => 2,
+            io.Error::Flush() => 3,
+        },
+    };
+}
+
+fn main() -> i32 {
+    let text: [u8; 6] = [227, 129, 130, 227, 129, 132];
+    if code(io.println_bytes(&text[0..3], io.Newline::Native())) != 0 {
+        return 10;
+    }
+    return code(io.print_bytes(&text[3..5]));
+}
+```
+
+終了コードは1です。標準出力は次のとおりです。行末は環境標準の改行です。
+
+```text
+あ
+```
+
+### 改行
+
+改行なしの出力は、本文の後ろに何も追加しません。`println` 系で改行の形式を省略した場合と `io.Newline::Native()` を指定した場合は、生成Cの対象環境の標準の改行を1つ追加します。WindowsではCRLF、LinuxとmacOSではLFです。
+
+`io.Newline::Lf()` と `io.Newline::CrLf()` を指定すると、標準出力でも標準エラーでも、リダイレクト先で観測できる末尾がそれぞれ `0A`、`0D 0A` になります。この指定はその呼び出しにだけ効き、他の呼び出しの既定は変わりません。プログラム全体の既定を変える手段はありません。
+
+本文に含まれるLFやCRLFは変換しません。Windowsでも `io.print("a\nb")` の出力は `61 0A 62` です。改行付きの出力では、本文が改行で終わっていても、選んだ改行を1つ追加します。
+
+<!-- io-example: io-newline -->
+```cytlus
+import io;
+
+fn lines() -> std.Result<Unit, io.Error> {
+    io.println_with("a", io.Newline::Lf())?;
+    io.println_with("b", io.Newline::CrLf())?;
+    io.print("c\nd")?;
+    return io.println_with(io.Newline::Lf());
+}
+
+fn main() -> i32 {
+    return match (lines()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}
+```
+
+終了コードは0です。標準出力のバイト列は次のとおりです。
+
+```text
+61 0A 62 0D 0A 63 0A 64 0A
+```
+
+### move型の値と借用
+
+`print` や `println` に値を渡すと、通常の関数呼び出しと同じ所有権の規則が適用され、move型の値は移動します。出力後も同じ値を使うには、`io.print_ref(&item)` のように共有借用を渡します。`Copy` 境界は不要で、呼び出しが成功しても失敗しても、借用が終われば同じ変数を使えます。`println_ref` 系と `println_bytes` 系は改行の指定を省略できないので、環境標準の改行には `io.Newline::Native()` を渡します。
+
+次の例は、`io.Print` を実装したmove型の値を借用で2回出力し、最後に値渡しで出力します。実装の書き方は[TRAITS.md](TRAITS.md#出力用トレイト-ioprint)を参照してください。
+
+<!-- io-example: io-move-item -->
+```cytlus
+import io;
+
+#[move]
+struct Item { n: i32 }
+
+impl io.Print for Item {
+    fn write(item: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        io.write_str("Item#", dest)?;
+        return io.Print::<i32>::write(&item.n, dest);
+    }
+}
+
+fn show() -> std.Result<Unit, io.Error> {
+    let item = Item { n: 7 };
+    io.print_ref(&item)?;
+    io.print(" ")?;
+    io.println_ref(&item, io.Newline::Native())?;
+    return io.println(item);
+}
+
+fn main() -> i32 {
+    return match (show()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}
+```
+
+終了コードは0です。標準出力は次のとおりです。行末は環境標準の改行です。
+
+```text
+Item#7 Item#7
+Item#7
+```
+
+### 失敗と出力の完了
+
+出力操作と `flush`・`eflush` は、成功すると `Ok(())`、失敗すると `Err(e)` を返します。エラーを標準エラーへ自動で表示することはありません。
+
+| エラー | 発生する場面 |
+|---|---|
+| `io.Error::InvalidUtf8()` | `&[u8]` の範囲が不正なUTF-8。本文も改行も出力しない |
+| `io.Error::Write()` | 本文や改行の書き込みが失敗した、または一部しか書けなかった |
+| `io.Error::Flush()` | 暗黙または明示のflushが失敗した |
+
+書き込みが途中で失敗した場合、既に出力先へ渡った部分は取り消しません。改行付きの出力は本文が成功してから改行を書くので、本文が失敗すると改行は書きません。`io.Print` の実装が `Err` を返した場合も同じで、その失敗を呼び出し元へ返し、実装を再実行しません。
+
+標準Resultを返す関数では、`io.print(x)?;` のように後置 `?` で失敗を伝播できます。失敗すると後続の文は実行せず、登録済みの `errdefer` と `defer` が[通常の規則](#errdefer文)どおりに動きます。次の例では、不正なバイト列で `print_bytes` が失敗し、`failed`、`cleanup` の順に後始末が動きます。
+
+<!-- io-example: io-errors -->
+```cytlus
+import io;
+
+fn emit(data: &[u8]) -> std.Result<Unit, io.Error> {
+    defer io.println("cleanup");
+    errdefer io.println("failed");
+    io.print("body:")?;
+    io.print_bytes(&data)?;
+    return io.println("not reached");
+}
+
+fn main() -> i32 {
+    let broken: [u8; 1] = [255];
+    return match (emit(&broken)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(io.Error::InvalidUtf8()) => 4,
+        std.Result::Err(_) => 5,
+    };
+}
+```
+
+終了コードは4です。標準出力は次のとおりです。行末は環境標準の改行です。
+
+```text
+body:failed
+cleanup
+```
+
+出力操作が `Ok(())` を返す時点で、本文と改行の全バイトは出力先へ渡し終えています。`flush` を呼ばずに直後の実行時検査でtrapして停止しても、成功した出力はリダイレクト先に残ります。`io.flush()` と `io.eflush()` は、それぞれの出力先の保留分を送り出すだけで、文字や改行を追加しません。
+
+閉じたパイプへの書き込みで `SIGPIPE` が発生する環境でも、`io` は出力のためにプロセスのシグナル設定を変更しません。既定の動作ではプロセスが終了することがあります。OSやプロセスの既存の設定で `SIGPIPE` が無視されていて書き込みの失敗が返る場合は、本文や改行の書き込み中なら `Err(io.Error::Write())`、flush中なら `Err(io.Error::Flush())` を返します。Windowsでは、外部Cが使う標準ストリームの改行変換の設定も変更しません。
+
+### 読み込むモジュールとfreestanding
+
+rootと同じディレクトリに大小文字まで一致する `io.cyt` があれば、`import io;` はそのファイルを読み込み、同梱版の関数を混ぜません。ローカルの `io.cyt` に `println` がなくても、同梱版から補いません。`import io;` を書いても出力処理に到達しないプログラムには、そのためのヘッダーや関数を生成Cに追加しません。
+
+freestanding出力では同梱の `io` を提供しません。ローカルの `io.cyt` もなければ、通常の未解決モジュールとして診断します。
+
+<!-- io-example: io-freestanding --freestanding -->
+```cytlus
+import io;
+
+fn main() {}
+```
+
+```text
+error: module file `io.cyt` was not found
+ --> main.cyt:1:8
+  |
+1 | import io;
+  |        ^^
+```
+
+浮動小数点数、書式付きの出力、標準入力は扱いません。
+
 ## モジュール
 
 Cytlusでは、1つのソースファイルが1つのモジュールに対応します。プログラムを複数のファイルに分割し、`import`と`pub`を用いてファイル間で関数や構造体を公開・参照できます。
