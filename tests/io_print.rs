@@ -1075,3 +1075,15 @@ fn io_print_preserves_existing_stdio_fixed_name_diagnostics() {
         }
     }
 }
+
+#[test]
+fn io_print_pre_release_exports() {
+    let root = format!("{RUN_PRELUDE}{}", include_str!("io_print/pre_release.cyt"));
+    let files = sources(&[("main.cyt", &root)]);
+    let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+        .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+    assert_runtime_sections(&c, &reached(&root).1);
+    if let Some(path) = std::env::var_os("CYTLUS_IO_TEST_C") {
+        std::fs::write(path, c).unwrap();
+    }
+}

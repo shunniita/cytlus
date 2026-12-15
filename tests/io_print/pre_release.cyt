@@ -1,0 +1,24 @@
+struct Broken { n: i32 }
+
+impl io.Print for Broken {
+    fn write(x: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        io.Print::<i32>::write(&x.n, dest)?;
+        return std.Result::<Unit, io.Error>::Err(io.Error::Write());
+    }
+}
+
+#[export] fn integerOut() -> i32 { return code(io.print(42)); }
+#[export] fn integerErr() -> i32 { return code(io.eprint(-128)); }
+#[export] fn nativeOut() -> i32 { return code(io.println()); }
+#[export] fn nativeErr() -> i32 { return code(io.eprintln()); }
+#[export] fn fixedOut() -> i32 { return code(io.println_with(io.Newline::Lf())); }
+#[export] fn fixedErr() -> i32 { return code(io.eprintln_with(io.Newline::CrLf())); }
+#[export] fn invalidBytes() -> i32 {
+    let bad: [u8; 2] = [65, 255];
+    return code(io.println_bytes(&bad, io.Newline::Lf()));
+}
+#[export] fn brokenPrint() -> i32 { return code(io.eprintln(Broken { n: 7 })); }
+#[export] fn lineOut() -> i32 { return code(io.println_with(42, io.Newline::Lf())); }
+#[export] fn lineErr() -> i32 { return code(io.eprintln_with(-128, io.Newline::Lf())); }
+#[export] fn flushOut() -> i32 { return code(io.flush()); }
+#[export] fn flushErr() -> i32 { return code(io.eflush()); }
