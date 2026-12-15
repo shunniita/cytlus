@@ -414,3 +414,49 @@ fn main() -> i32 {
 ",
     );
 }
+
+#[test]
+fn io_print_line_bytes_and_flush_return_unit_results() {
+    assert_types_with_bundled_io(
+        "import std;
+import io;
+fn check(result: std.Result<Unit, io.Error>) {
+    result;
+}
+fn main() -> i32 {
+    let n: i32 = 42;
+    check(io.println(n));
+    check(io.eprintln(true));
+    check(io.println_with(n, io.Newline::Lf()));
+    check(io.eprintln_with(n, io.Newline::CrLf()));
+    check(io.println_ref(&n, io.Newline::Native()));
+    check(io.eprintln_ref(&n, io.Newline::Lf()));
+    let buf: [u8; 3] = [65, 0, 66];
+    check(io.write_bytes(&buf, io.Stream::Err()));
+    check(io.print_bytes(&buf));
+    check(io.eprint_bytes(&buf));
+    check(io.println_bytes(&buf, io.Newline::Lf()));
+    check(io.eprintln_bytes(&buf, io.Newline::CrLf()));
+    check(io.flush());
+    check(io.eflush());
+    return 0;
+}
+",
+    );
+}
+
+#[test]
+fn io_print_empty_line_helpers_reject_direct_external_calls() {
+    for (name, args) in [
+        ("println_empty", ""),
+        ("eprintln_empty", ""),
+        ("println_with_empty", "io.Newline::Lf()"),
+        ("eprintln_with_empty", "io.Newline::CrLf()"),
+    ] {
+        let root = format!("import io; fn main() -> i32 {{ io.{name}({args}); return 0; }}");
+        assert_eq!(
+            candidate_errors(&root, BUNDLED_IO, None),
+            [format!("function `{name}` is not public in module `io`")]
+        );
+    }
+}
