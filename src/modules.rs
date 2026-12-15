@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::ProgramFailure;
 use crate::ast::{
     BlockStatement, ConstSyntax, DeferBody, Expression, ForEachBinding, FunctionOwner, Identifier,
     Import, ModuleId, Pattern, Program, Statement, TraitRef,
@@ -18,6 +17,7 @@ use crate::semantic::associated_paths::{self, SelfPathMatches, recover_self_path
 use crate::source_map::SourceMap;
 use crate::token::{Token, TokenType, lookup_ident};
 use crate::types::TypeSyntax;
+use crate::{ProgramFailure, TargetProfile};
 
 /// module ソースの読み込みと存在確認を行うインターフェースです。
 pub trait ModuleSource {
@@ -699,6 +699,8 @@ struct Loader<'a> {
     root_dir: &'a str,
     root_alias: Option<&'a str>,
     check_local_std: bool,
+    #[expect(dead_code, reason = "同梱 io の選択が hosted だけで読む")]
+    profile: TargetProfile,
     source_map: SourceMap,
     diagnostics: Vec<Diagnostic>,
     loaded_order: Vec<String>,
@@ -721,7 +723,14 @@ impl<'a> Loader<'a> {
         sources: &'a dyn ModuleSource,
         iterator_replay: &'a Replays,
     ) -> Self {
-        Self::with_local_std_check(root_path, root_dir, sources, iterator_replay, true)
+        Self::with_local_std_check(
+            root_path,
+            root_dir,
+            sources,
+            iterator_replay,
+            true,
+            TargetProfile::Hosted,
+        )
     }
 
     fn with_local_std_check(
@@ -730,6 +739,7 @@ impl<'a> Loader<'a> {
         sources: &'a dyn ModuleSource,
         iterator_replay: &'a Replays,
         check_local_std: bool,
+        profile: TargetProfile,
     ) -> Self {
         Self {
             sources,
@@ -737,6 +747,7 @@ impl<'a> Loader<'a> {
             root_dir,
             root_alias: None,
             check_local_std,
+            profile,
             source_map: SourceMap::new(),
             diagnostics: Vec::new(),
             loaded_order: Vec::new(),
@@ -1106,7 +1117,7 @@ pub(crate) fn load_for_compilation(
     root_path: &str,
     sources: &dyn ModuleSource,
 ) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
-    crate::iterator_syntax::resolve_modules(root_path, sources)
+    crate::iterator_syntax::resolve_modules(root_path, sources, TargetProfile::Hosted)
 }
 
 #[cfg(test)]
@@ -1131,16 +1142,18 @@ pub(crate) fn load_provisional_iterators(
     root_path: &str,
     sources: &dyn ModuleSource,
     replay: &Replays,
+    profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, true)
+    load_provisional_iterators_with_check(root_path, sources, replay, true, profile)
 }
 
 pub(crate) fn load_provisional_iterators_without_local_std_check(
     root_path: &str,
     sources: &dyn ModuleSource,
     replay: &Replays,
+    profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, false)
+    load_provisional_iterators_with_check(root_path, sources, replay, false, profile)
 }
 
 fn load_provisional_iterators_with_check(
@@ -1148,10 +1161,17 @@ fn load_provisional_iterators_with_check(
     sources: &dyn ModuleSource,
     replay: &Replays,
     check_local_std: bool,
+    profile: TargetProfile,
 ) -> ProvisionalSyntax {
     let (root_dir, root_file_name) = sources.split_root_path(root_path);
-    let mut loader =
-        Loader::with_local_std_check(root_path, root_dir, sources, replay, check_local_std);
+    let mut loader = Loader::with_local_std_check(
+        root_path,
+        root_dir,
+        sources,
+        replay,
+        check_local_std,
+        profile,
+    );
     let (mut loaded, bundled_std, matches) = loader.load_syntax(root_file_name);
     if loader.diagnostics.is_empty() || !loader.iterator_candidates.is_empty() {
         associated_paths::classify(&mut loaded.program, &matches);

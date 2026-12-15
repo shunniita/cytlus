@@ -34,7 +34,7 @@ fn iterator_syntax_single_pass_keeps_candidates_across_recovery() {
         source_name: "main.cyt",
         source,
     };
-    let pass = parse_single(&input, &Replays::new());
+    let pass = parse_single(&input, &Replays::new(), TargetProfile::Hosted);
     let [dropped, kept] = pass.candidates.as_slice() else {
         panic!("{:?}", pass.candidates);
     };
@@ -69,7 +69,12 @@ fn iterator_syntax_module_pass_replays_only_the_named_file_and_offset() {
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", root);
     sources.add_file("support.cyt", support);
-    let pass = modules::load_provisional_iterators("main.cyt", &sources, &Replays::new());
+    let pass = modules::load_provisional_iterators(
+        "main.cyt",
+        &sources,
+        &Replays::new(),
+        TargetProfile::Hosted,
+    );
     let [live, recovered] = pass.candidates.as_slice() else {
         panic!("{:?}", pass.candidates);
     };
@@ -106,7 +111,8 @@ fn iterator_syntax_module_pass_replays_only_the_named_file_and_offset() {
         live.file.clone(),
         HashMap::from([(live.offset, Replay::Legacy)]),
     )]);
-    let pass = modules::load_provisional_iterators("main.cyt", &sources, &replay);
+    let pass =
+        modules::load_provisional_iterators("main.cyt", &sources, &replay, TargetProfile::Hosted);
     assert_eq!(
         pass.candidates,
         [LocatedCandidate {
@@ -143,12 +149,15 @@ fn resolve_case(
     with_import: bool,
 ) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
     if with_import {
-        resolve_modules("main.cyt", &sources_for(source))
+        resolve_modules("main.cyt", &sources_for(source), TargetProfile::Hosted)
     } else {
-        resolve_single(CompileInput {
-            source_name: "main.cyt",
-            source,
-        })
+        resolve_single(
+            CompileInput {
+                source_name: "main.cyt",
+                source,
+            },
+            TargetProfile::Hosted,
+        )
     }
 }
 
@@ -292,7 +301,7 @@ fn iterator_syntax_restores_unresolved_and_unvisited_headers() {
     );
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", source);
-    let failure = resolve_modules("main.cyt", &sources).unwrap_err();
+    let failure = resolve_modules("main.cyt", &sources, TargetProfile::Hosted).unwrap_err();
     assert_eq!(
         failure.diagnostics,
         [

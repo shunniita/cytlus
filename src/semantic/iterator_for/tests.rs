@@ -660,8 +660,12 @@ fn check_provisional(root: &str, domain: &str) -> (AnalyzedBodies, Vec<Diagnosti
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", root);
     sources.add_file("domain.cyt", domain);
-    let pass =
-        crate::modules::load_provisional_iterators("main.cyt", &sources, &Default::default());
+    let pass = crate::modules::load_provisional_iterators(
+        "main.cyt",
+        &sources,
+        &Default::default(),
+        crate::TargetProfile::Hosted,
+    );
     assert!(pass.diagnostics.is_empty(), "{:?}", pass.diagnostics);
     let step_sites = pass.step_sites();
     let mut loaded = pass.loaded;

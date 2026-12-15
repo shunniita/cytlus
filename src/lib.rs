@@ -87,7 +87,7 @@ pub fn compile_program(
     sources: &dyn modules::ModuleSource,
     profile: TargetProfile,
 ) -> Result<String, ProgramFailure> {
-    let (loaded, bundled_std) = modules::load_for_compilation(root_path, sources)?;
+    let (loaded, bundled_std) = iterator_syntax::resolve_modules(root_path, sources, profile)?;
     compile_loaded(loaded, bundled_std, profile, true)
 }
 
@@ -97,7 +97,7 @@ pub fn compile_program_with_header(
     sources: &dyn modules::ModuleSource,
     profile: TargetProfile,
 ) -> Result<ProgramWithHeader, ProgramFailure> {
-    let (loaded, bundled_std) = modules::load_for_compilation(root_path, sources)?;
+    let (loaded, bundled_std) = iterator_syntax::resolve_modules(root_path, sources, profile)?;
     compile_loaded_with(loaded, bundled_std, profile, true, |generator| {
         let header = generator.generate_export_header();
         ProgramWithHeader {
@@ -177,7 +177,7 @@ pub fn compile_with_profile<'a>(
     profile: TargetProfile,
 ) -> Result<String, CompileFailure<'a>> {
     let source_name = input.source_name;
-    iterator_syntax::resolve_single(input)
+    iterator_syntax::resolve_single(input, profile)
         .and_then(|(loaded, bundled_std)| {
             let module_input = !loaded.program.imports.is_empty();
             compile_loaded(loaded, bundled_std, profile, module_input)

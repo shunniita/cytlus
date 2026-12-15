@@ -5,7 +5,8 @@ use crate::modules::{self, BundledStd, InMemoryModuleSource, LoadedProgram, Modu
 use crate::parser::iterator_for::{Candidate, CandidateKind, Replay};
 use crate::semantic::{SourceClassification, classify_provisional_sources};
 use crate::{
-    CompileInput, Lexer, Parser, ProgramFailure, SourceMap, associated_paths, recover_single_syntax,
+    CompileInput, Lexer, Parser, ProgramFailure, SourceMap, TargetProfile, associated_paths,
+    recover_single_syntax,
 };
 
 pub(crate) type Replays = HashMap<String, HashMap<usize, Replay>>;
@@ -84,15 +85,19 @@ impl ProvisionalSyntax {
 
 pub(crate) fn resolve_single(
     input: CompileInput<'_>,
+    profile: TargetProfile,
 ) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
-    resolve_syntax(|replays| parse_single(&input, replays))
+    resolve_syntax(|replays| parse_single(&input, replays, profile))
 }
 
 pub(crate) fn resolve_modules(
     root_path: &str,
     sources: &dyn ModuleSource,
+    profile: TargetProfile,
 ) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
-    resolve_syntax(|replays| modules::load_provisional_iterators(root_path, sources, replays))
+    resolve_syntax(|replays| {
+        modules::load_provisional_iterators(root_path, sources, replays, profile)
+    })
 }
 
 fn resolve_syntax(
@@ -176,7 +181,11 @@ fn record_classified_candidates(pass: &ProvisionalSyntax, replays: &mut Replays)
     needs_replay
 }
 
-fn parse_single(input: &CompileInput<'_>, replays: &Replays) -> ProvisionalSyntax {
+fn parse_single(
+    input: &CompileInput<'_>,
+    replays: &Replays,
+    profile: TargetProfile,
+) -> ProvisionalSyntax {
     let mut parser = Parser::new(Lexer::new(input.source.to_owned()));
     let (mut program, candidates) =
         parser.parse_with_iterator_replay(0, replays.get(input.source_name));
@@ -187,6 +196,7 @@ fn parse_single(input: &CompileInput<'_>, replays: &Replays) -> ProvisionalSynta
             input.source_name,
             &sources,
             replays,
+            profile,
         );
     }
     let matches = recover_single_syntax(&program, &mut parser);
