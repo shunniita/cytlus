@@ -12,14 +12,11 @@ sys.dont_write_bytecode = True
 import run
 
 SOURCE = Path(__file__).resolve().with_name("test_runtime_posix.c")
-ROOT = Path.home() / "AI-Temp" / "work" / "io-print-5-1"
+ROOT = Path.home() / "AI-Temp" / "work" / "io-print-5-2"
 UCRT64 = r"C:\msys64\ucrt64\bin"
 STRICT = ["-Wall", "-Wextra", "-Wpedantic", "-Wunused", "-Werror"]
-# Windows text mode turns each LF into CRLF on the ordinary FILE* path; 5.2 replaces that path.
-EXPECTED_WRITE = {
-    "linux": (b"a\x00b\n", b"e\r\n"),
-    "windows": (b"a\x00b\r\n", b"e\r\r\n"),
-}
+WINDOWS_MOCK = SOURCE.with_name("test_runtime_windows.c")
+EXPECTED_WRITE = (b"a\x00b\n", b"e\r\n")
 
 
 def windows_env():
@@ -80,10 +77,18 @@ def verify(directory):
         if mock:
             expect(execute(platform, [exe], directory), (0, b"PASS mock" + (b"\r\n" if platform == "windows" else b"\n"), b""), "mock")
             count += 1
+        if mock and platform == "windows":
+            native = [str(WINDOWS_MOCK) if arg == str(SOURCE) else arg for arg in command]
+            print(subprocess.list2cmdline(native), flush=True)
+            subprocess.run(native, cwd=directory, env=env, check=True, timeout=180)
+            expect(execute(platform, [exe], directory), (0, b"PASS windows\r\n", b""), "windows mock")
+            count += 1
+        if mock:
             continue
-        key = "linux" if platform == "wsl" else "windows"
-        expect(execute(platform, [exe, "write"], directory), (0, *EXPECTED_WRITE[key]), "write")
-        count += 1
+        expect(execute(platform, [exe, "write"], directory), (0, *EXPECTED_WRITE), "write")
+        mixed = b"pre\r\na\x00b\npost\r\n" if platform == "windows" else b"pre\na\x00b\npost\n"
+        expect(execute(platform, [exe, "mixed"], directory), (0, mixed, mixed), "mixed")
+        count += 2
         if platform == "wsl":
             # /dev/full accepts the buffered fwrite and fails only at fflush.
             expect(execute(platform, [], directory, f"'{exe}' write-stdout >/dev/full"), (3, b"", b""), "write to /dev/full")

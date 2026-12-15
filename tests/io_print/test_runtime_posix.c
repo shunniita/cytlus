@@ -43,6 +43,8 @@ static int mock_fflush(FILE *fp) {
 #undef fwrite
 #undef ferror
 #undef fflush
+/* Exercise the portable branch even when this mock runs on Windows. */
+#undef _WIN32
 #define fwrite mock_fwrite
 #define ferror mock_ferror
 #define fflush mock_fflush
@@ -119,6 +121,11 @@ int main(void) {
 
 #else
 
+#ifdef _WIN32
+#include <limits.h>
+#include <io.h>
+#include <fcntl.h>
+#endif
 #include "../../src/codegen/io_runtime.c"
 
 /* Exit status is the first nonzero runtime code, so the caller can see which stage failed. */
@@ -129,6 +136,22 @@ int main(int argc, char **argv) {
 
     if (argc != 2) {
         return 100;
+    }
+    if (strcmp(argv[1], "mixed") == 0) {
+        for (int stream = 0; stream < 2; stream++) {
+            FILE *fp = stream == 0 ? stdout : stderr;
+            if (fprintf(fp, "pre\n") < 0) {
+                return 102;
+            }
+            code = cytlus_io_write_bytes(stream, out, sizeof out);
+            if (code != 0) {
+                return code;
+            }
+            if (fprintf(fp, "post\n") < 0 || fflush(fp) != 0) {
+                return 103;
+            }
+        }
+        return 0;
     }
     if (strcmp(argv[1], "write") == 0) {
         code = cytlus_io_write_bytes(0, out, sizeof out);
