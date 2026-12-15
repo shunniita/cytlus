@@ -2,6 +2,48 @@
 
 単相の enum と網羅的な match を実装しています。2026-11-16にWindowsでの統合検証を含む技術的GOを記録し、11月22日にmainへ統合しました。仕様の正式承認とrelease認定は保留中です。[統合の記録](../.kiro/steering/roadmap.md)・[58基準の対応表](../.kiro/specs/tagged-unions/acceptance-tests.md)・[検証手順](../tests/tagged_unions/README.md)
 
+## 成功時にデータを渡さない処理
+
+`std.Result<Unit, i32>` の `Ok(())` と `std.Option<Unit>` の `Some(())` は、それぞれ値を1個持ちます。`None()` の引数は0個です。
+
+次の `write` は利用者が定義した関数です。`write(fail)?;` は成功したら中身を捨てて次の行へ進み、失敗したらエラーを返します。`defer` はどちらの経路でも `run` を抜けるときに1回実行されます。最初の呼び出しで `n` は11になり、2回目は後始末だけで12になります。終了値はエラーの7を足した19です。
+
+<!-- tu-example: unit_payload -->
+```cytlus
+fn write(fail: bool) -> std.Result<Unit, i32> {
+    if fail { return std.Result::<Unit, i32>::Err(7); }
+    return std.Result::<Unit, i32>::Ok(());
+}
+fn run(n: &mut i32, fail: bool) -> std.Result<Unit, i32> {
+    defer { n += 1; }
+    write(fail)?;
+    n += 10;
+    return write(false);
+}
+fn main() -> i32 {
+    let mut n = 0;
+    let first = run(&mut n, false);
+    let u = match (first) { std.Result::Ok(x) => x, std.Result::Err(_) => () };
+    u;
+    let second = run(&mut n, true);
+    return match (second) { std.Result::Ok(_) => 0, std.Result::Err(e) => n + e };
+}
+```
+
+`Ok()` には引数が足りません。成功を表すには `Ok(())` と書きます。
+
+<!-- tu-example: unit_empty -->
+```cytlus
+fn main() { let r = std.Result::<Unit, i32>::Ok(); }
+```
+
+`Ok(x)` で中身を束縛したり、`Ok(_)` で無視したりできます。`Unit` 自体を `match` の対象にすると次の例のように拒否されます。
+
+<!-- tu-example: unit_bare -->
+```cytlus
+fn main() -> i32 { return match (()) { _ => 1 }; }
+```
+
 ## 宣言・構築・値の受渡し
 
 引数なしvariantは宣言では End、構築とpatternでは Read::End() と書きます。payloadは具体的な値型を位置順に並べます。式matchの各armは同じ型の式を返します。対象の括弧とarm間commaは必須です。末尾commaは省略できます。

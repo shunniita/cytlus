@@ -334,6 +334,49 @@
       "files": {
         "main.cyt": "enum_abi"
       }
+    },
+    {
+      "id": "unit_value",
+      "mode": "accepted",
+      "exit": 1,
+      "files": {
+        "main.cyt": "unit_value"
+      }
+    },
+    {
+      "id": "unit_payload",
+      "mode": "accepted",
+      "exit": 19,
+      "files": {
+        "main.cyt": "unit_payload"
+      }
+    },
+    {
+      "id": "unit_assignment",
+      "mode": "rejected",
+      "message": "assignment does not produce a value",
+      "position": "1:36",
+      "files": {
+        "main.cyt": "unit_assignment"
+      }
+    },
+    {
+      "id": "unit_empty",
+      "mode": "rejected",
+      "message": "`Result::Ok` takes 1 argument(s) but 0 were supplied",
+      "position": "1:46",
+      "files": {
+        "main.cyt": "unit_empty"
+      }
+    },
+    {
+      "id": "unit_bare",
+      "mode": "rejected",
+      "message": "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `Unit`",
+      "position": "1:34",
+      "files": {
+        "main.cyt": "unit_bare"
+      }
     }
   ]
 }
