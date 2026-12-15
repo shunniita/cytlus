@@ -183,23 +183,22 @@ fn compile_loaded_with<T>(
             });
         }
     };
-    // Until leaf lowering is available, never emit the placeholder bodies.
-    if loaded.sources.bundled_io_module.is_some()
-        && let Some((_, function)) = validated
-            .defined_functions()
-            .find(|(id, _)| keep_set.keeps_function(*id) && validated.io_leaf(*id).is_some())
-    {
+    let mut generator = CodeGenerator::with_entry_plan(&validated, profile, plan, keep_set);
+    // A leaf that cannot be lowered would otherwise fall back to its stand-in body.
+    if let Some(id) = generator.unlowered_io_leaf() {
+        let validated::FunctionDeclaration::Defined(function) = validated.function(id) else {
+            unreachable!("io leaves are defined functions");
+        };
+        let span = function.name.token.span;
         return Err(ProgramFailure {
             sources: loaded.sources,
             diagnostics: vec![Diagnostic::new(
-                "internal error: bundled io code generation is not implemented",
-                function.name.token.span,
+                "internal error: bundled io leaf cannot be lowered",
+                span,
             )],
         });
     }
-    Ok(render(&mut CodeGenerator::with_entry_plan(
-        &validated, profile, plan, keep_set,
-    )))
+    Ok(render(&mut generator))
 }
 
 /// Cytlus ソースを指定した対象環境向けの C ソースへ変換します。

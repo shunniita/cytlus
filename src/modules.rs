@@ -1158,7 +1158,7 @@ fn load_with_recovery(
     Ok((loaded, bundled_std, matches))
 }
 
-fn resolve_with_test_io(
+pub(crate) fn resolve_with_test_io(
     root_path: &str,
     sources: &dyn ModuleSource,
     profile: TargetProfile,

@@ -8,6 +8,7 @@ mod entry_point;
 mod export_header;
 mod extern_calls;
 mod floats;
+mod io;
 mod iterator_foreach;
 mod propagation;
 mod range_foreach;
@@ -794,6 +795,8 @@ impl<'a> CodeGenerator<'a> {
         let string_start = self.output.len();
         self.emit_helper_section("// String Support", &string_helpers);
         let string_end = self.output.len();
+        let io_runtime = self.io_runtime();
+        self.emit_helper_section("// IO Runtime", &io_runtime);
 
         let functions = self.generate_declarations();
 
@@ -1237,6 +1240,10 @@ impl<'a> CodeGenerator<'a> {
     fn generate_function(&mut self, func_id: FunctionId, func: &FunctionDef) {
         if let Some(shift) = self.validated.checked_shift(func_id) {
             self.generate_checked_shift(func_id, &func.params, &shift);
+            return;
+        }
+        if let Some(leaf) = self.validated.io_leaf(func_id) {
+            self.generate_io_leaf(func_id, &func.params, leaf);
             return;
         }
         self.current_body = Some(crate::types::BodyId::Function(

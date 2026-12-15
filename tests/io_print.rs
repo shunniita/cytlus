@@ -405,12 +405,159 @@ fn io_print_checked_instances_and_empty_lines_never_emit_placeholders() {
             .filter_map(|(_, kind)| kind)
             .collect();
         assert_eq!(selected, [expected], "{body}");
+        let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+            .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+        assert_eq!(c.matches("switch (").count(), 1, "{body}\n{c}");
+        assert_runtime_sections(&c, &reached(&root).1);
+        // The stand-in bodies discard their parameters as statements.
+        assert!(
+            !c.lines()
+                .any(|line| ["value;", "dest;", "line;", "data.len;"].contains(&line.trim())),
+            "{body}\n{c}"
+        );
+    }
+}
+
+const RUNTIME_HELPERS: [&str; 7] = [
+    "cytlus_io_write_bytes",
+    "cytlus_io_flush",
+    "cytlus_io_write_unsigned",
+    "cytlus_io_write_signed",
+    "cytlus_io_write_bool",
+    "cytlus_io_write_newline",
+    "cytlus_io_validate_utf8",
+];
+
+fn assert_runtime_sections(c: &str, needs: &IoRuntimeNeeds) {
+    let wanted = [
+        needs.write_bytes,
+        needs.flush,
+        needs.unsigned_fmt,
+        needs.signed_fmt,
+        needs.bool_fmt,
+        needs.newline,
+        needs.utf8_validate,
+    ];
+    for (helper, wanted) in RUNTIME_HELPERS.into_iter().zip(wanted) {
+        assert_eq!(c.contains(&format!("{helper}(")), wanted, "{helper}\n{c}");
+    }
+    assert!(!c.contains("cytlus-io:"), "{c}");
+    assert_eq!(c.contains("// IO Runtime"), needs.needs_any(), "{c}");
+}
+
+const RUN_PRELUDE: &str = "import std;
+import io;
+fn code(r: std.Result<Unit, io.Error>) -> i32 {
+    return match (r) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(e) => match (e) {
+            io.Error::InvalidUtf8() => 1,
+            io.Error::Write() => 2,
+            io.Error::Flush() => 3,
+        },
+    };
+}
+";
+
+/// Builds the C with GCC and every warning as an error, runs it, and returns (exit, stdout, stderr).
+fn run_generated(c: &str) -> (i32, Vec<u8>, Vec<u8>) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static CASE: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "cytlus-io-print-{}-{}",
+        std::process::id(),
+        CASE.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = dir.join("main.c");
+    let exe = dir.join("main.exe");
+    std::fs::write(&source, c).unwrap();
+    let build = std::process::Command::new("gcc")
+        .args([
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Wpedantic",
+            "-Wunused",
+            "-Werror",
+        ])
+        .arg(&source)
+        .arg("-o")
+        .arg(&exe)
+        .output()
+        .expect("gcc must be on PATH");
+    assert!(
+        build.status.success(),
+        "{}\n{c}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let run = std::process::Command::new(&exe).output().unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    (run.status.code().unwrap(), run.stdout, run.stderr)
+}
+
+#[test]
+fn io_print_each_leaf_runs_with_only_its_runtime() {
+    let native: &[u8] = if cfg!(windows) { b"\r\n" } else { b"\n" };
+    let cases: [(&str, i32, &[u8], &[u8]); 9] = [
+        (
+            r#"return code(io.print("Hello, World!"));"#,
+            0,
+            b"Hello, World!",
+            b"",
+        ),
+        ("return code(io.eprint(-42));", 0, b"", b"-42"),
+        (
+            "let v: u64 = 18446744073709551615; return code(io.print(v));",
+            0,
+            b"18446744073709551615",
+            b"",
+        ),
+        ("return code(io.eprint(false));", 0, b"", b"false"),
+        ("return code(io.println());", 0, native, b""),
+        (
+            "return code(io.eprintln_with(io.Newline::CrLf()));",
+            0,
+            b"",
+            b"\r\n",
+        ),
+        (
+            "let buf: [u8; 5] = [65, 0, 13, 10, 66]; return code(io.print_bytes(&buf));",
+            0,
+            b"A\0\r\nB",
+            b"",
+        ),
+        (
+            "let buf: [u8; 2] = [65, 255]; return code(io.print_bytes(&buf));",
+            1,
+            b"",
+            b"",
+        ),
+        ("return code(io.flush());", 0, b"", b""),
+    ];
+    for (body, exit, stdout, stderr) in cases {
+        let root = format!("{RUN_PRELUDE}fn main() -> i32 {{ {body} }}");
+        let files = sources(&[("main.cyt", &root)]);
+        let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+            .unwrap_or_else(|failure| panic!("{body}: {:?}", messages(&failure.diagnostics)));
+        assert_runtime_sections(&c, &reached(&root).1);
         assert_eq!(
-            candidate_errors(&root, BUNDLED_IO, None),
-            ["internal error: bundled io code generation is not implemented"],
+            run_generated(&c),
+            (exit, stdout.to_vec(), stderr.to_vec()),
             "{body}"
         );
     }
+}
+
+#[test]
+fn io_print_unused_io_import_matches_output_without_it() {
+    let main = "fn main() -> i32 { return 0; }";
+    let files = sources(&[("main.cyt", main)]);
+    let without = compile_program("main.cyt", &files, TargetProfile::Hosted).unwrap();
+    let files = sources(&[("main.cyt", &format!("import io; {main}"))]);
+    let with = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+        .unwrap();
+    assert_eq!(with, without);
 }
 
 fn reached(root: &str) -> (Vec<IoLeaf>, IoRuntimeNeeds) {
