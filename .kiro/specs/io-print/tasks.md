@@ -4,7 +4,7 @@
 
 
 - [ ] 1. 検証環境と開始版を固定する
-- [ ] 1.1 実行環境を準備する
+- [x] 1.1 実行環境を準備する
   - Rust、Python、PowerShell、両 OS の GCC・Clang と Windows の MSVC・UCRT を確認する
   - 設計の規格・最適化別に最小 C を厳格警告付きでビルドし実行する
   - 版、コマンド、終了状態を保存し、欠けた構成を明示して該当検証の前に補う
@@ -213,3 +213,7 @@
   - _Boundary: Verification_
   - _Depends: 8.2_
   - _Requirements: 1.1, 5.4, 6.4, 7.3, 7.4_
+
+## Implementation Notes
+- 1.1: Windows で MSYS2 UCRT64 の `gcc` を呼ぶ際、親ディレクトリ (`C:\msys64\ucrt64\bin`) を `PATH` 先頭に置かないと `cc1.exe` が無出力で終了コード 1 になる。`tests/io_print/run.py` で対処済み。
+- 1.1: Windows の Python は `C:\msys64\ucrt64\bin\python3.exe`、WSL Linux の Clang は `clang-18` (18.1.8) を使用する。全34構成がローカルで実行可能。
