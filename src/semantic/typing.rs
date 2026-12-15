@@ -3997,7 +3997,7 @@ fn type_call(
         },
         Expression::QualifiedName { module, name } => {
             // 修飾された呼び出しは局所変数に隠されないので、deferの名前として記録しない。
-            match resolve_qualified_callee(module, name, arguments.len(), cx) {
+            match resolve_qualified_callee(call, module, name, arguments.len(), cx) {
                 Callee::Function(id, signature) => (Some(id), Some(signature)),
                 Callee::Wrapping(_) | Callee::Saturating(_) | Callee::Checked { .. } => {
                     unreachable!("qualified callee never resolves to a built-in operation")
@@ -5459,6 +5459,7 @@ fn report_qualified_non_value(
 
 /// 修飾付きの呼び出し先を引き当てます。
 fn resolve_qualified_callee(
+    call: Span,
     module: &Identifier,
     name: &Identifier,
     argument_count: usize,
@@ -5496,9 +5497,28 @@ fn resolve_qualified_callee(
                 report_private_function((&name.value, name.token.span), &module.value, cx);
                 return Callee::Unresolved;
             }
-            if !check_call_arity(name, signature.params.len(), argument_count, cx)
-                && cx.globals.function_type_parameters(id).is_empty()
-            {
+            let globals = cx.globals;
+            let io = globals.io.as_ref().filter(|io| io.module == target_module);
+            if let Some(target) = io.and_then(|io| io.empty_line_target(id, argument_count)) {
+                cx.call_functions.direct_targets.insert(call, target);
+                return Callee::Function(target, globals.signatures[target.0].clone());
+            }
+            let expected = signature.params.len();
+            let accepts_empty = expected
+                .checked_sub(1)
+                .is_some_and(|empty| io.and_then(|io| io.empty_line_target(id, empty)).is_some());
+            let arity_ok = if accepts_empty && expected != argument_count {
+                report_call_arity(
+                    name,
+                    format!("{} or {expected}", expected - 1),
+                    argument_count,
+                    cx,
+                );
+                false
+            } else {
+                check_call_arity(name, expected, argument_count, cx)
+            };
+            if !arity_ok && globals.function_type_parameters(id).is_empty() {
                 return Callee::Unresolved;
             }
             Callee::Function(id, signature.clone())
@@ -5559,6 +5579,16 @@ fn check_call_arity(
     if expected == supplied {
         return true;
     }
+    report_call_arity(name, expected, supplied, cx);
+    false
+}
+
+fn report_call_arity(
+    name: &Identifier,
+    expected: impl std::fmt::Display,
+    supplied: usize,
+    cx: &mut TypingContext<'_>,
+) {
     cx.report(
         format!(
             "`{}` takes {expected} argument(s) but {supplied} were supplied",
@@ -5566,7 +5596,6 @@ fn check_call_arity(
         ),
         name.token.span,
     );
-    false
 }
 
 fn report_private_function((name, span): (&str, Span), module: &str, cx: &mut TypingContext<'_>) {

@@ -460,3 +460,147 @@ fn io_print_empty_line_helpers_reject_direct_external_calls() {
         );
     }
 }
+
+#[test]
+fn io_print_empty_lines_type_check_for_both_streams() {
+    assert_types_with_bundled_io(
+        "import std;
+import io;
+fn check(result: std.Result<Unit, io.Error>) {
+    result;
+}
+fn main() -> i32 {
+    check(io.println());
+    check(io.eprintln());
+    check(io.println_with(io.Newline::Lf()));
+    check(io.eprintln_with(io.Newline::CrLf()));
+    return 0;
+}
+",
+    );
+}
+
+#[test]
+fn io_print_misused_empty_lines_and_unsupported_values_are_diagnosed_in_order() {
+    let lines = [
+        (
+            "io.println::<i32>();",
+            "<i32>",
+            "only generic functions accept explicit type arguments",
+        ),
+        (
+            "io.println_with::<i32>(io.Newline::Lf());",
+            "<i32>",
+            "only generic functions accept explicit type arguments",
+        ),
+        (
+            "io.print();",
+            "print",
+            "`print` takes 1 argument(s) but 0 were supplied",
+        ),
+        (
+            "io.eprint(1, 2);",
+            "eprint",
+            "`eprint` takes 1 argument(s) but 2 were supplied",
+        ),
+        (
+            "io.println(1, 2);",
+            "println",
+            "`println` takes 0 or 1 argument(s) but 2 were supplied",
+        ),
+        (
+            "io.eprintln_with();",
+            "eprintln_with",
+            "`eprintln_with` takes 1 or 2 argument(s) but 0 were supplied",
+        ),
+        (
+            "io.println_with(1, io.Newline::Lf(), 3);",
+            "println_with",
+            "`println_with` takes 1 or 2 argument(s) but 3 were supplied",
+        ),
+        (
+            "io.eprintln_empty();",
+            "eprintln_empty",
+            "function `eprintln_empty` is not public in module `io`",
+        ),
+        ("io.println(1.5);", "io", "`f64` does not implement `Print`"),
+        (
+            "io.eprintln(n);",
+            "io",
+            "C integer type `c_int` can only be used at the C boundary and in local variables; convert with `as`",
+        ),
+        (
+            "io.println(Item { n: 1 });",
+            "io",
+            "`Item` does not implement `Print`",
+        ),
+    ];
+    let mut root =
+        "import io;\nstruct Item { n: i32 }\nfn main() -> i32 {\n    let n = 1 as c_int;\n"
+            .to_owned();
+    let mut expected = Vec::new();
+    for (line, anchor, message) in lines {
+        expected.push((
+            message.to_owned(),
+            root.len() + 4 + line.find(anchor).unwrap(),
+        ));
+        root.push_str(&format!("    {line}\n"));
+    }
+    root.push_str("    return 0;\n}\n");
+    let files = sources(&[("main.cyt", &root)]);
+    let failure =
+        compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+            .unwrap_err();
+    assert_eq!(messages(&failure.diagnostics), expected);
+}
+
+#[test]
+fn io_print_local_io_never_redirects_empty_lines() {
+    let local = "pub fn println(x: i32) -> i32 { return x; }
+pub fn println_empty() -> i32 { return 0; }
+";
+    let root = "import io; fn main() -> i32 { return io.println(); }";
+    let expected = vec![(
+        "`println` takes 1 argument(s) but 0 were supplied".to_owned(),
+        root.find("println").unwrap(),
+    )];
+    for candidate in [IO_CANDIDATE, BUNDLED_IO] {
+        let files = sources(&[("main.cyt", root), ("io.cyt", local)]);
+        let failure =
+            compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, candidate)
+                .unwrap_err();
+        assert_eq!(messages(&failure.diagnostics), expected);
+    }
+}
+
+#[test]
+fn io_print_invalid_empty_line_declarations_stop_generation() {
+    for candidate in [
+        BUNDLED_IO.replace("fn println_empty()", "fn println_blank()"),
+        BUNDLED_IO.replace("fn eprintln_empty()", "pub fn eprintln_empty()"),
+        BUNDLED_IO.replace(
+            "fn println_with_empty(line: Newline)",
+            "fn println_with_empty(line: Stream)",
+        ),
+        BUNDLED_IO.replace(
+            "fn eprintln_with_empty(line: Newline)",
+            "fn eprintln_with_empty()",
+        ),
+        BUNDLED_IO.replace(
+            "fn println_with<T: Print>(x: T, line: Newline)",
+            "fn println_with<T: Print>(x: T, line: Stream)",
+        ),
+        BUNDLED_IO.replace("pub fn eprintln<T: Print>", "fn eprintln<T: Print>"),
+        format!(
+            "{BUNDLED_IO}\nfn println_empty() -> std.Result<Unit, Error> {{ return leaf_flush(Stream::Out()); }}"
+        ),
+    ] {
+        let errors = candidate_errors(SIMPLE_ROOT, &candidate, None);
+        assert!(
+            errors
+                .iter()
+                .any(|e| e == "internal error: inconsistent bundled io declarations"),
+            "{errors:?}"
+        );
+    }
+}

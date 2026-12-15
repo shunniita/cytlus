@@ -20,6 +20,8 @@ pub(super) struct IoBindings {
     newline_enum: EnumId,
     error_enum: EnumId,
     leaves: [(FunctionId, IoLeaf); 7],
+    /// 公開関数・非公開の空行転送先・転送する引数個数の組。
+    empty_lines: [(FunctionId, FunctionId, usize); 4],
 }
 
 pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
@@ -94,30 +96,67 @@ impl IoBindings {
             return None;
         }
         let print_trait = globals.traits.print_trait(module, stream_enum, result)?;
-        let leaf = |kind: IoLeaf| {
-            let (name, input) = kind.signature(newline_enum);
+        // 汎用関数の署名は具体化の前段で Unknown のまま照合される。型は後段の照合で確かめる。
+        let pending = |signature: &FunctionSignature| {
+            signature.return_type == ResolvedType::Unknown
+                && signature
+                    .params
+                    .iter()
+                    .all(|p| p.ty == ResolvedType::Unknown)
+        };
+        let function = |name: &str, public: bool, type_parameters: usize| {
             let (index, function) =
                 unique(program.functions.iter().enumerate().filter(|(_, f)| {
                     f.module == module && f.owner == FunctionOwner::TopLevel && f.name.value == name
                 }))?;
             let id = FunctionId(index);
             let signature = globals.signatures.get(index)?;
-            let dest = ParameterType {
-                ty: ResolvedType::Enum(stream_enum),
-                passing: ParameterPassing::Value,
-            };
-            (function.public.is_none()
+            (function.public.is_some() == public
                 && function.export.is_none()
                 && function.callback.is_none()
-                && function.type_parameters.is_empty()
+                && function.type_parameters.len() == type_parameters
                 && globals
                     .function_names
                     .iter()
                     .any(|(_, registered)| *registered == id)
-                && signature.params.iter().eq(input.iter().chain([&dest]))
-                && signature.return_type == ResolvedType::Enum(result))
-            .then_some((id, kind))
+                && (signature.return_type == ResolvedType::Enum(result)
+                    || type_parameters != 0 && pending(signature)))
+            .then_some((id, signature))
         };
+        let value = |ty| ParameterType {
+            ty,
+            passing: ParameterPassing::Value,
+        };
+        let leaf = |kind: IoLeaf| {
+            let (name, input) = kind.signature(newline_enum);
+            let (id, signature) = function(name, false, 0)?;
+            let dest = value(ResolvedType::Enum(stream_enum));
+            signature
+                .params
+                .iter()
+                .eq(input.iter().chain([&dest]))
+                .then_some((id, kind))
+        };
+        let newline = value(ResolvedType::Enum(newline_enum));
+        let empty_line = |name: &str, with_line: bool| {
+            let line = with_line.then_some(&newline);
+            let (public, signature) = function(name, true, 1)?;
+            let [item, rest @ ..] = signature.params.as_slice() else {
+                return None;
+            };
+            let (target, empty) = function(&format!("{name}_empty"), false, 0)?;
+            (item.passing == ParameterPassing::Value
+                && rest.len() == usize::from(with_line)
+                && (pending(signature) || rest.iter().eq(line))
+                && empty.params.iter().eq(line))
+            .then_some((public, target, rest.len()))
+        };
+        let empty_lines = [
+            empty_line("println", false)?,
+            empty_line("eprintln", false)?,
+            empty_line("println_with", true)?,
+            empty_line("eprintln_with", true)?,
+        ];
         let leaves = [
             leaf(IoLeaf::Signed)?,
             leaf(IoLeaf::Unsigned)?,
@@ -134,7 +173,20 @@ impl IoBindings {
             newline_enum,
             error_enum,
             leaves,
+            empty_lines,
         })
+    }
+
+    /// 値を省いた改行付き出力の呼び出しだけを、非汎用の空行関数へ振り分けます。
+    pub(super) fn empty_line_target(
+        &self,
+        public: FunctionId,
+        argument_count: usize,
+    ) -> Option<FunctionId> {
+        self.empty_lines
+            .iter()
+            .find(|&&(id, _, arity)| id == public && arity == argument_count)
+            .map(|&(_, target, _)| target)
     }
 }
 
