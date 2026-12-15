@@ -784,6 +784,18 @@ fn after() -> i32 { return public_entry(255); }
 }
 
 #[test]
+fn exported_calls_can_initialize_inferred_unit_bindings() {
+    let source = "fn target() {} fn caller() { let value = target(); }";
+    for input in [source, &source.replace("fn ", "#[export] fn ")] {
+        compile(CompileInput {
+            source_name: "unit-binding.cyt",
+            source: input,
+        })
+        .unwrap();
+    }
+}
+
+#[test]
 fn exported_bodies_and_calls_keep_normal_diagnostics_and_locations() {
     for (source, expected_message) in [
         (
@@ -794,7 +806,7 @@ fn exported_bodies_and_calls_keep_normal_diagnostics_and_locations() {
             "fn target() -> i32 { return true; }",
             "expected `i32`, found `bool`",
         ),
-        ("fn target() { return 1; }", "cannot return a value"),
+        ("fn target() { return 1; }", "expected `Unit`, found `i32`"),
         (
             "fn target(value: bool) -> i32 { if value { return 1; } }",
             "does not return a value on every path",
@@ -824,8 +836,8 @@ fn exported_bodies_and_calls_keep_normal_diagnostics_and_locations() {
             "expected `bool`, found `i32`",
         ),
         (
-            "fn target() {} fn caller() { let value = target(); }",
-            "value",
+            "fn target() {} fn caller() { let value: i32 = target(); }",
+            "expected `i32`, found `Unit`",
         ),
         (
             "fn target() -> i32 { return 1; } fn caller() -> i32 { let target = 1; return target(); }",

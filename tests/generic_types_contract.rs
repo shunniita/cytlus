@@ -13,6 +13,20 @@ fn parse(source: &str) -> (Program, Vec<Diagnostic>) {
 }
 
 #[test]
+fn unused_templates_accept_unit_fields_and_type_arguments() {
+    for source in [
+        "struct Bad<T> { value: Unit }",
+        "struct Box<T> {} struct Bad<U> { value: Box<Unit> }",
+    ] {
+        compile(CompileInput {
+            source_name: "unused-template.cyt",
+            source,
+        })
+        .unwrap();
+    }
+}
+
+#[test]
 fn unused_templates_report_declaration_errors() {
     for (source, expected) in [
         (
@@ -44,7 +58,6 @@ fn unused_templates_report_declaration_errors() {
             "struct Bad<T> { value: [T; 0] }",
             "an array type cannot declare zero elements",
         ),
-        ("struct Bad<T> { value: Unit }", "`Unit` holds no value"),
         (
             "struct Bad<T> { value: &T }",
             "reference types are only allowed as function parameter types",
@@ -68,10 +81,6 @@ fn unused_templates_report_declaration_errors() {
         (
             "struct Clash<T> {} fn Clash() {}",
             "function name `Clash` conflicts with struct name `Clash`",
-        ),
-        (
-            "struct Box<T> {} struct Bad<U> { value: Box<Unit> }",
-            "`Unit` holds no value",
         ),
         (
             "struct Box<T> {} struct Bad<U> { value: Box<&i32> }",
@@ -465,7 +474,7 @@ fn casts_keep_legacy_type_grammar_at_every_depth() {
         ),
         (
             "Unit",
-            "`Unit` holds no value, so it cannot be used here",
+            "`Unit` is not allowed in this type position",
             "Unit",
         ),
         (

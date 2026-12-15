@@ -424,6 +424,16 @@ fn declaration_skips_oversized_arguments_and_checks_valid_siblings() {
 }
 
 #[test]
+fn unit_fails_ord_in_an_unused_body() {
+    rejects(
+        "fn leaf<T: Ord>() {} fn unused() { leaf::<Unit>(); }",
+        &[],
+        "leaf::<Unit>()",
+        "`Unit` does not satisfy built-in bound `Ord`",
+    );
+}
+
+#[test]
 fn invalid_closed_type_arguments_keep_their_existing_diagnostics() {
     for (argument, error_site, reason) in [
         (
@@ -445,11 +455,6 @@ fn invalid_closed_type_arguments_keep_their_existing_diagnostics() {
             "fn(i32) -> i32",
             "fn(i32) -> i32",
             "function types are only allowed as ordinary named function parameter types",
-        ),
-        (
-            "Unit",
-            "Unit",
-            "`Unit` holds no value, so it cannot be used here",
         ),
         (
             "[Owned; 1]",

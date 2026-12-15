@@ -387,7 +387,7 @@ fn rejected_collected_referents(prefix: &str) {
             "&Unit",
             "",
             "Unit",
-            "`Unit` holds no value, so it cannot be used here",
+            "`Unit` is not allowed in this type position",
         ),
     ] {
         let source = external(definitions, ty);

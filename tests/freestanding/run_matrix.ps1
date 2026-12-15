@@ -66,6 +66,23 @@ function Get-IncludeLines($Text) {
     @($Text -split "`n" | Where-Object { $_ -match '^\s*#\s*include\b' } | ForEach-Object { $_.Trim() })
 }
 
+# Keep this independent of the emitted C. Unexpected or missing includes must fail.
+function Get-ExpectedFreestandingIncludes([string]$CaseName) {
+    $base = '#include <stdint.h>|#include <stdbool.h>'
+    if ($CaseName -ceq '25_remapped_stddef') {
+        return "$base|#include <stddef.h>|#include <limits.h>"
+    }
+    if ($CaseName -cin @(
+        '57_float_literals', '58_float_arithmetic', '59_float_division',
+        '60_float_positive_zero_trap', '61_float_negative_zero_trap',
+        '62_float_left_trap_precedes_right_spin', '63_expression_parentheses',
+        'eo_read_order', 'eo_value_order', 'export_calls'
+    )) {
+        return "$base|#include <float.h>"
+    }
+    return $base
+}
+
 $build = Invoke-Logged 'cargo-build' 'cargo' @('build', '--quiet', '--message-format=json-render-diagnostics') $LogDirectory
 if (-not (Test-Completed $build)) { Stop-Run "cargo build failed; see $LogDirectory" }
 try { $CytlusExe = Get-CytlusCargoExecutable $build.StdoutText } catch { Stop-Run $_.Exception.Message }
@@ -116,7 +133,7 @@ foreach ($file in $e2eFiles) {
     $hostedTrap = $hosted.StdoutText -cmatch $trapDefinition
     $freeDecl = $freeOk -and $free.StdoutText -cmatch '(?m)^void cytlus_trap_handler\(void\);\r?$'
     $freeEntry = $freeOk -and $free.StdoutText -cmatch $trapDefinition
-    $shape = $freeOk -and (($includes -join '|') -ceq '#include <stdint.h>|#include <stdbool.h>') -and ($freeDecl -eq $hostedTrap) -and ($freeEntry -eq $hostedTrap)
+    $shape = $freeOk -and (($includes -join '|') -ceq (Get-ExpectedFreestandingIncludes $name)) -and ($freeDecl -eq $hostedTrap) -and ($freeEntry -eq $hostedTrap)
     Add-Observation "syntax-shape/$name" $shape "freestanding_ok=$freeOk includes=[$($includes -join ',')] hosted_trap=$hostedTrap handler_decl=$freeDecl trap_entry=$freeEntry"
     if (-not $freeOk) { continue }
     Write-Text "$dir/generated.c" $free.StdoutText

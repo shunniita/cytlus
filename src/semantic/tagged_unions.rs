@@ -493,7 +493,7 @@ fn check_match_subject(scrutinee: &Expression, cx: &mut TypingContext<'_>) -> Ma
     } = scrutinee
     {
         if *access == ReferenceAccess::Mutable {
-            resolve_value(place, Expectation::Statement, cx);
+            operand_type(place, None, cx);
             cx.report(
                 "mutable reference cannot be used as an observed `match` subject; use `&place`"
                     .to_string(),
@@ -505,8 +505,7 @@ fn check_match_subject(scrutinee: &Expression, cx: &mut TypingContext<'_>) -> Ma
             type_reference_place(token.span, ReferenceAccess::Shared, place, cx).map(|(ty, _)| ty);
         (ty, MatchMode::Observe)
     } else {
-        // Unitにも対象型の診断を出せるように、ここでは期待型も値の要求も渡さない。
-        let ty = resolve_value(scrutinee, Expectation::Statement, cx);
+        let ty = operand_type(scrutinee, None, cx);
         let observes_parameter = matches!(scrutinee, Expression::Identifier(_))
             && cx.references.place_path(scrutinee).is_some_and(|path| {
                 matches!(
@@ -688,98 +687,41 @@ fn report_mismatched_arms(
     mismatched
 }
 
-fn unify_any_value_arms(
-    expr_span: Span,
-    arm_results: &[(Span, Option<ResolvedType>)],
-    has_invalid_arm: bool,
-    cx: &mut TypingContext<'_>,
-) -> Option<ResolvedType> {
-    let first_non_unit = arm_results.iter().find_map(|(_, ty)| {
-        ty.as_ref()
-            .filter(|resolved| !resolved.contains_unknown() && **resolved != ResolvedType::Unit)
-    });
-    let Some(expected) = first_non_unit else {
-        if !has_invalid_arm
-            && arm_results
-                .iter()
-                .all(|(_, ty)| matches!(ty, Some(ResolvedType::Unit)))
-        {
-            cx.report("expected a value, found `Unit`".to_string(), expr_span);
-        }
-        return None;
-    };
-    let mut rejected = has_invalid_arm;
-    for (span, ty_opt) in arm_results {
-        match ty_opt {
-            Some(ty) if *ty == ResolvedType::Unit => {
-                cx.report("expected a value, found `Unit`".to_string(), *span);
-                rejected = true;
-            }
-            Some(ty) if !ty.contains_unknown() && ty != expected => {
-                cx.report(
-                    format!("expected `{}`, found `{}`", cx.show(expected), cx.show(ty)),
-                    *span,
-                );
-                rejected = true;
-            }
-            _ => {}
-        }
-    }
-    (!rejected).then(|| expected.clone())
-}
-
-fn unify_inferred_match_arms(
-    expr_span: Span,
-    arm_results: &[(Span, Option<ResolvedType>)],
-    expectation: Expectation<'_>,
-    cx: &mut TypingContext<'_>,
-) -> Option<ResolvedType> {
-    let any_unknown = arm_results
-        .iter()
-        .any(|(_, ty_opt)| ty_opt.as_ref().is_some_and(ResolvedType::contains_unknown));
-    let any_missing = arm_results.iter().any(|(_, ty_opt)| ty_opt.is_none());
-
-    if matches!(expectation, Expectation::AnyValue) {
-        return unify_any_value_arms(expr_span, arm_results, any_unknown || any_missing, cx);
-    }
-
-    let first_ty = arm_results
-        .iter()
-        .find_map(|(_, ty)| ty.as_ref().filter(|resolved| !resolved.contains_unknown()))?;
-    let mismatched = report_mismatched_arms(first_ty, arm_results, cx);
-    let expected_unknown =
-        matches!(expectation, Expectation::Value(expected) if expected.contains_unknown());
-    if any_unknown || any_missing || mismatched || expected_unknown {
-        return None;
-    }
-    Some(first_ty.clone())
-}
-
-pub(super) fn branch_expectation(expectation: Expectation<'_>) -> Expectation<'_> {
+fn branch_expectation(expectation: Expectation<'_>) -> Expectation<'_> {
     match expectation {
+        Expectation::Statement => Expectation::Statement,
         Expectation::Value(expected) if !expected.contains_unknown() => {
             Expectation::Value(expected)
         }
-        _ => Expectation::Statement,
+        _ => Expectation::AnyValue,
     }
 }
 
+pub(super) fn resolve_branch(
+    branch: &Expression,
+    expectation: Expectation<'_>,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    resolve_value(branch, branch_expectation(expectation), cx)
+}
+
 pub(super) fn unify_branch_types(
-    expr_span: Span,
     results: &[(Span, Option<ResolvedType>)],
     expectation: Expectation<'_>,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
-    match branch_expectation(expectation) {
-        Expectation::Value(expected) => {
-            let any_invalid = results
-                .iter()
-                .any(|(_, ty)| ty.as_ref().is_none_or(ResolvedType::contains_unknown));
-            let mismatched = report_mismatched_arms(expected, results, cx);
-            (!any_invalid && !mismatched).then(|| expected.clone())
-        }
-        _ => unify_inferred_match_arms(expr_span, results, expectation, cx),
-    }
+    let expected = match branch_expectation(expectation) {
+        Expectation::Value(ty) => ty,
+        _ => results
+            .iter()
+            .find_map(|(_, ty)| ty.as_ref().filter(|ty| !ty.contains_unknown()))?,
+    };
+    let mismatched = report_mismatched_arms(expected, results, cx);
+    let invalid = results
+        .iter()
+        .any(|(_, ty)| ty.as_ref().is_none_or(ResolvedType::contains_unknown));
+    let unknown_target = matches!(expectation, Expectation::Value(ty) if ty.contains_unknown());
+    (!mismatched && !invalid && !unknown_target).then(|| expected.clone())
 }
 
 pub(super) fn type_match_expression(
@@ -790,7 +732,6 @@ pub(super) fn type_match_expression(
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
     let matched = MatchTyping::begin(scrutinee, cx);
-    let arm_expectation = branch_expectation(expectation);
 
     let mut arm_results = Vec::with_capacity(arms.len());
     let mut resolved_arms = Vec::with_capacity(arms.len());
@@ -798,14 +739,14 @@ pub(super) fn type_match_expression(
         cx.scopes.enter_scope();
         cx.defer_names.push_frame();
         resolved_arms.push(matched.check_arm(&arm.pattern, arm.guard.as_deref(), cx));
-        let body_ty = resolve_value(&arm.body, arm_expectation, cx);
+        let body_ty = resolve_branch(&arm.body, expectation, cx);
         arm_results.push((arm.body.span(), body_ty));
         cx.defer_names.pop_frame();
         cx.scopes.leave_scope();
     }
     let resolved_arms = resolved_arms.into_iter().collect::<Option<Vec<_>>>();
 
-    let result = unify_branch_types(expr_span, &arm_results, expectation, cx);
+    let result = unify_branch_types(&arm_results, expectation, cx);
 
     let Some(site) = matched.finish(expr_span, resolved_arms, result.as_ref(), cx) else {
         return TypeResult::Poisoned;
@@ -976,9 +917,17 @@ mod tests {
     }
 
     #[test]
+    fn unit_payload_has_one_field() {
+        let (globals, _, diagnostics) = resolve(&parse("enum E { Value(Unit) }"));
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        let payload = &globals.enums[0].variants[0].payload;
+        assert_eq!(payload.len(), 1);
+        assert_eq!(payload[0].ty, ResolvedType::Unit);
+    }
+
+    #[test]
     fn invalid_payloads_have_one_diagnostic_without_cycle_cascades() {
         for (source, message) in [
-            ("enum E { Value(Unit) }", "holds no value"),
             ("enum E { Value(&i32) }", "reference types are only allowed"),
             ("enum E { Value(Missing) }", "undefined type name `Missing`"),
             (
@@ -1469,12 +1418,7 @@ mod match_tests {
         let unit_in_value = messages(
             "enum E { A, B } fn u() {} fn f(e: E) -> i32 { return match (e) { E::A() => u(), E::B() => 1 }; }",
         );
-        assert!(
-            !unit_in_value
-                .iter()
-                .any(|m| m.contains("not yet supported")),
-            "{unit_in_value:?}"
-        );
+        assert_eq!(unit_in_value, vec!["expected `i32`, found `Unit`"]);
 
         let mixed_stmt_expr = messages(
             "enum E { A, B } fn u() {} fn f(e: E) { match (e) { E::A() => u(), E::B() => 1 }; }",
@@ -1620,7 +1564,7 @@ mod match_tests {
         );
         assert_eq!(
             any_value_unit_and_int,
-            vec!["expected a value, found `Unit`"],
+            vec!["expected `Unit`, found `i32`"],
             "{any_value_unit_and_int:?}"
         );
     }

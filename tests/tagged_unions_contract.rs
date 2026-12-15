@@ -569,7 +569,7 @@ fn constructor_resolution_distinguishes_types_variants_modules_and_arity() {
         ),
         (
             "enum E { B(i32) } fn noop() {} fn main() { E::B(noop()); }",
-            "expected a value, found `Unit`",
+            "expected `i32`, found `Unit`",
             "noop())",
         ),
         (
@@ -1393,6 +1393,7 @@ fn invalid_match_semantics_fail_without_compilation_guard_noise() {
 fn nonexhaustive_match_still_reports_use_of_consumed_subject() {
     for source in [
         "#[move] enum Flag { On, Off } fn eat(flag: Flag) {} fn f(flag: Flag) { match (flag) { Flag::On() => {} } eat(flag); }",
+        "#[move] enum Flag { On, Off } fn eat(flag: Flag) {} fn noop() {} fn f(flag: Flag) { let result = match (flag) { Flag::On() => noop() }; eat(flag); }",
         "struct Wrap<T> { value: T } #[move] enum Flag { On, Off } fn eat(flag: Flag) {} fn f(flag: Flag, wrapper: Wrap<i32>) { match (flag) { Flag::On() => {} } eat(flag); }",
         "#[move] enum Flag { On, Off } fn eat(flag: Flag) {} fn f<T>(flag: Flag, value: T) { match (flag) { Flag::On() => {} } eat(flag); }",
     ] {
@@ -1433,20 +1434,22 @@ fn unreachable_match_arm_still_reports_ownership_errors() {
 }
 
 #[test]
-fn nonexhaustive_unit_match_keeps_type_error_at_the_same_span() {
-    let source = "#[move] enum Flag { On, Off } fn eat(flag: Flag) {} fn noop() {} fn f(flag: Flag) { let result = match (flag) { Flag::On() => noop() }; eat(flag); }";
+fn nonexhaustive_unit_match_reports_only_missing_coverage() {
+    let source = "#[move] enum Flag { On, Off } fn noop() {} fn f(flag: Flag) { let result = match (flag) { Flag::On() => noop() }; }";
     let failure = compile(CompileInput {
         source_name: "match-non-exhaustive-unit.cyt",
         source,
     })
     .unwrap_err();
-    let [type_error, coverage] = failure.diagnostics.as_slice() else {
-        panic!("expected two diagnostics: {:?}", failure.diagnostics);
+    let [coverage] = failure.diagnostics.as_slice() else {
+        panic!("expected one diagnostic: {:?}", failure.diagnostics);
     };
-    assert_eq!(type_error.message, "expected a value, found `Unit`");
     assert_eq!(
         coverage.message,
         "non-exhaustive `match` on enum `Flag`: missing variant(s): Off; `Flag::Off()` is not covered"
     );
-    assert_eq!(type_error.span, coverage.span);
+    assert_eq!(
+        &source[coverage.span.start..coverage.span.end],
+        "match (flag) { Flag::On() => noop() }"
+    );
 }

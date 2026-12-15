@@ -24,6 +24,206 @@ fn function_body(validated: &ValidatedProgram<'_>, name: &str) -> BodyId {
 }
 
 #[test]
+fn unit_calls_materialize_once_only_in_value_contexts() {
+    let source = r#"
+        extern "C" fn log_text(text: str);
+        fn plain() {}
+        fn generic<T>() -> Unit {}
+        fn next() -> i32 { return 1; }
+        fn pair(a: i32, b: i32) {}
+        struct S { x: i32 }
+        impl S {
+            fn touch(s: &Self) {}
+            fn update(s: &Self, a: i32, b: i32) {}
+        }
+        fn run(f: fn() -> Unit, s: S, text: str) {
+            plain();
+            generic::<i32>();
+            log_text(text);
+            f();
+            s.touch();
+            pair(next(), next());
+            s.update(next(), next());
+        }
+    "#;
+    analyze(&[("main.cyt", source)], |validated| {
+        let body = function_body(validated, "run");
+        let statements = &validated.body_ast(body).1.statements;
+        let calls = [
+            ("plain(", false),
+            ("cytlus_generic_fn_", false),
+            ("cytlus_extern_log_text(", false),
+            ("f.cytlus_call(", false),
+            ("cytlus_impl_fn_", false),
+            ("pair(", true),
+            ("cytlus_impl_fn_", true),
+        ];
+        assert_eq!(statements.len(), calls.len());
+        for (statement, (callee, ordered)) in statements.iter().zip(calls) {
+            let Statement::Expression { expression, .. } = statement else {
+                panic!("expected a call statement")
+            };
+            let mut generator = CodeGenerator::new(validated);
+            generator.current_body = Some(body);
+            generator.generate_expression_statement(expression);
+            assert_eq!(generator.output.len(), 1);
+            let raw = generator.output[0].strip_suffix(';').unwrap();
+            assert_eq!(raw.matches(callee).count(), 1, "{raw}");
+            assert!(
+                !raw.contains("((unsigned char)0)") && !raw.starts_with("(void)"),
+                "{raw}"
+            );
+            if callee == "cytlus_extern_log_text(" {
+                assert_eq!(raw.matches("cytlus_str_c_string(").count(), 1, "{raw}");
+            }
+            if ordered {
+                assert!(
+                    generator
+                        .ordered_value_captures(expression.span())
+                        .is_some()
+                );
+                assert_eq!(raw.matches("next()").count(), 2, "{raw}");
+                assert!(
+                    raw.find("next()").unwrap() < raw.find(callee).unwrap(),
+                    "{raw}"
+                );
+            }
+            let mut value_generator = CodeGenerator::new(validated);
+            value_generator.current_body = Some(body);
+            let value = value_generator.evaluate_expression(expression);
+            assert!(value_generator.output.is_empty());
+            let expected = format!("({raw}, ((unsigned char)0))");
+            assert_eq!(
+                in_context(value.clone(), CExprContext::AssignmentValue),
+                expected
+            );
+            assert_eq!(
+                in_context(
+                    value,
+                    CExprContext::Operand {
+                        parent: CExprForm::Binary(CBinaryOp::Eq),
+                        side: OperandSide::Left,
+                    }
+                ),
+                expected
+            );
+        }
+    });
+}
+
+#[test]
+fn unit_match_as_a_value_keeps_each_call_in_its_conditional_arm() {
+    let source = "
+        fn first() {}
+        fn second() {}
+        fn run(c: bool) { (match (c) { true => first(), false => second() }); }
+    ";
+    analyze(&[("main.cyt", source)], |validated| {
+        let body = function_body(validated, "run");
+        let Statement::Expression { expression, .. } = &validated.body_ast(body).1.statements[0]
+        else {
+            panic!("expected a match expression")
+        };
+        let mut generator = CodeGenerator::new(validated);
+        generator.current_body = Some(body);
+        let value = generator.evaluate_expression(expression);
+        assert!(generator.output.is_empty());
+        assert_eq!(value.form, CExprForm::Comma);
+        assert_eq!(
+            value.text.split_once(" ? ").unwrap().1,
+            "(first(), ((unsigned char)0)) : (second(), ((unsigned char)0))"
+        );
+    });
+}
+
+#[test]
+fn unit_calls_keep_inner_chain_types_and_skip_replaced_results() {
+    let source = "
+        fn next() -> i32 { return 1; }
+        fn middle(n: i32) -> bool { return n == 1; }
+        fn outer(flag: bool) { if flag {} }
+        fn run() { outer(middle(next())); }
+    ";
+    analyze(&[("main.cyt", source)], |validated| {
+        let body = function_body(validated, "run");
+        let mut generator = CodeGenerator::new(validated);
+        generator.current_body = Some(body);
+        let Statement::Expression { expression, .. } = &validated.body_ast(body).1.statements[0]
+        else {
+            panic!("expected a call statement")
+        };
+        let Expression::Call { arguments, .. } = expression else {
+            panic!("expected a direct call")
+        };
+        assert_eq!(
+            generator.expression_type(arguments[0].span()),
+            Some(&ResolvedType::Bool)
+        );
+        assert_eq!(
+            generator.expression_in(expression, CExprContext::AssignmentValue),
+            "(outer(middle(next())), ((unsigned char)0))"
+        );
+        let saved = CExpr {
+            text: "saved".into(),
+            form: CExprForm::Atom,
+        };
+        let value =
+            generator.render_expression_with(expression, &[(expression.span(), saved)], true);
+        assert_eq!(value.text, "saved");
+        assert_eq!(value.form, CExprForm::Atom);
+    });
+}
+
+#[test]
+fn unit_calls_with_propagation_emit_once_after_the_failure_return() {
+    let source = r#"
+        import std;
+        struct S { x: i32 }
+        impl S { fn touch(s: &Self, x: i32) {} }
+        fn next() -> i32 { return 1; }
+        fn pair(a: i32, b: i32) {}
+        fn run(s: S, r: std.Result<i32, u8>) -> std.Result<i32, u8> {
+            s.touch(r?);
+            pair(next(), r?);
+            return r;
+        }
+    "#;
+    analyze(&[("main.cyt", source)], |validated| {
+        let body = function_body(validated, "run");
+        for (index, callee) in ["cytlus_impl_fn_", "pair("].into_iter().enumerate() {
+            let Statement::Expression { expression, .. } =
+                &validated.body_ast(body).1.statements[index]
+            else {
+                panic!("expected a call statement")
+            };
+            let mut statement = CodeGenerator::new(validated);
+            statement.current_body = Some(body);
+            statement.generate_expression_statement(expression);
+            let code = statement.output.join("\n");
+            assert_eq!(code.matches(callee).count(), 1, "{code}");
+            assert!(!code.contains("((unsigned char)0)"), "{code}");
+            assert!(
+                code.find("return ").unwrap() < code.find(callee).unwrap(),
+                "{code}"
+            );
+            if index == 1 {
+                assert_eq!(code.matches("next()").count(), 1, "{code}");
+                assert!(
+                    code.find("next()").unwrap() < code.find("if (").unwrap(),
+                    "{code}"
+                );
+            }
+            let mut value_generator = CodeGenerator::new(validated);
+            value_generator.current_body = Some(body);
+            let value = value_generator.evaluate_expression(expression);
+            assert_eq!(value.text, "((unsigned char)0)");
+            assert_eq!(value.form, CExprForm::Atom);
+            assert_eq!(value_generator.output, statement.output);
+        }
+    });
+}
+
+#[test]
 fn propagation_names_cover_real_requests_without_user_or_body_collisions() {
     let source = r#"
         import std;

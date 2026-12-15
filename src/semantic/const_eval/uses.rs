@@ -581,6 +581,7 @@ impl<'a> Collector<'a> {
             | Expression::QualifiedName { .. }
             | Expression::IntegerLiteral { .. }
             | Expression::FloatLiteral { .. }
+            | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
             | Expression::StringLiteral { .. }
             | Expression::AssociatedFunction { .. } => {}

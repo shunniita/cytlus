@@ -16,6 +16,7 @@ pub(in crate::semantic) struct GenericCall {
     pub(in crate::semantic) inferred: Option<InferredTypeArguments>,
     pub(in crate::semantic) type_arguments: Vec<ResolvedType>,
     pub(in crate::semantic) bound_failed: bool,
+    pub(in crate::semantic) invalid_position: bool,
     pub(in crate::semantic) declaration_rejected: bool,
     pub(in crate::semantic) argument_states: Option<Vec<TypeArgumentState>>,
     pub(in crate::semantic) signature: FunctionSignature,
@@ -23,7 +24,10 @@ pub(in crate::semantic) struct GenericCall {
 
 impl GenericCall {
     pub(in crate::semantic) fn can_instantiate(&self) -> bool {
-        !self.declaration_rejected && !self.bound_failed && self.arguments_ready()
+        !self.declaration_rejected
+            && !self.bound_failed
+            && !self.invalid_position
+            && self.arguments_ready()
     }
 
     pub(in crate::semantic) fn arguments_ready(&self) -> bool {

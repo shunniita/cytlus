@@ -356,31 +356,24 @@ fn a_callee_that_was_already_diagnosed_does_not_gain_a_second_diagnostic() {
 #[test]
 fn a_unit_function_returning_a_value_reports_only_the_highest_ranked_cause() {
     // 不正な接尾辞は優先順位1、戻り値との不一致は優先順位5。同じ構文要素へ2件出さない
-    for (source, stem, expected) in [
-        (
-            "fn wrapper() -> Unit {\n    return 42usize;\n}\nfn main() -> i32 { return 0; }\n",
-            "unit_return_suffix",
-            "error: `usize` is not a Cytlus type name",
-        ),
-        (
-            concat!(
-                "fn noop() { }\n",
-                "fn wrapper() -> Unit {\n    return noop();\n}\n",
-                "fn main() -> i32 { return 0; }\n"
-            ),
-            "unit_return_unit_call",
-            "error: a function without a return type cannot return a value",
-        ),
-        (
-            "fn wrapper() -> Unit {\n    return 1;\n}\nfn main() -> i32 { return 0; }\n",
-            "unit_return_plain",
-            "error: a function without a return type cannot return a value",
-        ),
-    ] {
-        let output = run(source, stem);
+    assert_rejected(
+        "fn wrapper() -> Unit {\n    return 42usize;\n}\nfn main() -> i32 { return 0; }\n",
+        "unit_return_suffix",
+        &["`usize` is not a Cytlus type name"],
+    );
+    assert_rejected(
+        "fn wrapper() -> Unit {\n    return 1;\n}\nfn main() -> i32 { return 0; }\n",
+        "unit_return_plain",
+        &["expected `Unit`, found `i32`"],
+    );
+}
 
-        assert_eq!(error_lines(&output), vec![expected], "{source}");
-    }
+#[test]
+fn a_unit_function_can_return_a_unit_call() {
+    assert_accepted(
+        "fn noop() {}\nfn wrapper() -> Unit { return noop(); }\nfn main() { wrapper(); }\n",
+        "unit_return_unit_call",
+    );
 }
 
 #[test]
@@ -415,9 +408,7 @@ fn an_if_used_as_a_statement_stays_accepted() {
 }
 
 #[test]
-fn an_unresolved_return_type_still_leaves_value_position_violations_visible() {
-    // 戻り値型注釈の未定義と、値位置での Unit 呼び出しは独立した誤り。
-    // 片方を理由に他方の検査を省かない
+fn an_unresolved_return_type_does_not_reject_a_unit_value() {
     let source = concat!(
         "fn noop() -> Unit {}\n",
         "fn bad() -> Missing { return noop(); }\n",
@@ -426,13 +417,13 @@ fn an_unresolved_return_type_still_leaves_value_position_violations_visible() {
 
     let output = run(source, "unknown_return_unit_value");
 
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
     assert_eq!(
         error_lines(&output),
-        vec![
-            "error: undefined type name `Missing`",
-            "error: expected a value, found `Unit`",
-        ]
+        vec!["error: undefined type name `Missing`"]
     );
+    assert!(String::from_utf8_lossy(&output.stderr).contains("unknown_return_unit_value.cyt:2:13"));
 }
 
 #[test]

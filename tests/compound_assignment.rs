@@ -159,11 +159,11 @@ fn operand_type_mismatch_is_rejected() {
 fn value_position_matches_plain_assignment() {
     rejects(
         "fn main() { let mut x = 1; let y = (x += 1); }",
-        &[("expected a value, found `Unit`", "x += 1")],
+        &[("assignment does not produce a value", "x += 1")],
     );
     rejects(
         "fn main() { let mut x = 1; let _ = 1 + (x += 1); }",
-        &[("`+` does not accept `Unit`", "x += 1")],
+        &[("assignment does not produce a value", "x += 1")],
     );
 }
 
@@ -219,7 +219,7 @@ fn unsupported_increment_and_logical_compound_assignments_are_rejected() {
 fn precedence_diagnostics_pinned() {
     rejects(
         "fn main() { let mut a = 1; let mut b = 2; let mut c = 3; a + b *= c; }",
-        &[("`+` does not accept `Unit`", "b *= c")],
+        &[("assignment does not produce a value", "b *= c")],
     );
     rejects(
         "fn main() { let mut a = 1; let mut b = 2; let mut c = 3; a * b += c; }",

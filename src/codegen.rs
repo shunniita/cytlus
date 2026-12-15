@@ -30,9 +30,23 @@ struct CExpr {
     form: CExprForm,
 }
 
+const UNIT_VALUE: &str = "((unsigned char)0)";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Demand {
+    Value,
+    Discard,
+}
+
+struct CallStage<'a> {
+    function: &'a str,
+    scalar: Option<(ExpressionSpill, String)>,
+}
+
 struct InfixRenderStep<'a> {
     site: Span,
     operator: &'a str,
+    unit_equality: bool,
     sequenced_helper: Option<&'a str>,
 }
 
@@ -253,10 +267,6 @@ fn negated_integer_literal_span(expr: &Expression) -> Option<crate::diagnostic::
     }
 }
 
-/// 解決済みの型と名前からCの宣言を組み立てます。
-///
-/// 戻り値位置では名前に関数名を渡します。`Unit` は明示しても省略しても同じ型へ
-/// 解決されるので、ここでも両者を区別せず `void` を出します。
 #[cfg(test)]
 fn c_declarator(
     ty: &ResolvedType,
@@ -265,6 +275,13 @@ fn c_declarator(
     names: &CNames,
 ) -> String {
     format_declaration(ty, name, |ty| c_base_type(ty, validated, names))
+}
+
+fn c_return_type(ty: &ResolvedType, resolve: impl FnOnce(&ResolvedType) -> String) -> String {
+    match ty {
+        ResolvedType::Unit => "void".to_owned(),
+        _ => resolve(ty),
+    }
 }
 
 fn format_declaration(
@@ -292,7 +309,7 @@ fn format_declaration(
         } else {
             params.join(", ")
         };
-        format!("{} (*{name})({params})", c_type(return_type))
+        format!("{} (*{name})({params})", c_return_type(return_type, c_type))
     } else if name.is_empty() {
         c_type(ty)
     } else {
@@ -335,12 +352,11 @@ fn format_temp_declaration(
 
 /// 宣言のうち、名前より前に置く部分を返します。
 ///
-/// スカラはpreludeのtypedefと同じ綴りを使います。`Unit` は明示した戻り値型でも
-/// 省略した戻り値型でも `void` を使います。
+/// スカラはpreludeのtypedefと同じ綴りを使います。
 fn c_base_type(ty: &ResolvedType, validated: &ValidatedProgram, names: &CNames) -> String {
     match ty {
         ResolvedType::OpaqueHandle(id) => format!("struct {} *", validated.opaque_name(*id)),
-        ResolvedType::Unit => "void".to_string(),
+        ResolvedType::Unit => "unsigned char".to_string(),
         ResolvedType::Bool => "bool".to_string(),
         ResolvedType::Int { .. } => integer_name(ty),
         ResolvedType::CInt(kind) => kind.c_spelling().to_string(),
@@ -1163,7 +1179,10 @@ impl<'a> CodeGenerator<'a> {
         let return_type = abi_return
             .as_ref()
             .unwrap_or(&self.validated.function_signature(func_id).return_type);
-        format_declaration(return_type, name, c_type)
+        match return_type {
+            ResolvedType::Unit => format!("void {name}"),
+            _ => format_declaration(return_type, name, c_type),
+        }
     }
 
     fn format_parameter(
@@ -1417,7 +1436,15 @@ impl<'a> CodeGenerator<'a> {
 
     fn generate_return(&mut self, value: Option<&Expression>) {
         let value = value.map(|value| self.evaluate_expression(value));
-        self.generate_prepared_return(value);
+        if *self.body_return().1 == ResolvedType::Unit {
+            if let Some(value) = value {
+                let code = in_context(value, CExprContext::Value);
+                self.emit(&format!("(void)({code});"));
+            }
+            self.generate_prepared_return(None);
+        } else {
+            self.generate_prepared_return(value);
+        }
     }
 
     fn generate_prepared_return(&mut self, value: Option<CExpr>) {
@@ -1765,18 +1792,21 @@ impl<'a> CodeGenerator<'a> {
                 .match_plan_at(expression.span())
                 .is_some_and(|plan| plan.result_type == ResolvedType::Unit)
         {
-            if self
+            if let Some(plan) = self
                 .validated
                 .propagation_evaluation_at(self.body_context(), expression.span())
-                .is_some()
             {
+                assert!(plan.result.is_none(), "discarded Unit match owns a result");
                 self.record_plan(expression.span(), EvaluationPlanKind::Propagation);
             }
             self.generate_expression_match_statement(expression.span(), scrutinee, arms);
             return;
         }
-        let code = in_context(self.evaluate_expression(expression), CExprContext::Value);
+        let value = self.evaluate_expression_for(expression, Demand::Discard);
+        let code = in_context(value, CExprContext::Value);
         if self.body().discards_move_value(expression.span())
+            || self.is_unit_read(expression)
+            || self.is_unit_equality(expression)
             || matches!(
                 expression,
                 Expression::Constructor { .. }
@@ -1788,6 +1818,19 @@ impl<'a> CodeGenerator<'a> {
         } else {
             self.emit(&format!("{code};"));
         }
+    }
+
+    fn is_unit_read(&self, expression: &Expression) -> bool {
+        !matches!(
+            expression,
+            Expression::Call { .. }
+                | Expression::MethodCall { .. }
+                | Expression::Assign { .. }
+                | Expression::CompoundAssign { .. }
+                | Expression::If { .. }
+                | Expression::ValueIf { .. }
+                | Expression::LetIn { .. }
+        ) && self.expression_type(expression.span()) == Some(&ResolvedType::Unit)
     }
 
     fn enter_loop(&mut self) {
@@ -1906,6 +1949,21 @@ impl<'a> CodeGenerator<'a> {
         replacements: &[(Span, CExpr)],
         recognize_current_call_result: bool,
     ) -> CExpr {
+        self.render_expression_for(
+            expr,
+            replacements,
+            recognize_current_call_result,
+            Demand::Value,
+        )
+    }
+
+    fn render_expression_for(
+        &self,
+        expr: &Expression,
+        replacements: &[(Span, CExpr)],
+        recognize_current_call_result: bool,
+        demand: Demand,
+    ) -> CExpr {
         // A replacement is local to this render traversal. Returning here also prevents the
         // replaced call or anchor from being evaluated a second time through its children.
         if let Some((_, replacement)) = replacements
@@ -1916,12 +1974,48 @@ impl<'a> CodeGenerator<'a> {
             return replacement.clone();
         }
 
-        let value = self.render_expression_before_extern_check(
-            expr,
-            replacements,
-            recognize_current_call_result,
-        );
+        let value = if let Expression::Match {
+            scrutinee, arms, ..
+        } = expr
+        {
+            self.render_match_expression(expr.span(), scrutinee, arms, replacements, demand)
+        } else {
+            self.render_expression_before_extern_check(
+                expr,
+                replacements,
+                recognize_current_call_result,
+            )
+        };
+        let value = self.finish_call(expr, demand, value);
         self.wrap_extern_argument(expr.span(), value)
+    }
+
+    fn expression_type(&self, site: Span) -> Option<&ResolvedType> {
+        self.validated
+            .body_analysis(self.body_context())?
+            .expression_types
+            .iter()
+            .find_map(|(span, ty)| (*span == site).then_some(ty))
+    }
+
+    fn needs_unit_value(&self, expr: &Expression, demand: Demand) -> bool {
+        demand == Demand::Value
+            && matches!(
+                expr,
+                Expression::Call { .. } | Expression::MethodCall { .. }
+            )
+            && self.expression_type(expr.span()) == Some(&ResolvedType::Unit)
+    }
+
+    fn finish_call(&self, expr: &Expression, demand: Demand, raw: CExpr) -> CExpr {
+        if self.needs_unit_value(expr, demand) {
+            CExpr {
+                text: format!("{}, {UNIT_VALUE}", raw.text),
+                form: CExprForm::Comma,
+            }
+        } else {
+            raw
+        }
     }
 
     fn render_expression_before_extern_check(
@@ -2101,6 +2195,7 @@ impl<'a> CodeGenerator<'a> {
                 };
                 (text, Atom)
             }
+            Expression::UnitLiteral { .. } => (UNIT_VALUE.to_string(), Atom),
             Expression::Boolean { value, .. } => (value.to_string(), Atom),
             Expression::StringLiteral { value, .. } => {
                 (string_literal(value, self.names.string_names()), Postfix)
@@ -2232,11 +2327,7 @@ impl<'a> CodeGenerator<'a> {
                     "branch and binding expressions are lowered before C expression rendering"
                 )
             }
-            Expression::Match {
-                scrutinee, arms, ..
-            } => {
-                return self.render_match_expression(expr.span(), scrutinee, arms, replacements);
-            }
+            Expression::Match { .. } => unreachable!("match rendering requires the result demand"),
             Expression::TupleLiteral { .. } => {
                 unreachable!("tuple literals have an ordered aggregate plan")
             }
@@ -2323,7 +2414,6 @@ impl<'a> CodeGenerator<'a> {
     ) -> Option<CExpr> {
         let mut expression = root;
         let mut stages = Vec::new();
-        let mut spill_kind = None;
         while let Expression::Call { arguments, .. } = expression {
             if !std::ptr::eq(root, expression)
                 && (replacements
@@ -2348,26 +2438,46 @@ impl<'a> CodeGenerator<'a> {
             if parameter.passing != ParameterPassing::Value {
                 break;
             }
-            let kind = match parameter.ty {
-                ResolvedType::Bool => ExpressionSpill::Bool,
-                ResolvedType::Int { signed: true, .. } => ExpressionSpill::I64,
-                ResolvedType::Int { signed: false, .. } => ExpressionSpill::U64,
-                ResolvedType::Float(FloatWidth::F32) => ExpressionSpill::F32,
-                ResolvedType::Float(FloatWidth::F64) => ExpressionSpill::F64,
-                _ => break,
-            };
-            if spill_kind.is_some_and(|prior| prior != kind) {
+            let Some(stage) =
+                self.call_stage(self.names.function_c_name(id), &parameter.ty, stages.last())
+            else {
                 break;
-            }
-            spill_kind = Some(kind);
-            stages.push((self.names.function_c_name(id), self.c_type(&parameter.ty)));
+            };
+            stages.push(stage);
             expression = argument;
         }
-        if stages.len() <= 64 {
+        self.render_call_sequence(expression, &stages, replacements)
+    }
+
+    fn call_stage<'f>(
+        &self,
+        function: &'f str,
+        ty: &ResolvedType,
+        outer: Option<&CallStage<'_>>,
+    ) -> Option<CallStage<'f>> {
+        let kind = match ty {
+            ResolvedType::Unit => {
+                return Some(CallStage {
+                    function,
+                    scalar: None,
+                });
+            }
+            ResolvedType::Bool => ExpressionSpill::Bool,
+            ResolvedType::Int { signed: true, .. } => ExpressionSpill::I64,
+            ResolvedType::Int { signed: false, .. } => ExpressionSpill::U64,
+            ResolvedType::Float(FloatWidth::F32) => ExpressionSpill::F32,
+            ResolvedType::Float(FloatWidth::F64) => ExpressionSpill::F64,
+            _ => return None,
+        };
+        if let Some((prior, _)) = outer.and_then(|stage| stage.scalar.as_ref())
+            && *prior != kind
+        {
             return None;
         }
-        self.render_call_sequence(expression, &stages, spill_kind?, replacements)
-            .into()
+        Some(CallStage {
+            function,
+            scalar: Some((kind, self.c_type(ty))),
+        })
     }
 
     fn render_sequenced_prefix(
@@ -2407,39 +2517,57 @@ impl<'a> CodeGenerator<'a> {
             else {
                 break;
             };
-            helpers.push((helper, self.c_type(&ty)));
+            helpers.push(CallStage {
+                function: helper,
+                scalar: Some((ExpressionSpill::I64, self.c_type(&ty))),
+            });
             operand = right;
         }
-        if helpers.len() <= 64 {
-            return None;
-        }
-        Some(self.render_call_sequence(operand, &helpers, ExpressionSpill::I64, replacements))
+        self.render_call_sequence(operand, &helpers, replacements)
     }
 
     fn render_call_sequence(
         &self,
         operand: &Expression,
-        stages: &[(&str, String)],
-        kind: ExpressionSpill,
+        stages: &[CallStage<'_>],
         replacements: &[(Span, CExpr)],
-    ) -> CExpr {
-        let operand =
+    ) -> Option<CExpr> {
+        if stages.len() <= 64 {
+            return None;
+        }
+        let mut value =
             self.expression_in_with(operand, CExprContext::AssignmentValue, replacements, true);
-        let spill = self.next_expression_spill(kind);
-        let mut sequence = vec![format!("{spill} = {operand}")];
-        let ((outer, outer_ty), inner) = stages.split_first().expect("nonempty call sequence");
-        // 退避先は64bit幅で共有するため、狭い仮引数へ渡すときは明示して処理系の縮小警告を避ける
-        sequence.extend(
-            inner
-                .iter()
-                .rev()
-                .map(|(helper, ty)| format!("{spill} = {helper}(({ty}){spill})")),
-        );
-        sequence.push(format!("{outer}(({outer_ty}){spill})"));
-        CExpr {
+        let mut spills: [Option<String>; ExpressionSpill::ALL.len()] = Default::default();
+        let mut sequence = Vec::with_capacity(stages.len() + 1);
+        for stage in stages.iter().rev() {
+            if let Some((kind, ty)) = &stage.scalar {
+                let spill =
+                    spills[*kind as usize].get_or_insert_with(|| self.next_expression_spill(*kind));
+                sequence.push(format!("{spill} = {value}"));
+                // 退避先は64bit幅で共有するため、狭い仮引数へ渡すときは明示して処理系の縮小警告を避ける
+                value = format!("{}(({ty}){spill})", stage.function);
+            } else {
+                // 初期式だけが値を持ち、途中の Unit 呼び出しは C では void のまま。
+                sequence.push(if sequence.is_empty() {
+                    format!("(void)({value})")
+                } else {
+                    value
+                });
+                value = format!("{}({UNIT_VALUE})", stage.function);
+            }
+        }
+        sequence.push(value);
+        Some(CExpr {
             text: join_c_expression_groups(sequence, ", "),
             form: CExprForm::Comma,
-        }
+        })
+    }
+
+    fn is_unit_equality(&self, expression: &Expression) -> bool {
+        matches!(expression, Expression::Infix { left, operator, right, .. }
+            if matches!(operator.as_str(), "==" | "!=")
+                && self.expression_type(left.span()) == Some(&ResolvedType::Unit)
+                && self.expression_type(right.span()) == Some(&ResolvedType::Unit))
     }
 
     fn render_infix_tree(&self, expression: &Expression, replacements: &[(Span, CExpr)]) -> CExpr {
@@ -2502,6 +2630,7 @@ impl<'a> CodeGenerator<'a> {
                             frames.push(Frame::Finish(InfixRenderStep {
                                 site,
                                 operator,
+                                unit_equality: self.is_unit_equality(operand),
                                 sequenced_helper,
                             }));
                             frames.push(Frame::Operand(right));
@@ -2843,8 +2972,16 @@ impl<'a> CodeGenerator<'a> {
         let InfixRenderStep {
             site,
             operator,
+            unit_equality,
             sequenced_helper,
         } = *step;
+        if unit_equality {
+            let result = u8::from(operator == "==");
+            return CExpr {
+                text: format!("(void)({}), (void)({}), {result}", left.text, right.text),
+                form: Comma,
+            };
+        }
         if self.body().strings().is_comparison(site) {
             let eq = self
                 .names
@@ -3136,6 +3273,7 @@ fn expression_at(expression: &Expression, target: Span) -> Option<&Expression> {
         | Expression::Identifier(_)
         | Expression::IntegerLiteral { .. }
         | Expression::FloatLiteral { .. }
+        | Expression::UnitLiteral { .. }
         | Expression::Boolean { .. }
         | Expression::StringLiteral { .. } => None,
     }

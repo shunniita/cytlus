@@ -108,33 +108,25 @@ pub(super) fn plans(
                 .iter()
                 .map(EvaluationPlan::kind)
                 .collect();
-            let result_owner = if matches!(
-                expression,
-                Expression::ValueIf { .. } | Expression::LetIn { .. }
-            ) {
-                value_result_owner(site, &expressions, &discarded)
-            } else {
-                Some(site)
-            };
             let result_type = match expression {
                 Expression::Infix { operator, .. } if matches!(operator.as_str(), "&&" | "||") => {
                     Some(ResolvedType::Bool)
                 }
-                Expression::Match { .. } => Some(model.match_at(site).unwrap().result_type.clone())
-                    .filter(|ty| *ty != ResolvedType::Unit),
+                Expression::Match { .. } => Some(model.match_at(site).unwrap().result_type.clone()),
                 Expression::ValueIf { .. } | Expression::LetIn { .. } => {
-                    Some(planner.typed(expression)).filter(|ty| *ty != ResolvedType::Unit)
+                    Some(planner.typed(expression))
                 }
                 _ => None,
             };
-            let storage = result_type.zip(result_owner).map(|(ty, owner)| {
-                planner.storage(
+            let storage = result_type.and_then(|ty| {
+                let owner = value_result_owner(expression, &ty, &expressions, &discarded)?;
+                Some(planner.storage(
                     owner,
                     TempRole::PropagationResult,
                     0,
                     ty,
                     EvaluationTempKind::Value,
-                )
+                ))
             });
             result.push(PropagationEvaluationPlan {
                 body,
@@ -148,8 +140,18 @@ pub(super) fn plans(
     result
 }
 
-fn value_result_owner(site: Span, expressions: &[&Expression], discarded: &[Span]) -> Option<Span> {
-    let mut owner = site;
+fn value_result_owner(
+    expression: &Expression,
+    ty: &ResolvedType,
+    expressions: &[&Expression],
+    discarded: &[Span],
+) -> Option<Span> {
+    let mut owner = expression.span();
+    match expression {
+        Expression::Infix { .. } => return Some(owner),
+        Expression::Match { .. } if *ty != ResolvedType::Unit => return Some(owner),
+        _ => {}
+    }
     loop {
         if discarded.contains(&owner) {
             return None;
@@ -161,6 +163,9 @@ fn value_result_owner(site: Span, expressions: &[&Expression], discarded: &[Span
                 ..
             } => consequence.span() == owner || alternative.span() == owner,
             Expression::LetIn { body, .. } => body.span() == owner,
+            Expression::Match { arms, .. } if *ty == ResolvedType::Unit => {
+                arms.iter().any(|arm| arm.body.span() == owner)
+            }
             _ => false,
         });
         match parent {
@@ -617,6 +622,73 @@ impl Planner<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unit_result_owner_follows_only_branch_tails() {
+        let source = concat!(
+            "fn f() { x = if rhs { u() } else { v() }; ",
+            "return match (if subject { true } else { false }) { ",
+            "true if (if guard { true } else { false }) => ",
+            "if (if cond { true } else { false }) { ",
+            "let x=if init { u() } else { v() } in ",
+            "match (true) { _ => if leaf { u() } else { x } } ",
+            "} else { take(if arg { u() } else { v() }) }, false => v() }; }",
+        );
+        let mut parser = crate::parser::Parser::new(crate::lexer::Lexer::new(source.into()));
+        let program = parser.parse_program();
+        assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+        let expressions = body_expressions(&program.functions[0].body);
+        let at = |prefix: &str| {
+            let start = source.find(prefix).unwrap();
+            *expressions
+                .iter()
+                .find(|e| e.span().start == start)
+                .unwrap()
+        };
+        let outer = at("match (if");
+        let branch = at("if (if cond");
+        let binding = at("let x");
+        let inner = at("match (true)");
+        let leaf = at("if leaf");
+        let discarded = [outer.span(), at("x =").span()];
+        for tail in [outer, branch, binding, inner, leaf] {
+            assert_eq!(
+                value_result_owner(tail, &ResolvedType::Unit, &expressions, &[]),
+                Some(outer.span())
+            );
+            assert_eq!(
+                value_result_owner(tail, &ResolvedType::Unit, &expressions, &discarded),
+                None
+            );
+        }
+        for prefix in [
+            "if subject",
+            "if guard",
+            "if cond",
+            "if init",
+            "if arg",
+            "if rhs",
+        ] {
+            let input = at(prefix);
+            assert_eq!(
+                value_result_owner(input, &ResolvedType::Unit, &expressions, &discarded),
+                Some(input.span()),
+                "{prefix}"
+            );
+        }
+        for (tail, owner) in [
+            (outer, outer),
+            (branch, branch),
+            (binding, branch),
+            (inner, inner),
+            (leaf, leaf),
+        ] {
+            assert_eq!(
+                value_result_owner(tail, &ResolvedType::Bool, &expressions, &discarded),
+                Some(owner.span())
+            );
+        }
+    }
 
     #[test]
     fn value_if_without_propagation_has_a_typed_plan_for_each_parent() {

@@ -87,23 +87,28 @@ fn value_if_binding_keeps_initializer_outside_shadow_and_capture_inside() {
 }
 
 #[test]
-fn value_if_unit_and_binding_unit_body_do_not_allocate_results() {
+fn discarded_unit_value_if_and_binding_do_not_allocate_results() {
     let source = "fn log(n:i32){} fn main(){ (if true { let n=1 in log(n) } else { log(0) }); }";
     analyze(source, |validated| {
         let parent = body(validated, "main");
-        for text in [
-            "if true { let n=1 in log(n) } else { log(0) }",
-            "let n=1 in log(n)",
+        let requests = validated.body_evaluation_temp_requests(parent).unwrap();
+        for owner in [
+            site(source, "if true { let n=1 in log(n) } else { log(0) }"),
+            site(source, "let n=1 in log(n)"),
         ] {
             assert!(
                 validated
-                    .propagation_evaluation_at(parent, site(source, text))
+                    .propagation_evaluation_at(parent, owner)
                     .unwrap()
                     .result
                     .is_none()
             );
+            assert!(
+                !requests
+                    .iter()
+                    .any(|r| { r.key.owner == owner && r.key.role == TempRole::PropagationResult })
+            );
         }
-        let requests = validated.body_evaluation_temp_requests(parent).unwrap();
         assert_eq!(
             requests
                 .iter()
@@ -111,12 +116,71 @@ fn value_if_unit_and_binding_unit_body_do_not_allocate_results() {
                 .count(),
             1
         );
-        assert!(
+        crate::cnames::CNames::build(validated);
+    });
+}
+
+#[test]
+fn discarded_unit_matches_keep_propagation_inputs_without_results() {
+    let source = r#"import std;
+fn log(n:i32) {}
+fn g() -> std.Result<i32,i32> {
+    let mut x = 0;
+    (match (true) { true => x = std.Result::<i32,i32>::Ok(1)?, false => x = 2 });
+    match (x) {
+        _ => {
+            (match (false) { _ => if true { let n=x in log(n) } else { log(0) } });
+            for ((if true { log(1) } else { log(2) }); false; (if true { log(3) } else { log(4) })) {}
+        }
+    }
+    return std.Result::<i32,i32>::Ok(x);
+}"#;
+    analyze(source, |validated| {
+        let owner = body(validated, "g");
+        for text in [
+            "match (true) { true => x = std.Result::<i32,i32>::Ok(1)?, false => x = 2 }",
+            "match (false) { _ => if true { let n=x in log(n) } else { log(0) } }",
+            "if true { let n=x in log(n) } else { log(0) }",
+            "let n=x in log(n)",
+            "if true { log(1) } else { log(2) }",
+            "if true { log(3) } else { log(4) }",
+        ] {
+            let plan = validated
+                .propagation_evaluation_at(owner, site(source, text))
+                .unwrap();
+            assert!(plan.result.is_none(), "{text}");
+        }
+        let requests = validated.body_evaluation_temp_requests(owner).unwrap();
+        assert_eq!(
             requests
                 .iter()
-                .all(|request| request.ty != ResolvedType::Unit)
+                .filter(|r| r.key.role == TempRole::PropagationInput)
+                .count(),
+            1
         );
-        crate::cnames::CNames::build(validated);
+        assert!(
+            !requests
+                .iter()
+                .any(|r| r.key.role == TempRole::PropagationResult)
+        );
+    });
+}
+
+#[test]
+fn discarded_non_unit_match_and_short_circuit_keep_their_own_results() {
+    let source = "fn f() { (match (true) { _ => if true { 1 } else { 2 } }); false && (if true { true } else { false }); }";
+    analyze(source, |validated| {
+        let owner = body(validated, "f");
+        for text in [
+            "match (true) { _ => if true { 1 } else { 2 } }",
+            "if true { 1 } else { 2 }",
+            "false && (if true { true } else { false }",
+            "if true { true } else { false }",
+        ] {
+            let span = site(source, text);
+            let plan = validated.propagation_evaluation_at(owner, span).unwrap();
+            assert_eq!(plan.result.as_ref().unwrap().key.owner, span, "{text}");
+        }
     });
 }
 
@@ -336,4 +400,49 @@ fn value_if_in_literal_owns_its_plan_and_propagation_proof() {
         );
         crate::cnames::CNames::build(validated);
     });
+}
+
+#[test]
+fn only_consumed_unit_tails_share_the_outer_match_result() {
+    let condition = "if true { true } else { false }";
+    let initializer = "if true { std.Result::<i32,i32>::Ok(1)? } else { 0 }";
+    let binding = format!("let a = {initializer} in u()");
+    let branch = format!("if ({condition}) {{ {binding} }} else {{ u() }}");
+    let outer = format!("match (true) {{ true => {branch}, false => u() }}");
+    for prefix in ["let x = ", ""] {
+        let source = format!(
+            "import std; fn u() {{}} fn g() -> std.Result<i32,i32> {{
+                {prefix}({outer}); return std.Result::<i32,i32>::Ok(1);
+            }}"
+        );
+        analyze(&source, |validated| {
+            let owner = body(validated, "g");
+            let result = |text| {
+                validated
+                    .propagation_evaluation_at(owner, site(&source, text))
+                    .unwrap()
+                    .result
+                    .as_ref()
+                    .map(|storage| storage.key)
+            };
+            let shared = result(&outer);
+            assert_eq!(
+                shared.map(|key| key.owner),
+                (!prefix.is_empty()).then(|| site(&source, &outer))
+            );
+            assert_eq!(result(&branch), shared);
+            assert_eq!(result(&binding), shared);
+            for text in [condition, initializer] {
+                assert_eq!(result(text).unwrap().owner, site(&source, text));
+            }
+            let requests = validated.body_evaluation_temp_requests(owner).unwrap();
+            assert_eq!(
+                requests
+                    .iter()
+                    .filter(|r| r.key.role == TempRole::PropagationResult)
+                    .count(),
+                2 + usize::from(shared.is_some())
+            );
+        });
+    }
 }

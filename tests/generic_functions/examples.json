@@ -1,4 +1,6 @@
 [
+  {"id":"unit_inference","files":{"main.cyt":"unit_inference"},"mode":"accepted","exit":1,"stdout":""},
+  {"id":"unit_ord","files":{"main.cyt":"unit_ord"},"mode":"rejected","diagnostics":[["main.cyt",2,13,"`Unit` does not satisfy built-in bound `Ord`"]]},
   {"id":"first","files":{"main.cyt":"first"},"mode":"accepted","exit":42,"stdout":""},
   {"id":"fixed_row","files":{"main.cyt":"fixed_row"},"mode":"accepted","exit":13,"stdout":""},
   {"id":"unwrap_or","files":{"main.cyt":"unwrap_or"},"mode":"accepted","exit":42,"stdout":""},

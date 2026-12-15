@@ -133,10 +133,14 @@ mod tests {
     }
 
     #[test]
-    fn callback_components_reject_non_values_and_nested_callback_types() {
+    fn callback_components_reject_invalid_positions_and_nested_callback_types() {
         for generic in [false, true] {
             for (ty, fragment, message) in [
-                ("Unit", "Unit", "holds no value"),
+                (
+                    "Unit",
+                    "Unit",
+                    "`Unit` is not allowed in this type position",
+                ),
                 ("&i32", "&", "reference types are only allowed"),
                 ("&[i32]", "&", "reference types are only allowed"),
                 (

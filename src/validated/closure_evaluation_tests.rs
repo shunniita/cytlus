@@ -122,23 +122,20 @@ fn closure_evaluation_indirect_arguments_aggregate_projection_and_unit_are_typed
             .any(|p| matches!(p, EvaluationPlan::ReadAccess { .. }))
     );
     let clean = v.body(Some(FunctionId(2)));
-    assert_eq!(
-        captures(clean, site(source, "f(tick(5), tick(6))")),
-        [site(source, "tick(5)")]
-    );
+    let discarded = site(source, "f(tick(5), tick(6))");
+    assert_eq!(captures(clean, discarded), [site(source, "tick(5)")]);
     assert!(
-        clean
+        !clean
             .evaluation_temp_requests()
             .iter()
-            .all(|r| r.ty != ResolvedType::Unit)
+            .any(|r| r.key.owner == discarded && r.ty == ResolvedType::Unit)
     );
     assert!(
         v.body_analysis(root(2))
             .unwrap()
             .calls
             .iter()
-            .any(|(s, t)| *s == site(source, "f(tick(5), tick(6))")
-                && matches!(t, CallTarget::Callable { .. }))
+            .any(|(s, t)| *s == discarded && matches!(t, CallTarget::Callable { .. }))
     );
     assert!(
         run.evaluation_temp_requests()

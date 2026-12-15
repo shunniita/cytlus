@@ -538,7 +538,7 @@ fn validate_fixed_name(
 /// 一意なフィールドと、重複した2件目以降が書いた型構文を分けて返します。
 ///
 /// 重複した名前はスキーマへ載せられませんが、そこに書かれた型は名前の重複とは独立した
-/// 記述です。捨てると、同じ宣言の中の未解決型やUnitフィールドが報告されなくなります。
+/// 記述です。捨てると、同じ宣言の中の未解決型が報告されなくなります。
 /// 仮引数はソース上のarityを保つため重複も索引へ残しており、型が解決されるのはその副産物です。
 fn collect_unique_fields(
     definition: &StructDef,
@@ -563,6 +563,9 @@ fn collect_unique_fields(
                 &field.name.value,
                 field.name.token.span,
             );
+            if definition.repr_c.is_some() {
+                validate_unindexed_repr_c_unit(&field.field_type, diagnostics);
+            }
         }
     }
 
@@ -1655,7 +1658,8 @@ const OVERSIZED: u64 = OBJECT_SIZE_LIMIT + 1;
 fn object_size_lower_bound(ty: &ResolvedType, named_sizes: &HashMap<NamedTypeId, u64>) -> u64 {
     match ty {
         ResolvedType::OpaqueHandle(_) => 0,
-        ResolvedType::Bool
+        ResolvedType::Unit
+        | ResolvedType::Bool
         | ResolvedType::Int {
             width: IntWidth::W8,
             ..
@@ -1692,9 +1696,6 @@ fn object_size_lower_bound(ty: &ResolvedType, named_sizes: &HashMap<NamedTypeId,
         ResolvedType::Array { element, length } => object_size_lower_bound(element, named_sizes)
             .saturating_mul(*length)
             .min(OVERSIZED),
-        ResolvedType::Unit => {
-            unreachable!("an object has a concrete value type")
-        }
     }
 }
 
@@ -2048,11 +2049,27 @@ pub(crate) enum TypePosition {
 }
 
 impl TypePosition {
-    /// 値を持つ型だけを置ける位置かどうかを返します。
-    const fn requires_a_value(self) -> bool {
-        !matches!(
+    const fn allows_unit(self) -> bool {
+        matches!(
             self,
-            Self::ReturnType | Self::BoundaryReturn | Self::ClosureReturn
+            Self::ReturnType
+                | Self::BoundaryReturn
+                | Self::ClosureReturn
+                | Self::LetAnnotation
+                | Self::Parameter
+                | Self::StructField
+                | Self::EnumPayload
+                | Self::ArrayElement
+                | Self::LocalArrayElement
+                | Self::TupleElement
+                | Self::TypeArgument
+        )
+    }
+
+    const fn is_closed_use_root(self) -> bool {
+        matches!(
+            self,
+            Self::StructField | Self::EnumPayload | Self::ArrayElement | Self::TypeArgument
         )
     }
 
@@ -3283,6 +3300,30 @@ fn validate_repr_c_field_name(field: &Identifier, diagnostics: &mut Vec<Diagnost
     }
 }
 
+const REPR_C_FIELD_TYPE: &str = "`#[repr(C)]` struct fields must be fixed-width integers, f32, f64, bool or `#[repr(C)]` structs";
+const REPR_C_GENERIC_FIELD: &str = "generic types cannot be used in `#[repr(C)]` struct fields";
+
+// スキーマに残らないフィールドでは、内部格納の解禁で失われる Unit の診断だけを補う。
+fn validate_unindexed_repr_c_unit(syntax: &TypeSyntax, diagnostics: &mut Vec<Diagnostic>) {
+    fn violation(syntax: &TypeSyntax) -> Option<&'static str> {
+        match syntax {
+            TypeSyntax::Array { element, .. } => violation(element),
+            TypeSyntax::Named {
+                module: None, name, ..
+            } if name == "Unit" => Some(REPR_C_FIELD_TYPE),
+            TypeSyntax::Named { arguments, .. } => arguments
+                .iter()
+                .find_map(violation)
+                .map(|_| REPR_C_GENERIC_FIELD),
+            _ => None,
+        }
+    }
+
+    if let Some(message) = violation(syntax) {
+        diagnostics.push(Diagnostic::new(message, syntax.span()));
+    }
+}
+
 fn validate_repr_c_field(
     syntax: &TypeSyntax,
     ty: &ResolvedType,
@@ -3292,10 +3333,7 @@ fn validate_repr_c_field(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     if contains_generic(ty) {
-        diagnostics.push(Diagnostic::new(
-            "generic types cannot be used in `#[repr(C)]` struct fields",
-            syntax.span(),
-        ));
+        diagnostics.push(Diagnostic::new(REPR_C_GENERIC_FIELD, syntax.span()));
         return;
     }
     let accepted = match ty {
@@ -3309,11 +3347,7 @@ fn validate_repr_c_field(
     let enum_value = matches!(ty, ResolvedType::Enum(_) | ResolvedType::Struct(_))
         && move_kinds.contains_enum(ty);
     if !accepted && (!move_kinds.contains_move(ty) || enum_value) {
-        diagnostics.push(Diagnostic::new(
-            "`#[repr(C)]` struct fields must be fixed-width integers, f32, f64, bool or `#[repr(C)]` structs"
-                .to_string(),
-            syntax.span(),
-        ));
+        diagnostics.push(Diagnostic::new(REPR_C_FIELD_TYPE, syntax.span()));
     }
 }
 
@@ -3840,9 +3874,9 @@ fn resolve_named(
     }
 
     if name == "Unit" {
-        if position.requires_a_value() {
+        if !position.allows_unit() {
             diagnostics.push(Diagnostic::new(
-                "`Unit` holds no value, so it cannot be used here".to_string(),
+                "`Unit` is not allowed in this type position".to_string(),
                 span,
             ));
             return ResolvedType::Unknown;
@@ -4684,25 +4718,7 @@ fn check_returned_value(
     return_type: &ResolvedType,
     cx: &mut typing::TypingContext<'_>,
 ) {
-    if *return_type == ResolvedType::Unit {
-        // 値を先に型付けする。値そのものの誤りは優先順位の上位で、返却側との噛み合わせは
-        // 5 段目の下位である。先に返却側を報告すると同じ構文要素へ 2 件並ぶ。
-        //
-        // `Unit` を許す位置として型付けするのは、この形自体をこれから拒否するからである。
-        // 値を要求すると `return noop();` が「値を持たない」という派生診断を先に受け取り、
-        // 本当の誤り（`Unit` 関数が値を返していること）が 2 件目へ回る。
-        if typing::resolve_value(value, typing::Expectation::Statement, cx).is_some() {
-            cx.diagnostics.push(Diagnostic::new(
-                "a function without a return type cannot return a value",
-                value.span(),
-            ));
-        }
-        return;
-    }
-
     // 戻り値型が決まらなかった関数は宣言時に診断済みなので、返却側は報告しない。
-    // ただし値は値として検査する。戻り値型注釈の誤りと、値位置に `Unit` を置いたことは
-    // 互いに独立した誤りであり、片方を理由に他方の検査を省くと同じ実行で揃わない。
     if return_type.contains_unknown() {
         if cx.globals.source_types.concrete_check {
             typing::check_without_array_context(value, cx);
@@ -5048,22 +5064,29 @@ fn analyze_statements<'a>(
                 token,
                 return_value,
             } => {
-                let deferred = !out.defer_names.references.is_empty();
-                if let Some(error) = out.defer_names.forbidden_exit(token) {
-                    out.diagnostics.push(error);
-                }
+                let forbidden = out.defer_names.forbidden_exit(token);
+                let deferred = forbidden.is_some();
+                out.diagnostics.extend(forbidden);
                 if let Some(value) = return_value {
                     let mut cx = context(scopes, globals, names, out);
                     if deferred {
-                        // 戻り値型を期待として渡す。`Statement`では配列literalが型注釈なしの診断を重ねる。
-                        let expectation = match return_type {
-                            ResolvedType::Unit => typing::Expectation::Statement,
-                            ty => typing::Expectation::Value(ty),
+                        let expectation = if return_type.contains_unknown() {
+                            typing::Expectation::AnyValue
+                        } else {
+                            typing::Expectation::Value(return_type)
                         };
                         typing::resolve_value(value, expectation, &mut cx);
                     } else {
                         check_returned_value(value, return_type, &mut cx);
                     }
+                } else if !deferred
+                    && *return_type != ResolvedType::Unit
+                    && !return_type.contains_unknown()
+                {
+                    out.diagnostics.push(Diagnostic::new(
+                        "bare return requires a `Unit` return type",
+                        token.span,
+                    ));
                 }
             }
             Statement::While {
@@ -5127,7 +5150,6 @@ fn analyze_statements<'a>(
                 }
             }
             Statement::Expression { expression, .. } => {
-                // 式文だけが `Unit` を許す位置
                 typing::resolve_value(
                     expression,
                     typing::Expectation::Statement,
@@ -5870,12 +5892,6 @@ mod tests {
         }
     }
 
-    const VALUE_POSITIONS: [TypePosition; 3] = [
-        TypePosition::LetAnnotation,
-        TypePosition::Parameter,
-        TypePosition::StructField,
-    ];
-
     const ALL_POSITIONS: [TypePosition; 4] = [
         TypePosition::LetAnnotation,
         TypePosition::Parameter,
@@ -5954,22 +5970,24 @@ mod tests {
     }
 
     #[test]
-    fn unit_is_rejected_everywhere_except_the_return_position() {
-        let unit = named_ty("Unit", 0);
-
-        for position in VALUE_POSITIONS {
-            expect_single_rejection(
-                &unit,
-                position,
-                &[],
-                Span::new(0, 4),
-                "Unit in a value position",
-            );
+    fn unit_resolves_in_storage_and_return_positions() {
+        for position in [
+            TypePosition::LetAnnotation,
+            TypePosition::Parameter,
+            TypePosition::StructField,
+            TypePosition::EnumPayload,
+            TypePosition::ArrayElement,
+            TypePosition::LocalArrayElement,
+            TypePosition::TupleElement,
+            TypePosition::TypeArgument,
+            TypePosition::ReturnType,
+            TypePosition::BoundaryReturn,
+            TypePosition::ClosureReturn,
+        ] {
+            let (ty, diagnostics) = resolve_alone(&named_ty("Unit", 0), position, &[]);
+            assert_eq!(ty, ResolvedType::Unit, "{position:?}");
+            assert!(diagnostics.is_empty(), "{position:?}: {diagnostics:?}");
         }
-
-        let (resolved, diagnostics) = resolve_alone(&unit, TypePosition::ReturnType, &[]);
-        assert_eq!(resolved, ResolvedType::Unit);
-        assert!(diagnostics.is_empty(), "{diagnostics:?}");
     }
 
     /// 書かれた位置によらず拒否される注釈と、診断が指すべき位置。
@@ -5998,21 +6016,6 @@ mod tests {
                 ),
                 Span::new(7, 8),
             ),
-            (
-                "Unit as a direct array element",
-                array_ty(named_ty("Unit", 1), 3, Span::new(7, 8), Span::new(0, 9)),
-                Span::new(1, 5),
-            ),
-            (
-                "Unit nested inside an array",
-                array_ty(
-                    array_ty(named_ty("Unit", 2), 3, Span::new(8, 9), Span::new(1, 10)),
-                    2,
-                    Span::new(12, 13),
-                    Span::new(0, 14),
-                ),
-                Span::new(2, 6),
-            ),
         ]
     }
 
@@ -6027,29 +6030,31 @@ mod tests {
 
     #[test]
     fn a_valid_nested_array_keeps_its_element_type_and_each_length() {
-        let nested = array_ty(
-            array_ty(named_ty("i32", 2), 3, Span::new(8, 9), Span::new(1, 10)),
-            2,
-            Span::new(12, 13),
-            Span::new(0, 14),
-        );
-
-        let (resolved, diagnostics) = resolve_alone(&nested, TypePosition::LetAnnotation, &[]);
-
-        assert!(diagnostics.is_empty(), "{diagnostics:?}");
-        assert_eq!(
-            resolved,
-            ResolvedType::Array {
-                element: Box::new(ResolvedType::Array {
-                    element: Box::new(ResolvedType::Int {
-                        width: IntWidth::W32,
-                        signed: true
-                    }),
-                    length: 3,
-                }),
-                length: 2,
+        for (name, ty) in [
+            ("i32", int_ty(IntWidth::W32, true)),
+            ("Unit", ResolvedType::Unit),
+        ] {
+            let nested = array_ty(
+                array_ty(named_ty(name, 2), 3, Span::new(8, 9), Span::new(1, 10)),
+                2,
+                Span::new(12, 13),
+                Span::new(0, 14),
+            );
+            for position in ALL_POSITIONS {
+                let (resolved, diagnostics) = resolve_alone(&nested, position, &[]);
+                assert!(diagnostics.is_empty(), "{diagnostics:?}");
+                assert_eq!(
+                    resolved,
+                    ResolvedType::Array {
+                        element: Box::new(ResolvedType::Array {
+                            element: Box::new(ty.clone()),
+                            length: 3,
+                        }),
+                        length: 2,
+                    }
+                );
             }
-        );
+        }
     }
 
     #[test]
@@ -6176,7 +6181,6 @@ mod tests {
             "struct Point { x: i32, y: Later }\n",
             "struct Later { flag: bool }\n",
             "fn identity(value: Point) -> Later { return value; }\n",
-            // 引数なし `return;` は構文解析がまだ受理しないため、戻り値省略だけを見る
             "fn nothing() { let ignored: i32 = 0; }\n"
         ));
         let mut diagnostics = Vec::new();
@@ -6251,6 +6255,27 @@ mod tests {
                 .collect::<Vec<_>>(),
             "{source}"
         );
+    }
+
+    #[test]
+    fn unit_storage_counts_one_byte_in_nested_aggregates() {
+        let sizes = HashMap::new();
+        let size = |ty: &ResolvedType| object_size_lower_bound(ty, &sizes);
+        let array = |element, length| ResolvedType::Array {
+            element: Box::new(element),
+            length,
+        };
+        assert_eq!(size(&ResolvedType::Unit), 1);
+        let row = array(ResolvedType::Unit, 3);
+        assert_eq!(size(&array(row.clone(), 2)), 6);
+        let huge = array(row, OBJECT_SIZE_LIMIT / 3 + 1);
+        assert!(aggregate_size_exceeds_limit(&huge, &sizes));
+        assert!(!aggregate_size_exceeds_limit(&array(huge, 2), &sizes));
+
+        let full = array(ResolvedType::Unit, OBJECT_SIZE_LIMIT);
+        assert_eq!(size(&full), OBJECT_SIZE_LIMIT);
+        let tuple = ResolvedType::Tuple(vec![full, ResolvedType::Unit]);
+        assert!(aggregate_size_exceeds_limit(&tuple, &sizes));
     }
 
     #[test]
@@ -6922,11 +6947,6 @@ mod tests {
         // 4.3 が位置ごとの規則を持つ。ここではローカル注釈がその規則を通ることを確かめる。
         let cases = [
             (
-                "Unit",
-                "fn main() -> i32 { let x: Unit = 0; return 0; }\n",
-                "Unit",
-            ),
-            (
                 "void",
                 "fn main() -> i32 { let x: void = 0; return 0; }\n",
                 "void",
@@ -6935,11 +6955,6 @@ mod tests {
                 "zero length",
                 "fn main() -> i32 { let x: [i32; 0] = 0; return 0; }\n",
                 "0]",
-            ),
-            (
-                "Unit element",
-                "fn main() -> i32 { let x: [Unit; 3] = 0; return 0; }\n",
-                "Unit",
             ),
             (
                 "undefined struct",
@@ -7634,15 +7649,15 @@ mod tests {
     }
 
     #[test]
-    fn a_duplicate_struct_field_annotated_with_unit_is_still_rejected() {
-        let source = "struct S { x: i32, x: Unit }\nfn main() -> i32 { return 0; }\n";
-
-        let diagnostics = analyze_source(source);
-
-        assert_eq!(diagnostics.len(), 2, "{diagnostics:?}");
-        assert!(
-            diagnostics[1].message.contains("`Unit` holds no value"),
-            "{diagnostics:?}"
+    fn a_duplicate_unit_field_reports_only_the_duplicate_name() {
+        let source = "struct S { x: i32, x: Unit }";
+        let start = source.rfind('x').unwrap();
+        assert_eq!(
+            analyze_source(source),
+            [Diagnostic::new(
+                "duplicate field declaration `x`",
+                Span::new(start, start + 1)
+            )]
         );
     }
 
@@ -7812,16 +7827,10 @@ mod tests {
     }
 
     #[test]
-    fn a_declaration_cannot_take_the_type_of_a_function_that_returns_no_value() {
-        let source = "fn nothing() { }\nfn main() -> i32 { let x = nothing(); return 0; }\n";
-
+    fn a_declaration_infers_unit_from_a_call() {
+        let source = "fn nothing() { }\nfn main() -> i32 { let x = nothing(); x; return 0; }\n";
         let diagnostics = analyze_source(source);
-
-        assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
-        assert!(diagnostics[0].message.contains("Unit"), "{diagnostics:?}");
-        // 定義側の `nothing()` ではなく呼び出しの位置
-        let call = at(source, "= nothing()");
-        assert_eq!(diagnostics[0].span, Span::new(call.start + 2, call.end));
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
     }
 
     #[test]
@@ -7841,7 +7850,11 @@ mod tests {
         let diagnostics = analyze_source(value_position);
 
         assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
-        assert!(diagnostics[0].message.contains("Unit"), "{diagnostics:?}");
+        assert_eq!(
+            diagnostics[0].message,
+            "assignment does not produce a value"
+        );
+        assert_eq!(diagnostics[0].span, at(value_position, "y = 1"));
     }
 
     #[test]
@@ -7876,17 +7889,17 @@ mod tests {
     }
 
     #[test]
-    fn a_function_without_a_return_type_cannot_return_a_value() {
-        let source = "fn nothing() { return 1; }\n";
+    fn unit_returns_reject_a_number_at_the_returned_expression() {
+        for source in [
+            "fn nothing() { return 1; }",
+            "fn nothing() -> Unit { return 1; }",
+        ] {
+            let diagnostics = analyze_source(source);
 
-        let diagnostics = analyze_source(source);
-
-        assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
-        assert!(
-            diagnostics[0].message.contains("cannot return a value"),
-            "{diagnostics:?}"
-        );
-        assert_eq!(diagnostics[0].span, at(source, "1"));
+            assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+            assert_eq!(diagnostics[0].message, "expected `Unit`, found `i32`");
+            assert_eq!(diagnostics[0].span, at(source, "1"));
+        }
     }
 
     #[test]
@@ -7985,12 +7998,7 @@ mod tests {
                 "fn main() -> i32 { let x: i32 = 1; x + 1 = 2; return 0; }\n",
                 "x + 1",
             ),
-            // 値を持たない左辺でも、値位置の`Unit`拒否ではなく代入先の誤りとして報告する
             ("fn g() {} fn main() -> i32 { g() = 1; return 0; }\n", "g()"),
-            (
-                "fn main() -> i32 { let mut x: i32 = 0; (x = 1) = 2; return 0; }\n",
-                "x = 1",
-            ),
             // 代入できない式との型不一致は、代入先の誤りから派生するので重ねない
             (
                 "fn g() -> i32 { return 0; } fn main() -> i32 { g() = true; return 0; }\n",
@@ -8014,6 +8022,24 @@ mod tests {
                 "{source}"
             );
             assert_eq!(diagnostics[0].span, at_last(source, fragment), "{source}");
+        }
+    }
+
+    #[test]
+    fn assignment_as_a_destination_is_neither_a_place_nor_a_value() {
+        let source = "fn main() -> i32 { let mut x: i32 = 0; (x = 1) = 2; return 0; }\n";
+        let diagnostics = analyze_source(source);
+        assert_eq!(diagnostics.len(), 2, "{diagnostics:?}");
+        assert_eq!(
+            diagnostics[0].message,
+            "invalid left-hand side of assignment"
+        );
+        assert_eq!(
+            diagnostics[1].message,
+            "assignment does not produce a value"
+        );
+        for diagnostic in diagnostics {
+            assert_eq!(diagnostic.span, at(source, "x = 1"));
         }
     }
 
@@ -8757,8 +8783,7 @@ mod tests {
     }
 
     #[test]
-    fn a_statement_position_expression_may_have_no_value() {
-        // 式文だけが Unit を許す。呼び出しの結果を捨てる書き方は従来どおり通る
+    fn a_statement_may_discard_a_unit_call() {
         let source = "fn nothing() { }\nfn main() -> i32 { nothing(); return 0; }\n";
 
         assert!(

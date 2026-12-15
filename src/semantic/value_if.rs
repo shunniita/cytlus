@@ -1,5 +1,5 @@
 use super::*;
-use typing::{Expectation, TypeResult, TypingContext, resolve_value};
+use typing::{Expectation, TypeResult, TypingContext};
 
 pub(super) fn type_if(
     expression: &Expression,
@@ -17,17 +17,16 @@ pub(super) fn type_if(
     };
     let before = cx.diagnostics.len();
     check_condition(condition, cx);
-    let branch_expectation = tagged_unions::branch_expectation(expectation);
     let mut results = Vec::with_capacity(2);
     for branch in [consequence, alternative] {
         cx.scopes.enter_scope();
         cx.defer_names.push_frame();
-        let ty = resolve_value(branch, branch_expectation, cx);
+        let ty = tagged_unions::resolve_branch(branch, expectation, cx);
         results.push((branch.span(), ty));
         cx.defer_names.pop_frame();
         cx.scopes.leave_scope();
     }
-    let ty = tagged_unions::unify_branch_types(expression.span(), &results, expectation, cx);
+    let ty = tagged_unions::unify_branch_types(&results, expectation, cx);
     if cx.diagnostics.len() != before {
         return TypeResult::Poisoned;
     }
@@ -60,7 +59,7 @@ pub(super) fn type_binding(
     cx.scopes.enter_scope();
     cx.defer_names.push_frame();
     typing::declare_immutable_binding(name, ty, cx);
-    let result = resolve_value(body, expectation, cx);
+    let result = tagged_unions::resolve_branch(body, expectation, cx);
     cx.defer_names.pop_frame();
     cx.scopes.leave_scope();
     if cx.diagnostics.len() != before {

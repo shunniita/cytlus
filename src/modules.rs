@@ -456,6 +456,7 @@ fn expression_needs_bundled_std(expression: &Expression) -> bool {
         Expression::Identifier(_)
         | Expression::IntegerLiteral { .. }
         | Expression::FloatLiteral { .. }
+        | Expression::UnitLiteral { .. }
         | Expression::Boolean { .. }
         | Expression::StringLiteral { .. } => false,
         Expression::QualifiedName { module, .. } => module.value == IMPLICIT_STD_MODULE,

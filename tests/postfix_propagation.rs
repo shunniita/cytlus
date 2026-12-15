@@ -213,12 +213,16 @@ fn result_payload_and_destination_types_are_checked_before_emission() {
         );
         only_error_at(&source, &[], message, "?");
     }
-    only_error_at(
-        "import std; fn unit() {} fn f(r:std.Result<i32,i32>) -> std.Result<i32,i32> { unit()?; return r; }",
-        &[],
-        "postfix `?` requires a bundled std.Result or std.Option operand",
-        "?",
-    );
+    for operand in ["unit()", "()"] {
+        only_error_at(
+            &format!(
+                "import std; fn unit() {{}} fn f(r:std.Result<i32,i32>) -> std.Result<i32,i32> {{ {operand}?; return r; }}"
+            ),
+            &[],
+            "postfix `?` requires a bundled std.Result or std.Option operand",
+            "?",
+        );
+    }
 }
 
 fn accepts(source: &str) {

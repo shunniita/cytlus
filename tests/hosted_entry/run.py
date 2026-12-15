@@ -34,7 +34,7 @@ NONRETURN = {"block_body": (True, ["HOST_STARTED", "MARK:1", "BLOCK_STARTED"]),
 FIXED_DIAGNOSTICS = {"fixed_root": "fixed_root.cyt:1:15", "fixed_export": "retained.cyt:1:18",
                      "library": "library.cyt:1:14", "unit_fixed": "unit_fixed.cyt:1:15"}
 NAME_CASES = ("dropped_main", "freestanding", "portable_library")
-UNIT_ERRORS = ("unit_bare_return", "unit_value_return")
+UNIT_RETURNS = {"unit_value_return": 1, "unit_bare_return": 0}
 VALUES = (-2147483648, -65536, -32769, -32768, -32767, -1, 0, 1, 7, 29,
           32766, 32767, 32768, 65536, 2147483647)
 SPECIAL_NAMES = {
@@ -204,6 +204,23 @@ class Runner:
         self.completed(self.command(label + "-run", [executable]), label + " run")
         return {"fixture": fixture, "oracle": "observer.c", "scenario": scenario}
 
+    def unit_return_case(self, name, cc, std, opt):
+        label = f"runtime-{name}-{cc}-{std}-{opt}"
+        source = self.observed(self.generate(name), label)
+        driver = self.output / f"{label}-driver.c"
+        expected = UNIT_RETURNS[name]
+        driver.write_text(f"""int cytlus_observed_startup(void);
+static unsigned calls;
+void noop(void) {{ ++calls; }}
+int main(void) {{
+    int status = cytlus_observed_startup();
+    return status != 0 || calls != {expected};
+}}
+""", encoding="utf-8")
+        executable = self.build(label, cc, std, opt, [source, driver])
+        self.completed(self.command(label + "-run", [executable]), label + " run")
+        return {"fixture": name, "oracle": driver.name, "startup_exit": 0, "noop_calls": expected}
+
     def nonreturn_case(self, name, cc, std, opt):
         label = f"nonreturn-{name}-{cc}-{std}-{opt}"
         source = self.observed(self.generate(name), label)
@@ -265,25 +282,6 @@ class Runner:
         position = FIXED_DIAGNOSTICS[name]
         require(position in diagnostic, f"fixed declaration position missing: {diagnostic}")
         return {"diagnostics": 1, "position": position, "stdout_bytes": 0, "exit": 1}
-
-    def unit_return_diagnostics(self, name):
-        path = HERE / "cases" / f"{name}.cyt"
-        source = path.read_text(encoding="utf-8")
-        if name == "unit_bare_return":
-            offset = source.index(";")
-            message = "expected an expression, found `;`"
-        else:
-            offset = source.index("return ") + len("return ")
-            message = "a function without a return type cannot return a value"
-        prefix = source[:offset]
-        position = f"{name}.cyt:{prefix.count(chr(10)) + 1}:{len(prefix.rsplit(chr(10), 1)[-1]) + 1}"
-        result = self.command(f"cli-{name}", [self.cli, path.as_posix()])
-        diagnostic = result["stderr"].decode("utf-8", "replace")
-        require(result["started"] and not result["timed_out"] and result["exit_code"] == 1 and not result["stdout"],
-                "Unit return rejection must exit 1 with empty stdout")
-        require(diagnostic.count("error:") == 1 and message in diagnostic and position in diagnostic,
-                f"existing Unit return diagnostic/position changed: {diagnostic}")
-        return {"diagnostics": 1, "position": position, "message": message, "stdout_bytes": 0, "exit": 1}
 
     def exempt_case(self, name, cc, std, opt):
         label = f"names-{name}-{cc}-{std}-{opt}"
@@ -424,6 +422,7 @@ class Runner:
 
     def native_checks(self, suites):
         groups = (("runtime", "runtime", RUNTIME, self.runtime_case),
+                  ("runtime", "runtime", UNIT_RETURNS, self.unit_return_case),
                   ("runtime", "ABI", ABI_RESULTS, self.abi_case),
                   ("nonreturn", "nonreturn", NONRETURN, self.nonreturn_case),
                   ("names", "names", NAME_CASES, self.exempt_case))
@@ -452,9 +451,6 @@ class Runner:
             for name in FIXED_DIAGNOSTICS:
                 if self.chosen(name):
                     self.observe(f"diagnostic/{name}", lambda name=name: self.fixed_diagnostics(name))
-            for name in UNIT_ERRORS:
-                if self.chosen(name):
-                    self.observe(f"diagnostic/{name}", lambda name=name: self.unit_return_diagnostics(name))
         if "source-names" in suites:
             self.source_names()
         if "boundaries" in suites:
@@ -485,7 +481,8 @@ def main():
     parser.add_argument("--standard", action="append", choices=STANDARDS)
     parser.add_argument("--optimization", action="append", choices=("O0", "O2"))
     parser.add_argument("--suite", action="append", choices=SUITES)
-    parser.add_argument("--case", action="append", choices=tuple(RUNTIME) + tuple(NONRETURN) + tuple(FIXED_DIAGNOSTICS) + NAME_CASES + UNIT_ERRORS + tuple(ABI_RESULTS))
+    parser.add_argument("--case", action="append", choices=tuple(RUNTIME) + tuple(UNIT_RETURNS) + tuple(NONRETURN)
+                        + tuple(FIXED_DIAGNOSTICS) + NAME_CASES + tuple(ABI_RESULTS))
     parser.add_argument("--nonreturn-timeout", type=float, default=0.5)
     parser.add_argument("--output", help="new evidence directory; default target/hosted-entry-task6/<timestamp>")
     parser.add_argument("--negative-control", action="store_true", help="break the independent Unit trace oracle; expected runner exit 1")

@@ -775,6 +775,254 @@ fn site(source: &str, text: &str) -> Span {
     Span::new(start, start + text.len())
 }
 
+fn check_unit_position(source: &str, already_reported: &[SemanticDiagnostic]) -> InstanceAnalysis {
+    let mut program = parse(source);
+    crate::trait_paths::rewrite(&mut program);
+    let (mut bodies, declared, signatures) = check_function_bodies(&program, None);
+    assert_eq!(declared, []);
+    // Unit の推論を解禁する前に、解決済みの see の型引数だけを差し替える。
+    for target in bodies.call_functions.generic_targets.values_mut() {
+        if program.functions[target.function.0].name.value == "see" {
+            let inferred = target.inferred.as_mut().unwrap();
+            inferred.0[0] = SymbolicType::Primitive(ResolvedType::Unit);
+        }
+    }
+    check_instances(&program, None, &bodies, already_reported, &signatures, None)
+}
+
+#[test]
+fn invalid_unit_position_stops_before_reserving_a_shared_instance() {
+    let source = "fn see<T>(v: &T) {} fn main() { let v = 1i32; see(&v); see(&v); }";
+    let result = check_unit_position(source, &[]);
+    let calls = &result.inputs.as_ref().unwrap().globals.source_types.calls;
+    assert_eq!(calls.len(), 2);
+    for call in calls.values() {
+        assert_eq!(call.type_arguments, [ResolvedType::Unit]);
+        assert!(call.invalid_position);
+        assert_eq!(call.instance, None);
+    }
+    assert_eq!(result.instance_declarations, []);
+    assert_eq!(result.edges, 0);
+    assert_eq!(
+        result.bodies.keys().copied().collect::<Vec<_>>(),
+        [FunctionId(1)]
+    );
+    let expected: Vec<_> = source
+        .match_indices("see(&v)")
+        .map(|(start, _)| {
+            SemanticDiagnostic::new(
+                "`Unit` is not allowed in this type position",
+                Span::new(start, start + 3),
+            )
+        })
+        .collect();
+    assert_eq!(result.diagnostics, expected);
+
+    let valid = analyze(&parse(source));
+    assert_eq!(valid.diagnostics, []);
+    assert_eq!(valid.instance_declarations, [FunctionId(0)]);
+    assert_eq!(valid.edges, 2);
+    assert_eq!(valid.bodies.len(), 2);
+    let calls = &valid.inputs.as_ref().unwrap().globals.source_types.calls;
+    assert_eq!(calls.len(), 2);
+    for call in calls.values() {
+        assert_eq!(call.instance, Some(FunctionId(2)));
+    }
+}
+
+fn load_reference_program(source: &str) -> Program {
+    use crate::modules::{InMemoryModuleSource, load_program};
+
+    let mut sources = InMemoryModuleSource::new();
+    sources.add_file("main.cyt", source);
+    load_program("main.cyt", &sources).unwrap().program
+}
+
+fn reference_position_errors(
+    source: &str,
+    body: &str,
+    fragments: &[&str],
+    context: &str,
+) -> Vec<SemanticDiagnostic> {
+    let mut offset = source.find(body).unwrap();
+    fragments
+        .iter()
+        .map(|fragment| {
+            let start = offset + source[offset..].find(fragment).unwrap();
+            offset = start + fragment.len();
+            SemanticDiagnostic::new(
+                format!("`Unit` is not allowed in this type position{context}"),
+                Span::new(start, offset),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn invalid_reference_calls_and_their_consumers_have_no_concrete_targets() {
+    let source = "import std; fn see<T>(a: &T) -> i32 { return 1; } fn id<T>(x: T) {}
+                  fn main() { let u = (); let mut a = (); let mut b = ();
+                  id(see(&u)); id(see::<Unit>(&u)); std.swap(&mut a, &mut b); }";
+    let program = load_reference_program(source);
+    let facts = const_eval::prepare(&program).facts;
+    let (bodies, inputs, declared, signatures) =
+        type_declaration_bodies(&program, None, &facts, Default::default());
+    assert_eq!(
+        declared,
+        reference_position_errors(source, "fn main", &["see", "<Unit>", "std.swap"], "")
+    );
+    let calls = &inputs.globals.source_types.calls;
+    assert_eq!(calls.len(), 3);
+    for text in ["see(&u)", "see::<Unit>(&u)", "std.swap(&mut a, &mut b)"] {
+        let call = &calls[&site(source, text)];
+        assert!(call.invalid_position);
+        assert_eq!(call.type_arguments, [ResolvedType::Unit]);
+        assert_eq!(call.instance, None);
+    }
+    assert!(bodies.generic_call_targets().is_empty());
+    let result = check_instances_with_constants(
+        &program,
+        None,
+        &bodies,
+        &declared,
+        &signatures,
+        None,
+        &facts,
+    );
+    assert_eq!(result.diagnostics, []);
+    assert_eq!(result.instance_declarations, []);
+    assert_eq!(result.edges, 0);
+    assert_eq!(result.bodies.len(), 1);
+}
+
+#[test]
+fn repeated_reference_calls_share_only_valid_instances() {
+    for (declaration, calls, fragments) in [
+        (
+            "fn see<T>(a: &T) {}",
+            "see::<T>(&u); see(&u); see::<T>(&u); see(&u);",
+            &["<T>", "see", "<T>", "see"][..],
+        ),
+        (
+            "import std;",
+            "let mut a = u; let mut b = u; std.swap(&mut a, &mut b); std.swap(&mut a, &mut b);",
+            &["std.swap", "std.swap"][..],
+        ),
+    ] {
+        let count = fragments.len();
+        for (value, invalid) in [("()", true), ("1i32", false)] {
+            let source = format!(
+                "{declaration} fn relay<T: Copy>(u: T) {{ {calls} }}
+                 fn main() {{ relay({value}); }}"
+            );
+            let program = load_reference_program(&source);
+            let result = analyze(&program);
+            let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+            let root = &sources.calls[&site(&source, &format!("relay({value})"))];
+            let relay = root.instance.unwrap();
+            let prepared = &sources.instance_calls[&relay];
+            assert_eq!(prepared.len(), count, "{source}");
+            assert_eq!(result.signature_counts[&relay], (1, count - 1));
+            let first = prepared.values().next().unwrap();
+            for call in prepared.values() {
+                assert_eq!(call.target, first.target);
+                assert_eq!(call.type_arguments, root.type_arguments);
+                assert_eq!(call.invalid_position, invalid);
+                assert_eq!(call.instance, first.instance);
+            }
+            if invalid {
+                assert_eq!(first.type_arguments, [ResolvedType::Unit]);
+                assert_eq!(first.instance, None);
+                assert_eq!(result.instance_declarations, [root.target]);
+                assert_eq!(result.edges, 1);
+                assert_eq!(result.bodies.len(), 2);
+                assert_eq!(
+                    result.diagnostics,
+                    reference_position_errors(&source, calls, fragments, " (in relay::<Unit>)")
+                );
+            } else {
+                assert_eq!(result.diagnostics, []);
+                assert_eq!(result.instance_declarations, [root.target, first.target]);
+                assert_eq!(result.edges, count + 1);
+                assert!(result.bodies[&first.instance.unwrap()].is_some());
+            }
+        }
+    }
+}
+
+#[test]
+fn relay_reports_both_unit_references_only_during_instantiation() {
+    let source = "fn see<T>(a: &T) {} fn relay<T>(v: T) { see(&v); see(&v); }\n\
+                  fn main() { relay(()); }";
+    let (declared, result) = analyze_with_builtin_bounds(source);
+    assert_eq!(declared, []);
+    let sources = &result.inputs.as_ref().unwrap().globals.source_types;
+    let relay = sources.calls[&site(source, "relay(())")].instance.unwrap();
+    let calls = &sources.instance_calls[&relay];
+    assert_eq!(calls.len(), 2);
+    for call in calls.values() {
+        assert_eq!(call.target, FunctionId(0));
+        assert_eq!(call.type_arguments, [ResolvedType::Unit]);
+        assert!(call.invalid_position);
+        assert_eq!(call.instance, None);
+    }
+    assert_eq!(result.signature_counts[&relay], (1, 1));
+    assert_eq!(result.instance_declarations, [FunctionId(1)]);
+    assert_eq!(result.edges, 1);
+    assert_eq!(
+        result.bodies.keys().copied().collect::<Vec<_>>(),
+        [FunctionId(2), relay]
+    );
+    assert_eq!(
+        result.diagnostics,
+        reference_position_errors(
+            source,
+            "fn relay",
+            &["see", "see"],
+            " (in relay::<Unit>, requested at main.cyt:2:13)",
+        )
+    );
+}
+
+#[test]
+fn unit_position_errors_are_scoped_to_the_caller_and_skip_declared_errors() {
+    let source = "fn see<T>(v: &T) {} fn relay<T>(v: T) { see(&v); }
+                  fn main() { relay(1i32); relay(true); relay(2i32); }";
+    let span = site(source, "see");
+    let message = "`Unit` is not allowed in this type position";
+    let result = check_unit_position(source, &[]);
+    assert_eq!(result.instance_declarations, [FunctionId(1), FunctionId(1)]);
+    assert_eq!(result.edges, 3);
+    assert_eq!(
+        result.diagnostics,
+        ["i32", "bool"]
+            .map(|ty| SemanticDiagnostic::new(format!("{message} (in relay::<{ty}>)"), span))
+    );
+    // 診断キーは報告箇所のコード位置を含むため、同じ規則で発生した診断を渡す。
+    let declared = &result.diagnostics[..1];
+    assert_eq!(check_unit_position(source, declared).diagnostics, []);
+}
+
+#[test]
+fn failed_bound_skips_the_signature_and_unit_position_diagnostic() {
+    let source = "fn see<T: Ord>(v: &T) {} fn main() { let v = 1i32; see(&v); }";
+    let result = check_unit_position(source, &[]);
+    let span = site(source, "see(&v)");
+    let call = &result.inputs.as_ref().unwrap().globals.source_types.calls[&span];
+    assert_eq!(call.type_arguments, [ResolvedType::Unit]);
+    assert!(call.bound_failed);
+    assert!(!call.invalid_position);
+    assert!(call.signature.params.is_empty());
+    assert_eq!(call.signature.return_type, ResolvedType::Unknown);
+    assert_eq!(
+        result.diagnostics,
+        [SemanticDiagnostic::new(
+            "`Unit` does not satisfy built-in bound `Ord`",
+            span,
+        )]
+    );
+}
+
 #[test]
 fn concrete_argument_snapshot_includes_new_types_in_the_body_and_literals() {
     use TypeArgumentState::{Invalid, Valid};
@@ -977,8 +1225,8 @@ fn closed_diagnostics_are_reported_only_at_declaration() {
     for (argument, text, message) in [
         (
             "Unit",
-            "Unit",
-            "`Unit` holds no value, so it cannot be used here",
+            "leaf::<Unit>()",
+            "`Unit` does not satisfy built-in bound `Ord`",
         ),
         (
             "bool",

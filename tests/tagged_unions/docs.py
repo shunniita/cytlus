@@ -15,8 +15,8 @@ TEST_SUPPORT = ROOT / 'tests/test_support'
 sys.path.insert(0, str(TEST_SUPPORT))
 from cargo_artifact import cytlusc_executable
 
-ACCEPTED_COUNT = 18
-REJECTED_COUNT = 23
+ACCEPTED_COUNT = 20
+REJECTED_COUNT = 26
 
 
 def require(condition, message):
@@ -63,7 +63,13 @@ def check_examples():
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
         document = (ROOT / manifest['document']).resolve()
         require(document.is_relative_to(ROOT), 'document outside repository')
-        found = re.findall(r'<!-- tu-example: ([a-z0-9_]+) -->\s*```cytlus\n(.*?)```', document.read_text(encoding='utf-8'), re.S)
+        pattern = re.compile(r'<!-- tu-example: ([a-z0-9_]+) -->\s*```cytlus\n(.*?)```', re.S)
+        guide = document.read_text(encoding='utf-8')
+        language = (ROOT / 'docs/LANGUAGE_SPEC.md').read_text(encoding='utf-8')
+        unit_section = language.split('## Unit の値と返却\n', 1)[1].split('\n## ', 1)[0]
+        found = pattern.findall(guide) + pattern.findall(unit_section)
+        require(len(found) == len(re.findall(r'^```cytlus$', guide + '\n' + unit_section, re.M)), 'unmarked documentation example')
+        require(len(found) == guide.count('<!-- tu-example:') + language.count('<!-- tu-example:'), 'orphan example marker')
         blocks = dict(found)
         require(len(found) == len(blocks), 'duplicate documentation block')
         examples = manifest['examples']
@@ -129,6 +135,9 @@ def check_examples():
                 error_line = next(line for line in stderr.splitlines() if b'error:' in line)
                 require(message.encode('utf-8') in error_line.partition(b'error:')[2],
                         f'{identity}: expected diagnostic text {message!r} in {error_line.decode("utf-8", errors="replace")!r}')
+                if 'position' in example:
+                    require(code == 1 and error_line == ('error: ' + message).encode(), identity + ': unexpected diagnostic')
+                    require(f" --> {source}:{example['position']}".encode() in stderr.splitlines(), identity + ': wrong span')
                 observations.append({'id': identity, 'rejected': True})
                 continue
             require(code == 0 and stdout and not stderr, identity + ': accepted example rejected')

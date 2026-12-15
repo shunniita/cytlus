@@ -3,7 +3,9 @@
 From the repository root, run (the output directory must not exist):
     python3 -B tests/generic_functions/inference_explicit_equivalence.py \
         target/debug/cytlusc.exe /path/to/new-equivalence-results
-Add --negative-control to change one explicit type argument and require failure.
+Add --negative-control to change one explicit type argument, or
+--negative-control-mixed to substitute the inferred conflict for the explicit
+mismatch. Each control must independently fail in both profiles.
 Both profiles, generated inputs, compiler outputs and commands are saved there.
 Type arguments below come from fixture declarations and values, never generated C.
 """
@@ -32,7 +34,6 @@ ACCEPTED = {
 }
 REJECTED = {
     'bound': {'add': ['bool']},
-    'callable': {'many': ['u8', 'u8', 'u8']},
     'generic_literal': {'first': ['T', 'T', 'T'], 'mismatch': ['u8'],
                         'range': ['u8'], 'shift': ['u8']},
     'length': {'row': ['u8']},
@@ -42,6 +43,7 @@ REJECTED = {
               'option': ['u8']},
     'type_arguments': {'id': ['c_int', '(i32, i32)', '[(i32, i32); 1]']},
 }
+MIXED = 'inference_rejected_callable.cyt'
 # Only these exact type syntax ranges may correspond to the inferred callee.
 TYPE_DIAGNOSTICS = {
     'inference_rejected_move.cyt': {('id', '[T; 1]'): '[T; 1]'},
@@ -112,14 +114,20 @@ def make_cases():
     oracle = json.loads((FIXTURES / 'inference/rejections.json').read_text(encoding='utf-8'))
     determined = [case for case in oracle if case['type_arguments_determined']]
     expected = {'inference_rejected_' + key + '.cyt' for key in REJECTED}
-    require(len(determined) == 8 and {case['source'] for case in determined} == expected,
+    require(len(determined) == 7 and {case['source'] for case in determined} == expected,
             'determined rejection inventory changed')
+    mixed = [case for case in oracle if case['source'] == MIXED]
+    require(len(mixed) == 1 and mixed[0]['type_arguments_determined'] is False,
+            'mixed rejection inventory changed')
     for case in determined:
         name = case['source']
         source = (FIXTURES / name).read_text(encoding='utf-8')
         key = name.removeprefix('inference_rejected_').removesuffix('.cyt')
         explicit, edits = insert_types(source, REJECTED[key])
         cases[name] = (source, explicit, edits, case['diagnostics'])
+    source = (FIXTURES / MIXED).read_text(encoding='utf-8')
+    explicit, edits = insert_types(source, {'many': ['u8', 'u8', 'u8']})
+    cases[MIXED] = (source, explicit, edits, mixed[0]['diagnostics'])
     require(all(edits for _, _, edits, _ in cases.values()), 'empty transformation')
     return cases
 
@@ -231,7 +239,7 @@ def compile_case(compiler, out, variant, profile, name):
     return result
 
 
-def compare(name, case, left, right):
+def compare(name, case, left, right, negative_control_mixed=False):
     if case[3] is None:
         require(left.returncode == right.returncode == 0 and left.stdout and right.stdout
                 and not left.stderr and not right.stderr, name + ': expected acceptance with nonempty C')
@@ -248,12 +256,20 @@ def compare(name, case, left, right):
                 name + ': inferred bound diagnostic width changed')
     require([item[:4] for item in inferred] == expected,
             name + ': inferred diagnostics differ from fixed oracle: ' + repr(inferred))
-    require(inferred == explicit, name + ': diagnostic text/position/width/order/count mismatch: '
+    expected_explicit = inferred.copy()
+    if name == MIXED:
+        # Only the second call conflicts. Both spans use the original source coordinates.
+        require(len(inferred) == len(explicit) == 4 and inferred[2][2:] == (5, 18, len('1u8')),
+                name + ': inferred conflict span changed')
+        expected_explicit[2] = ('expected `u8`, found `Unit`', name, 5, 10, len('unit()'))
+        if negative_control_mixed:
+            explicit[2] = inferred[2]
+    require(expected_explicit == explicit, name + ': diagnostic text/position/width/order/count mismatch: '
             + repr({'inferred': inferred, 'explicit': explicit}))
     return len(inferred)
 
 
-def run(compiler, out, negative_control):
+def run(compiler, out, negative_control, negative_control_mixed=False):
     out.mkdir(parents=True, exist_ok=False)
     cases = make_cases()
     if negative_control:
@@ -280,6 +296,7 @@ def run(compiler, out, negative_control):
     manifest = {'source_revision': revision, 'compiler': str(compiler),
                 'compiler_sha256': sha256(compiler.read_bytes()).hexdigest(),
                 'negative_control': negative_control, 'inputs_sha256': inputs,
+                'negative_control_mixed': negative_control_mixed,
                 'transformed_calls': {name: len(case[2]) for name, case in cases.items()}}
     (out / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     observations = []
@@ -290,7 +307,8 @@ def run(compiler, out, negative_control):
                 right = compile_case(compiler, out, 'explicit', profile, name)
                 record = {'source': name, 'profile': profile}
                 try:
-                    record.update(diagnostics=compare(name, case, left, right), passed=True)
+                    record.update(diagnostics=compare(name, case, left, right, negative_control_mixed),
+                                  passed=True)
                 except ValueError as error:
                     record.update(passed=False, error=str(error))
                     print('MISMATCH: ' + str(error), file=sys.stderr)
@@ -307,10 +325,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('compiler', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--negative-control', action='store_true')
+    controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--negative-control', action='store_true')
+    controls.add_argument('--negative-control-mixed', action='store_true')
     args = parser.parse_args()
     try:
-        run(args.compiler.resolve(), args.output.resolve(), args.negative_control)
+        run(args.compiler.resolve(), args.output.resolve(), args.negative_control,
+            args.negative_control_mixed)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         print('FAIL equivalence: ' + str(error), file=sys.stderr)
         sys.exit(1)

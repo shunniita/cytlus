@@ -1,4 +1,4 @@
-use super::{CExpr, CExprContext, CExprForm, CodeGenerator};
+use super::{CExpr, CExprContext, CExprForm, CodeGenerator, Demand};
 use crate::ast::{BlockStatement, Expression, MatchArm};
 use crate::creserved::NamePosition;
 use crate::diagnostic::Span;
@@ -319,6 +319,7 @@ impl CodeGenerator<'_> {
         scrutinee: &Expression,
         arms: &[MatchArm<Box<Expression>>],
         replacements: &[(Span, CExpr)],
+        demand: Demand,
     ) -> CExpr {
         let plan = self
             .body()
@@ -331,7 +332,11 @@ impl CodeGenerator<'_> {
             parts.push(format!("(void){subject_var}"));
         }
 
-        let is_unit = plan.result_type == crate::types::ResolvedType::Unit;
+        let arm_demand = if plan.result_type == crate::types::ResolvedType::Unit {
+            demand
+        } else {
+            Demand::Value
+        };
         let arm_count = plan.arms.len();
         let last_index = arm_count - 1;
         let mut combined = self.render_match_expression_arm(
@@ -339,7 +344,7 @@ impl CodeGenerator<'_> {
             &subject_var,
             &plan.arms[last_index],
             &arms[last_index].body,
-            is_unit,
+            arm_demand,
             replacements,
         );
         for index in (0..last_index).rev() {
@@ -355,7 +360,7 @@ impl CodeGenerator<'_> {
                 &subject_var,
                 &plan.arms[index],
                 &arms[index].body,
-                is_unit,
+                arm_demand,
                 replacements,
             );
             combined = format!("{cond} ? {arm_value} : {combined}");
@@ -449,13 +454,11 @@ impl CodeGenerator<'_> {
         storage: Option<&crate::types::EvaluationTempRequest>,
     ) -> CExpr {
         self.emit_propagating_match_branches(site, scrutinee, arms, |generator, index| {
-            let value = generator.evaluate_expression(&arms[index].body);
-            let value = super::in_context(value, CExprContext::AssignmentValue);
-            if let Some(storage) = storage {
-                generator.emit(&format!("{} = {value};", generator.temp_for(storage.key)));
-            } else {
-                generator.emit(&format!("(void)({value});"));
-            }
+            generator.evaluate_value_tail(
+                &arms[index].body,
+                storage,
+                CExprContext::AssignmentValue,
+            );
         });
         CExpr {
             text: storage.map_or_else(
@@ -584,13 +587,15 @@ impl CodeGenerator<'_> {
         subject_var: &str,
         arm_plan: &MatchArmPlan,
         body: &Expression,
-        is_unit: bool,
+        demand: Demand,
         replacements: &[(Span, CExpr)],
     ) -> String {
         let mut parts = self.match_arm_binding_assignments(subject, subject_var, arm_plan, false);
-        let raw_value =
-            self.expression_in_with(body, CExprContext::AssignmentValue, replacements, true);
-        let value = if is_unit {
+        let raw_value = super::in_context(
+            self.render_expression_for(body, replacements, true, demand),
+            CExprContext::AssignmentValue,
+        );
+        let value = if demand == Demand::Discard {
             format!("(void)({raw_value})")
         } else {
             raw_value

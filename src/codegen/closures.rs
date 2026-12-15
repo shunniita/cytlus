@@ -1,5 +1,4 @@
-use super::CodeGenerator;
-use super::{CExpr, CExprContext, CExprForm};
+use super::{CExpr, CExprContext, CExprForm, CodeGenerator, c_return_type};
 use crate::ast::Expression;
 use crate::diagnostic::Span;
 use crate::types::{BodyId, ResolvedType};
@@ -232,7 +231,7 @@ impl CodeGenerator<'_> {
             }));
             let header = format!(
                 "static {} {}({}) {{",
-                self.c_type(return_type),
+                c_return_type(return_type, |ty| self.c_type(ty)),
                 names.helper,
                 params.join(", ")
             );
@@ -279,7 +278,7 @@ impl CodeGenerator<'_> {
             declarations.push(format!(
                 "typedef struct {} {{\n    {} (*{})({});\n    const void *{};\n}} {};\n",
                 names.ty,
-                self.c_type(return_type),
+                c_return_type(return_type, |ty| self.c_type(ty)),
                 names.call,
                 params.join(", "),
                 names.env,
@@ -332,7 +331,7 @@ impl CodeGenerator<'_> {
                 params.extend(parameters.iter().map(|ty| self.c_type(ty)));
                 format!(
                     "static {} {}({});",
-                    self.c_type(return_type),
+                    c_return_type(return_type, |ty| self.c_type(ty)),
                     names.helper,
                     params.join(", ")
                 )

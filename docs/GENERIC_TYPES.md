@@ -115,7 +115,22 @@ fn main() -> i32 {
 }
 ```
 
-終了値は`6 + 4 + 4 = 14`です。Unitと参照の型引数、参照の保存、move値を含む固定長配列は拒否します。copy型の具体化は配列要素に使え、配列は値コピーされます。
+終了値は`6 + 4 + 4 = 14`です。参照の型引数、参照の保存、move値を含む固定長配列は拒否します。copy型の具体化は配列要素に使え、配列は値コピーされます。
+
+## Unit を格納する
+
+`Box<Unit>` のフィールドには `()` を渡します。`Unit` は `Copy` を満たすので、この例の `Box<Unit>` はコピー後も元の値を使えます。2つのフィールドは等しく、終了値は1です。
+
+<!-- gt-example: unit_box -->
+```cytlus
+struct Box<T> { value: T }
+fn main() -> i32 {
+    let cell = Box::<Unit> { value: () };
+    let copy: Box<Unit> = cell;
+    if cell.value == copy.value { return 1; }
+    return 0;
+}
+```
 
 ## 主要な拒否例
 
