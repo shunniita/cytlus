@@ -49,3 +49,83 @@ fn leaf_flush(dest: Stream) -> std.Result<Unit, Error> {
     dest;
     return std.Result::<Unit, Error>::Err(Error::Flush());
 }
+
+impl Print for i8 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_signed(value as i64, dest);
+    }
+}
+
+impl Print for i16 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_signed(value as i64, dest);
+    }
+}
+
+impl Print for i32 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_signed(value as i64, dest);
+    }
+}
+
+impl Print for i64 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_signed(value, dest);
+    }
+}
+
+impl Print for u8 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_unsigned(value as u64, dest);
+    }
+}
+
+impl Print for u16 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_unsigned(value as u64, dest);
+    }
+}
+
+impl Print for u32 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_unsigned(value as u64, dest);
+    }
+}
+
+impl Print for u64 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_unsigned(value, dest);
+    }
+}
+
+impl Print for bool {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_bool(value, dest);
+    }
+}
+
+impl Print for str {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_text(value, dest);
+    }
+}
+
+pub fn print<T: Print>(x: T) -> std.Result<Unit, Error> {
+    return Print::<T>::write(&x, Stream::Out());
+}
+
+pub fn eprint<T: Print>(x: T) -> std.Result<Unit, Error> {
+    return Print::<T>::write(&x, Stream::Err());
+}
+
+pub fn print_ref<T: Print>(x: &T) -> std.Result<Unit, Error> {
+    return Print::<T>::write(&x, Stream::Out());
+}
+
+pub fn eprint_ref<T: Print>(x: &T) -> std.Result<Unit, Error> {
+    return Print::<T>::write(&x, Stream::Err());
+}
+
+pub fn write_str(text: str, dest: Stream) -> std.Result<Unit, Error> {
+    return leaf_text(text, dest);
+}

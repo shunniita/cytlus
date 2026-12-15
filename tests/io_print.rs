@@ -254,9 +254,9 @@ fn candidate_errors(root: &str, candidate: &str, local: Option<&str>) -> Vec<Str
 
 #[test]
 fn io_print_str_impl_requires_both_bundled_identities() {
-    let candidate = format!("{BUNDLED_IO}\n{STR_IMPL}");
+    let candidate = BUNDLED_IO;
     let files = sources(&[("main.cyt", SIMPLE_ROOT)]);
-    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
+    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, candidate)
         .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
     let generic = r#"import io;
 fn show<T: io.Print>(value: T) {
@@ -264,15 +264,15 @@ fn show<T: io.Print>(value: T) {
 }
 fn main() -> i32 { show::<str>("hello"); return 0; }"#;
     let files = sources(&[("main.cyt", generic)]);
-    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
+    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, candidate)
         .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
     let unsupported = "impl requires a concrete implementation type";
     assert_eq!(
-        candidate_errors(SIMPLE_ROOT, BUNDLED_IO, Some(&candidate)),
+        candidate_errors(SIMPLE_ROOT, BUNDLED_IO, Some(candidate)),
         [unsupported]
     );
     let orphan = "import io; impl io.Print for i32 {} fn main() -> i32 { return 0; }";
-    let errors = candidate_errors(orphan, &candidate, None);
+    let errors = candidate_errors(orphan, candidate, None);
     assert!(
         errors
             .iter()
@@ -280,7 +280,7 @@ fn main() -> i32 { show::<str>("hello"); return 0; }"#;
         "{errors:?}"
     );
     let root = "import io; impl io.Print for str {} fn main() -> i32 { return 0; }";
-    assert_eq!(candidate_errors(root, &candidate, None), [unsupported]);
+    assert_eq!(candidate_errors(root, candidate, None), [unsupported]);
     let other =
         format!("{candidate}\ntrait Other {{ fn check(value: &Self); }} impl Other for str {{}}");
     assert_eq!(candidate_errors(SIMPLE_ROOT, &other, None), [unsupported]);
@@ -327,4 +327,90 @@ fn io_print_invalid_bundled_declarations_stop_generation() {
             "{errors:?}"
         );
     }
+}
+
+fn assert_types_with_bundled_io(root: &str) {
+    let files = sources(&[("main.cyt", root)]);
+    compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+        .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+}
+
+#[test]
+fn io_print_infers_integer_literals_for_both_streams() {
+    assert_types_with_bundled_io(
+        "import io;
+fn main() -> i32 {
+    io.print(42);
+    io.eprint(42);
+    return 0;
+}
+",
+    );
+}
+
+#[test]
+fn io_print_every_builtin_type_by_value_borrow_and_generic_wrapper() {
+    let cases = [
+        ("i8", "-8"),
+        ("i16", "-16"),
+        ("i32", "-32"),
+        ("i64", "-64"),
+        ("u8", "8"),
+        ("u16", "16"),
+        ("u32", "32"),
+        ("u64", "64"),
+        ("bool", "true"),
+        ("str", "\"text\""),
+    ];
+    let mut body = String::new();
+    for (ty, literal) in cases {
+        body.push_str(&format!(
+            "    let v_{ty}: {ty} = {literal};
+    io.print(v_{ty});
+    io.eprint(v_{ty});
+    io.print_ref(&v_{ty});
+    io.eprint_ref(&v_{ty});
+    show::<{ty}>(v_{ty});
+"
+        ));
+    }
+    assert_types_with_bundled_io(&format!(
+        "import io;
+fn show<T: io.Print>(x: T) {{
+    io.print(x);
+}}
+fn main() -> i32 {{
+{body}    return 0;
+}}
+"
+    ));
+}
+
+#[test]
+fn io_print_move_values_survive_repeated_shared_borrows() {
+    assert_types_with_bundled_io(
+        "import std;
+import io;
+#[move]
+struct Item { n: i32 }
+impl io.Print for Item {
+    fn write(x: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        io.write_str(\"Item(\", dest);
+        io.Print::<i32>::write(&x.n, dest);
+        return io.write_str(\")\", dest);
+    }
+}
+fn consume(item: Item) -> i32 {
+    return item.n;
+}
+fn main() -> i32 {
+    let item = Item { n: 3 };
+    io.print_ref(&item);
+    io.eprint_ref(&item);
+    io.print_ref(&item);
+    io.eprint_ref(&item);
+    return consume(item);
+}
+",
+    );
 }
