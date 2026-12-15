@@ -53,6 +53,7 @@ impl ProvisionalSyntax {
             let mut loaded = LoadedProgram {
                 program: self.loaded.program.clone(),
                 sources: self.loaded.sources.clone(),
+                bundled_io_module: self.loaded.bundled_io_module,
             };
             std.omit_unused_functions(&mut loaded.program);
             let checked = crate::checked_operations::attach(&mut loaded, std);
@@ -100,7 +101,7 @@ pub(crate) fn resolve_modules(
     })
 }
 
-fn resolve_syntax(
+pub(crate) fn resolve_syntax(
     mut parse: impl FnMut(&Replays) -> ProvisionalSyntax,
 ) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
     let mut replays = Replays::new();
@@ -206,7 +207,11 @@ fn parse_single(
     let mut sources = SourceMap::new();
     sources.push(input.source_name, input.source);
     ProvisionalSyntax {
-        loaded: LoadedProgram { program, sources },
+        loaded: LoadedProgram {
+            program,
+            sources,
+            bundled_io_module: None,
+        },
         bundled_std: None,
         diagnostics: parser.diagnostics,
         candidates: candidates

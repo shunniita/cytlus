@@ -1,4 +1,6 @@
-use cytlus::modules::InMemoryModuleSource;
+use cytlus::modules::{
+    InMemoryModuleSource, compile_program_with_test_io, load_program_with_test_io,
+};
 use cytlus::{
     CompileInput, TargetProfile, compile, compile_program, compile_program_with_header,
     compile_with_profile,
@@ -105,4 +107,55 @@ fn io_print_unresolved_io_import_stays_unselected_until_bundled_io_exists() {
         results.iter().all(|result| *result == expected),
         "{results:?}"
     );
+}
+
+const IO_CANDIDATE: &str = "pub fn ping() -> i32 { return 7; }";
+const IO_ROOT: &str = "import io;
+fn main() -> i32 {
+    let buf: [u8; 1] = [0];
+    for _ in buf {}
+    return io.ping();
+}
+";
+
+#[test]
+fn io_print_test_candidate_survives_iterator_replay_only_on_hosted() {
+    let files = sources(&[("main.cyt", IO_ROOT)]);
+    let loaded =
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, IO_CANDIDATE).unwrap();
+    let id = loaded.bundled_io_module.unwrap();
+    assert_eq!(loaded.sources.files()[id.0].display_path, "/stdlib/io.cyt");
+    assert_eq!(loaded.sources.files()[id.0].source, IO_CANDIDATE);
+    let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, IO_CANDIDATE)
+        .unwrap();
+    assert!(c.contains("ping"));
+    let failure = compile_program_with_test_io(
+        "main.cyt",
+        &files,
+        TargetProfile::Freestanding,
+        IO_CANDIDATE,
+    )
+    .unwrap_err();
+    assert_eq!(
+        messages(&failure.diagnostics),
+        vec![("module file `io.cyt` was not found".into(), 7)]
+    );
+}
+
+#[test]
+fn io_print_local_errors_are_identical_with_and_without_candidate() {
+    for local in ["pub fn other() {}", "pub fn ping( {"] {
+        let files = sources(&[("main.cyt", IO_ROOT), ("io.cyt", local)]);
+        let expected = compile_program("main.cyt", &files, TargetProfile::Hosted).unwrap_err();
+        let failure =
+            compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, IO_CANDIDATE)
+                .unwrap_err();
+        assert_eq!(
+            messages(&failure.diagnostics),
+            messages(&expected.diagnostics)
+        );
+        assert_eq!(failure.sources.files()[1].display_path, "io.cyt");
+        assert_eq!(failure.sources.files()[1].source, local);
+        assert_eq!(failure.sources.files().len(), 2);
+    }
 }
