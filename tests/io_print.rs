@@ -1123,6 +1123,202 @@ fn io_print_misused_empty_lines_and_unsupported_values_are_diagnosed_in_order() 
     assert_eq!(messages(&failure.diagnostics), expected);
 }
 
+/// Every public entry rejects `root` with exactly `expected`, and the CLI writes no C.
+fn assert_public_rejects(root: &str, expected: Vec<(String, usize)>) {
+    let files = [("main.cyt", root)];
+    let results = assert_entries_agree(root, &files);
+    assert_eq!(results[0], Err(expected), "{root}");
+    assert_cli_agrees(&files, &results);
+}
+
+/// Builds `main` from `setup` and one call per line; each line expects one diagnostic at its anchor.
+fn assert_calls_rejected(items: &str, setup: &str, lines: &[(&str, &str, &str)]) {
+    let mut root = format!("import io;\n{items}fn main() -> i32 {{\n{setup}");
+    let mut expected = Vec::new();
+    for (line, anchor, message) in lines {
+        expected.push((
+            (*message).to_owned(),
+            root.len() + 4 + line.find(anchor).unwrap(),
+        ));
+        root.push_str(&format!("    {line}\n"));
+    }
+    root.push_str("    return 0;\n}\n");
+    assert_public_rejects(&root, expected);
+}
+
+#[test]
+fn io_print_public_entries_reject_unsupported_values_at_each_call() {
+    let c_int = "C integer type `c_int` can only be used at the C boundary and in local variables; convert with `as`";
+    assert_calls_rejected(
+        "struct Plain { n: i32 }\nenum Bare { A }\n",
+        "    let c = 1 as c_int;\n    let x32: f32 = 1.5;\n    let x64: f64 = 2.5;\n    let b = Bare::A();\n",
+        &[
+            ("io.print(c);", "io", c_int),
+            ("io.eprintln_ref(&c, io.Newline::Lf());", "io", c_int),
+            ("io.print(x32);", "io", "`f32` does not implement `Print`"),
+            (
+                "io.eprint_ref(&x32);",
+                "io",
+                "`f32` does not implement `Print`",
+            ),
+            (
+                "io.eprintln(1.5);",
+                "io",
+                "`f64` does not implement `Print`",
+            ),
+            (
+                "io.println_ref(&x64, io.Newline::Lf());",
+                "io",
+                "`f64` does not implement `Print`",
+            ),
+            (
+                "io.print(Plain { n: 1 });",
+                "io",
+                "`Plain` does not implement `Print`",
+            ),
+            (
+                "io.eprintln(Plain { n: 2 });",
+                "io",
+                "`Plain` does not implement `Print`",
+            ),
+            (
+                "io.eprint_ref(&b);",
+                "io",
+                "`Bare` does not implement `Print`",
+            ),
+            (
+                "io.println_with(b, io.Newline::CrLf());",
+                "io",
+                "`Bare` does not implement `Print`",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn io_print_public_entries_reject_wrong_argument_counts() {
+    let lines: Vec<(&str, &str, String)> = [
+        ("io.print();", "print", "1", 0),
+        ("io.print(1, 2);", "print", "1", 2),
+        ("io.eprint();", "eprint", "1", 0),
+        ("io.print_ref(&n, &n);", "print_ref", "1", 2),
+        ("io.println(1, 2);", "println", "0 or 1", 2),
+        ("io.eprintln(1, 2);", "eprintln", "0 or 1", 2),
+        ("io.println_with();", "println_with", "1 or 2", 0),
+        (
+            "io.println_with(1, io.Newline::Lf(), 3);",
+            "println_with",
+            "1 or 2",
+            3,
+        ),
+        (
+            "io.eprintln_with(1, io.Newline::Lf(), 3);",
+            "eprintln_with",
+            "1 or 2",
+            3,
+        ),
+    ]
+    .into_iter()
+    .map(|(line, name, takes, given)| {
+        let message = format!("`{name}` takes {takes} argument(s) but {given} were supplied");
+        (line, name, message)
+    })
+    .collect();
+    let lines: Vec<_> = lines.iter().map(|(l, a, m)| (*l, *a, m.as_str())).collect();
+    assert_calls_rejected("", "    let n = 1;\n", &lines);
+}
+
+#[test]
+fn io_print_public_entries_reject_user_str_impls() {
+    for root in [
+        "import io;
+impl io.Print for str {
+    fn write(v: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> { return io.write_str(v, dest); }
+}
+fn main() -> i32 { return 0; }
+",
+        "import io;
+trait Mine { fn mine(v: &Self); }
+impl Mine for str { fn mine(v: &Self) { v; } }
+fn main() -> i32 { io.print(\"x\"); return 0; }
+",
+    ] {
+        let at = root.find("for str").unwrap() + "for ".len();
+        assert_public_rejects(
+            root,
+            vec![("impl requires a concrete implementation type".to_owned(), at)],
+        );
+    }
+}
+
+#[test]
+fn io_print_public_entries_reject_borrowing_a_mutably_borrowed_place() {
+    let root = "import io; import std;
+fn change(x: &mut i32) -> i32 { x = 2; return x; }
+fn check(x: i32, result: std.Result<Unit, io.Error>) { x; result; }
+fn main() -> i32 {
+    let mut n = 1;
+    check(change(&mut n), io.print_ref(&n));
+    check(change(&mut n), io.eprintln_ref(&n, io.Newline::Lf()));
+    return 0;
+}
+";
+    let message = "place overlaps a mutable reference call in the same full expression";
+    let expected = root
+        .match_indices("(&n")
+        .map(|(at, _)| (message.to_owned(), at + 1))
+        .collect();
+    assert_public_rejects(root, expected);
+}
+
+#[test]
+fn io_print_reentry_with_another_type_is_rejected_but_direct_trait_write_runs() {
+    for wrapper in ["print", "eprint"] {
+        let item = |body: &str| {
+            format!(
+                "import io;
+struct S {{ n: i32 }}
+impl io.Print for S {{
+    fn write(x: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {{
+        {body}
+    }}
+}}
+fn main() -> i32 {{ io.{wrapper}(S {{ n: 7 }}); return 0; }}
+"
+            )
+        };
+        let call = format!("io.{wrapper}(x.n)");
+        let reentry = item(&format!("dest;\n        return {call};"));
+        let files = [("main.cyt", reentry.as_str())];
+        let results = assert_entries_agree(&reentry, &files);
+        let errors = results[0].clone().unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        let (message, at) = &errors[0];
+        assert!(
+            message.starts_with(&format!(
+                "generic function re-entry with different type arguments: {wrapper}::<S>"
+            )) && message.ends_with(&format!("-> {wrapper}::<i32>")),
+            "{message}"
+        );
+        assert_eq!(*at, reentry.find(&call).unwrap());
+        let (exit, stdout, stderr, _) = run_cli(&files, false, false);
+        assert_eq!((exit, stdout.len()), (1, 0), "{stderr}");
+        assert!(stderr.contains("generic function re-entry"), "{stderr}");
+
+        let direct = item("return io.Print::<i32>::write(&x.n, dest);");
+        let files = [("main.cyt", direct.as_str())];
+        let results = assert_entries_agree(&direct, &files);
+        let c = results[0].clone().unwrap_or_else(|e| panic!("{e:?}"));
+        assert_cli_agrees(&files, &results);
+        let streams = if wrapper == "print" {
+            (b"7".to_vec(), Vec::new())
+        } else {
+            (Vec::new(), b"7".to_vec())
+        };
+        assert_eq!(run_generated(&c), (0, streams.0, streams.1));
+    }
+}
+
 #[test]
 fn io_print_local_io_never_redirects_empty_lines() {
     let local = "pub fn println(x: i32) -> i32 { return x; }
