@@ -1,0 +1,108 @@
+"""Build the hosted write/flush runtime driver on every target compiler and check both modes."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from itertools import product
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+import run
+
+SOURCE = Path(__file__).resolve().with_name("test_runtime_posix.c")
+ROOT = Path.home() / "AI-Temp" / "work" / "io-print-5-1"
+UCRT64 = r"C:\msys64\ucrt64\bin"
+STRICT = ["-Wall", "-Wextra", "-Wpedantic", "-Wunused", "-Werror"]
+# Windows text mode turns each LF into CRLF on the ordinary FILE* path; 5.2 replaces that path.
+EXPECTED_WRITE = {
+    "linux": (b"a\x00b\n", b"e\r\n"),
+    "windows": (b"a\x00b\r\n", b"e\r\r\n"),
+}
+
+
+def windows_env():
+    env = os.environ.copy()
+    key = next(k for k in env if k.upper() == "PATH")
+    env[key] = UCRT64 + os.pathsep + env[key]
+    return env
+
+
+def builds(directory):
+    wsl_src = run.win_to_wsl_path(SOURCE)
+    wsl_dir = run.win_to_wsl_path(directory)
+    for compiler, std, opt, mock in product(("gcc", "/usr/bin/clang-18"), run.GCC_CLANG_STDS, run.GCC_CLANG_OPTS, (True, False)):
+        exe = f"{wsl_dir}/driver"
+        flags = [f"-std={std}", f"-{opt}", *STRICT, *(["-DCYTLUS_IO_TEST_MOCK"] if mock else [])]
+        yield "wsl", [compiler, *flags, wsl_src, "-o", exe], None, mock, exe
+
+    env = windows_env()
+    path = next(value for key, value in env.items() if key.upper() == "PATH")
+    for compiler, std, opt, mock in product(("gcc", "clang"), run.GCC_CLANG_STDS, run.GCC_CLANG_OPTS, (True, False)):
+        exe = str(directory / "driver.exe")
+        flags = [f"-std={std}", f"-{opt}", *STRICT, *(["-DCYTLUS_IO_TEST_MOCK"] if mock else [])]
+        yield "windows", [shutil.which(compiler, path=path) or compiler, *flags, str(SOURCE), "-o", exe], env, mock, exe
+
+    msvc_env, detail = run.load_msvc_env()
+    if msvc_env is None:
+        raise RuntimeError(detail)
+    path = next(value for key, value in msvc_env.items() if key.upper() == "PATH")
+    cl = shutil.which("cl.exe", path=path)
+    if not cl:
+        raise FileNotFoundError(f"cl.exe after {detail}")
+    for opt, mock in product(run.MSVC_OPTS, (True, False)):
+        flags = ["/nologo", "/std:c11", f"/{opt}", "/W4", "/WX", *(["/DCYTLUS_IO_TEST_MOCK"] if mock else [])]
+        yield "windows", [cl, *flags, str(SOURCE), f"/Fe{directory / 'driver.exe'}"], msvc_env, mock, str(directory / "driver.exe")
+
+
+def execute(platform, args, directory, shell=None):
+    if platform == "wsl":
+        command = ["wsl", "-e", "sh", "-c", shell] if shell else ["wsl", "-e", *args]
+    else:
+        command = args
+    proc = subprocess.run(command, cwd=directory, capture_output=True, timeout=30)
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def expect(actual, wanted, label):
+    print(f"  {label}: exit={actual[0]} stdout={actual[1].hex()} stderr={actual[2].hex()}")
+    if actual != wanted:
+        raise RuntimeError(f"{label}: expected {wanted!r}, got {actual!r}")
+
+
+def verify(directory):
+    count = 0
+    for platform, command, env, mock, exe in builds(directory):
+        print(subprocess.list2cmdline(command), flush=True)
+        build = ["wsl", "-e", *command] if platform == "wsl" else command
+        subprocess.run(build, cwd=directory, env=env, check=True, timeout=180)
+        if mock:
+            expect(execute(platform, [exe], directory), (0, b"PASS mock" + (b"\r\n" if platform == "windows" else b"\n"), b""), "mock")
+            count += 1
+            continue
+        key = "linux" if platform == "wsl" else "windows"
+        expect(execute(platform, [exe, "write"], directory), (0, *EXPECTED_WRITE[key]), "write")
+        count += 1
+        if platform == "wsl":
+            # /dev/full accepts the buffered fwrite and fails only at fflush.
+            expect(execute(platform, [], directory, f"'{exe}' write-stdout >/dev/full"), (3, b"", b""), "write to /dev/full")
+            expect(execute(platform, [], directory, f"'{exe}' flush-stdout >/dev/full"), (3, b"", b""), "flush to /dev/full")
+            count += 2
+    print(f"PASS {count} cases")
+
+
+def main():
+    if os.name != "nt":
+        raise SystemExit("run from Windows with WSL available")
+    ROOT.mkdir(parents=True, exist_ok=True)
+    try:
+        with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+            verify(Path(tmp))
+    finally:
+        if not any(ROOT.iterdir()):
+            ROOT.rmdir()
+
+
+if __name__ == "__main__":
+    main()
