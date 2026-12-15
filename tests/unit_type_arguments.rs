@@ -1681,3 +1681,345 @@ fn unit_storage_cannot_cross_c_parameter_boundaries() {
         );
     }
 }
+
+#[test]
+fn unit_call_order_and_early_exits() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+extern "C" fn failed() -> bool;
+fn a() { mark(1); }
+fn b() { mark(2); }
+fn id<T>(x: T) -> T { mark(3); return x; }
+fn pair<T>(x: T, y: T) { x; y; mark(4); }
+struct S { x: Unit, y: Unit }
+impl S {
+    fn touch(s: Self, x: Unit) { s.x; x; mark(5); }
+}
+fn make() -> S { mark(6); return S { x: (), y: () }; }
+fn write() -> std.Result<Unit,i32> {
+    mark(7);
+    if failed() { return std.Result::<Unit,i32>::Err(8); }
+    return std.Result::<Unit,i32>::Ok(());
+}
+fn u(x: Unit) { x; mark(9); }
+#[export] fn calls() {
+    ();
+    a(); id(a());
+    mark(2); id(mark(2));
+    let f = fn() -> Unit { mark(1); return; };
+    f(); id(f());
+    let s = S { x: (), y: () };
+    let x = (); x; s.x;
+    s.touch(()); id(s.touch(()));
+    make().touch(a()); id(make().touch(b()));
+    let cells: [Unit;2] = [a(), b()];
+    let t = (a(), b());
+    let row = S { x: a(), y: b() };
+    pair(a(), b());
+    cells[0]; t.0; row.y;
+}
+fn attempt(mode: i32) -> std.Result<Unit,i32> {
+    let s = S { x: (), y: () };
+    if mode == 0 { s.touch(write()?); }
+    if mode == 1 { id(s.touch(write()?)); }
+    if mode == 2 { u(write()?); }
+    if mode == 3 { pair(write()?, b()); }
+    if mode == 4 { let t = (a(), write()?, b()); t.0; }
+    if mode == 5 { let v: [Unit;2] = [write()?, b()]; v[0]; }
+    if mode == 6 { let r = S { x: write()?, y: b() }; r.x; }
+    return std.Result::<Unit,i32>::Ok(());
+}
+#[export] fn check(mode: i32) -> i32 {
+    return match (attempt(mode)) { std.Result::Ok(_) => 0, std.Result::Err(e) => e };
+}
+#[export] fn stop(i: i32) {
+    let cells: [Unit;1] = [a()];
+    pair(cells[i], b());
+}
+"#;
+    let driver = r#"
+#include <stdint.h>
+#include <stdio.h>
+#include <stdbool.h>
+static bool fail;
+bool failed(void) { return fail; }
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) {
+    calls();
+    for (int i = 0; i < 7; ++i) {
+        putchar('|');
+        fail = false;
+        if (check(i)) return 1;
+        putchar('/');
+        fail = true;
+        if (check(i) != 8) return 2;
+    }
+    putchar('|');
+    stop(1);
+    return 0;
+}
+"#;
+    run_c_matrix(
+        "unit_call_order",
+        source,
+        TargetProfile::Hosted,
+        &driver.replace("stop(1);", "stop(0);"),
+        0,
+        b"1132231135536156253121212124|75/7|753/7|79/7|724/7|172/17|72/7|72/7|124",
+    );
+    run_c_matrix(
+        "unit_call_order",
+        source,
+        TargetProfile::Freestanding,
+        driver,
+        43,
+        b"1132231135536156253121212124|75/7|753/7|79/7|724/7|172/17|72/7|72/7|1",
+    );
+}
+
+#[test]
+fn unit_branch_order_and_result_storage() {
+    let source = r#"
+extern "C" fn mark(n: i32);
+fn id<T>(x: T) -> T { mark(2); return x; }
+fn write() -> std.Result<Unit,i32> {
+    mark(1);
+    return std.Result::<Unit,i32>::Ok(());
+}
+fn branches(b: bool, c: bool) -> std.Result<Unit,i32> {
+    id(match (b) { true => if c { write()? } else { () }, false => () });
+    (match (b) { true => if c { write()? } else { () }, false => () });
+    return std.Result::<Unit,i32>::Ok(());
+}
+#[export] fn check(b: bool, c: bool) -> bool {
+    return match (branches(b,c)) { std.Result::Ok(_) => true, std.Result::Err(_) => false };
+}
+"#;
+    let driver = r#"
+#include <stdint.h>
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) { return !check(true,true) || !check(true,false) || !check(false,true); }
+"#;
+    for (case, input) in [
+        ("unit_branch_order", source.to_owned()),
+        (
+            "unit_binding_order",
+            source.replace("write()? }", "let x = write()? in x }"),
+        ),
+    ] {
+        let c = run_c_matrix(case, &input, TargetProfile::Hosted, driver, 0, b"12122").c;
+        let (value, statement) = c.split_once("while (0);").unwrap();
+        let bindings = usize::from(case == "unit_binding_order");
+        assert_eq!(
+            value.matches("unsigned char cytlus_temp").count(),
+            1 + bindings,
+            "{c}"
+        );
+        assert_eq!(value.matches("cytlus_temp0 = ").count(), 3, "{c}");
+        assert_eq!(
+            statement.matches("cytlus_temp0 = ").count(),
+            bindings,
+            "{c}"
+        );
+        assert!(!c.contains("cytlus_temp0 = cytlus_temp0;"), "{c}");
+        assert!(
+            !statement
+                .lines()
+                .any(|line| line.starts_with("    (void)((void)")),
+            "{c}"
+        );
+        assert_eq!(statement.matches(" = write();").count(), 1, "{c}");
+    }
+}
+
+#[test]
+fn unit_chain_depth_and_order() {
+    for depth in [64, 65, 128] {
+        let mut source = String::from(
+            r#"
+extern "C" fn mark(n: i32);
+fn f(x: Unit) -> Unit { mark(1); return x; }
+fn start() -> Unit { mark(2); }
+fn number(x: Unit) -> i32 { x; mark(3); return 7; }
+fn finish(x: i32) { if x == 7 { mark(4); } }
+fn relay(x: i32) -> i32 { mark(5); return x; }
+fn end(x: Unit) { x; mark(6); }
+#[export] fn exercise() {
+"#,
+        );
+        let plain = format!("{}(){}", "f(".repeat(depth), ")".repeat(depth));
+        let scalar = format!(
+            "finish({}7{}",
+            "relay(".repeat(depth - 1),
+            ")".repeat(depth)
+        );
+        let mut alternating = "start()".to_owned();
+        for level in 0..depth {
+            let name = if level % 2 == 0 { "number" } else { "finish" };
+            alternating = format!("{name}({alternating})");
+        }
+        let consume = if depth % 2 == 0 { "end" } else { "finish" };
+        source.push_str(&format!(
+            "{plain}; let a = {plain}; end(a); {scalar}; let b = {scalar}; end(b);
+             {alternating}; let c = {alternating}; {consume}(c); }}"
+        ));
+        let plain_trace = "1".repeat(depth);
+        let scalar_trace = format!("{}4", "5".repeat(depth - 1));
+        let alt_trace = format!(
+            "2{}{}",
+            "34".repeat(depth / 2),
+            if depth % 2 == 0 { "" } else { "3" }
+        );
+        let last = if depth % 2 == 0 { "6" } else { "4" };
+        let expected = format!(
+            "{plain_trace}{plain_trace}6{scalar_trace}{scalar_trace}6{alt_trace}{alt_trace}{last}"
+        );
+        for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+            let case = format!("unit_chain_{depth}");
+            let c = run_c_matrix(
+                &case,
+                &source,
+                profile,
+                CHAIN_DRIVER,
+                0,
+                expected.as_bytes(),
+            )
+            .c;
+            let body = c
+                .split_once("void exercise(void) {")
+                .unwrap()
+                .1
+                .split_once("\n}")
+                .unwrap()
+                .0;
+            assert_eq!(body.matches("f(").count(), 2 * depth, "{body}");
+            for name in ["f", "finish", "start"] {
+                assert!(!body.contains(&format!(" = {name}(")), "{body}");
+            }
+            let max = chain_parentheses(body);
+            let spills = body.contains("cytlus_prefix_spills");
+            assert_eq!(spills, depth > 64, "{body}");
+            assert_eq!(max > 60, depth == 64, "{max}: {body}");
+            record_chain_depth(&case, profile, max, spills);
+        }
+    }
+}
+
+const CHAIN_DRIVER: &str = r#"
+#include <stdint.h>
+#include <stdio.h>
+void mark(int32_t n) { putchar('0' + n); }
+int main(void) { exercise(); return 0; }
+"#;
+
+fn chain_parentheses(body: &str) -> usize {
+    let mut current = 0usize;
+    let mut max = 0;
+    for byte in body.bytes() {
+        match byte {
+            b'(' => current += 1,
+            b')' => current -= 1,
+            _ => continue,
+        }
+        max = max.max(current);
+    }
+    assert_eq!(current, 0);
+    max
+}
+
+fn record_chain_depth(case: &str, profile: TargetProfile, max: usize, spills: bool) {
+    let dir = unit_test_output().join(case).join(format!("{profile:?}"));
+    fs::write(
+        dir.join("depth.txt"),
+        format!("max={max} spills={spills}\n"),
+    )
+    .unwrap();
+}
+
+#[test]
+fn unit_chain_propagation_and_trap() {
+    for depth in [64, 128] {
+        let nest = |name: &str, seed: &str| {
+            format!(
+                "{}{seed}{}",
+                format!("{name}(").repeat(depth),
+                ")".repeat(depth)
+            )
+        };
+        let source = r#"
+extern "C" fn mark(n: i32);
+extern "C" fn index_now() -> i32;
+fn f(x: Unit) -> Unit { mark(1); return x; }
+fn g(x: i32) -> i32 { mark(2); return x; }
+fn seed(b: bool) -> std.Result<Unit,i32> {
+    mark(3);
+    if b { return std.Result::<Unit,i32>::Err(8); }
+    return std.Result::<Unit,i32>::Ok(());
+}
+fn scalar(b: bool) -> std.Result<i32,i32> {
+    mark(4);
+    if b { return std.Result::<i32,i32>::Err(8); }
+    return std.Result::<i32,i32>::Ok(7);
+}
+fn run(b: bool, integers: bool, value: bool) -> std.Result<i32,i32> {
+    if integers {
+        if value { let n = INT; return std.Result::<i32,i32>::Ok(n); }
+        INT;
+    } else {
+        if value { let u = UNIT; u; } else { UNIT; }
+    }
+    return std.Result::<i32,i32>::Ok(7);
+}
+fn step(x: Unit) -> Unit {
+    x;
+    let cells: [Unit;1] = [()];
+    mark(5);
+    return cells[index_now()];
+}
+#[export] fn check(b: bool, integers: bool, value: bool) -> i32 {
+    return match (run(b, integers, value)) { std.Result::Ok(n) => n, std.Result::Err(e) => e };
+}
+#[export] fn exercise() {
+    IF_CHAIN;
+    LET_CHAIN;
+    TRAP;
+}
+"#
+        .replace("INT", &nest("g", "scalar(b)?"))
+        .replace("UNIT", &nest("f", "seed(b)?"))
+        .replace(
+            "IF_CHAIN",
+            &nest("f", "if true { mark(6) } else { mark(9) }"),
+        )
+        .replace(
+            "LET_CHAIN",
+            &nest("f", "if true { let x = mark(7) in x } else { mark(9) }"),
+        )
+        .replace("TRAP", &nest("step", "()"));
+        let driver = CHAIN_DRIVER
+            .replace(
+                "exercise();",
+                r#"
+    for (int i = 0; i < 2; ++i) {
+        for (int v = 0; v < 2; ++v) {
+            if (check(false, i, v) != 7 || check(true, i, v) != 8) return 1;
+        }
+    }
+    exercise();"#,
+            )
+            .replace(
+                "int main",
+                "int32_t index_now(void) { static int n; return ++n == 3; }\nint main",
+            );
+        let units = "1".repeat(depth);
+        let integers = "2".repeat(depth);
+        let expected = format!("3{units}33{units}34{integers}44{integers}46{units}7{units}555");
+        let case = format!("unit_chain_propagation_{depth}");
+        let profile = TargetProfile::Freestanding;
+        let c = run_c_matrix(&case, &source, profile, &driver, 43, expected.as_bytes()).c;
+        let max = chain_parentheses(&c);
+        assert!(max <= 256, "{max}");
+        record_chain_depth(&case, profile, max, c.contains("cytlus_prefix_spills"));
+    }
+}
