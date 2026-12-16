@@ -1,16 +1,23 @@
 {
   "feature_name": "io-print-float",
   "created_at": "2026-12-16T13:00:00+09:00",
-  "updated_at": "2026-12-16T13:30:00+09:00",
+  "updated_at": "2026-12-16T14:30:00+09:00",
   "language": "ja",
-  "phase": "requirements-generated",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "3b88fab5e20258bafb7419940603c497090a1784e92549a0708b62e4acddb0e3",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-16"
     },
     "design": {
-      "generated": false,
+      "generated": true,
       "approved": false
     },
     "tasks": {
