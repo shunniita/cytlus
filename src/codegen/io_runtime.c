@@ -159,3 +159,223 @@ static inline int cytlus_io_validate_utf8(const unsigned char *cytlus_io_ptr, si
     return 0;
 }
 /* cytlus-io:end validate_utf8 */
+
+/* Whole-file legacy drivers do not request this otherwise unused fragment. */
+#ifdef CYTLUS_IO_FLOAT_DIGITS
+/* cytlus-io:begin float_digits */
+typedef struct {
+    uint32_t word[40];
+    int used;
+} cytlus_io_float_digits_big;
+
+static void cytlus_io_float_digits_set(cytlus_io_float_digits_big *a, uint64_t value) {
+    a->word[0] = (uint32_t)value;
+    a->word[1] = (uint32_t)(value >> 32);
+    a->used = a->word[1] != 0 ? 2 : 1;
+}
+
+static void cytlus_io_float_digits_shift(cytlus_io_float_digits_big *a, int shift) {
+    int whole = shift / 32;
+    int bits = shift % 32;
+    uint64_t carry = 0;
+    int i;
+    for (i = 0; i < a->used; ++i) {
+        uint64_t value = ((uint64_t)a->word[i] << bits) | carry;
+        a->word[i] = (uint32_t)value;
+        carry = value >> 32;
+    }
+    if (carry != 0) a->word[a->used++] = (uint32_t)carry;
+    for (i = a->used - 1; i >= 0; --i) a->word[i + whole] = a->word[i];
+    for (i = 0; i < whole; ++i) a->word[i] = 0;
+    a->used += whole;
+}
+
+static void cytlus_io_float_digits_mul(cytlus_io_float_digits_big *a, uint32_t factor) {
+    uint64_t carry = 0;
+    int i;
+    for (i = 0; i < a->used; ++i) {
+        uint64_t value = (uint64_t)a->word[i] * factor + carry;
+        a->word[i] = (uint32_t)value;
+        carry = value >> 32;
+    }
+    if (carry != 0) a->word[a->used++] = (uint32_t)carry;
+}
+
+static void cytlus_io_float_digits_pow10(cytlus_io_float_digits_big *a, int power) {
+    static const uint32_t powers[] = {
+        1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000
+    };
+    while (power >= 9) {
+        cytlus_io_float_digits_mul(a, powers[9]);
+        power -= 9;
+    }
+    cytlus_io_float_digits_mul(a, powers[power]);
+}
+
+static int cytlus_io_float_digits_cmp(const cytlus_io_float_digits_big *a, const cytlus_io_float_digits_big *b) {
+    int i;
+    if (a->used != b->used) return a->used < b->used ? -1 : 1;
+    for (i = a->used - 1; i >= 0; --i) {
+        if (a->word[i] != b->word[i]) return a->word[i] < b->word[i] ? -1 : 1;
+    }
+    return 0;
+}
+
+static void cytlus_io_float_digits_add(cytlus_io_float_digits_big *out, const cytlus_io_float_digits_big *a, const cytlus_io_float_digits_big *b) {
+    uint64_t carry = 0;
+    int i;
+    out->used = a->used > b->used ? a->used : b->used;
+    for (i = 0; i < out->used; ++i) {
+        uint64_t value = carry;
+        if (i < a->used) value += a->word[i];
+        if (i < b->used) value += b->word[i];
+        out->word[i] = (uint32_t)value;
+        carry = value >> 32;
+    }
+    if (carry != 0) out->word[out->used++] = (uint32_t)carry;
+}
+
+static void cytlus_io_float_digits_sub(cytlus_io_float_digits_big *a, const cytlus_io_float_digits_big *b) {
+    uint64_t borrow = 0;
+    int i;
+    for (i = 0; i < a->used; ++i) {
+        uint64_t value = (uint64_t)a->word[i] - borrow;
+        if (i < b->used) value -= b->word[i];
+        a->word[i] = (uint32_t)value;
+        borrow = value >> 63;
+    }
+    while (a->used > 1 && a->word[a->used - 1] == 0) --a->used;
+}
+
+static int cytlus_io_float_digits_generate(uint64_t f, int e, int narrow, unsigned char *digits, int *order) {
+    cytlus_io_float_digits_big r, s, plus, minus, sum;
+    uint64_t scan = f;
+    int binary_order = e - 1;
+    int k, estimate, count = 0;
+    int inclusive = (f & 1) == 0;
+    while (scan != 0) {
+        ++binary_order;
+        scan >>= 1;
+    }
+    /* floor(binary_order * log10(2)), including negative exponents. */
+    estimate = binary_order * 78913;
+    k = estimate >= 0 ? estimate / 262144 : -((-estimate + 262143) / 262144);
+    ++k;
+    cytlus_io_float_digits_set(&r, f);
+    cytlus_io_float_digits_set(&s, 1);
+    cytlus_io_float_digits_set(&plus, 1);
+    cytlus_io_float_digits_set(&minus, 1);
+    if (e >= 0) {
+        cytlus_io_float_digits_shift(&r, e + 1 + narrow);
+        cytlus_io_float_digits_shift(&s, 1 + narrow);
+        cytlus_io_float_digits_shift(&plus, e + narrow);
+        cytlus_io_float_digits_shift(&minus, e);
+    } else {
+        cytlus_io_float_digits_shift(&r, 1 + narrow);
+        cytlus_io_float_digits_shift(&s, 1 - e + narrow);
+        cytlus_io_float_digits_shift(&plus, narrow);
+    }
+    if (k >= 0) {
+        cytlus_io_float_digits_pow10(&s, k);
+    } else {
+        cytlus_io_float_digits_pow10(&r, -k);
+        cytlus_io_float_digits_pow10(&plus, -k);
+        cytlus_io_float_digits_pow10(&minus, -k);
+    }
+    /* Normalize the upper endpoint into [s/10, s]; the estimate is within one. */
+    cytlus_io_float_digits_add(&sum, &r, &plus);
+    if (cytlus_io_float_digits_cmp(&sum, &s) > 0) {
+        cytlus_io_float_digits_mul(&s, 10);
+        ++k;
+    } else {
+        cytlus_io_float_digits_mul(&sum, 10);
+        if (cytlus_io_float_digits_cmp(&sum, &s) < 0) {
+            cytlus_io_float_digits_mul(&r, 10);
+            cytlus_io_float_digits_mul(&plus, 10);
+            cytlus_io_float_digits_mul(&minus, 10);
+            --k;
+        }
+    }
+    *order = k - 1;
+    for (;;) {
+        int digit = 0;
+        int low, high, lower_cmp, upper_cmp, round_up;
+        cytlus_io_float_digits_mul(&r, 10);
+        cytlus_io_float_digits_mul(&plus, 10);
+        cytlus_io_float_digits_mul(&minus, 10);
+        while (cytlus_io_float_digits_cmp(&r, &s) >= 0) {
+            cytlus_io_float_digits_sub(&r, &s);
+            ++digit;
+        }
+        lower_cmp = cytlus_io_float_digits_cmp(&r, &minus);
+        cytlus_io_float_digits_add(&sum, &r, &plus);
+        upper_cmp = cytlus_io_float_digits_cmp(&sum, &s);
+        low = lower_cmp < 0 || (inclusive && lower_cmp == 0);
+        high = upper_cmp > 0 || (inclusive && upper_cmp == 0);
+        digits[count++] = (unsigned char)('0' + digit);
+        if (!low && !high) continue;
+        sum = r;
+        cytlus_io_float_digits_mul(&sum, 2);
+        upper_cmp = cytlus_io_float_digits_cmp(&sum, &s);
+        round_up = high && (!low || upper_cmp > 0 || (upper_cmp == 0 && (digit & 1)));
+        if (round_up) {
+            int i = count - 1;
+            while (i >= 0 && digits[i] == '9') digits[i--] = '0';
+            if (i < 0) {
+                digits[0] = '1';
+                count = 1;
+                ++*order;
+            } else {
+                ++digits[i];
+            }
+        }
+        while (count > 1 && digits[count - 1] == '0') --count;
+        return count;
+    }
+}
+
+static size_t cytlus_io_float_digits_format(unsigned char *buf, int sign, const unsigned char *digits, int count, int order) {
+    size_t len = 0;
+    int i;
+    if (sign) buf[len++] = '-';
+    if (order >= 0 && order <= 15) {
+        for (i = 0; i <= order; ++i) buf[len++] = i < count ? digits[i] : '0';
+        buf[len++] = '.';
+        if (count <= order + 1) buf[len++] = '0';
+        for (i = order + 1; i < count; ++i) buf[len++] = digits[i];
+    } else if (order >= -5 && order < 0) {
+        buf[len++] = '0';
+        buf[len++] = '.';
+        for (i = -1; i > order; --i) buf[len++] = '0';
+        for (i = 0; i < count; ++i) buf[len++] = digits[i];
+    } else {
+        unsigned char exponent[3];
+        int exponent_len = 0;
+        buf[len++] = digits[0];
+        if (count > 1) buf[len++] = '.';
+        for (i = 1; i < count; ++i) buf[len++] = digits[i];
+        buf[len++] = 'e';
+        if (order < 0) {
+            buf[len++] = '-';
+            order = -order;
+        }
+        do {
+            exponent[exponent_len++] = (unsigned char)('0' + order % 10);
+            order /= 10;
+        } while (order != 0);
+        while (exponent_len > 0) buf[len++] = exponent[--exponent_len];
+    }
+    return len;
+}
+
+/* Nonzero finite inputs are supplied already decomposed by the caller. */
+static int cytlus_io_float_digits(int cytlus_io_stream, int cytlus_io_sign, uint64_t cytlus_io_significand, int cytlus_io_exponent, int cytlus_io_lower_narrow) {
+    unsigned char cytlus_io_digits[17];
+    unsigned char cytlus_io_buf[32];
+    int cytlus_io_order;
+    int cytlus_io_count = cytlus_io_float_digits_generate(cytlus_io_significand, cytlus_io_exponent, cytlus_io_lower_narrow, cytlus_io_digits, &cytlus_io_order);
+    size_t cytlus_io_len = cytlus_io_float_digits_format(cytlus_io_buf, cytlus_io_sign, cytlus_io_digits, cytlus_io_count, cytlus_io_order);
+    return cytlus_io_write_bytes(cytlus_io_stream, cytlus_io_buf, cytlus_io_len);
+}
+/* cytlus-io:end float_digits */
+#endif
