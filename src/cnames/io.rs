@@ -10,6 +10,10 @@ pub(crate) struct IoNames {
     pub write_bool: Option<String>,
     pub write_newline: Option<String>,
     pub validate_utf8: Option<String>,
+    pub float_digits: Option<String>,
+    pub write_f32: Option<String>,
+    pub write_f64: Option<String>,
+    pub float_digits_aux: Vec<(&'static str, String)>,
 }
 
 impl IoNames {
@@ -27,6 +31,23 @@ impl IoNames {
             write_bool: helper(needs.bool_fmt, "cytlus_io_write_bool"),
             write_newline: helper(needs.newline, "cytlus_io_write_newline"),
             validate_utf8: helper(needs.utf8_validate, "cytlus_io_validate_utf8"),
+            float_digits: helper(needs.f32_fmt || needs.f64_fmt, "cytlus_io_float_digits"),
+            write_f32: helper(needs.f32_fmt, "cytlus_io_write_f32"),
+            write_f64: helper(needs.f64_fmt, "cytlus_io_write_f64"),
+            float_digits_aux: if needs.f32_fmt || needs.f64_fmt {
+                [
+                    "big", "set", "shift", "mul", "pow10", "cmp", "add", "sub", "generate",
+                    "format",
+                ]
+                .into_iter()
+                .map(|suffix| {
+                    let base = format!("cytlus_io_float_digits_{suffix}");
+                    (suffix, registry.allocate(&base, NamePosition::FileScope))
+                })
+                .collect()
+            } else {
+                Vec::new()
+            },
         }
     }
 

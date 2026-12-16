@@ -321,9 +321,11 @@ fn io_print_local_errors_are_identical_with_and_without_candidate() {
 
 const BUNDLED_IO: &str = include_str!("../src/stdlib/io.cyt");
 
-const IO_LEAVES: [(&str, &str); 7] = [
+const IO_LEAVES: [(&str, &str); 9] = [
     ("leaf_signed", "1, s"),
     ("leaf_unsigned", "1, s"),
+    ("leaf_f32", "1.5, s"),
+    ("leaf_f64", "1.5, s"),
     ("leaf_bool", "true, s"),
     ("leaf_text", "\"x\", s"),
     ("leaf_bytes", "&buf, s"),
@@ -496,6 +498,8 @@ fn io_print_classifies_only_checked_bundled_ids() {
     let expected = [
         ("leaf_signed", IoLeaf::Signed),
         ("leaf_unsigned", IoLeaf::Unsigned),
+        ("leaf_f32", IoLeaf::F32),
+        ("leaf_f64", IoLeaf::F64),
         ("leaf_bool", IoLeaf::Bool),
         ("leaf_text", IoLeaf::Text),
         ("leaf_bytes", IoLeaf::Bytes),
@@ -573,7 +577,7 @@ fn io_print_checked_instances_and_empty_lines_never_emit_placeholders() {
     }
 }
 
-const RUNTIME_HELPERS: [&str; 7] = [
+const RUNTIME_HELPERS: [&str; 10] = [
     "cytlus_io_write_bytes",
     "cytlus_io_flush",
     "cytlus_io_write_unsigned",
@@ -581,6 +585,9 @@ const RUNTIME_HELPERS: [&str; 7] = [
     "cytlus_io_write_bool",
     "cytlus_io_write_newline",
     "cytlus_io_validate_utf8",
+    "cytlus_io_float_digits",
+    "cytlus_io_write_f32",
+    "cytlus_io_write_f64",
 ];
 
 fn assert_runtime_sections(c: &str, needs: &IoRuntimeNeeds) {
@@ -592,6 +599,9 @@ fn assert_runtime_sections(c: &str, needs: &IoRuntimeNeeds) {
         needs.bool_fmt,
         needs.newline,
         needs.utf8_validate,
+        needs.f32_fmt || needs.f64_fmt,
+        needs.f32_fmt,
+        needs.f64_fmt,
     ];
     for (helper, wanted) in RUNTIME_HELPERS.into_iter().zip(wanted) {
         assert_eq!(c.contains(&format!("{helper}(")), wanted, "{helper}\n{c}");
@@ -1459,4 +1469,165 @@ fn io_print_pre_release_exports() {
     if let Some(path) = std::env::var_os("CYTLUS_IO_TEST_C") {
         std::fs::write(path, c).unwrap();
     }
+}
+
+#[test]
+fn io_print_float_private_leaves_are_lowered_before_public_activation() {
+    for (ty, other) in [("f32", "f64"), ("f64", "f32")] {
+        let candidate = format!(
+            "{BUNDLED_IO}\npub fn probe(value: {ty}, dest: Stream) -> std.Result<Unit, Error> {{ return leaf_{ty}(value, dest); }}"
+        );
+        let root = format!(
+            "{RUN_PRELUDE} fn main() -> i32 {{ return code(io.probe(1.5, io.Stream::Out())); }}"
+        );
+        let files = sources(&[("main.cyt", &root)]);
+        let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
+            .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+        for helper in ["write_bytes", "float_digits", &format!("write_{ty}")] {
+            assert!(
+                c.contains(&format!("cytlus_io_{helper}(")),
+                "{ty}: {helper}"
+            );
+        }
+        assert!(!c.contains(&format!("cytlus_io_write_{other}(")), "{c}");
+        assert!(
+            !c.lines()
+                .any(|line| ["value;", "dest;"].contains(&line.trim())),
+            "{c}"
+        );
+        assert_eq!(run_generated(&c), (0, b"1.5".to_vec(), Vec::new()));
+    }
+}
+
+#[test]
+fn io_print_float_leaves_reject_malformed_bundled_declarations() {
+    for (ty, wrong) in [("f32", "f64"), ("f64", "f32")] {
+        let name = format!("leaf_{ty}");
+        let signature = format!("fn {name}(value: {ty}, dest: Stream) -> std.Result<Unit, Error>");
+        let tail = &BUNDLED_IO[BUNDLED_IO.find(&signature).unwrap()..];
+        let declaration = &tail[..=tail.find('}').unwrap()];
+        for candidate in [
+            BUNDLED_IO.replace(declaration, ""),
+            format!("{BUNDLED_IO}\n{declaration}"),
+            BUNDLED_IO.replace(
+                &signature,
+                &signature.replace(&name, &format!("{name}_other")),
+            ),
+            BUNDLED_IO.replace(
+                &signature,
+                &signature.replace(&format!("value: {ty}"), &format!("value: {wrong}")),
+            ),
+            BUNDLED_IO.replace(
+                &signature,
+                &signature.replace(&format!("value: {ty}"), &format!("value: &{ty}")),
+            ),
+            BUNDLED_IO.replace(
+                &signature,
+                &signature.replace("dest: Stream", "dest: Newline"),
+            ),
+            BUNDLED_IO.replace(
+                &signature,
+                &signature.replace("std.Result<Unit, Error>", "std.Result<bool, Error>"),
+            ),
+            BUNDLED_IO.replace(&signature, &format!("pub {signature}")),
+        ] {
+            assert_ne!(candidate, BUNDLED_IO);
+            let errors = candidate_errors(SIMPLE_ROOT, &candidate, None);
+            assert!(
+                errors
+                    .iter()
+                    .any(|e| e == "internal error: inconsistent bundled io declarations"),
+                "{ty}: {errors:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn io_print_float_shared_helpers_are_collision_safe_and_only_reached_when_used() {
+    // Activate the public path only in this test's bundled source.
+    let candidate = format!("{BUNDLED_IO}\n{}", ["f32", "f64"].map(|ty| format!(
+        "impl Print for {ty} {{ fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {{ return leaf_{ty}(value, dest); }} }}"
+    )).join("\n"));
+    let files = sources(&[("main.cyt", SIMPLE_ROOT)]);
+    let unused =
+        compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
+            .unwrap();
+    let baseline =
+        compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+            .unwrap();
+    assert_eq!(unused, baseline);
+    assert_runtime_sections(&unused, &IoRuntimeNeeds::default());
+
+    let names: Vec<_> = [
+        "write_bytes",
+        "write_f32",
+        "write_f64",
+        "float_digits",
+        "float_digits_big",
+        "float_digits_set",
+        "float_digits_shift",
+        "float_digits_mul",
+        "float_digits_pow10",
+        "float_digits_cmp",
+        "float_digits_add",
+        "float_digits_sub",
+        "float_digits_generate",
+        "float_digits_format",
+    ]
+    .into_iter()
+    .map(|suffix| format!("cytlus_io_{suffix}"))
+    .collect();
+    let collisions = names
+        .iter()
+        .map(|name| format!("#[export] fn {name}() -> i32 {{ return 0; }}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let root = format!(
+        "{RUN_PRELUDE}\n{collisions}\nfn show<T: io.Print>(value: T) -> std.Result<Unit, io.Error> {{ return io.eprint(value); }}\nfn main() -> i32 {{ let x: f32 = 0.1; io.println(1.5); return code(show::<f32>(x)); }}"
+    );
+    let files = sources(&[("main.cyt", &root)]);
+    let loaded =
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate).unwrap();
+    let (_, kept) = cytlus::inspect_test_io(&loaded).unwrap();
+    assert_eq!(
+        kept.io_needs(),
+        IoRuntimeNeeds {
+            f32_fmt: true,
+            f64_fmt: true,
+            write_bytes: true,
+            newline: true,
+            ..Default::default()
+        }
+    );
+    let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
+        .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
+    for name in names {
+        let renamed = if name.ends_with("_big") {
+            format!("}} {name}_0;")
+        } else if name.ends_with("_generate") {
+            // Exported declarations select the existing 31-character C naming limit.
+            "cytlus_io_float_digits_genera_0(".to_owned()
+        } else {
+            format!("{name}_0(")
+        };
+        assert!(c.contains(&renamed), "{name}: {c}");
+    }
+    assert_eq!(c.matches("static int cytlus_io_float_digits_0(").count(), 1);
+    let digits = c.find("static int cytlus_io_float_digits_0(").unwrap();
+    let f32 = c.find("static int cytlus_io_write_f32_0(").unwrap();
+    let f64 = c.find("static int cytlus_io_write_f64_0(").unwrap();
+    assert!(digits < f32 && f32 < f64, "{c}");
+    assert_eq!(
+        run_generated(&c),
+        (
+            0,
+            if cfg!(windows) {
+                b"1.5\r\n".to_vec()
+            } else {
+                b"1.5\n".to_vec()
+            },
+            b"0.1".to_vec()
+        )
+    );
 }

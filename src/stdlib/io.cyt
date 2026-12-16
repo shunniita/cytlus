@@ -205,3 +205,15 @@ pub fn flush() -> std.Result<Unit, Error> {
 pub fn eflush() -> std.Result<Unit, Error> {
     return leaf_flush(Stream::Err());
 }
+
+fn leaf_f32(value: f32, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_f64(value: f64, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
