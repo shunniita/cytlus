@@ -378,4 +378,50 @@ static int cytlus_io_float_digits(int cytlus_io_stream, int cytlus_io_sign, uint
     return cytlus_io_write_bytes(cytlus_io_stream, cytlus_io_buf, cytlus_io_len);
 }
 /* cytlus-io:end float_digits */
+
+/* cytlus-io:begin write_f32 */
+static int cytlus_io_write_f32(int cytlus_io_stream, float cytlus_io_value) {
+    union { float value; uint32_t bits; } cytlus_io_repr;
+    uint32_t cytlus_io_fraction;
+    int cytlus_io_sign, cytlus_io_exponent;
+    cytlus_io_repr.value = cytlus_io_value;
+    cytlus_io_sign = (int)(cytlus_io_repr.bits >> 31);
+    cytlus_io_exponent = (int)((cytlus_io_repr.bits >> 23) & UINT32_C(255));
+    cytlus_io_fraction = cytlus_io_repr.bits & UINT32_C(8388607);
+    if (cytlus_io_exponent == 255) {
+        if (cytlus_io_fraction != 0) return cytlus_io_write_bytes(cytlus_io_stream, (const unsigned char *)"NaN", 3);
+        return cytlus_io_write_bytes(cytlus_io_stream, (const unsigned char *)(cytlus_io_sign ? "-inf" : "inf"), cytlus_io_sign ? 4 : 3);
+    }
+    if (cytlus_io_exponent == 0 && cytlus_io_fraction == 0) {
+        return cytlus_io_write_bytes(cytlus_io_stream, (const unsigned char *)(cytlus_io_sign ? "-0.0" : "0.0"), cytlus_io_sign ? 4 : 3);
+    }
+    return cytlus_io_float_digits(cytlus_io_stream, cytlus_io_sign,
+        cytlus_io_exponent == 0 ? cytlus_io_fraction : cytlus_io_fraction | UINT32_C(8388608),
+        cytlus_io_exponent == 0 ? -149 : cytlus_io_exponent - 150,
+        cytlus_io_fraction == 0 && cytlus_io_exponent > 1);
+}
+/* cytlus-io:end write_f32 */
+
+/* cytlus-io:begin write_f64 */
+static int cytlus_io_write_f64(int cytlus_io_stream, double cytlus_io_value) {
+    union { double value; uint64_t bits; } cytlus_io_repr;
+    uint64_t cytlus_io_fraction;
+    int cytlus_io_sign, cytlus_io_exponent;
+    cytlus_io_repr.value = cytlus_io_value;
+    cytlus_io_sign = (int)(cytlus_io_repr.bits >> 63);
+    cytlus_io_exponent = (int)((cytlus_io_repr.bits >> 52) & UINT64_C(2047));
+    cytlus_io_fraction = cytlus_io_repr.bits & UINT64_C(4503599627370495);
+    if (cytlus_io_exponent == 2047) {
+        if (cytlus_io_fraction != 0) return cytlus_io_write_bytes(cytlus_io_stream, (const unsigned char *)"NaN", 3);
+        return cytlus_io_write_bytes(cytlus_io_stream, (const unsigned char *)(cytlus_io_sign ? "-inf" : "inf"), cytlus_io_sign ? 4 : 3);
+    }
+    if (cytlus_io_exponent == 0 && cytlus_io_fraction == 0) {
+        return cytlus_io_write_bytes(cytlus_io_stream, (const unsigned char *)(cytlus_io_sign ? "-0.0" : "0.0"), cytlus_io_sign ? 4 : 3);
+    }
+    return cytlus_io_float_digits(cytlus_io_stream, cytlus_io_sign,
+        cytlus_io_exponent == 0 ? cytlus_io_fraction : cytlus_io_fraction | UINT64_C(4503599627370496),
+        cytlus_io_exponent == 0 ? -1074 : cytlus_io_exponent - 1075,
+        cytlus_io_fraction == 0 && cytlus_io_exponent > 1);
+}
+/* cytlus-io:end write_f64 */
 #endif
