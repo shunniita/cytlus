@@ -39,7 +39,7 @@ C の `printf` と同じ書式で、複数の値を1回の呼び出しで整形�
 4. If 引数の個数が `%%` を除く変換指定の個数と一致しない, then the Cytlus compiler shall 期待する個数と実際の個数を示して診断する。
 5. If 引数の型が対応する変換指定の受け付ける型でない, then the Cytlus compiler shall その引数の位置で、変換指定と引数の型を示して診断する。
 6. If 書式が未知の変換文字、長さ修飾子、`*` による幅や精度、末尾で途切れた `%`、または `%c`・`%p`・`%n`・`%a`・`%A` を含む, then the Cytlus compiler shall 書式内の該当箇所を示して診断する。
-7. When 接尾辞のない整数リテラルを整数の変換指定に渡す, the Cytlus compiler shall 値が変換指定の受け付ける型の範囲に収まれば受理し、負の値を `%u`・`%x`・`%X`・`%o` に渡した場合は診断する。接尾辞のない浮動小数点リテラルは `f64` として扱う。
+7. When 接尾辞のない整数リテラルを整数の変換指定に渡す, the Cytlus compiler shall 値が符号付きの変換指定なら `i64`、符号なしの変換指定なら `u64` の範囲に収まれば受理し、負の値を `%u`・`%x`・`%X`・`%o` に渡した場合は診断する。接尾辞のない浮動小数点リテラルは `f64` として扱う。
 8. If `io.printf` または `io.sprintf` を呼び出し以外の形で参照する, then the Cytlus compiler shall その位置で診断する。
 9. When 呼び出しを実行する, the Cytlus program shall バッファと引数を左から順に1回ずつ評価し、すべての値が得られてから書き込みを始める。評価中にトラップや早期 return が起きた場合、その呼び出しは何も書き込まない。
 
@@ -52,9 +52,9 @@ C の `printf` と同じ書式で、複数の値を1回の呼び出しで整形�
 1. When `%d` または `%i` に `i8`〜`i64` の値を渡す, the Cytlus program shall 10進数で書き、負の値には `-` を付ける。各型の最小値も正しく書く。
 2. When `%u` に `u8`〜`u64` の値を渡す, the Cytlus program shall 10進数で書く。
 3. When `%x`・`%X`・`%o` に `u8`〜`u64` の値を渡す, the Cytlus program shall それぞれ小文字の16進数、大文字の16進数、8進数で書く。
-4. When `%s` に `str` の値を渡す, the Cytlus program shall その文字列のバイト列をそのまま書く。
+4. When `%s` に `str` の値を渡す, the Cytlus program shall 埋め込み NUL で打ち切らず、その文字列の全バイトをそのまま書く。幅と精度のバイト数にも NUL を含める。
 5. When 書式が `%%` を含む, the Cytlus program shall `%` を1文字書き、引数を消費しない。
-6. When 書式が変換指定以外の文字を含む, the Cytlus program shall 文字列リテラルとして得られるバイト列を、変換結果との順序を保ってそのまま書く。`\n` は Windows でも LF の1バイトとして書く。
+6. When 書式が変換指定以外の文字を含む, the Cytlus program shall 文字列リテラルとして得られるバイト列を、埋め込み NUL を含めて変換結果との順序を保ってそのまま書く。`\n` は Windows でも LF の1バイトとして書く。
 
 ### 要件3 浮動小数点を変換する
 
@@ -77,7 +77,7 @@ C の `printf` と同じ書式で、複数の値を1回の呼び出しで整形�
 
 #### 受け入れ基準
 
-1. When 変換指定がフラグ `-`・`+`・空白・`#`・`0` を任意の順で含む, the Cytlus program shall C11 の規定どおりに適用する。`-` は左寄せ、`+` は非負の値にも符号、空白は符号の代わりに空白、`#` は代替形式、`0` は符号や `0x` の後をゼロで埋める。`+` と空白が両方あれば `+`、`-` と `0` が両方あれば `-` を優先する。
+1. When 変換指定がフラグ `-`・`+`・空白・`#`・`0` を任意の順で含む, the Cytlus program shall C11 の規定どおりに適用する。同じフラグの重複も C11 と同じく受理する。`-` は左寄せ、`+` は非負の値にも符号、空白は符号の代わりに空白、`#` は代替形式、`0` は符号や `0x` の後をゼロで埋める。`+` と空白が両方あれば `+`、`-` と `0` が両方あれば `-` を優先する。
 2. When 変換指定が幅を含む, the Cytlus program shall 結果のバイト数が幅に満たない分を空白（`0` フラグなら要件4.1のゼロ）で埋める。結果が幅より長くても切り詰めない。
 3. When 整数の変換指定が精度を含む, the Cytlus program shall 精度を最小の桁数として先頭をゼロで埋め、`0` フラグを無視する。精度0で値が0なら数字を書かない。ただし `%#o` では `0` を書く。
 4. When `%s` が精度を含む, the Cytlus program shall 先頭から精度のバイト数までを書く。その位置が UTF-8 の文字の途中なら、その文字の手前で切る。
@@ -119,5 +119,6 @@ C の `printf` と同じ書式で、複数の値を1回の呼び出しで整形�
 1. When 同じ書式と値を整形する, the Cytlus program shall 対応するすべての OS、C コンパイラ、C 規格、最適化レベルで同じバイト列を作る。
 2. When 実行環境のロケール設定が小数点にピリオド以外を使う, the Cytlus program shall ロケールの影響を受けずに小数点を `.` で書く。
 3. Where freestanding 出力が選択されている, the Cytlus compiler shall io-print と同じく同梱の `io` を提供しない。
-4. When `io.printf` と `io.sprintf` を使わないプログラムを変換する, the Cytlus compiler shall 開始版と同じ生成物を出力し、この機能のための処理や新たなライブラリ依存を追加しない。
-5. When 既存の `io` の関数を呼び出す, the Cytlus program shall 開始版と同じ結果にする。
+4. When 利用者がローカルの `io.cyt` を用意する, the Cytlus compiler shall 既存のモジュール解決規則に従って利用者のモジュールを優先し、その `printf`・`sprintf` には可変個の引数や書式の検査を適用しない。
+5. When `io.printf` と `io.sprintf` を使わないプログラムを変換する, the Cytlus compiler shall 開始版と同じ生成物を出力し、この機能のための処理や新たなライブラリ依存を追加しない。
+6. When 既存の `io` の関数を呼び出す, the Cytlus program shall 開始版と同じ結果にする。
