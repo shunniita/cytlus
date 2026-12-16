@@ -87,7 +87,7 @@ pub fn compile_program(
     sources: &dyn modules::ModuleSource,
     profile: TargetProfile,
 ) -> Result<String, ProgramFailure> {
-    let (loaded, bundled_std) = modules::load_for_compilation(root_path, sources)?;
+    let (loaded, bundled_std) = iterator_syntax::resolve_modules(root_path, sources, profile)?;
     compile_loaded(loaded, bundled_std, profile, true)
 }
 
@@ -97,7 +97,7 @@ pub fn compile_program_with_header(
     sources: &dyn modules::ModuleSource,
     profile: TargetProfile,
 ) -> Result<ProgramWithHeader, ProgramFailure> {
-    let (loaded, bundled_std) = modules::load_for_compilation(root_path, sources)?;
+    let (loaded, bundled_std) = iterator_syntax::resolve_modules(root_path, sources, profile)?;
     compile_loaded_with(loaded, bundled_std, profile, true, |generator| {
         let header = generator.generate_export_header();
         ProgramWithHeader {
@@ -116,6 +116,26 @@ fn compile_loaded(
     compile_loaded_with(loaded, bundled_std, profile, module_input, |generator| {
         generator.generate()
     })
+}
+
+/// Inspect the checked source IDs without exposing a generator for placeholder bodies.
+#[doc(hidden)]
+pub fn inspect_test_io(
+    loaded: &modules::LoadedProgram,
+) -> Result<(Vec<Option<validated::IoLeaf>>, reachability::KeepSet), Vec<Diagnostic>> {
+    // The test loader reserves std and resolves its import, but drops BundledStd.
+    let checked = ast::Import::resolve(&loaded.program.imports, ast::ModuleId(0), "std").map(
+        |standard_module| checked_operations::CheckedOperations {
+            standard_module,
+            helper_module: None,
+        },
+    );
+    let validated =
+        analyze_program_with_sources(&loaded.program, checked, None, Some(&loaded.sources))?;
+    let leaves = (0..validated.function_count())
+        .map(|index| validated.io_leaf(types::FunctionId(index)))
+        .collect();
+    Ok((leaves, reachability::KeepSet::compute(&validated)))
 }
 
 fn compile_loaded_with<T>(
@@ -163,9 +183,22 @@ fn compile_loaded_with<T>(
             });
         }
     };
-    Ok(render(&mut CodeGenerator::with_entry_plan(
-        &validated, profile, plan, keep_set,
-    )))
+    let mut generator = CodeGenerator::with_entry_plan(&validated, profile, plan, keep_set);
+    // A leaf that cannot be lowered would otherwise fall back to its stand-in body.
+    if let Some(id) = generator.unlowered_io_leaf() {
+        let validated::FunctionDeclaration::Defined(function) = validated.function(id) else {
+            unreachable!("io leaves are defined functions");
+        };
+        let span = function.name.token.span;
+        return Err(ProgramFailure {
+            sources: loaded.sources,
+            diagnostics: vec![Diagnostic::new(
+                "internal error: bundled io leaf cannot be lowered",
+                span,
+            )],
+        });
+    }
+    Ok(render(&mut generator))
 }
 
 /// Cytlus ソースを指定した対象環境向けの C ソースへ変換します。
@@ -177,7 +210,7 @@ pub fn compile_with_profile<'a>(
     profile: TargetProfile,
 ) -> Result<String, CompileFailure<'a>> {
     let source_name = input.source_name;
-    iterator_syntax::resolve_single(input)
+    iterator_syntax::resolve_single(input, profile)
         .and_then(|(loaded, bundled_std)| {
             let module_input = !loaded.program.imports.is_empty();
             compile_loaded(loaded, bundled_std, profile, module_input)

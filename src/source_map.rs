@@ -12,6 +12,7 @@ pub struct SourceFile {
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct SourceMap {
     files: Vec<SourceFile>,
+    pub(crate) bundled_io_module: Option<crate::ast::ModuleId>,
 }
 
 impl SourceMap {

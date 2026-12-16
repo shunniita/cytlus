@@ -15,7 +15,7 @@ fn load(
     for &(file, text) in modules {
         sources.add_file(file, text);
     }
-    let (mut loaded, std) = crate::iterator_syntax::resolve_modules("main.cyt", &sources).unwrap();
+    let (mut loaded, std) = crate::modules::load_for_compilation("main.cyt", &sources).unwrap();
     let checked = crate::checked_operations::attach(&mut loaded, std.unwrap());
     (loaded, checked)
 }

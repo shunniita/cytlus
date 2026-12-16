@@ -868,6 +868,7 @@ mod tests {
             types: vec![],
             kept_ranges: vec![site],
             uses_str: false,
+            io_needs: Default::default(),
         };
 
         ledger.record(first, site, kind);
@@ -907,6 +908,7 @@ mod tests {
             types: vec![],
             kept_ranges: vec![site],
             uses_str: false,
+            io_needs: Default::default(),
         };
         let ledger = PlanLedger::default();
         ledger.record(root, site, kind);

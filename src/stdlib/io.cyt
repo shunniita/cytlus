@@ -1,0 +1,207 @@
+import std;
+
+pub enum Stream { Out, Err }
+pub enum Newline { Native, Lf, CrLf }
+pub enum Error { InvalidUtf8, Write, Flush }
+
+pub trait Print {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error>;
+}
+
+// Leaf bodies are stand-ins: code generation replaces them, and they fail if ever emitted unreplaced.
+fn leaf_signed(value: i64, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_unsigned(value: u64, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_bool(value: bool, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_text(value: str, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_bytes(data: &[u8], dest: Stream) -> std.Result<Unit, Error> {
+    data.len;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_line(line: Newline, dest: Stream) -> std.Result<Unit, Error> {
+    line;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+fn leaf_flush(dest: Stream) -> std.Result<Unit, Error> {
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Flush());
+}
+
+impl Print for i8 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_signed(value as i64, dest);
+    }
+}
+
+impl Print for i16 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_signed(value as i64, dest);
+    }
+}
+
+impl Print for i32 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_signed(value as i64, dest);
+    }
+}
+
+impl Print for i64 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_signed(value, dest);
+    }
+}
+
+impl Print for u8 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_unsigned(value as u64, dest);
+    }
+}
+
+impl Print for u16 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_unsigned(value as u64, dest);
+    }
+}
+
+impl Print for u32 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_unsigned(value as u64, dest);
+    }
+}
+
+impl Print for u64 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_unsigned(value, dest);
+    }
+}
+
+impl Print for bool {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_bool(value, dest);
+    }
+}
+
+impl Print for str {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_text(value, dest);
+    }
+}
+
+pub fn print<T: Print>(x: T) -> std.Result<Unit, Error> {
+    return Print::<T>::write(&x, Stream::Out());
+}
+
+pub fn eprint<T: Print>(x: T) -> std.Result<Unit, Error> {
+    return Print::<T>::write(&x, Stream::Err());
+}
+
+pub fn print_ref<T: Print>(x: &T) -> std.Result<Unit, Error> {
+    return Print::<T>::write(&x, Stream::Out());
+}
+
+pub fn eprint_ref<T: Print>(x: &T) -> std.Result<Unit, Error> {
+    return Print::<T>::write(&x, Stream::Err());
+}
+
+pub fn write_str(text: str, dest: Stream) -> std.Result<Unit, Error> {
+    return leaf_text(text, dest);
+}
+
+pub fn println<T: Print>(x: T) -> std.Result<Unit, Error> {
+    Print::<T>::write(&x, Stream::Out())?;
+    return leaf_line(Newline::Native(), Stream::Out());
+}
+
+pub fn eprintln<T: Print>(x: T) -> std.Result<Unit, Error> {
+    Print::<T>::write(&x, Stream::Err())?;
+    return leaf_line(Newline::Native(), Stream::Err());
+}
+
+pub fn println_with<T: Print>(x: T, line: Newline) -> std.Result<Unit, Error> {
+    Print::<T>::write(&x, Stream::Out())?;
+    return leaf_line(line, Stream::Out());
+}
+
+pub fn eprintln_with<T: Print>(x: T, line: Newline) -> std.Result<Unit, Error> {
+    Print::<T>::write(&x, Stream::Err())?;
+    return leaf_line(line, Stream::Err());
+}
+
+fn println_empty() -> std.Result<Unit, Error> {
+    return leaf_line(Newline::Native(), Stream::Out());
+}
+
+fn eprintln_empty() -> std.Result<Unit, Error> {
+    return leaf_line(Newline::Native(), Stream::Err());
+}
+
+fn println_with_empty(line: Newline) -> std.Result<Unit, Error> {
+    return leaf_line(line, Stream::Out());
+}
+
+fn eprintln_with_empty(line: Newline) -> std.Result<Unit, Error> {
+    return leaf_line(line, Stream::Err());
+}
+
+pub fn println_ref<T: Print>(x: &T, line: Newline) -> std.Result<Unit, Error> {
+    Print::<T>::write(&x, Stream::Out())?;
+    return leaf_line(line, Stream::Out());
+}
+
+pub fn eprintln_ref<T: Print>(x: &T, line: Newline) -> std.Result<Unit, Error> {
+    Print::<T>::write(&x, Stream::Err())?;
+    return leaf_line(line, Stream::Err());
+}
+
+pub fn write_bytes(data: &[u8], dest: Stream) -> std.Result<Unit, Error> {
+    return leaf_bytes(&data, dest);
+}
+
+pub fn print_bytes(data: &[u8]) -> std.Result<Unit, Error> {
+    return leaf_bytes(&data, Stream::Out());
+}
+
+pub fn eprint_bytes(data: &[u8]) -> std.Result<Unit, Error> {
+    return leaf_bytes(&data, Stream::Err());
+}
+
+pub fn println_bytes(data: &[u8], line: Newline) -> std.Result<Unit, Error> {
+    leaf_bytes(&data, Stream::Out())?;
+    return leaf_line(line, Stream::Out());
+}
+
+pub fn eprintln_bytes(data: &[u8], line: Newline) -> std.Result<Unit, Error> {
+    leaf_bytes(&data, Stream::Err())?;
+    return leaf_line(line, Stream::Err());
+}
+
+pub fn flush() -> std.Result<Unit, Error> {
+    return leaf_flush(Stream::Out());
+}
+
+pub fn eflush() -> std.Result<Unit, Error> {
+    return leaf_flush(Stream::Err());
+}

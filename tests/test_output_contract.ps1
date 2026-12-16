@@ -718,9 +718,9 @@ $successOrder = @(Get-Content -LiteralPath $successOrderPath | Where-Object { $_
 Assert-Equal -Actual ($successOrder -join ',') -Expected 'probe-cargo,probe-one,probe-two,probe-three' -Message 'A fully successful run must still run every step in the declared order.'
 
 $realSteps = Get-CompactValidationSteps -RepositoryRoot $repositoryRoot -LogDirectory $probeRoot
-Assert-Equal -Actual (@($realSteps | ForEach-Object { $_.Name }) -join ',') -Expected 'rust,snapshot,arith,gcc-e2e,clang-e2e,gcc-e2e-o2,clang-e2e-o2,gcc-e2e-c23,clang-e2e-c23,contract,order-contract,order,float,float-release,compile-time-functions,hosted-entry,c-interop,c-scalar-types,c-float-boundary,c-buffers-and-strings,c-callbacks,msvc-e2e,msvc-arith,msvc-float,msvc-c-interop,msvc-c-scalar-types,msvc-c-float-boundary,msvc-c-buffers-and-strings,msvc-c-callbacks' -Message 'The standard validation set must be exactly these steps, in this order.'
-$expectedSummaryKinds = (@('Cargo') + (@('Case') * 28)) -join ','
-Assert-Equal -Actual (@($realSteps | ForEach-Object { $_.SummaryKind }) -join ',') -Expected $expectedSummaryKinds -Message 'The standard validation set must read one cargo summary and twenty-eight case summaries.'
+Assert-Equal -Actual (@($realSteps | ForEach-Object { $_.Name }) -join ',') -Expected 'rust,snapshot,arith,gcc-e2e,clang-e2e,gcc-e2e-o2,clang-e2e-o2,gcc-e2e-c23,clang-e2e-c23,contract,order-contract,order,float,float-release,compile-time-functions,hosted-entry,c-interop,c-scalar-types,c-float-boundary,c-buffers-and-strings,c-callbacks,msvc-e2e,msvc-arith,msvc-float,msvc-c-interop,msvc-c-scalar-types,msvc-c-float-boundary,msvc-c-buffers-and-strings,msvc-c-callbacks,io-print' -Message 'The standard validation set must be exactly these steps, in this order.'
+$expectedSummaryKinds = (@('Cargo') + (@('Case') * 29)) -join ','
+Assert-Equal -Actual (@($realSteps | ForEach-Object { $_.SummaryKind }) -join ',') -Expected $expectedSummaryKinds -Message 'The standard validation set must read one cargo summary and twenty-nine case summaries.'
 $msvcRunners = [ordered]@{
     'msvc-e2e' = 'tests/e2e/run_e2e.ps1'
     'msvc-arith' = 'tests/arith/run_arith.ps1'

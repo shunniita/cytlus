@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::ProgramFailure;
 use crate::ast::{
     BlockStatement, ConstSyntax, DeferBody, Expression, ForEachBinding, FunctionOwner, Identifier,
     Import, ModuleId, Pattern, Program, Statement, TraitRef,
@@ -18,6 +17,7 @@ use crate::semantic::associated_paths::{self, SelfPathMatches, recover_self_path
 use crate::source_map::SourceMap;
 use crate::token::{Token, TokenType, lookup_ident};
 use crate::types::TypeSyntax;
+use crate::{ProgramFailure, TargetProfile};
 
 /// module ソースの読み込みと存在確認を行うインターフェースです。
 pub trait ModuleSource {
@@ -258,6 +258,8 @@ fn validate_module_name(name: &Identifier) -> Result<(), Diagnostic> {
 pub struct LoadedProgram {
     pub program: Program,
     pub sources: SourceMap,
+    /// This load's bundled io identity is independent of diagnostic paths.
+    pub bundled_io_module: Option<ModuleId>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -675,11 +677,14 @@ struct ActiveModule {
     seen_imports: HashSet<String>,
 }
 
+const BUNDLED_IO_PATH: &str = "/stdlib/io.cyt";
+
 #[derive(Clone, Copy)]
 enum ModuleInput<'a> {
     File(&'a str),
     BundledStd,
     BundledBytes,
+    BundledIo(&'a str),
 }
 
 #[derive(Default)]
@@ -699,6 +704,9 @@ struct Loader<'a> {
     root_dir: &'a str,
     root_alias: Option<&'a str>,
     check_local_std: bool,
+    profile: TargetProfile,
+    bundled_io_source: &'a str,
+    bundled_io_module: Option<ModuleId>,
     source_map: SourceMap,
     diagnostics: Vec<Diagnostic>,
     loaded_order: Vec<String>,
@@ -721,7 +729,14 @@ impl<'a> Loader<'a> {
         sources: &'a dyn ModuleSource,
         iterator_replay: &'a Replays,
     ) -> Self {
-        Self::with_local_std_check(root_path, root_dir, sources, iterator_replay, true)
+        Self::with_local_std_check(
+            root_path,
+            root_dir,
+            sources,
+            iterator_replay,
+            true,
+            TargetProfile::Hosted,
+        )
     }
 
     fn with_local_std_check(
@@ -730,6 +745,7 @@ impl<'a> Loader<'a> {
         sources: &'a dyn ModuleSource,
         iterator_replay: &'a Replays,
         check_local_std: bool,
+        profile: TargetProfile,
     ) -> Self {
         Self {
             sources,
@@ -737,6 +753,9 @@ impl<'a> Loader<'a> {
             root_dir,
             root_alias: None,
             check_local_std,
+            profile,
+            bundled_io_source: include_str!("stdlib/io.cyt"),
+            bundled_io_module: None,
             source_map: SourceMap::new(),
             diagnostics: Vec::new(),
             loaded_order: Vec::new(),
@@ -759,9 +778,13 @@ impl<'a> Loader<'a> {
 
     fn load_import(&mut self, name: &str, span: Span) -> Option<ModuleId> {
         let file_name = format!("{name}.cyt");
-        let input = match self.sources.try_exists_exact(self.root_dir, &file_name) {
+        let local = self.sources.try_exists_exact(self.root_dir, &file_name);
+        let input = match local {
             Ok(true) => ModuleInput::File(&file_name),
             Ok(false) if name == "bytes" => ModuleInput::BundledBytes,
+            Ok(false) if name == "io" && self.profile == TargetProfile::Hosted => {
+                ModuleInput::BundledIo(self.bundled_io_source)
+            }
             Ok(false) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
@@ -812,6 +835,7 @@ impl<'a> Loader<'a> {
             // 区切り文字を含むキーなら、rootやimportのファイル名と衝突しない。
             ModuleInput::BundledStd => ("/stdlib/std.cyt", "/stdlib/std.cyt"),
             ModuleInput::BundledBytes => ("/stdlib/bytes.cyt", "/stdlib/bytes.cyt"),
+            ModuleInput::BundledIo(_) => (BUNDLED_IO_PATH, BUNDLED_IO_PATH),
         };
 
         // 循環 import: 現在探索中の経路に同一ファイルが存在する場合は循環として報告する
@@ -865,6 +889,8 @@ impl<'a> Loader<'a> {
         self.diagnostics.extend(parser.diagnostics);
         if matches!(input, ModuleInput::BundledStd) {
             self.bundled_std = Some(mod_id);
+        } else if matches!(input, ModuleInput::BundledIo(_)) {
+            self.bundled_io_module = Some(mod_id);
         }
         self.loaded_order.push(file_name.to_string());
         self.active_chain.push(ActiveModule {
@@ -887,6 +913,9 @@ impl<'a> Loader<'a> {
     ) -> Option<(String, String)> {
         let name = match input {
             ModuleInput::File(name) => name,
+            ModuleInput::BundledIo(source) => {
+                return Some((source.to_owned(), BUNDLED_IO_PATH.to_owned()));
+            }
             ModuleInput::BundledStd => {
                 return Some((
                     include_str!("stdlib/std.cyt").to_owned(),
@@ -1085,10 +1114,12 @@ impl<'a> Loader<'a> {
             self.source_map.push(self.root_path, "");
         }
         self.diagnostics.sort_by_key(|d| d.span.start);
-        let loaded = LoadedProgram {
+        let mut loaded = LoadedProgram {
             program,
             sources: std::mem::take(&mut self.source_map),
+            bundled_io_module: self.bundled_io_module,
         };
+        loaded.sources.bundled_io_module = loaded.bundled_io_module;
         (loaded, bundled_std, matches)
     }
 }
@@ -1106,7 +1137,7 @@ pub(crate) fn load_for_compilation(
     root_path: &str,
     sources: &dyn ModuleSource,
 ) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
-    crate::iterator_syntax::resolve_modules(root_path, sources)
+    crate::iterator_syntax::resolve_modules(root_path, sources, TargetProfile::Hosted)
 }
 
 #[cfg(test)]
@@ -1127,20 +1158,61 @@ fn load_with_recovery(
     Ok((loaded, bundled_std, matches))
 }
 
+pub(crate) fn resolve_with_test_io(
+    root_path: &str,
+    sources: &dyn ModuleSource,
+    profile: TargetProfile,
+    io_source: &str,
+) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
+    crate::iterator_syntax::resolve_syntax(|replay| {
+        load_provisional_iterators_with_check(
+            root_path,
+            sources,
+            replay,
+            true,
+            profile,
+            Some(io_source),
+        )
+    })
+}
+
+#[doc(hidden)]
+pub fn load_program_with_test_io(
+    root_path: &str,
+    sources: &dyn ModuleSource,
+    profile: TargetProfile,
+    io_source: &str,
+) -> Result<LoadedProgram, ProgramFailure> {
+    resolve_with_test_io(root_path, sources, profile, io_source).map(|(loaded, _)| loaded)
+}
+
+#[doc(hidden)]
+pub fn compile_program_with_test_io(
+    root_path: &str,
+    sources: &dyn ModuleSource,
+    profile: TargetProfile,
+    io_source: &str,
+) -> Result<String, ProgramFailure> {
+    let (loaded, std) = resolve_with_test_io(root_path, sources, profile, io_source)?;
+    crate::compile_loaded(loaded, std, profile, true)
+}
+
 pub(crate) fn load_provisional_iterators(
     root_path: &str,
     sources: &dyn ModuleSource,
     replay: &Replays,
+    profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, true)
+    load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None)
 }
 
 pub(crate) fn load_provisional_iterators_without_local_std_check(
     root_path: &str,
     sources: &dyn ModuleSource,
     replay: &Replays,
+    profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, false)
+    load_provisional_iterators_with_check(root_path, sources, replay, false, profile, None)
 }
 
 fn load_provisional_iterators_with_check(
@@ -1148,10 +1220,21 @@ fn load_provisional_iterators_with_check(
     sources: &dyn ModuleSource,
     replay: &Replays,
     check_local_std: bool,
+    profile: TargetProfile,
+    bundled_io_source: Option<&str>,
 ) -> ProvisionalSyntax {
     let (root_dir, root_file_name) = sources.split_root_path(root_path);
-    let mut loader =
-        Loader::with_local_std_check(root_path, root_dir, sources, replay, check_local_std);
+    let mut loader = Loader::with_local_std_check(
+        root_path,
+        root_dir,
+        sources,
+        replay,
+        check_local_std,
+        profile,
+    );
+    if let Some(source) = bundled_io_source {
+        loader.bundled_io_source = source;
+    }
     let (mut loaded, bundled_std, matches) = loader.load_syntax(root_file_name);
     if loader.diagnostics.is_empty() || !loader.iterator_candidates.is_empty() {
         associated_paths::classify(&mut loaded.program, &matches);
@@ -1252,6 +1335,79 @@ mod tests {
     use super::*;
     use crate::TargetProfile;
     use crate::ast::{ForEachBinding, Import, Pattern, Statement};
+
+    #[test]
+    fn bundled_io_identity_depends_on_input_origin_in_each_load() {
+        let mut sources = InMemoryModuleSource::new();
+        let root = "/stdlib/main.cyt";
+        let io = "pub fn ping() -> i32 { return 7; }";
+        sources.add_file(root, "import io; fn main() -> i32 { return io.ping(); }");
+        sources.add_file("/stdlib/IO.cyt", "invalid");
+        let load = |path, files: &InMemoryModuleSource| {
+            load_program_with_test_io(path, files, TargetProfile::Hosted, io).unwrap()
+        };
+        let bundled = load(root, &sources);
+        assert_eq!(bundled.bundled_io_module, Some(ModuleId(1)));
+        assert_eq!(bundled.program.functions[1].module, ModuleId(1));
+        assert_eq!(bundled.sources.files()[1].display_path, "/stdlib/io.cyt");
+
+        sources.add_file("/stdlib/io.cyt", io);
+        let local = load(root, &sources);
+        assert_eq!(local.sources.files()[1].display_path, "/stdlib/io.cyt");
+        assert_eq!(local.program.functions[1].module, ModuleId(1));
+        assert_eq!(local.bundled_io_module, None);
+        let memory = load("/stdlib/io.cyt", &sources);
+        assert_eq!(memory.sources.files()[0].display_path, "/stdlib/io.cyt");
+        assert_eq!(memory.bundled_io_module, None);
+    }
+
+    #[test]
+    fn io_lookup_and_read_failures_do_not_select_bundled_io() {
+        struct FailingIo {
+            lookup_error: bool,
+        }
+        impl ModuleSource for FailingIo {
+            fn read(&self, _: &str, name: &str) -> Result<String, String> {
+                match name {
+                    "main.cyt" => Ok("import io; fn main() {}".into()),
+                    "io.cyt" if !self.lookup_error => Err("read failed".into()),
+                    _ => panic!("unexpected read of {name}"),
+                }
+            }
+
+            fn exists_exact(&self, _: &str, name: &str) -> bool {
+                matches!(name, "main.cyt" | "io.cyt")
+            }
+
+            fn try_exists_exact(&self, dir: &str, name: &str) -> Result<bool, String> {
+                if name == "io.cyt" && self.lookup_error {
+                    return Err("lookup failed".into());
+                }
+                Ok(self.exists_exact(dir, name))
+            }
+        }
+        for (lookup_error, expected) in [
+            (
+                true,
+                "could not inspect module file `io.cyt`: lookup failed",
+            ),
+            (false, "could not read module file `io.cyt`: read failed"),
+        ] {
+            let sources = FailingIo { lookup_error };
+            let candidate = load_program_with_test_io(
+                "main.cyt",
+                &sources,
+                TargetProfile::Hosted,
+                "pub fn ping() {}",
+            );
+            for failure in [candidate, load_program("main.cyt", &sources)] {
+                let failure = failure.unwrap_err();
+                assert_eq!(failure.diagnostics.len(), 1);
+                assert_eq!(failure.diagnostics[0].message, expected);
+                assert_eq!(failure.sources.files().len(), 1);
+            }
+        }
+    }
 
     #[test]
     fn opaque_type_declarations_load_across_modules() {

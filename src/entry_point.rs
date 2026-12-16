@@ -155,6 +155,21 @@ fn plan_limits_names(
     let mut policy = LimitsNamePolicy::default();
     let mut diagnostics = Vec::new();
     for name in names {
+        if keep_set.io_needs().write_bytes
+            && crate::cnames::io_header_conflict(
+                &name.value,
+                crate::creserved::NamePosition::FileScope,
+            )
+        {
+            diagnostics.push(Diagnostic::new(
+                format!(
+                    "fixed C name `{}` conflicts with a Windows CRT header name",
+                    name.value
+                ),
+                name.token.span,
+            ));
+            continue;
+        }
         if uses_c_int && crate::creserved::is_stddef_name(&name.value) {
             diagnostics.push(Diagnostic::new(
                 format!(

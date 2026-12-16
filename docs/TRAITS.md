@@ -656,6 +656,118 @@ fn main() -> i32 {
 
 終了コードは42です。
 
+## 出力用トレイト `io.Print`
+
+hostedの同梱モジュール `io` は、次の公開トレイトを持ちます。`io.print` などの出力操作の概要は[言語仕様](LANGUAGE_SPEC.md#標準出力と標準エラーへの出力)を参照してください。
+
+`pub trait Print { fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error>; }`
+
+固定幅整数8型、`bool`、`str` の実装は `io` にあります。利用者のstructやenumを出力するには、その型を宣言したモジュールに `impl io.Print for TYPE` を書き、`fn write(value: &Self, dest: io.Stream) -> std.Result<Unit, io.Error>` を定義します。実装したstructとenumは、標準出力・標準エラーのどちらの出力操作にも渡せます。`str` を実装対象にできるのは同梱 `io` の `Print` だけで、利用者のトレイトを `str` に実装することはできません。
+
+実装の中では、引数の `dest` に書きます。テキストの断片は `io.write_str(text, dest)`、バイト列は `io.write_bytes(&data, dest)`、出力できる型のフィールドは `io.Print::<i32>::write(&p.x, dest)` のように書けます。各出力の失敗は `?` で呼び出し元へ返します。出力操作は1回の呼び出しで実装を1回だけ呼び、`Err` が返っても再実行しません。改行付きの出力では、実装が成功した場合に限り改行を追加します。
+
+汎用関数で出力するには、型仮引数に `T: io.Print` の境界を付け、`io.Print::<T>::write(&x, dest)` を呼びます。参照の仮引数を渡すときも `&x` と明示的に再借用します。境界を付けた汎用関数には、固定幅整数8型、`bool`、`str` と、`io.Print` を実装したstructとenumを渡せます。`&[u8]` は型引数に使えないので、`io.print_bytes` などで直接出力します。
+
+<!-- io-example: io-traits-point -->
+```cytlus
+import io;
+
+struct Point { name: [u8; 1], x: i32, y: i32 }
+enum Color { Red, Blue }
+
+impl io.Print for Point {
+    fn write(p: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        io.write_bytes(&p.name, dest)?;
+        io.write_str("(", dest)?;
+        io.Print::<i32>::write(&p.x, dest)?;
+        io.write_str(", ", dest)?;
+        io.Print::<i32>::write(&p.y, dest)?;
+        return io.write_str(")", dest);
+    }
+}
+
+impl io.Print for Color {
+    fn write(c: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        return match (c) {
+            Color::Red() => io.write_str("red", dest),
+            Color::Blue() => io.write_str("blue", dest),
+        };
+    }
+}
+
+fn labeled<T: io.Print>(label: str, x: &T) -> std.Result<Unit, io.Error> {
+    io.print(label)?;
+    io.Print::<T>::write(&x, io.Stream::Out())?;
+    return io.println();
+}
+
+fn show() -> std.Result<Unit, io.Error> {
+    let p = Point { name: [65], x: 3, y: -4 };
+    let c = Color::Blue();
+    let n: u8 = 255;
+    labeled("point=", &p)?;
+    labeled("color=", &c)?;
+    labeled("count=", &n)?;
+    return io.eprintln(p);
+}
+
+fn main() -> i32 {
+    return match (show()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}
+```
+
+終了コードは0です。標準出力は次のとおりです。行末は環境標準の改行です。
+
+```text
+point=A(3, -4)
+color=blue
+count=255
+```
+
+標準エラーは次のとおりです。行末は環境標準の改行です。
+
+```text
+A(3, -4)
+```
+
+move型の値を出力した後も使うには、`io.print_ref(&item)` や `io.println_ref(&item, io.Newline::Native())` のように共有借用を渡します。`println_ref` 系は改行の指定を省略できないので、環境標準の改行も `io.Newline::Native()` と明示します。[言語仕様の例](LANGUAGE_SPEC.md#move型の値と借用)
+
+`io.print_ref` などの出力操作は汎用関数です。ある型の `write` の中から、同じ出力操作を別の型で呼ぶと、既存の汎用関数の再入の規則により拒否されます。フィールドを出力するときは、出力操作を経由せず `io.Print::<T>::write` を直接呼び、渡された `dest` を使います。次の例は `io.print_ref::<Pair>` の実装から `io.print_ref::<i32>` を呼ぶため拒否されます。
+
+<!-- io-example: io-traits-reentry -->
+```cytlus
+import io;
+
+struct Pair { a: i32, b: i32 }
+
+impl io.Print for Pair {
+    fn write(p: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        io.print_ref(&p.a)?;
+        io.write_str(",", dest)?;
+        return io.Print::<i32>::write(&p.b, dest);
+    }
+}
+
+fn main() -> i32 {
+    let p = Pair { a: 1, b: 2 };
+    return match (io.print_ref(&p)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}
+```
+
+```text
+error: generic function re-entry with different type arguments: print_ref::<Pair> (requested at main.cyt:15:19) --[/stdlib/io.cyt:122:12] -> Print::<Pair>::write --[main.cyt:7:9] -> print_ref::<i32>
+ --> main.cyt:7:9
+  |
+7 |         io.print_ref(&p.a)?;
+  |         ^^^^^^^^^^^^^^^^^^
+```
+
 ## 生成C
 
 呼び出し先はコンパイル時に決まり、生成Cでは型やトレイトの実装にある関数を直接呼びます。`impl` の関数は、公開関数も含め、出力の起点から到達するものだけを一度ずつ出力します。本体は未使用でも検査されます。

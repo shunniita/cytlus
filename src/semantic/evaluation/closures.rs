@@ -100,6 +100,7 @@ fn literal_model(
         declarations.register(capture.from.declaration, capture.ty.clone());
     }
     super::super::SemanticModel {
+        io: parent.io.clone(),
         extern_layouts: parent.extern_layouts.clone(),
         extern_arguments: Default::default(),
         nullable_opaque_returns: parent.nullable_opaque_returns.clone(),

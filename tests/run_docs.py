@@ -55,6 +55,7 @@ def main():
         [py, "tests/compile_time_functions/run_guide.py", str(compiler)],
         [py, "tests/extern_repr_c_references/run_guide.py", str(compiler)],
         [py, "tests/extern_scalar_references/run_guide.py", str(compiler)],
+        [py, "tests/io_print/docs.py"],
     ]
     failed = []
     for command in checkers:
