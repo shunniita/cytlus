@@ -59,14 +59,14 @@ flowchart LR
 | Synthesis | `src/io_format.rs`（新規） | 呼び出しの走査、補助関数と `SprintfError` の合成、呼び出し位置の対応表 |
 | Synthesis | `src/io_format/spec.rs`（新規） | 書式文字列の解析、`FormatPlan` と診断の生成、書式内の位置の計算 |
 | Loader | `src/lib.rs`、`src/iterator_syntax.rs` | `checked_operations::attach` の後に合成を呼び、結果を解析へ渡す。生成前の未置換検査に補助関数を加える |
-| Typing | `src/semantic.rs` | 合成結果を `ResolvedGlobals` と `TypingContext` へ配線する |
+| Typing | `src/semantic.rs`、`src/semantic/generic_types/functions.rs`、`src/semantic/traits.rs` | 合成結果を `ResolvedGlobals` と `TypingContext` へ、汎用関数の本体検査と `IoBindings::resolve` の呼び出し元を含めて配線する |
 | Typing | `src/semantic/io.rs` | 対応表と `SprintfError` の解決、補助関数の署名の照合 |
 | Typing | `src/semantic/typing.rs` | `resolve_qualified_callee` での差し替え、`type_format_call` による引数の検査 |
 | Validated | `src/validated.rs` | 補助関数の `FormatPlan` を読み取り専用で公開 |
 | Reachability | `src/reachability.rs` | 残った補助関数から必要な runtime の区画を集計 |
 | Emission | `src/cnames/io.rs` | 書式用の runtime の全ファイルスコープ識別子の予約と置換 |
 | Emission | `src/codegen/io.rs` | 補助関数の C 本体の生成、Result の組み立て、区画の取り出し |
-| Runtime | `src/codegen/io_runtime.c` | `format_core`、`format_stream`、`format_int`、`format_text`、`format_float` の区画 |
+| Runtime | `src/codegen/io_runtime.c` | `format_core`、`format_put`、`format_pad`、`format_stream`、`format_int`、`format_text`、`format_float` の区画 |
 | Verification | `tests/io_printf.rs`（新規） | 型検査・診断・生成物の試験 |
 | Verification | `tests/io_printf/`（新規） | 期待値生成器、C ドライバー、全構成の実行 |
 | Verification | `tests/run_compact.ps1`、`.github/workflows/ci.yml` | 標準検証と CI への登録 |
@@ -197,10 +197,10 @@ fn buffer_1(buffer: &mut [u8], format: str, a0: u64) -> std.Result<i64, io.Sprin
 
 `type_format_call` は `type_checked_operation` と同じ形で、次を行う。
 
-1. 対応表の項目が診断なら、それを報告する。実引数は通常の呼び出しで個数が合わない場合と同じ回復処理で検査し、バッファの `&mut` が余計な診断を生まないようにする。
+1. 対応表の項目が診断なら、それを報告する。`sprintf` の1番目の実引数があれば、それだけは `&mut [u8]` の仮引数として通常の参照の実引数の検査にかけ、検査で積んだ参照の記録は回復後に取り除く。残りの実引数は独立に型付けする。こうして `&mut buf` や `&mut arr[0..4]` に余計な診断を出さず、診断を書式の誤りの1件にとどめる。
 2. `sprintf` のバッファは、`&mut [u8]` の仮引数に渡す通常の参照の実引数として検査する。可変借用の規則は既存の検査に任せる。
 3. 書式の実引数は、通常の `str` の値として型付けする。文字列リテラルの使用の記録も通常どおり行う。
-4. 値の実引数は、通常の呼び出しが値渡しの仮引数に対して使う実引数の検査で型付けする。`&x` を渡すと、通常の呼び出しと同じ値渡しとの不一致の診断になる。接尾辞のない整数リテラルには、符号付きの変換なら `i64`、符号なしの変換なら `u64` を与え、範囲の検査は既存の確定処理に任せる（要件1.7）。
+4. 値の実引数は `type_checked_operation` と同じ2段階で型付けする。まず `&x` などの参照の実引数を、要件1.5の形（`` `%d` expects a signed integer, found `&i32` ``）で拒否する。次に式を `Expectation::AnyValue` で型付けし、型が確定していればそれを使う。保留中の整数・浮動小数点（接尾辞のないリテラルや、それだけからなる式）のときだけ、符号付きの変換なら `i64`、符号なしの変換なら `u64`、浮動小数点の変換なら `f64` を `finalize_operand` に与えて確定し、範囲を検査する（要件1.7）。仮引数の型を期待型として式の中へ降ろさないので、`if c { x } else { 0 }` や `(1 + 2) + x`（`x: i32`）は `i32` のまま受理される。
 5. 型が変換の受け付ける型でなければ、`` `%d` expects a signed integer, found `u32` `` のように、変換と型を示して実引数の位置で診断する（要件1.5）。受け付ける型は、`d`・`i` が `i8`〜`i64`、`u`・`x`・`X`・`o` が `u8`〜`u64`、`s` が `str`、浮動小数点の変換が `f32` と `f64` である。
 6. `record_direct_call` で補助関数を記録し、`ValueCandidate::Call` を元の呼び出しの全実引数（書式を含む）で左から順に積む。戻り型は補助関数の戻り型とする。
 
@@ -215,10 +215,12 @@ fn buffer_1(buffer: &mut [u8], format: str, a0: u64) -> std.Result<i64, io.Sprin
 | 区画 | 必要になる条件 | 依存 |
 |---|---|---|
 | `format_core` | 補助関数が1つでも残る | なし |
+| `format_put` | 断片か変換を含む書式がある | `format_core` |
+| `format_pad` | 変換を含む書式がある | `format_core` |
 | `format_stream` | `printf` の補助関数が残る | `format_core`、`write_bytes` |
-| `format_int` | 整数の変換がある | `format_core` |
-| `format_text` | `%s` がある | `format_core` |
-| `format_float` | 浮動小数点の変換がある | `format_core` |
+| `format_int` | 整数の変換がある | `format_put`、`format_pad` |
+| `format_text` | `%s` がある | `format_put`、`format_pad` |
+| `format_float` | 浮動小数点の変換がある | `format_put`、`format_pad` |
 
 新しい区画は既存の `float_digits` と同じく `#ifdef` で囲み、ファイル全体を include する既存の試験ドライバーに影響させない。区画内のファイルスコープ識別子（関数、型、多倍長整数の補助関数）はすべて `cnames/io.rs` で予約し、割り当てた名前に置換する。
 
@@ -240,9 +242,11 @@ typedef struct cytlus_io_fmt_sink {
 } cytlus_io_fmt_sink;
 ```
 
-`format_core` は、バイト列を受け取る `put` と、同じバイトを n 個並べる `pad` を持つ。n が0なら何もせず、ポインターに触れない（C17 までは長さ0でも `memcpy` に NULL を渡すと未定義）。加算の前に `n > SIZE_MAX - len` なら `status` を4にする。`status` が0でなくなった後は、`put`・`pad`・`drain` のどれも何もしない。最初の失敗の値を保持し、後の処理で上書きしない。
+`format_core` は受け口の型だけを持つ。バイト列を受け取る `put` は `format_put`、同じバイトを n 個並べる `pad` は `format_pad` の区画に分ける。`put` は断片か変換が1つでもあるとき、`pad` は変換が1つでもあるときだけ出力し、使わない static 関数を残さない（`-Werror=unused` と MSVC の C4505）。どちらも `<string.h>` を使わず、1バイトずつのループで書く。生成 C の標準ヘッダーは増やさない。n が0なら何もせず、ポインターの加算や参照もしない。
 
-`format_stream` の `drain` は `chunk` を `cytlus_io_write_bytes` に渡す。最後の `drain` は残りが0バイトでも呼び、`io.print("")` と同じく flush の成否を返す。`format_core` は `drain` を関数ポインター経由でだけ呼ぶので、`sprintf` だけのプログラムに `write_bytes` は含まれない。
+長さの溢れの検査は、`drain` を持たない受け口（`sprintf` の計数とバッファ）だけで行い、加算の前に `n > SIZE_MAX - len` なら `status` を4にする。`printf` の受け口は `used` と書き込みの結果だけを管理し、累積の長さで止まらない。`status` が0でなくなった後は、`put`・`pad`・`drain` のどれも何もしない。最初の失敗の値を保持し、後の処理で上書きしない。
+
+`format_stream` の `drain` は `chunk` を `cytlus_io_write_bytes` に渡す。最後の `drain` は残りが0バイトでも呼び、`io.print("")` と同じく flush の成否を返す。受け口の処理は `drain` を関数ポインター経由でだけ呼ぶので、`sprintf` だけのプログラムに `write_bytes` は含まれない。
 
 `sprintf` は1回目の後、`status == 0` かつ `len` がバッファの長さ以下のときだけ2回目を実行する。
 
@@ -283,11 +287,11 @@ typedef struct cytlus_io_fmt_sink {
 
 ## テスト戦略
 
-1. **書式と型の診断（1.3–1.8、4.6、4.7）**：誤りの種類ごとに、診断の文面・位置・件数と、生成 C が出ないことを照合する。型引数の指定、`io.printf()` と `io.sprintf(&mut b)` の引数不足、`io.printf("%d", &x)`、エスケープの後ろにある誤りの位置を含める。接尾辞のないリテラルは、`i64` と `u64` の端点と1つ外側の値、負の値を `%u` に渡す場合を試す。汎用関数の中の呼び出しで診断が1回だけ出ることも確かめる。
-2. **呼び出しの経路（1.1、1.2、1.9、5.4）**：`%s` を使わない書式で `io.printf("%d", fallible()?)`、`as` 式の実引数、汎用関数の中の呼び出し、副作用を記録する複数の実引数、部分スライスのバッファを試す。実引数の評価中の早期 return とトラップで、何も出力されないことを確かめる。
-3. **整形の比較（2.x、3.x、4.1–4.5）**：変換・フラグ・幅・精度の組み合わせを機械的に列挙する。値は各整数型の端点、0、1、`f64` と `f32` の境界値、ちょうど中間の値、乱択の値とする。期待値は試験側の独立した生成器で作る。浮動小数点の桁は Python の `decimal` で正確な値から丸め、整数・文字列・特殊値は C11 の規則を書き下した生成器で作る。Python の `%` 書式と glibc の `snprintf` は互換範囲の確認に使う。Python とは `%.0d` の0、`%#x` の0、`%08.3d`、`%08f` の無限大、`%s` の幅と精度が、glibc とは NaN の符号、埋め込み NUL、UTF-8 の途中の切断が違う。`%.0f` の `0.06`・`0.5`・`0.51`、`%#.0g` の `0.0` を固定の例として含める。`sprintf` の結果と `printf` のバイト列の一致も確かめる。
+1. **書式と型の診断（1.3–1.8、4.6、4.7）**：誤りの種類ごとに、診断の文面・位置・件数と、生成 C が出ないことを照合する。型引数の指定、`io.printf()` と `io.sprintf(&mut b)` の引数不足、`io.printf("%d", &x)`、エスケープの後ろにある誤りの位置を含める。接尾辞のないリテラルは、`i64` と `u64` の端点と1つ外側の値、負の値を `%u` に渡す場合を試す。汎用関数の中の呼び出しで診断が1回だけ出ることも確かめる。スライスの仮引数 `&mut buf` と部分スライス `&mut arr[0..4]` に書式の誤りがあるとき、診断が1件であることを確かめる。型仮引数の値を渡す場合と `const` の文脈での呼び出しも拒否されることを確かめる。
+2. **呼び出しの経路（1.1、1.2、1.9、5.4）**：`%s` を使わない書式で `io.printf("%d", fallible()?)`、狭い型の伝播一時変数（`io.printf("%d %f", narrow_i32(), narrow_f32()?)`）、狭い型を含む複合式（`if c { x } else { 0 }`、`(1 + 2) + x`）、`as` 式の実引数、汎用関数の中の呼び出し、副作用を記録する複数の実引数、部分スライスのバッファを試す。実引数の評価中の早期 return とトラップで、何も出力されないことを確かめる。
+3. **整形の比較（2.x、3.x、4.1–4.5）**：変換・フラグ・幅・精度の組み合わせを機械的に列挙する。値は各整数型の端点、0、1、`f64` と `f32` の境界値、ちょうど中間の値、乱択の値とする。期待値は試験側の独立した生成器で作る。浮動小数点の桁は Python の `decimal` で正確な値から丸める。`Decimal.from_float`、`ROUND_HALF_EVEN`、4500桁の文脈精度を使い、`f32` は先に binary32 へ確定させてから求める。整数・文字列・特殊値は C11 の規則を書き下した生成器で作る。Python の `%` 書式と glibc の `snprintf` は互換範囲の確認に使う。Python とは `%#o`、`%.0d` の0、`%#x` の0、`%08.3d`、`%08f` の無限大、`%s` の幅と精度が、glibc とは NaN の符号、埋め込み NUL、UTF-8 の途中の切断が違う。`%.0f` の `0.06`・`0.5`・`0.51`、`%#.0g` の `0.0` を固定の例として含める。`sprintf` の結果と `printf` のバイト列の一致も確かめる。
 4. **`sprintf` のバッファ（6.1–6.5）**：ちょうど収まる、1バイト足りない、空の結果、長さ0のバッファを試す。呼び出しの前後でバッファ全体を比べ、書いた範囲より後ろと失敗時の内容が変わらないこと、NUL を足さないこと、標準出力と標準エラーが空であることを確かめる。
-5. **`printf` の出力と失敗（5.x）**：511、512、513バイトと、それより長い出力を試す。`io.print` と交互に出力して順序を確かめる。io-print の C ドライバーで、途中の書き込み失敗と flush 失敗を注入し、最初の失敗が返ること、以後に書き込みも再送もしないことを確かめる。成功の直後にトラップさせ、出力全体が残ることも確かめる。
+5. **`printf` の出力と失敗（5.x）**：空の書式、リテラルだけ、整数だけの書式と、`sprintf` だけのプログラムを、それぞれ独立した翻訳単位として全構成でコンパイルする。511、512、513バイトと、それより長い出力を試す。`io.print` と交互に出力して順序を確かめる。io-print の C ドライバーで、途中の書き込み失敗と flush 失敗を注入し、最初の失敗が返ること、以後に書き込みも再送もしないことを確かめる。成功の直後にトラップさせ、出力全体が残ることも確かめる。
 6. **互換性（6.7、7.3–7.6）**：開始版 `23c932d` で通る非利用の入力について、生成 C と公開ヘッダーをバイト単位で比べる。`io` を使う既存の試験入力も含める。`io.sprintf` を呼ばずに enum の payload やパターンで `io.SprintfError` だけを使うプログラム、`io.Error` を網羅する `match`、ローカルの `io.cyt`、freestanding を試す。公開ヘッダーに書式用の内部名や補助関数名が出ないことも確かめる。
 7. **構成**：io-print-float と同じ34構成（Linux と Windows の GCC・Clang、C99/C11/C17/C23 × O0/O2、MSVC の C11 × Od/O2）で実行し、ロケールを `de_DE.UTF-8` などにした実行も含める。標準検証は単独で実行する。
 
