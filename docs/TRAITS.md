@@ -662,11 +662,13 @@ hostedの同梱モジュール `io` は、次の公開トレイトを持ちま�
 
 `pub trait Print { fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error>; }`
 
-固定幅整数8型、`bool`、`str` の実装は `io` にあります。利用者のstructやenumを出力するには、その型を宣言したモジュールに `impl io.Print for TYPE` を書き、`fn write(value: &Self, dest: io.Stream) -> std.Result<Unit, io.Error>` を定義します。実装したstructとenumは、標準出力・標準エラーのどちらの出力操作にも渡せます。`str` を実装対象にできるのは同梱 `io` の `Print` だけで、利用者のトレイトを `str` に実装することはできません。
+`f32`・`f64` の有限値は、同じ型へ読み戻せる最短表記で出力します。通常表記の整数値には `.0` が付き、最短表記の10進指数が `-5` 未満または `15` より大きければ指数表記になります。特殊値は `NaN`・`inf`・`-inf`・`0.0`・`-0.0` です。[整形規則と実行例](LANGUAGE_SPEC.md#出力できる値)を参照してください。
+
+固定幅整数8型、`f32`、`f64`、`bool`、`str` の実装は `io` にあります。利用者のstructやenumを出力するには、その型を宣言したモジュールに `impl io.Print for TYPE` を書き、`fn write(value: &Self, dest: io.Stream) -> std.Result<Unit, io.Error>` を定義します。実装したstructとenumは、標準出力・標準エラーのどちらの出力操作にも渡せます。`str` を実装対象にできるのは同梱 `io` の `Print` だけで、利用者のトレイトを `str` に実装することはできません。
 
 実装の中では、引数の `dest` に書きます。テキストの断片は `io.write_str(text, dest)`、バイト列は `io.write_bytes(&data, dest)`、出力できる型のフィールドは `io.Print::<i32>::write(&p.x, dest)` のように書けます。各出力の失敗は `?` で呼び出し元へ返します。出力操作は1回の呼び出しで実装を1回だけ呼び、`Err` が返っても再実行しません。改行付きの出力では、実装が成功した場合に限り改行を追加します。
 
-汎用関数で出力するには、型仮引数に `T: io.Print` の境界を付け、`io.Print::<T>::write(&x, dest)` を呼びます。参照の仮引数を渡すときも `&x` と明示的に再借用します。境界を付けた汎用関数には、固定幅整数8型、`bool`、`str` と、`io.Print` を実装したstructとenumを渡せます。`&[u8]` は型引数に使えないので、`io.print_bytes` などで直接出力します。
+汎用関数で出力するには、型仮引数に `T: io.Print` の境界を付け、`io.Print::<T>::write(&x, dest)` を呼びます。参照の仮引数を渡すときも `&x` と明示的に再借用します。境界を付けた汎用関数には、固定幅整数8型、`f32`、`f64`、`bool`、`str` と、`io.Print` を実装したstructとenumを渡せます。`&[u8]` は型引数に使えないので、`io.print_bytes` などで直接出力します。
 
 <!-- io-example: io-traits-point -->
 ```cytlus
@@ -708,6 +710,10 @@ fn show() -> std.Result<Unit, io.Error> {
     labeled("point=", &p)?;
     labeled("color=", &c)?;
     labeled("count=", &n)?;
+    let fraction: f32 = 0.1;
+    let whole: f64 = 1.0;
+    labeled("fraction=", &fraction)?;
+    labeled("whole=", &whole)?;
     return io.eprintln(p);
 }
 
@@ -725,6 +731,8 @@ fn main() -> i32 {
 point=A(3, -4)
 color=blue
 count=255
+fraction=0.1
+whole=1.0
 ```
 
 標準エラーは次のとおりです。行末は環境標準の改行です。
