@@ -4127,15 +4127,15 @@ Hello, world!
 - **`&[u8]`**: `print_bytes` 系と `write_bytes` に渡します。指定範囲を独立したUTF-8列として[RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)に従って検証し、妥当なら同じバイト列を出力します。空の範囲も妥当です。多バイト文字が範囲の端で途切れる場合、継続バイトが単独で現れる場合、過長形式、サロゲート、U+10FFFFを超える値は不正です。不正なら本文も改行も出力せず、`Err(io.Error::InvalidUtf8())` を返します。妥当な先頭部分だけを出力したり、代替文字に置き換えたりはしません。
 - **利用者定義型**: `io.Print` を実装したstructとenumを渡せます。
 
-`&[u8]` は型引数に使えないので、`print` や `println` には渡せません。Cの整数型、`f32`・`f64`、`io.Print` を実装していない型は、固定幅整数や文字列へ暗黙に変換せず、呼び出し位置で診断します。
+`&[u8]` は型引数に使えないので、`print` や `println` には渡せません。Cの整数型や `io.Print` を実装していない型は、固定幅整数や文字列へ暗黙に変換せず、呼び出し位置で診断します。
 
 <!-- io-example: io-unsupported -->
 ```cytlus
 import io;
 
 fn main() -> i32 {
-    let ratio: f64 = 0.5;
-    return match (io.print(ratio)) {
+    let count = 1 as c_int;
+    return match (io.print(count)) {
         std.Result::Ok(_) => 0,
         std.Result::Err(_) => 1,
     };
@@ -4143,10 +4143,10 @@ fn main() -> i32 {
 ```
 
 ```text
-error: `f64` does not implement `Print`
+error: C integer type `c_int` can only be used at the C boundary and in local variables; convert with `as`
  --> main.cyt:5:19
   |
-5 |     return match (io.print(ratio)) {
+5 |     return match (io.print(count)) {
   |                   ^^^^^^^^
 ```
 

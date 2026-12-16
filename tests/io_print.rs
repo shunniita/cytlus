@@ -1102,7 +1102,6 @@ fn io_print_misused_empty_lines_and_unsupported_values_are_diagnosed_in_order() 
             "eprintln_empty",
             "function `eprintln_empty` is not public in module `io`",
         ),
-        ("io.println(1.5);", "io", "`f64` does not implement `Print`"),
         (
             "io.eprintln(n);",
             "io",
@@ -1161,26 +1160,10 @@ fn io_print_public_entries_reject_unsupported_values_at_each_call() {
     let c_int = "C integer type `c_int` can only be used at the C boundary and in local variables; convert with `as`";
     assert_calls_rejected(
         "struct Plain { n: i32 }\nenum Bare { A }\n",
-        "    let c = 1 as c_int;\n    let x32: f32 = 1.5;\n    let x64: f64 = 2.5;\n    let b = Bare::A();\n",
+        "    let c = 1 as c_int;\n    let b = Bare::A();\n",
         &[
             ("io.print(c);", "io", c_int),
             ("io.eprintln_ref(&c, io.Newline::Lf());", "io", c_int),
-            ("io.print(x32);", "io", "`f32` does not implement `Print`"),
-            (
-                "io.eprint_ref(&x32);",
-                "io",
-                "`f32` does not implement `Print`",
-            ),
-            (
-                "io.eprintln(1.5);",
-                "io",
-                "`f64` does not implement `Print`",
-            ),
-            (
-                "io.println_ref(&x64, io.Newline::Lf());",
-                "io",
-                "`f64` does not implement `Print`",
-            ),
             (
                 "io.print(Plain { n: 1 });",
                 "io",
@@ -1472,7 +1455,7 @@ fn io_print_pre_release_exports() {
 }
 
 #[test]
-fn io_print_float_private_leaves_are_lowered_before_public_activation() {
+fn io_print_float_private_leaves_are_lowered_through_private_probes() {
     for (ty, other) in [("f32", "f64"), ("f64", "f32")] {
         let candidate = format!(
             "{BUNDLED_IO}\npub fn probe(value: {ty}, dest: Stream) -> std.Result<Unit, Error> {{ return leaf_{ty}(value, dest); }}"
@@ -1545,18 +1528,8 @@ fn io_print_float_leaves_reject_malformed_bundled_declarations() {
 
 #[test]
 fn io_print_float_shared_helpers_are_collision_safe_and_only_reached_when_used() {
-    // Activate the public path only in this test's bundled source.
-    let candidate = format!("{BUNDLED_IO}\n{}", ["f32", "f64"].map(|ty| format!(
-        "impl Print for {ty} {{ fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {{ return leaf_{ty}(value, dest); }} }}"
-    )).join("\n"));
     let files = sources(&[("main.cyt", SIMPLE_ROOT)]);
-    let unused =
-        compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
-            .unwrap();
-    let baseline =
-        compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
-            .unwrap();
-    assert_eq!(unused, baseline);
+    let unused = compile_program("main.cyt", &files, TargetProfile::Hosted).unwrap();
     assert_runtime_sections(&unused, &IoRuntimeNeeds::default());
 
     let names: Vec<_> = [
@@ -1588,7 +1561,7 @@ fn io_print_float_shared_helpers_are_collision_safe_and_only_reached_when_used()
     );
     let files = sources(&[("main.cyt", &root)]);
     let loaded =
-        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate).unwrap();
+        load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO).unwrap();
     let (_, kept) = cytlus::inspect_test_io(&loaded).unwrap();
     assert_eq!(
         kept.io_needs(),
@@ -1600,7 +1573,7 @@ fn io_print_float_shared_helpers_are_collision_safe_and_only_reached_when_used()
             ..Default::default()
         }
     );
-    let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, &candidate)
+    let c = compile_program("main.cyt", &files, TargetProfile::Hosted)
         .unwrap_or_else(|failure| panic!("{:?}", messages(&failure.diagnostics)));
     for name in names {
         let renamed = if name.ends_with("_big") {
@@ -1630,4 +1603,96 @@ fn io_print_float_shared_helpers_are_collision_safe_and_only_reached_when_used()
             b"0.1".to_vec()
         )
     );
+}
+
+#[test]
+fn io_print_float_public_functions_accept_both_widths_and_generic_borrows() {
+    let native: &[u8] = if cfg!(windows) { b"\r\n" } else { b"\n" };
+    let expected = [b"0.10.1".as_slice(), native, b"0.1\r\n0.10.1\n0.10.1"].concat();
+    for ty in ["f32", "f64"] {
+        let root = format!(
+            "{RUN_PRELUDE}
+fn show<T: io.Print>(value: T) -> std.Result<Unit, io.Error> {{
+    io.print_ref(&value)?;
+    return io.eprint_ref(&value);
+}}
+fn emit(value: {ty}) -> std.Result<Unit, io.Error> {{
+    io.print(value)?;
+    io.eprint(value)?;
+    io.println(value)?;
+    io.eprintln(value)?;
+    io.println_with(value, io.Newline::CrLf())?;
+    io.eprintln_with(value, io.Newline::CrLf())?;
+    io.print_ref(&value)?;
+    io.eprint_ref(&value)?;
+    io.println_ref(&value, io.Newline::Lf())?;
+    io.eprintln_ref(&value, io.Newline::Lf())?;
+    show(value)?;
+    return show::<{ty}>(value);
+}}
+fn main() -> i32 {{ let value: {ty} = 0.1; return code(emit(value)); }}"
+        );
+        let files = [("main.cyt", root.as_str())];
+        let results = assert_entries_agree(&root, &files);
+        let c = results[0]
+            .as_ref()
+            .unwrap_or_else(|errors| panic!("{ty}: {errors:?}"));
+        assert_eq!(
+            results[1],
+            Err(vec![("module file `io.cyt` was not found".into(), 19)])
+        );
+        assert_cli_agrees(&files, &results);
+        assert_eq!(
+            run_generated(c),
+            (0, expected.clone(), expected.clone()),
+            "{ty}"
+        );
+    }
+}
+
+#[test]
+fn io_print_float_unsuffixed_literal_uses_f64_and_freestanding_stays_unresolved() {
+    let root = "import io;\nfn main() -> i32 { io.print(1.5); return 0; }";
+    let files = [("main.cyt", root)];
+    let results = assert_entries_agree(root, &files);
+    let c = results[0]
+        .as_ref()
+        .unwrap_or_else(|errors| panic!("{errors:?}"));
+    assert!(c.contains("cytlus_io_write_f64("), "{c}");
+    assert!(!c.contains("cytlus_io_write_f32("), "{c}");
+    assert_eq!(
+        results[1],
+        Err(vec![("module file `io.cyt` was not found".into(), 7)])
+    );
+    assert_cli_agrees(&files, &results);
+    assert_eq!(run_generated(c), (0, b"1.5".to_vec(), Vec::new()));
+}
+
+#[test]
+fn io_print_float_public_runtime_is_reachable_only_for_each_width() {
+    for (ty, other) in [("f32", "f64"), ("f64", "f32")] {
+        let root = format!(
+            "import lib;
+{RUN_PRELUDE}fn main() -> i32 {{ let value: {ty} = 0.1; return code(io.print(value)); }}"
+        );
+        let dead = format!("import io; fn unused(value: {other}) {{ io.eprint(value); }}");
+        let files = sources(&[("main.cyt", &root), ("lib.cyt", &dead)]);
+        let loaded =
+            load_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+                .unwrap();
+        let (_, kept) = cytlus::inspect_test_io(&loaded).unwrap();
+        let needs = kept.io_needs();
+        assert_eq!(
+            needs,
+            IoRuntimeNeeds {
+                write_bytes: true,
+                f32_fmt: ty == "f32",
+                f64_fmt: ty == "f64",
+                ..Default::default()
+            }
+        );
+        let c = compile_program("main.cyt", &files, TargetProfile::Hosted).unwrap();
+        assert_runtime_sections(&c, &needs);
+        assert_eq!(run_generated(&c), (0, b"0.1".to_vec(), Vec::new()));
+    }
 }

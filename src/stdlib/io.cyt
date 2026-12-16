@@ -217,3 +217,15 @@ fn leaf_f64(value: f64, dest: Stream) -> std.Result<Unit, Error> {
     dest;
     return std.Result::<Unit, Error>::Err(Error::Write());
 }
+
+impl Print for f32 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_f32(value, dest);
+    }
+}
+
+impl Print for f64 {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_f64(value, dest);
+    }
+}
