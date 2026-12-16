@@ -10,6 +10,8 @@ pub struct IoRuntimeNeeds {
     pub signed_fmt: bool,
     pub unsigned_fmt: bool,
     pub bool_fmt: bool,
+    pub f32_fmt: bool,
+    pub f64_fmt: bool,
     pub utf8_validate: bool,
     pub newline: bool,
     pub write_bytes: bool,
@@ -21,6 +23,8 @@ impl IoRuntimeNeeds {
         match leaf {
             IoLeaf::Signed => self.signed_fmt = true,
             IoLeaf::Unsigned => self.unsigned_fmt = true,
+            IoLeaf::F32 => self.f32_fmt = true,
+            IoLeaf::F64 => self.f64_fmt = true,
             IoLeaf::Bool => self.bool_fmt = true,
             IoLeaf::Text => {}
             IoLeaf::Bytes => self.utf8_validate = true,

@@ -226,8 +226,13 @@ jobs:
       - name: Rust tests
         run: cargo test
 
+      - name: Prepare comma numeric locale
+        run: sudo locale-gen de_DE.UTF-8
+
       - name: io-print (Linux GCC, Clang)
-        run: python3 -B tests/io_print/run.py suite
+        run: |
+          python3 -B tests/io_print/test_suite_float.py
+          python3 -B tests/io_print/run.py suite
 
       - name: VS Code grammar keywords
         run: python3 -B tests/vscode_syntax/check_keywords.py

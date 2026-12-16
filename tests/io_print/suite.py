@@ -11,20 +11,26 @@ import matrix
 import run
 import verify_bytes
 import verify_failures
+import verify_float
+import verify_float_locale
 import verify_os_interop
 import verify_traits
 
 
 def native(root):
     for name, check in (("bytes", verify_bytes.verify), ("traits", verify_traits.verify),
-                        ("failures", verify_failures.run_checks), ("interop", verify_os_interop.verify)):
+                        ("failures", verify_failures.run_checks), ("interop", verify_os_interop.verify), ("float", verify_float.verify)):
         directory = root / name
         directory.mkdir()
         check(directory, True)
+    directory = root / "float-locale"
+    directory.mkdir()
+    verify_float_locale.verify(directory, True,
+                               generate_locale=os.name != "nt" and "WSL_DISTRO_NAME" in os.environ)
     docs.main(root / "docs")
     # Require all independent stage reports, including both failure drivers.
     stages = {"bytes": 756, "traits": 39, "failures/inject": 20, "failures/trap": 4,
-              "interop": 40 if os.name == "nt" else 4}
+              "interop": 40 if os.name == "nt" else 4, "float": 68, "float-locale": 4}
     for name, cases in stages.items():
         matrix.validate(json.loads((root / name / "results.json").read_text(encoding="utf-8")), cases)
     examples = json.loads((root / "docs/results.json").read_text(encoding="utf-8"))

@@ -1,0 +1,43 @@
+{
+  "feature_name": "io-print-float",
+  "created_at": "2026-12-16T13:00:00+09:00",
+  "updated_at": "2026-12-16T17:46:46+09:00",
+  "language": "ja",
+  "phase": "tasks-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "3b88fab5e20258bafb7419940603c497090a1784e92549a0708b62e4acddb0e3",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-16"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "design.md",
+      "artifact_sha256": "ca49a7b141f86ab78f0b966e14f831952e15131365eeca4a768b44f24d50855d",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-16"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "workflow-delegation.md",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "e98fcc17189729703fb1362b83df80f45709163754c99033fbda94f632882d3e",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with task checkboxes unchecked",
+      "approved_at": "2026-12-16"
+    }
+  },
+  "ready_for_implementation": true
+}

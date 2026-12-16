@@ -5,6 +5,8 @@ use crate::ast::Import;
 pub enum IoLeaf {
     Signed,
     Unsigned,
+    F32,
+    F64,
     Bool,
     Text,
     Bytes,
@@ -19,7 +21,7 @@ pub(super) struct IoBindings {
     stream_enum: EnumId,
     newline_enum: EnumId,
     error_enum: EnumId,
-    leaves: [(FunctionId, IoLeaf); 7],
+    leaves: [(FunctionId, IoLeaf); 9],
     /// 公開関数・非公開の空行転送先・転送する引数個数の組。
     empty_lines: [(FunctionId, FunctionId, usize); 4],
 }
@@ -166,6 +168,8 @@ impl IoBindings {
         let leaves = [
             leaf(IoLeaf::Signed)?,
             leaf(IoLeaf::Unsigned)?,
+            leaf(IoLeaf::F32)?,
+            leaf(IoLeaf::F64)?,
             leaf(IoLeaf::Bool)?,
             leaf(IoLeaf::Text)?,
             leaf(IoLeaf::Bytes)?,
@@ -219,6 +223,8 @@ impl IoLeaf {
                     signed: false,
                 }),
             ),
+            Self::F32 => ("leaf_f32", value(ResolvedType::Float(FloatWidth::F32))),
+            Self::F64 => ("leaf_f64", value(ResolvedType::Float(FloatWidth::F64))),
             Self::Bool => ("leaf_bool", value(ResolvedType::Bool)),
             Self::Text => ("leaf_text", value(ResolvedType::Str)),
             Self::Bytes => (

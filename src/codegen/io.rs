@@ -16,6 +16,22 @@ fn section(name: &str) -> &'static str {
     &RUNTIME[start..stop]
 }
 
+// Replace whole identifiers, including typedef uses, without changing names that share a prefix.
+fn rename_runtime_identifiers(text: &str, replacements: &[(String, &str)]) -> String {
+    let separator = |c: char| !c.is_ascii_alphanumeric() && c != '_';
+    text.split_inclusive(separator)
+        .map(|token| {
+            let end = token.find(separator).unwrap_or(token.len());
+            let (identifier, rest) = token.split_at(end);
+            let renamed = replacements
+                .iter()
+                .find(|(base, _)| base == identifier)
+                .map_or(identifier, |(_, allocated)| *allocated);
+            format!("{renamed}{rest}")
+        })
+        .collect()
+}
+
 impl CodeGenerator<'_> {
     /// Runtime sections in file order, so each helper follows the writer it calls.
     pub(super) fn io_runtime(&self) -> Vec<String> {
@@ -28,23 +44,26 @@ impl CodeGenerator<'_> {
             ("write_bool", &io.write_bool),
             ("write_newline", &io.write_newline),
             ("validate_utf8", &io.validate_utf8),
+            ("float_digits", &io.float_digits),
+            ("write_f32", &io.write_f32),
+            ("write_f64", &io.write_f64),
         ];
+        let replacements: Vec<_> = helpers
+            .iter()
+            .filter_map(|(base, allocated)| {
+                Some((format!("cytlus_io_{base}"), allocated.as_deref()?))
+            })
+            .chain(io.float_digits_aux.iter().map(|(suffix, allocated)| {
+                (
+                    format!("cytlus_io_float_digits_{suffix}"),
+                    allocated.as_str(),
+                )
+            }))
+            .collect();
         helpers
             .iter()
             .filter(|(_, allocated)| allocated.is_some())
-            .map(|(name, _)| {
-                // Every helper reference in the runtime is a call or a definition.
-                helpers
-                    .iter()
-                    .fold(
-                        section(name).to_owned(),
-                        |text, (other, allocated)| match allocated {
-                            Some(allocated) => text
-                                .replace(&format!("cytlus_io_{other}("), &format!("{allocated}(")),
-                            None => text,
-                        },
-                    )
-            })
+            .map(|(name, _)| rename_runtime_identifiers(section(name), &replacements))
             .collect()
     }
 
@@ -102,6 +121,8 @@ impl CodeGenerator<'_> {
         let call = match leaf {
             IoLeaf::Signed => format!("{}({stream}, {})", io.write_signed.as_ref()?, input?),
             IoLeaf::Unsigned => format!("{}({stream}, {})", io.write_unsigned.as_ref()?, input?),
+            IoLeaf::F32 => format!("{}({stream}, {})", io.write_f32.as_ref()?, input?),
+            IoLeaf::F64 => format!("{}({stream}, {})", io.write_f64.as_ref()?, input?),
             IoLeaf::Bool => format!("{}({stream}, {})", io.write_bool.as_ref()?, input?),
             IoLeaf::Text => {
                 let names = self.names.strings()?;
