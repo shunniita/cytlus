@@ -20,5 +20,8 @@ tests/match_patterns/compat/** text eol=lf
 # std-core-functions の互換比較の目録も入力のbyte列をhashで固定するので、checkoutでも改行を変えない。
 tests/std_core_functions/compat/** text eol=lf
 src/stdlib/std.cyt text eol=lf
+src/stdlib/io.cyt text eol=lf
+# codegen/io.rs が区切り行を LF 前提で探すため、CRLF のチェックアウトでは panic する。
+src/codegen/io_runtime.c text eol=lf
 tests/extern_repr_c_references/compat/** text eol=lf
 tests/checked_shifts/compat/** text eol=lf
