@@ -45,10 +45,13 @@
 - **`python` PATH 修正後の再実行で PASS した 2 段**：
   - `rust`（`cargo test`）：単体 1,803 件＋統合テスト全ターゲット成功（初回ログ：`rust.stdout.log`）。初回に Windows Store スタブ（exit 9009）で失敗した `readonly_array_slices` もネイティブ Python シムで 9/9 PASS（再実行ログ：`target/test-logs/io-print/final-aadb235-rerun/readonly_array_slices.log`）。
   - `compile-time-functions`：32/32 PASS（再実行ログ：`target/test-logs/io-print/final-aadb235-rerun/compile-time-functions.log`）。
-- **環境要因により未完走（タイムアウト）となった既存 3 段**：
-  - `hosted-entry`：初回は Windows Store スタブで失敗。ネイティブ Python シムでの再実行（ログ：`target/hosted-entry-task6/20261216T005533470057Z/`）では 58件中 56 PASS、2 FAIL（`nonreturn/stop/gcc/c99/O0` および `clang/c23/O2` が `timeout=True`）。
-  - `float` / `float-release`：再実行ログ（`target/test-logs/io-print/final-aadb235-rerun/float.stdout.log` および `target/test-logs/float/candidate-20261216T005619021Z-26740/`）では 18件中 16 PASS、2件（`matrix-clang-c11-O2`, `matrix-clang-c17-O0`）の `stop.hosted-left-nested-32` が `timeout=True`（これにより `float-release` は未実行）。
-  - いずれも Windows 環境で `abort()` 異常終了プロセスがタイムアウトする既存テスト側の環境要因であり、`io-print` は浮動小数点・`hosted-entry` の生成 C に変更を加えていない（`baseline-compare` 7/7 バイト一致）。
+- **実行環境を正して `bbfcccc` で再実行し PASS した 3 段**：
+  - 初回は `python` が Windows Store スタブ（exit 9009）に解決され、代替のシムでの再実行では `abort()` で終わる子プロセスが `timeout=True` になった（`hosted-entry` の `nonreturn/stop` 2件、`float` の `stop.hosted-left-nested-32` 2件、それにより `float-release` 未実行）。
+  - uv の CPython 3.14 と msys2 の ucrt64・clang64 を PATH の先頭に置き、PowerShell 7.7.1 で各段を単独で再実行した結果、タイムアウトは再現しなかった。
+  - `hosted-entry`：58/58 PASS（ログ：`target/hosted-entry-task6/20261216T031427455284Z/`）。
+  - `float`：18/18 PASS（ログ：`target/test-logs/float/candidate-20261216T031449949Z-45260/`）。
+  - `float-release`：55/55 PASS（ログ：`target/test-logs/float/release-tests-20261216T032224031Z-7248/`）。
+  - 30段を1回の実行で通したものではなく、初回の27段と上記3段の再実行を合わせた結果である。
 
 ## 5. 要件32基準の対応確認
 
@@ -66,7 +69,7 @@
 
 - **未確認範囲**：
   - GitHub Actions 上の Linux / Windows 実機 CI（PR 作成・push 後に確認が必要）。
-  - Windows 環境での `hosted-entry` `nonreturn/stop` および `float` `stop-suite` の `abort()` タイムアウト（`io-print` 非依存の環境要因）。
 - **技術検証判定**：
   - `io-print` の全28タスク・全32基準・全34構成（Windows 18 + WSL Linux ネイティブ 16）・開始版互換性・文書検査はすべて合格。
-  - 正式な人間承認・PR 作成・push・マージは未実施。
+  - 標準検証 30 段はすべて PASS（上記のとおり 27 段＋再実行 3 段）。
+  - 正式な人間承認・マージは未実施。
