@@ -2,7 +2,8 @@
 
 Each `<!-- io-example: NAME -->` block (optionally `NAME --freestanding`) is followed either by
 the documented rejection (a text block with the exact diagnostics) or by its exit code and the
-expected standard output and standard error. Accepted examples run in the hosted profile with
+expected standard output and standard error. An optional standard input byte block
+is sent verbatim; all other examples receive empty input (EOF). Accepted examples run in the hosted profile with
 the native compiler matrix; a stream the document does not show must be empty.
 """
 from datetime import datetime, timezone
@@ -22,6 +23,7 @@ HELLO_EXAMPLE = "io-hello"
 NATIVE = b"\r\n" if os.name == "nt" else b"\n"
 MARKER = re.compile(r"^<!-- io-example: ([a-z0-9-]+)( --freestanding)? -->\n```cytlus\n(.*?)^```$", re.M | re.S)
 EXIT = re.compile(r"\n\n終了コードは([0-9]+)です。")
+INPUT = re.compile(r"標準入力のバイト列は次のとおりです。\n\n```text\n(.*?)\n```", re.S)
 STREAM = re.compile(r"(?:\n\n)?(標準出力|標準エラー)(は次のとおりです。行末は環境標準の改行です。|のバイト列は次のとおりです。)"
                     r"\n\n```text\n(.*?)\n```", re.S)
 REJECTED = re.compile(r"\n\n```text\n(error: .*?)\n```", re.S)
@@ -54,20 +56,25 @@ def read_examples(document):
         require(not freestanding, f"{name}: freestanding examples must be rejected")
         exit_code = EXIT.match(rest)
         require(exit_code is not None, f"{name}: missing exit code or diagnostics")
-        streams = {}
         position = exit_code.end()
+        stdin = b""
+        if given := INPUT.match(rest, position):
+            stdin = expected_bytes("のバイト列", given[1])
+            position = given.end()
+        streams = {}
         while stream := STREAM.match(rest, position):
             label = "stdout" if stream[1] == "標準出力" else "stderr"
             require(label not in streams, f"{name}: {stream[1]} is shown twice")
             streams[label] = expected_bytes(stream[2], stream[3])
             position = stream.end()
         examples.append({"name": name, "freestanding": False, "source": source, "exit": int(exit_code[1]),
-                         "stdout": streams.get("stdout", b""), "stderr": streams.get("stderr", b"")})
+                         "stdin": stdin, "stdout": streams.get("stdout", b""), "stderr": streams.get("stderr", b"")})
     return examples
 
 
 def check_example(example, exe, execute):
-    proc = execute([exe], label=example["name"], cwd=Path(exe).parent, timeout=60)
+    proc = execute([exe], label=example["name"], cwd=Path(exe).parent, timeout=60,
+                   input=example.get("stdin", b""))
     actual = proc.returncode, proc.stdout, proc.stderr
     expected = example["exit"], example["stdout"], example["stderr"]
     require(actual == expected, f"{example['name']}: expected {expected!r}, got {actual!r}")
@@ -85,6 +92,12 @@ def main(out=None):
     require(hello is not None, f"{HELLO_EXAMPLE}: missing example")
     require(HELLO.read_bytes() == hello["source"].encode("utf-8"),
             f"{HELLO.relative_to(ROOT).as_posix()} differs from the {HELLO_EXAMPLE} example")
+
+    for name in ("echo", "sum"):
+        example = next((item for item in examples if item["name"] == "io-input-" + name), None)
+        fixture = ROOT / "tests/io_input" / (name + ".cyt")
+        require(example is not None and fixture.read_bytes() == example["source"].encode("utf-8"),
+                f"{fixture.relative_to(ROOT)} differs from the documented example")
 
     results = []
     for example in examples:
@@ -107,7 +120,7 @@ def main(out=None):
         results.append({"example": example["name"], "configurations": counts})
 
     accepted = sum(1 for example in examples if "exit" in example)
-    require(accepted == 9 and len(results) == 13, "expected 9 accepted and 4 rejected examples")
+    require(accepted == 12 and len(results) == 16, "expected 12 accepted and 4 rejected examples")
     (out / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"PASS io docs: {accepted} accepted examples, {accepted * len(matrix.configurations())} executions; "
           f"{len(examples) - accepted} rejected examples; {HELLO.name} matches {HELLO_EXAMPLE}; logs: {out}")
