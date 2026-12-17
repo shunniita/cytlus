@@ -51,6 +51,10 @@ fn main() { io.print("a"); io.printf("%d", 2); io.print("b"); io.printf("!"); }
 fn main() {{ show(); }}""", EXPECTED + b"1.25"
 
 
+def buffer_diff(data):
+    return " || ".join(f"b[{i}] != {byte}" for i, byte in enumerate(data))
+
+
 def sprintf_cases():
     for name, capacity, arguments, data in [
         ("exact", len(EXPECTED), MIXED, EXPECTED),
@@ -63,16 +67,18 @@ def sprintf_cases():
         ("empty_result", 2, '"%.0d", 0', b""),
     ]:
         size = capacity + 2
-        initial = [90] * size
+        initial = list(range(160, 160 + size))
         wanted = initial.copy()
         if data is not None:
             wanted[1:1 + len(data)] = data
-        check = " || ".join(f"b[{i}] != {byte}" for i, byte in enumerate(wanted))
+        before = buffer_diff(initial)
+        check = buffer_diff(wanted)
         success = "Ok(_) => false" if data is None else f"Ok(n) => n == {len(data)}"
         failure = "true" if data is None else "false"
         yield name, f"""import io;
 #[export] fn show() -> i32 {{
     let mut b: [u8; {size}] = {initial};
+    if {before} {{ return 3; }}
     let valid = match (io.sprintf(&mut b[1..{capacity + 1}], {arguments})) {{
         std.Result::{success},
         std.Result::Err(e) => match (e) {{ io.SprintfError::BufferTooSmall() => {failure} }},
