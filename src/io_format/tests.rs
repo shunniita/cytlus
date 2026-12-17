@@ -381,15 +381,11 @@ fn no_valid_calls_add_no_helper_module() {
 #[test]
 fn unlowered_format_helper_blocks_rendering_even_when_unreachable() {
     let mut files = InMemoryModuleSource::new();
-    files.add_file("main.cyt", r#"import io; fn main() { io.printf("ok"); }"#);
-    // Let the call pass ordinary name resolution before format typing is wired in.
-    let io = concat!(
-        include_str!("../stdlib/io.cyt"),
-        "\npub fn printf(format: str) { format; }"
+    files.add_file(
+        "main.cyt",
+        r#"import io; fn unused() { io.printf("ok"); } fn main() {}"#,
     );
-    let (loaded, std) =
-        crate::modules::resolve_with_test_io("main.cyt", &files, TargetProfile::Hosted, io)
-            .unwrap();
+    let (loaded, std) = crate::modules::load_for_compilation("main.cyt", &files).unwrap();
     let error = crate::compile_loaded_with(loaded, std, TargetProfile::Hosted, true, |_| {
         panic!("rendered stand-in")
     })
@@ -403,4 +399,77 @@ fn unlowered_format_helper_blocks_rendering_even_when_unreachable() {
     let (file, local) = error.sources.locate(diagnostic.span);
     assert_eq!(file.display_path, "<cytlus:io-format>");
     assert_eq!(&file.source[local.start..local.end], "print_0");
+}
+
+fn type_check(source: &str) -> Result<(), Vec<Diagnostic>> {
+    let (mut loaded, std) = load_with_std(source);
+    crate::validated::analyze_loaded(&mut loaded, Some(std)).map(|_| ())
+}
+
+#[test]
+fn format_calls_select_direct_helpers_and_their_result_types() {
+    let source = r#"import std; import io;
+        fn show(name: str, n: i64) -> std.Result<Unit, io.Error> {
+            return io.printf("%s=%d", name, n);
+        }
+        fn label(buf: &mut [u8], n: u64) -> std.Result<i64, io.SprintfError> {
+            return io.sprintf(&mut buf, "%x", n);
+        }"#;
+    let (mut loaded, std) = load_with_std(source);
+    let validated = crate::validated::analyze_loaded(&mut loaded, Some(std)).unwrap();
+    for (site, target) in [
+        (r#"io.printf("%s=%d", name, n)"#, "print_0"),
+        (r#"io.sprintf(&mut buf, "%x", n)"#, "buffer_1"),
+    ] {
+        let id = validated.call_function_at(span(source, site)).unwrap();
+        assert_eq!(validated.program().functions[id.0].name.value, target);
+    }
+}
+
+#[test]
+fn malformed_calls_recover_without_spurious_buffer_or_generic_diagnostics() {
+    for (body, target, message) in [
+        (
+            r#"fn f(buf: &mut [u8]) { io.sprintf(&mut buf, "%q"); }"#,
+            "q",
+            "unknown format conversion `q`",
+        ),
+        (
+            r#"fn f(arr: &mut [u8; 4]) { io.sprintf(&mut arr[0..4], "%q"); }"#,
+            "q",
+            "unknown format conversion `q`",
+        ),
+        (
+            "fn f(buf: &mut [u8]) { io.sprintf(&mut buf); }",
+            "io.sprintf(&mut buf)",
+            "`sprintf` requires a format string",
+        ),
+        (
+            "fn f() { io.printf::<i32>(); }",
+            "<i32>",
+            "`printf` does not accept type arguments",
+        ),
+        (
+            r#"fn f<T>(x: T) { io.printf("%q", x); } fn main() { f(1); f(true); }"#,
+            "q",
+            "unknown format conversion `q`",
+        ),
+        (
+            "fn f() { let p = io.printf; }",
+            "io.printf",
+            "undefined name `printf` in module `io`",
+        ),
+        (
+            "fn f() { let p = io.sprintf; }",
+            "io.sprintf",
+            "undefined name `sprintf` in module `io`",
+        ),
+    ] {
+        let source = format!("import io; {body}");
+        assert_eq!(
+            type_check(&source).unwrap_err(),
+            [Diagnostic::new(message, span(&source, target))],
+            "{body}"
+        );
+    }
 }
