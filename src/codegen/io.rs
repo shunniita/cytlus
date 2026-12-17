@@ -56,6 +56,7 @@ impl CodeGenerator<'_> {
             ("format_stream", "cytlus_io_fmt_drain", &io.fmt_drain),
             ("format_int", "cytlus_io_fmt_int", &io.fmt_int),
             ("format_text", "cytlus_io_fmt_text", &io.fmt_text),
+            ("format_float", "cytlus_io_fmt_float", &io.fmt_float),
         ];
         let replacements: Vec<_> = helpers
             .iter()
@@ -64,6 +65,9 @@ impl CodeGenerator<'_> {
             })
             .chain(formats.iter().filter_map(|(_, base, allocated)| {
                 Some(((*base).to_owned(), allocated.as_deref()?))
+            }))
+            .chain(io.fmt_float_aux.iter().map(|(suffix, allocated)| {
+                (format!("cytlus_io_fmt_float_{suffix}"), allocated.as_str())
             }))
             .chain(io.float_digits_aux.iter().map(|(suffix, allocated)| {
                 (
@@ -226,7 +230,12 @@ impl CodeGenerator<'_> {
                     names.len
                 ))
             }
-            Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral => None,
+            Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral => {
+                Some(format!(
+                    "{}(&sink, {argument}, '{symbol}', {options});",
+                    io.fmt_float.as_ref()?
+                ))
+            }
         }
     }
 
@@ -304,18 +313,13 @@ impl CodeGenerator<'_> {
         self.emit("}");
     }
 
-    /// Unsupported formats must still block generation even in unreferenced modules.
+    /// Even unreachable synthetic helpers must have a validated plan.
     pub(crate) fn unlowered_io_leaf(&self, format_module: Option<ModuleId>) -> Option<FunctionId> {
         self.validated
             .defined_functions()
             .find_map(|(id, function)| {
                 if Some(function.module) == format_module {
-                    let Some(plan) = self.validated.format_plan(id) else {
-                        return Some(id);
-                    };
-                    if plan.pieces.iter().any(|piece| {
-                        matches!(piece, Piece::Convert {spec, ..} if spec.conversion.is_float())
-                    }) {
+                    if self.validated.format_plan(id).is_none() {
                         return Some(id);
                     }
                 } else {
@@ -362,22 +366,30 @@ mod tests {
     }
 
     #[test]
-    fn float_buffer_formatting_still_blocks_generation() {
+    fn float_buffer_formatting_uses_only_the_float_section_and_sink() {
         let mut files = crate::modules::InMemoryModuleSource::new();
         files.add_file(
             "main.cyt",
             r#"import io;
             fn main() {
                 let mut b: [u8; 1] = [0];
-                io.sprintf(&mut b[0..1], "%s%G", "x", 1.0);
+                io.sprintf(&mut b[0..1], "%G", 1.0f32);
             }"#,
         );
-        let error = crate::compile_program("main.cyt", &files, Hosted).unwrap_err();
-        assert_eq!(error.diagnostics.len(), 1);
-        assert_eq!(
-            error.diagnostics[0].message,
-            "internal error: bundled io leaf cannot be lowered"
-        );
+        let c = crate::compile_program("main.cyt", &files, Hosted).unwrap();
+        assert_eq!(c.matches("cytlus_io_fmt_float(&sink,").count(), 2);
+        for required in ["cytlus_io_fmt_put", "cytlus_io_fmt_pad", "double"] {
+            assert!(c.contains(required), "{required}");
+        }
+        for unused in [
+            "cytlus_io_fmt_drain",
+            "cytlus_io_write_bytes",
+            "cytlus_io_fmt_int",
+            "cytlus_io_fmt_text",
+            "cytlus_io_float_digits",
+        ] {
+            assert!(!c.contains(unused), "{unused}");
+        }
     }
 
     #[test]

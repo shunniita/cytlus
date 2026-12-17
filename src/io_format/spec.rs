@@ -235,14 +235,6 @@ impl Flags {
 }
 
 impl Conversion {
-    pub(crate) fn is_float(self) -> bool {
-        use Conversion::*;
-        matches!(
-            self,
-            Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral
-        )
-    }
-
     pub(crate) fn symbol(self) -> char {
         match self {
             Self::Decimal => 'd',
