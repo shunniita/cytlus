@@ -795,9 +795,7 @@ mod tests {
         modules.add_file("main.cyt", source);
         let (mut loaded, standard) =
             crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-        let checked =
-            standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-        let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+        let validated = crate::validated::analyze_loaded(&mut loaded, standard).unwrap();
         let (id, function) = validated
             .defined_functions()
             .find(|(_, function)| function.name.value == "f")

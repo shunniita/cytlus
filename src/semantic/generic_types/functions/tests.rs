@@ -529,9 +529,8 @@ fn modules_check_public_signatures_and_checked_operations() {
         "import std; fn f<T>() { checked_add::<i32>(1, 2); }",
     );
     let (mut loaded, std) = crate::modules::load_for_compilation("main.cyt", &sources).unwrap();
-    let checked = crate::checked_operations::attach(&mut loaded, std.unwrap());
-    assert!(checked.helper_module.is_none());
-    let diagnostics = check_function_bodies(&loaded.program, Some(checked)).1;
+    let (_, diagnostics, checked) = crate::semantic::check_loaded_declarations(&mut loaded, std);
+    assert!(checked.unwrap().helper_module.is_none());
     assert_eq!(
         diagnostics,
         [Diagnostic::new(

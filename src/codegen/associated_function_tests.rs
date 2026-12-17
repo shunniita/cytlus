@@ -101,8 +101,7 @@ fn type_paths_render_checked_addresses_before_later_operands_and_in_cleanups() {
         }",
     );
     let (mut loaded, bundled) = load_for_compilation("main.cyt", &sources).unwrap();
-    let checked = bundled.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = crate::validated::analyze_loaded(&mut loaded, bundled).unwrap();
     let mut generator = CodeGenerator::new(&validated);
     let c = generator.generate();
     let site = |name| {

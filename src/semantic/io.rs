@@ -1,5 +1,9 @@
 use super::*;
 use crate::ast::Import;
+use crate::io_format::{
+    FormatCalls,
+    spec::{FormatKind, FormatPlan, Piece},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IoLeaf {
@@ -21,6 +25,8 @@ pub(super) struct IoBindings {
     stream_enum: EnumId,
     newline_enum: EnumId,
     error_enum: EnumId,
+    sprintf_error: Option<EnumId>,
+    pub(super) format_targets: HashMap<String, FunctionId>,
     leaves: [(FunctionId, IoLeaf); 9],
     /// 公開関数・非公開の空行転送先・転送する引数個数の組。
     empty_lines: [(FunctionId, FunctionId, usize); 4],
@@ -51,6 +57,7 @@ impl IoBindings {
         program: &Program,
         globals: &ResolvedGlobals,
         module: ModuleId,
+        formats: Option<&FormatCalls>,
     ) -> Option<Self> {
         let enumeration = |name: &str, variants: &[&str]| {
             let definition = unique(
@@ -94,6 +101,17 @@ impl IoBindings {
                         .is_some())
                 .then_some(id)
             })?;
+        let sprintf_error = if program
+            .enums
+            .iter()
+            .any(|e| e.module == module && e.name.value == "SprintfError")
+        {
+            Some(enumeration("SprintfError", &["BufferTooSmall"])?)
+        } else {
+            None
+        };
+        let format_targets =
+            resolve_formats(program, globals, formats, std, result, sprintf_error)?;
         let print = unique(
             program
                 .traits
@@ -182,6 +200,8 @@ impl IoBindings {
             stream_enum,
             newline_enum,
             error_enum,
+            sprintf_error,
+            format_targets,
             leaves,
             empty_lines,
         })
@@ -198,6 +218,86 @@ impl IoBindings {
             .find(|&&(id, _, arity)| id == public && arity == argument_count)
             .map(|&(_, target, _)| target)
     }
+}
+
+pub(super) fn format_buffer() -> ParameterType {
+    ParameterType {
+        ty: ResolvedType::Slice {
+            element: Box::new(ResolvedType::Int {
+                width: IntWidth::W8,
+                signed: false,
+            }),
+            access: ReferenceAccess::Mutable,
+        },
+        passing: ParameterPassing::Reference(ReferenceAccess::Mutable),
+    }
+}
+
+fn format_parameters(plan: &FormatPlan) -> Option<Vec<ParameterType>> {
+    let mut params = Vec::new();
+    if plan.kind == FormatKind::Buffer {
+        params.push(format_buffer());
+    }
+    let value = |ty| ParameterType {
+        ty,
+        passing: ParameterPassing::Value,
+    };
+    params.push(value(ResolvedType::Str));
+    let first = params.len();
+    for piece in &plan.pieces {
+        if let Piece::Convert { argument, spec } = piece {
+            if *argument != params.len() - first {
+                return None;
+            }
+            params.push(value(primitive_type(crate::io_format::parameter_type(
+                spec.conversion,
+            ))?));
+        }
+    }
+    Some(params)
+}
+
+fn resolve_formats(
+    program: &Program,
+    globals: &ResolvedGlobals,
+    formats: Option<&FormatCalls>,
+    std: ModuleId,
+    print_result: EnumId,
+    sprintf_error: Option<EnumId>,
+) -> Option<HashMap<String, FunctionId>> {
+    let mut targets = HashMap::new();
+    let Some(calls) = formats else {
+        return Some(targets);
+    };
+    if !calls.valid_indices() || calls.helper_module.is_some() == calls.helpers.is_empty() {
+        return None;
+    }
+    for helper in &calls.helpers {
+        let (id, signature) = globals.signature_of_in(calls.helper_module?, &helper.name)?;
+        let function = program.functions.get(id.0)?;
+        if function.public.is_some()
+            || function.export.is_some()
+            || function.callback.is_some()
+            || !function.type_parameters.is_empty()
+            || function.owner != FunctionOwner::TopLevel
+            || signature.params != format_parameters(&helper.plan)?
+            || targets.insert(helper.name.clone(), id).is_some()
+        {
+            return None;
+        }
+        let result = globals.standard_result(&signature.return_type, std)?;
+        match helper.plan.kind {
+            FormatKind::Print if result.enum_id != print_result => return None,
+            FormatKind::Buffer => {
+                let args = &globals.enum_origins.get(result.enum_id.0)?.arguments;
+                if *args != [primitive_type("i64")?, ResolvedType::Enum(sprintf_error?)] {
+                    return None;
+                }
+            }
+            FormatKind::Print => {}
+        }
+    }
+    Some(targets)
 }
 
 impl IoLeaf {

@@ -8,8 +8,7 @@ fn analyze(files: &[(&str, &str)], check: impl FnOnce(&ValidatedProgram<'_>)) {
         sources.add_file(path, source);
     }
     let (mut loaded, standard) = load_for_compilation("main.cyt", &sources).unwrap();
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = crate::validated::analyze_loaded(&mut loaded, standard).unwrap();
     check(&validated);
 }
 

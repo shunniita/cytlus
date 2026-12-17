@@ -15,6 +15,7 @@ use super::traits;
 use crate::ast::{Expression, Identifier, ModuleId, Mutability};
 use crate::checked_operations::{CheckedOperation, CheckedOperations};
 use crate::diagnostic::{SemanticDiagnostic as Diagnostic, Span};
+use crate::io_format::spec::{Conversion, FormatKind, FormatPlan, Piece};
 use crate::numeric::{FloatSuffix, IntegerSuffix, split_float_suffix};
 use crate::semantic::{
     BindingKind, BindingOrigin, DeclarationTypes, FunctionSignature, GlobalLookup,
@@ -3993,12 +3994,16 @@ fn type_call(
                     cx,
                 );
             }
+            Callee::Format { .. } => unreachable!("format calls require a module"),
             Callee::Unresolved => (None, None),
         },
         Expression::QualifiedName { module, name } => {
             // 修飾された呼び出しは局所変数に隠されないので、deferの名前として記録しない。
             match resolve_qualified_callee(call, module, name, arguments.len(), cx) {
                 Callee::Function(id, signature) => (Some(id), Some(signature)),
+                Callee::Format { kind, entry } => {
+                    return type_format_call(call, kind, entry, arguments, cx);
+                }
                 Callee::Wrapping(_) | Callee::Saturating(_) | Callee::Checked { .. } => {
                     unreachable!("qualified callee never resolves to a built-in operation")
                 }
@@ -4848,6 +4853,147 @@ fn unusable_generic_call(prepared: &GenericCall) -> bool {
             .any(|parameter| parameter.ty.contains_unknown())
 }
 
+type FormatEntry<'a> = Result<(FunctionId, &'a FormatPlan), &'a crate::diagnostic::Diagnostic>;
+
+fn type_format_call(
+    call: Span,
+    kind: FormatKind,
+    entry: FormatEntry<'_>,
+    arguments: &[Expression],
+    cx: &mut TypingContext<'_>,
+) -> TypeResult {
+    let (target, plan) = match entry {
+        Ok(binding) => binding,
+        Err(error) => {
+            cx.report(error.message.clone(), error.span);
+            recover_format_arguments(call, kind, arguments, cx);
+            return TypeResult::Poisoned;
+        }
+    };
+    let signature = &cx.globals.signatures[target.0];
+    if plan.kind != kind || signature.params.len() != arguments.len() {
+        cx.report(
+            "internal error: inconsistent bundled io declarations".into(),
+            call,
+        );
+        return TypeResult::Poisoned;
+    }
+    let first_value = 1 + usize::from(kind == FormatKind::Buffer);
+    let mut operands = Vec::with_capacity(arguments.len());
+    let mut references = Vec::new();
+    for (argument, parameter) in arguments[..first_value].iter().zip(&signature.params) {
+        operands.extend(check_call_argument(
+            call,
+            argument,
+            Some(parameter),
+            false,
+            &mut references,
+            cx,
+        ));
+    }
+    for piece in &plan.pieces {
+        if let Piece::Convert { argument, spec } = piece {
+            let index = first_value + argument;
+            operands.extend(type_format_value(
+                &arguments[index],
+                spec.conversion,
+                &signature.params[index].ty,
+                cx,
+            ));
+        }
+    }
+    if operands.len() != arguments.len() {
+        return TypeResult::Poisoned;
+    }
+    finish_typed_call(call, Some(target), signature, operands, cx)
+}
+
+fn type_format_value(
+    argument: &Expression,
+    conversion: Conversion,
+    parameter: &ResolvedType,
+    cx: &mut TypingContext<'_>,
+) -> Option<CallOperand> {
+    let span = argument.span();
+    let found = if let Expression::ReferenceArgument { access, place, .. } = argument {
+        format_reference_type(*access, place, cx)?
+    } else {
+        // A helper's wider parameter must not influence inference inside the expression.
+        let result = type_expression(argument, Expectation::AnyValue, cx);
+        let ty = resolve_typed_value(result, Expectation::Value(parameter), cx)?;
+        let accepted = match (parameter, &ty) {
+            (ResolvedType::Int { signed, .. }, ResolvedType::Int { signed: actual, .. }) => {
+                signed == actual
+            }
+            (ResolvedType::Float(_), ResolvedType::Float(_))
+            | (ResolvedType::Str, ResolvedType::Str) => true,
+            _ => false,
+        };
+        if accepted {
+            return Some(CallOperand::Value(TypedOperand { span, ty }));
+        }
+        cx.show(&ty)
+    };
+    let expected = match parameter {
+        ResolvedType::Int { signed: true, .. } => "a signed integer",
+        ResolvedType::Int { signed: false, .. } => "an unsigned integer",
+        ResolvedType::Float(_) => "a floating-point number",
+        ResolvedType::Str => "a string",
+        _ => unreachable!("validated format parameter"),
+    };
+    let symbol = conversion.symbol();
+    cx.report(
+        format!("`%{symbol}` expects {expected}, found `{found}`"),
+        span,
+    );
+    None
+}
+
+fn format_reference_type(
+    access: ReferenceAccess,
+    place: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> Option<String> {
+    let (base, range) = slice_parts(place);
+    let prefix = if access == ReferenceAccess::Mutable {
+        "&mut "
+    } else {
+        "&"
+    };
+    let ty = match type_bytes_object(base, cx) {
+        Some(member) if member.object_type == ResolvedType::Str => {
+            return Some(format!("{prefix}[u8]"));
+        }
+        Some(member) => known_type(&member.type_member(base.span(), cx))?,
+        None => slice_place_type(base, cx)?,
+    };
+    match ty {
+        ResolvedType::Slice { element, .. } => Some(format!("{prefix}[{}]", cx.show(&element))),
+        ResolvedType::Array { element, .. } if range.is_some() => {
+            Some(format!("{prefix}[{}]", cx.show(&element)))
+        }
+        _ => Some(format!("{prefix}{}", cx.show(&ty))),
+    }
+}
+
+fn recover_format_arguments(
+    call: Span,
+    kind: FormatKind,
+    arguments: &[Expression],
+    cx: &mut TypingContext<'_>,
+) {
+    let mut references = Vec::new();
+    for (index, argument) in arguments.iter().enumerate() {
+        let buffer = (kind == FormatKind::Buffer && index == 0).then(super::io::format_buffer);
+        check_call_argument(call, argument, buffer.as_ref(), false, &mut references, cx);
+        if buffer.is_some() {
+            cx.references
+                .arguments
+                .retain(|(site, _, _)| *site != argument.span());
+        }
+    }
+}
+
 fn type_checked_operation(
     call: Span,
     operation: CheckedOperation,
@@ -5223,7 +5369,11 @@ fn report_wrapping_zero_divisor(
 }
 
 /// 呼び出し先の解決結果です。
-enum Callee {
+enum Callee<'a> {
+    Format {
+        kind: FormatKind,
+        entry: FormatEntry<'a>,
+    },
     Function(FunctionId, FunctionSignature),
     Wrapping(WrappingOp),
     Saturating(SaturatingOp),
@@ -5275,7 +5425,7 @@ fn resolve_callee(
     argument_count: usize,
     explicit_types: Option<Span>,
     cx: &mut TypingContext<'_>,
-) -> Callee {
+) -> Callee<'static> {
     if let Some(kind) = cx.scopes.binding_kind(&name.value) {
         match kind {
             // 初期値の中で自分自身を呼んでいる。resolve が初期化前使用として報告する
@@ -5458,13 +5608,13 @@ fn report_qualified_non_value(
 }
 
 /// 修飾付きの呼び出し先を引き当てます。
-fn resolve_qualified_callee(
+fn resolve_qualified_callee<'a>(
     call: Span,
     module: &Identifier,
     name: &Identifier,
     argument_count: usize,
-    cx: &mut TypingContext<'_>,
-) -> Callee {
+    cx: &mut TypingContext<'a>,
+) -> Callee<'a> {
     if matches!(cx.owner, TypingOwner::Constant { .. }) {
         return super::const_eval::check::resolve_callee(Some(module), name, argument_count, cx)
             .map_or(Callee::Unresolved, |(id, signature)| {
@@ -5480,9 +5630,20 @@ fn resolve_qualified_callee(
     };
 
     // 修飾呼び出しは組み込み演算には解決しない
-    let lookup = cx
-        .globals
-        .lookup_module_function(target_module, &name.value);
+    let globals = cx.globals;
+    let io = globals.io.as_ref().filter(|io| io.module == target_module);
+    if let Some(io) = io
+        && let Some(kind) = FormatKind::from_name(&name.value)
+        && let Some(entry) = globals
+            .source_types
+            .formats
+            .as_ref()
+            .and_then(|calls| calls.get(call))
+    {
+        let entry = entry.map(|helper| (io.format_targets[&helper.name], &helper.plan));
+        return Callee::Format { kind, entry };
+    }
+    let lookup = globals.lookup_module_function(target_module, &name.value);
     match lookup {
         GlobalLookup::Rejected => Callee::Unresolved,
         GlobalLookup::Missing => {
@@ -5497,8 +5658,6 @@ fn resolve_qualified_callee(
                 report_private_function((&name.value, name.token.span), &module.value, cx);
                 return Callee::Unresolved;
             }
-            let globals = cx.globals;
-            let io = globals.io.as_ref().filter(|io| io.module == target_module);
             if let Some(target) = io.and_then(|io| io.empty_line_target(id, argument_count)) {
                 cx.call_functions.direct_targets.insert(call, target);
                 return Callee::Function(target, globals.signatures[target.0].clone());

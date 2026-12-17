@@ -827,7 +827,24 @@ pub(crate) fn analyze_program<'a>(
     checked: Option<CheckedOperations>,
     locate: Option<&dyn Fn(Span) -> String>,
 ) -> Result<ValidatedProgram<'a>, Vec<Diagnostic>> {
-    analyze_program_with_sources(program, checked, locate, None)
+    analyze_program_with_sources(program, checked, locate, None, None)
+}
+
+#[cfg(test)]
+pub(crate) fn analyze_loaded(
+    loaded: &mut crate::modules::LoadedProgram,
+    bundled: Option<crate::modules::BundledStd>,
+) -> Result<ValidatedProgram<'_>, Vec<Diagnostic>> {
+    let (checked, formats) = bundled
+        .map(|std| crate::synthesize_helpers(loaded, std))
+        .unzip();
+    analyze_program_with_sources(
+        &loaded.program,
+        checked,
+        None,
+        Some(&loaded.sources),
+        formats.as_ref(),
+    )
 }
 
 pub(crate) fn analyze_program_with_sources<'a>(
@@ -835,6 +852,7 @@ pub(crate) fn analyze_program_with_sources<'a>(
     checked: Option<CheckedOperations>,
     locate: Option<&dyn Fn(Span) -> String>,
     sources: Option<&crate::source_map::SourceMap>,
+    formats: Option<&crate::io_format::SharedFormats>,
 ) -> Result<ValidatedProgram<'a>, Vec<Diagnostic>> {
     let (semantic, bodies, instances) = if requires_function_instances(program) {
         let switched_by_bundled_std = checked.is_some_and(|std| {
@@ -845,12 +863,13 @@ pub(crate) fn analyze_program_with_sources<'a>(
             checked,
             locate,
             sources,
+            formats,
             switched_by_bundled_std,
         )?;
         (analysis.semantic, analysis.bodies, analysis.declarations)
     } else {
         (
-            analyze_for_compilation_with_sources(program, checked, sources)?,
+            analyze_for_compilation_with_sources(program, checked, sources, formats)?,
             BTreeMap::new(),
             Vec::new(),
         )
@@ -983,10 +1002,7 @@ mod tests {
                 files.add_file("root.cyt", &source);
                 let (mut loaded, standard) =
                     crate::modules::load_for_compilation("root.cyt", &files).unwrap();
-                let checked =
-                    standard.map(|std| crate::checked_operations::attach(&mut loaded, std));
-                let program = loaded.program;
-                let validated = analyze_program(&program, checked, None)
+                let validated = analyze_loaded(&mut loaded, standard)
                     .unwrap_or_else(|d| panic!("{source}\n{d:?}"));
                 let start = source.find(&call).unwrap();
                 let site = Span::new(start, start + call.len());
@@ -1159,8 +1175,7 @@ fn probe(text: str) -> std.Option<u8> {
 "#,
         );
         let (mut loaded, standard) = load_for_compilation("main.cyt", &modules).unwrap();
-        let checked = standard.map(|std| crate::checked_operations::attach(&mut loaded, std));
-        analyze_program(&loaded.program, checked, None).unwrap();
+        analyze_loaded(&mut loaded, standard).unwrap();
     }
 
     #[test]
@@ -1186,8 +1201,7 @@ fn probe() -> std.Option<i32> {
         let mut modules = InMemoryModuleSource::new();
         modules.add_file("main.cyt", source);
         let (mut loaded, standard) = load_for_compilation("main.cyt", &modules).unwrap();
-        let checked = standard.map(|std| crate::checked_operations::attach(&mut loaded, std));
-        let validated = analyze_program(&loaded.program, checked, None).unwrap();
+        let validated = analyze_loaded(&mut loaded, standard).unwrap();
         let generic = validated
             .defined_functions()
             .find_map(|(id, f)| (f.name.value == "generic").then_some(id))
@@ -1548,8 +1562,7 @@ fn caller() {
             );
             let (mut loaded, standard) =
                 crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-            let checked = crate::checked_operations::attach(&mut loaded, standard.unwrap());
-            let validated = analyze_program(&loaded.program, Some(checked), None).unwrap();
+            let validated = analyze_loaded(&mut loaded, standard).unwrap();
             let mut representatives = 0;
             for (id, function) in validated.defined_functions() {
                 match (function.module, function.name.value.as_str()) {
@@ -1688,9 +1701,7 @@ fn caller() {
         );
         let (mut loaded, standard) =
             crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-        let checked =
-            standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-        let validated = analyze_program(&loaded.program, checked, None).unwrap();
+        let validated = analyze_loaded(&mut loaded, standard).unwrap();
         let mut instances = Vec::new();
         for (id, definition) in validated.defined_functions() {
             if definition.name.value == "main" {

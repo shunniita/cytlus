@@ -1,12 +1,27 @@
 use super::*;
 use crate::modules::{InMemoryModuleSource, LoadedProgram, load_for_compilation};
 
-fn loaded(source: &str) -> (LoadedProgram, Option<CheckedOperations>) {
+fn loaded(source: &str) -> (LoadedProgram, Option<crate::modules::BundledStd>) {
     let mut modules = InMemoryModuleSource::new();
     modules.add_file("main.cyt", source);
-    let (mut loaded, standard) = load_for_compilation("main.cyt", &modules).unwrap();
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    (loaded, checked)
+    load_for_compilation("main.cyt", &modules).unwrap()
+}
+
+fn analyze_loaded_instances(
+    loaded: &mut LoadedProgram,
+    standard: Option<crate::modules::BundledStd>,
+) -> Result<FunctionInstances, Vec<crate::diagnostic::Diagnostic>> {
+    let (checked, formats) = standard
+        .map(|std| crate::synthesize_helpers(loaded, std))
+        .unzip();
+    analyze_function_instances_with_sources(
+        &loaded.program,
+        checked,
+        None,
+        Some(&loaded.sources),
+        formats.as_ref(),
+        false,
+    )
 }
 
 fn ownership_source(body: &str, result: &str) -> String {
@@ -25,8 +40,8 @@ fn ownership_source(body: &str, result: &str) -> String {
 }
 
 fn ownership_diagnostics(source: &str) -> Vec<crate::diagnostic::Diagnostic> {
-    let (loaded, checked) = loaded(source);
-    analyze_function_instances(&loaded.program, checked, None)
+    let (mut loaded, standard) = loaded(source);
+    analyze_loaded_instances(&mut loaded, standard)
         .err()
         .unwrap_or_default()
 }
@@ -292,10 +307,10 @@ fn result_errdefer_move_checks_unused_generic_declarations_and_distinct_instance
 
 #[test]
 fn result_errdefer_ordinary_body_retains_return_variants() {
-    let (loaded, checked) = loaded(
+    let (mut loaded, standard) = loaded(
         "import std; fn f() -> std.Result<i32, bool> { errdefer {} return std.Result::<i32, bool>::Err(false); }",
     );
-    let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = crate::validated::analyze_loaded(&mut loaded, standard).unwrap();
     let (id, function) = validated
         .defined_functions()
         .find(|(_, function)| function.name.value == "f")
@@ -328,13 +343,13 @@ fn result_errdefer_ordinary_body_retains_return_variants() {
 
 #[test]
 fn result_errdefer_unused_declaration_retains_opaque_result_variants() {
-    let (loaded, checked) = loaded(
+    let (mut loaded, standard) = loaded(
         "import std; fn unused<T, E>(x: T) -> std.Result<T, E> {
             errdefer {} return std.Result::<T, E>::Ok(x);
         }",
     );
+    let (bodies, diagnostics, _) = check_loaded_declarations(&mut loaded, standard);
     let program = &loaded.program;
-    let (bodies, diagnostics, _) = generic_types::check_function_bodies(program, checked);
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
     let (id, definition) = program
         .functions
@@ -368,13 +383,13 @@ fn result_errdefer_unused_declaration_retains_opaque_result_variants() {
 
 #[test]
 fn result_errdefer_instance_facts_distinguish_identical_source_spans() {
-    let (loaded, checked) = loaded(
+    let (mut loaded, standard) = loaded(
         "import std; fn f<T, E>(x: T) -> std.Result<T, E> {
             errdefer {} return std.Result::<T, E>::Ok(x);
         } fn normal() -> std.Result<i32, bool> { errdefer {} return std.Result::<i32, bool>::Err(false); }
         fn main() { f::<i32, str>(1); f::<bool, i64>(false); }",
     );
-    let analysis = analyze_function_instances(&loaded.program, checked, None).unwrap();
+    let analysis = analyze_loaded_instances(&mut loaded, standard).unwrap();
     let first = loaded.program.functions.len() + loaded.program.extern_functions.len();
     let mut results = Vec::new();
     let mut spans = Vec::new();

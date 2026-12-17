@@ -132,7 +132,7 @@ pub fn inspect_test_io(
         },
     );
     let validated =
-        analyze_program_with_sources(&loaded.program, checked, None, Some(&loaded.sources))?;
+        analyze_program_with_sources(&loaded.program, checked, None, Some(&loaded.sources), None)?;
     let leaves = (0..validated.function_count())
         .map(|index| validated.io_leaf(types::FunctionId(index)))
         .collect();
@@ -144,12 +144,22 @@ fn attach_helpers(
     std: modules::BundledStd,
 ) -> (
     checked_operations::CheckedOperations,
-    io_format::FormatCalls,
+    io_format::SharedFormats,
 ) {
     std.omit_unused_functions(&mut loaded.program);
+    synthesize_helpers(loaded, std)
+}
+
+fn synthesize_helpers(
+    loaded: &mut modules::LoadedProgram,
+    std: modules::BundledStd,
+) -> (
+    checked_operations::CheckedOperations,
+    io_format::SharedFormats,
+) {
     let checked = checked_operations::attach(loaded, std);
     let formats = io_format::attach(loaded, std, checked);
-    (checked, formats)
+    (checked, formats.into())
 }
 
 fn compile_loaded_with<T>(
@@ -172,6 +182,7 @@ fn compile_loaded_with<T>(
         checked,
         Some(&locate),
         Some(&loaded.sources),
+        formats.as_ref(),
     ) {
         Ok(validated) => validated,
         Err(diagnostics) => {

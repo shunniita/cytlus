@@ -30,7 +30,9 @@ pub(crate) struct FormatHelper {
     pub(crate) plan: FormatPlan,
 }
 
-#[derive(Default)]
+pub(crate) type SharedFormats = std::sync::Arc<FormatCalls>;
+
+#[derive(Debug, Default, PartialEq)]
 pub(crate) struct FormatCalls {
     pub(crate) helper_module: Option<ModuleId>,
     pub(crate) helpers: Vec<FormatHelper>,
@@ -77,11 +79,35 @@ impl FormatCalls {
         index
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn valid_indices(&self) -> bool {
+        let mut used = vec![false; self.helpers.len()];
+        for index in self
+            .entries
+            .values()
+            .filter_map(|entry| entry.as_ref().ok())
+        {
+            let Some(slot) = used.get_mut(*index) else {
+                return false;
+            };
+            *slot = true;
+        }
+        used.into_iter().all(|used| used)
+    }
+
     pub(crate) fn get(&self, call: Span) -> Option<Result<&FormatHelper, &Diagnostic>> {
         self.entries
             .get(&call)
             .map(|entry| entry.as_ref().map(|&index| &self.helpers[index]))
+    }
+}
+
+impl FormatKind {
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "printf" => Some(Self::Print),
+            "sprintf" => Some(Self::Buffer),
+            _ => None,
+        }
     }
 }
 
@@ -104,11 +130,7 @@ fn format_call<'a>(
     if !aliases.contains(module.value.as_str()) {
         return None;
     }
-    let kind = match name.value.as_str() {
-        "printf" => FormatKind::Print,
-        "sprintf" => FormatKind::Buffer,
-        _ => return None,
-    };
+    let kind = FormatKind::from_name(&name.value)?;
     Some(plan_call(
         kind,
         expression.span(),
@@ -241,7 +263,7 @@ impl FormatHelper {
     }
 }
 
-fn parameter_type(conversion: Conversion) -> &'static str {
+pub(crate) fn parameter_type(conversion: Conversion) -> &'static str {
     use Conversion::*;
     match conversion {
         Decimal | Integer => "i64",

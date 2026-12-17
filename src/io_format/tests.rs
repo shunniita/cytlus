@@ -318,8 +318,46 @@ fn synthesized_stand_ins_type_check_without_callers() {
             Some(checked),
             None,
             Some(&loaded.sources),
+            Some(&calls),
         )
         .unwrap();
+    }
+}
+
+#[test]
+fn inconsistent_format_bindings_block_validation() {
+    for damage in ["index", "signature", "module", "error"] {
+        let (mut loaded, std) =
+            load_with_std(r#"import io; fn f(b: &mut [u8]) { io.sprintf(&mut b, "%d", 1); }"#);
+        let (checked, mut calls) = crate::attach_helpers(&mut loaded, std);
+        let table = std::sync::Arc::get_mut(&mut calls).unwrap();
+        match damage {
+            "index" => *table.entries.values_mut().next().unwrap() = Ok(99),
+            "signature" => loaded
+                .program
+                .functions
+                .last_mut()
+                .unwrap()
+                .params
+                .swap(1, 2),
+            "module" => table.helper_module = None,
+            "error" => loaded.program.enums.last_mut().unwrap().public = None,
+            _ => unreachable!(),
+        }
+        let errors = crate::validated::analyze_program_with_sources(
+            &loaded.program,
+            Some(checked),
+            None,
+            Some(&loaded.sources),
+            Some(&calls),
+        )
+        .expect_err("damaged bindings must prevent code generation");
+        assert!(
+            errors
+                .iter()
+                .any(|d| d.message == "internal error: inconsistent bundled io declarations"),
+            "{damage}: {errors:?}"
+        );
     }
 }
 
@@ -342,15 +380,11 @@ fn no_valid_calls_add_no_helper_module() {
 #[test]
 fn unlowered_format_helper_blocks_rendering_even_when_unreachable() {
     let mut files = InMemoryModuleSource::new();
-    files.add_file("main.cyt", r#"import io; fn main() { io.printf("ok"); }"#);
-    // Let the call pass ordinary name resolution before format typing is wired in.
-    let io = concat!(
-        include_str!("../stdlib/io.cyt"),
-        "\npub fn printf(format: str) { format; }"
+    files.add_file(
+        "main.cyt",
+        r#"import io; fn unused() { io.printf("ok"); } fn main() {}"#,
     );
-    let (loaded, std) =
-        crate::modules::resolve_with_test_io("main.cyt", &files, TargetProfile::Hosted, io)
-            .unwrap();
+    let (loaded, std) = crate::modules::load_for_compilation("main.cyt", &files).unwrap();
     let error = crate::compile_loaded_with(loaded, std, TargetProfile::Hosted, true, |_| {
         panic!("rendered stand-in")
     })
@@ -364,4 +398,222 @@ fn unlowered_format_helper_blocks_rendering_even_when_unreachable() {
     let (file, local) = error.sources.locate(diagnostic.span);
     assert_eq!(file.display_path, "<cytlus:io-format>");
     assert_eq!(&file.source[local.start..local.end], "print_0");
+}
+
+fn type_check(source: &str) -> Result<(), Vec<Diagnostic>> {
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", source);
+    let (mut loaded, std) =
+        crate::iterator_syntax::resolve_modules("main.cyt", &files, TargetProfile::Hosted)
+            .map_err(|error| error.diagnostics)?;
+    let (checked, formats) = std
+        .map(|std| crate::attach_helpers(&mut loaded, std))
+        .unzip();
+    crate::validated::analyze_program_with_sources(
+        &loaded.program,
+        checked,
+        None,
+        Some(&loaded.sources),
+        formats.as_ref(),
+    )
+    .map(|_| ())
+}
+
+#[test]
+fn format_calls_select_direct_helpers_and_their_result_types() {
+    let source = r#"import std; import io;
+        fn show(name: str, n: i64) -> std.Result<Unit, io.Error> {
+            return io.printf("%s=%d", name, n);
+        }
+        fn label(buf: &mut [u8], n: u64) -> std.Result<i64, io.SprintfError> {
+            return io.sprintf(&mut buf, "%x", n);
+        }"#;
+    let (mut loaded, std) = load_with_std(source);
+    let validated = crate::validated::analyze_loaded(&mut loaded, Some(std)).unwrap();
+    for (site, target) in [
+        (r#"io.printf("%s=%d", name, n)"#, "print_0"),
+        (r#"io.sprintf(&mut buf, "%x", n)"#, "buffer_1"),
+    ] {
+        let id = validated.call_function_at(span(source, site)).unwrap();
+        assert_eq!(validated.program().functions[id.0].name.value, target);
+    }
+}
+
+#[test]
+fn malformed_calls_recover_without_spurious_buffer_or_generic_diagnostics() {
+    for (body, target, message) in [
+        (
+            r#"fn f(buf: &mut [u8]) { io.sprintf(&mut buf, "%q"); }"#,
+            "q",
+            "unknown format conversion `q`",
+        ),
+        (
+            r#"fn f(arr: &mut [u8; 4]) { io.sprintf(&mut arr[0..4], "%q"); }"#,
+            "q",
+            "unknown format conversion `q`",
+        ),
+        (
+            "fn f(buf: &mut [u8]) { io.sprintf(&mut buf); }",
+            "io.sprintf(&mut buf)",
+            "`sprintf` requires a format string",
+        ),
+        (
+            "fn f() { io.printf::<i32>(); }",
+            "<i32>",
+            "`printf` does not accept type arguments",
+        ),
+        (
+            r#"fn f<T>(x: T) { io.printf("%q", x); } fn main() { f(1); f(true); }"#,
+            "q",
+            "unknown format conversion `q`",
+        ),
+        (
+            "fn f() { let p = io.printf; }",
+            "io.printf",
+            "undefined name `printf` in module `io`",
+        ),
+        (
+            "fn f() { let p = io.sprintf; }",
+            "io.sprintf",
+            "undefined name `sprintf` in module `io`",
+        ),
+    ] {
+        let source = format!("import io; {body}");
+        assert_eq!(
+            type_check(&source).unwrap_err(),
+            [Diagnostic::new(message, span(&source, target))],
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn format_values_keep_their_own_expression_types() {
+    use crate::types::{BodyId, BodyOwner, IntWidth, ResolvedType};
+    let source = r#"import io;
+        fn f(x: i32, c: bool, b: &mut [u8]) {
+            io.printf("%d%i", if c { x } else { 0 }, (1 + 2) + x);
+            io.sprintf(&mut b, "%d%i%d%i%u%x%X%o%s%f%F%e%E%g%G",
+                1i8, 2i16, 3i32, 4i64, 1u8, 2u16, 3u32, 4u64, "str", 1.0f32, 1.0f64, 1.0, 1.0, 1.0, 1.0);
+        }"#;
+    let (mut loaded, std) = load_with_std(source);
+    let validated = crate::validated::analyze_loaded(&mut loaded, Some(std)).unwrap();
+    let (id, function) = validated
+        .defined_functions()
+        .find(|(_, f)| f.name.value == "f")
+        .unwrap();
+    let facts = validated
+        .body_analysis(BodyId::Function(BodyOwner::Concrete(id)))
+        .unwrap();
+    let i32_type = ResolvedType::Int {
+        width: IntWidth::W32,
+        signed: true,
+    };
+    let crate::ast::Statement::Expression {
+        expression: Expression::Call { arguments, .. },
+        ..
+    } = &function.body.statements[0]
+    else {
+        panic!("expected printf call")
+    };
+    assert_eq!(arguments.len(), 3);
+    for argument in &arguments[1..] {
+        assert!(
+            facts
+                .expression_types
+                .contains(&(argument.span(), i32_type.clone()))
+        );
+    }
+}
+
+#[test]
+fn format_value_errors_identify_the_conversion_type_and_argument() {
+    for (spec, argument, expected, found) in [
+        ("d", "7u32", "a signed integer", "u32"),
+        ("i", "&x", "a signed integer", "&i32"),
+        ("d", "&x", "a signed integer", "&i32"),
+        ("u", "7i32", "an unsigned integer", "i32"),
+        ("X", "true", "an unsigned integer", "bool"),
+        ("s", "&buf", "a string", "&[u8]"),
+        ("s", "&mut buf[0..4]", "a string", "&mut [u8]"),
+        ("s", "&name.bytes", "a string", "&[u8]"),
+        ("s", "42", "a string", "i32"),
+        ("g", "1", "a floating-point number", "i32"),
+        ("E", "false", "a floating-point number", "bool"),
+        ("f", "value", "a floating-point number", "T"),
+    ] {
+        let source = format!(
+            r#"import io; fn f<T>(x: i32, buf: &mut [u8], name: str, value: T) {{ io.printf("%{spec}", {argument}); }}"#
+        );
+        let start = source.rfind(argument).unwrap();
+        let message = format!("`%{spec}` expects {expected}, found `{found}`");
+        assert_eq!(
+            type_check(&source).unwrap_err(),
+            [Diagnostic::new(
+                message,
+                Span::new(start, start + argument.len())
+            )],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn format_calls_in_generic_bodies_and_subslices_preserve_borrow_checks() {
+    type_check(
+        r#"import io;
+        fn show<T>(unused: T, n: i16) { io.printf("%d", n); }
+        fn f(b: &mut [u8; 4]) {
+            show(true, 3i16);
+            show("str", 4i16);
+            io.sprintf(&mut b[0..4], "%x", 7u8);
+        }"#,
+    )
+    .unwrap();
+    let source = r#"import io; fn f(b: &[u8]) { io.sprintf(&b, "%d", 1); }"#;
+    assert_eq!(
+        type_check(source).unwrap_err(),
+        [Diagnostic::new(
+            "reference argument access does not match the parameter",
+            span(source, "&b")
+        )]
+    );
+}
+
+#[test]
+fn pending_format_integers_use_the_full_signed_or_unsigned_range() {
+    type_check(
+        r#"import io; fn f() {
+        io.printf("%d%i%u%X", -9223372036854775808, 9223372036854775807, 0, 18446744073709551615);
+    }"#,
+    )
+    .unwrap();
+    for (spec, value, target, message) in [
+        (
+            "d",
+            "-9223372036854775809",
+            "-9223372036854775809",
+            "`-9223372036854775809` does not fit in `i64`",
+        ),
+        (
+            "i",
+            "9223372036854775808",
+            "9223372036854775808",
+            "`9223372036854775808` does not fit in `i64`",
+        ),
+        (
+            "u",
+            "18446744073709551616",
+            "18446744073709551616",
+            "numeric literal is out of range for its type",
+        ),
+        ("u", "-1", "1", "unary `-` does not accept `u64`"),
+    ] {
+        let source = format!(r#"import io; fn f() {{ io.printf("%{spec}", {value}); }}"#);
+        assert_eq!(
+            type_check(&source).unwrap_err(),
+            [Diagnostic::new(message, span(&source, target))],
+            "{source}"
+        );
+    }
 }

@@ -11,8 +11,7 @@ fn validate(source: &str, inspect: impl FnOnce(&ValidatedProgram<'_>)) {
     modules.add_file("main.cyt", source);
     let (mut loaded, standard) = load_for_compilation("main.cyt", &modules).unwrap();
     crate::trait_paths::rewrite(&mut loaded.program);
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    let validated = analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = analyze_loaded(&mut loaded, standard).unwrap();
     inspect(&validated);
 }
 

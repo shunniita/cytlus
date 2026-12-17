@@ -231,6 +231,24 @@ impl Flags {
 }
 
 impl Conversion {
+    pub(crate) fn symbol(self) -> char {
+        match self {
+            Self::Decimal => 'd',
+            Self::Integer => 'i',
+            Self::Unsigned => 'u',
+            Self::Hex => 'x',
+            Self::UpperHex => 'X',
+            Self::Octal => 'o',
+            Self::Str => 's',
+            Self::Fixed => 'f',
+            Self::UpperFixed => 'F',
+            Self::Exponent => 'e',
+            Self::UpperExponent => 'E',
+            Self::General => 'g',
+            Self::UpperGeneral => 'G',
+        }
+    }
+
     fn accepts(self, flag: u8) -> bool {
         use Conversion::*;
         match flag {

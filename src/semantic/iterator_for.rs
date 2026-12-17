@@ -7,6 +7,7 @@ use typing::TypingContext;
 #[derive(Clone, Copy, Default)]
 pub(super) struct Checking<'a> {
     sources: Option<&'a SourceMap>,
+    pub(super) formats: Option<&'a crate::io_format::SharedFormats>,
     step_sites: Option<&'a HashSet<usize>>,
     declaration_bodies: Option<&'a bodies::BodyTable>,
 }
@@ -15,9 +16,11 @@ impl<'a> Checking<'a> {
     pub(super) fn new(
         sources: Option<&'a SourceMap>,
         step_sites: Option<&'a HashSet<usize>>,
+        formats: Option<&'a crate::io_format::SharedFormats>,
     ) -> Self {
         Self {
             sources,
+            formats,
             step_sites,
             declaration_bodies: None,
         }
@@ -309,13 +312,14 @@ pub(crate) fn classify_provisional_sources(
     checked: Option<CheckedOperations>,
     sources: &SourceMap,
     step_sites: &HashSet<usize>,
+    formats: Option<&crate::io_format::SharedFormats>,
 ) -> HashMap<usize, SourceClassification> {
     let preparation = const_eval::prepare(program);
     let (bodies, _, _, _) = generic_types::type_declaration_bodies(
         program,
         checked,
         &preparation.facts,
-        Checking::new(Some(sources), Some(step_sites)),
+        Checking::new(Some(sources), Some(step_sites), formats),
     );
     bodies
         .body_analyses
@@ -331,13 +335,14 @@ fn check_declarations(
     checked: Option<CheckedOperations>,
     sources: &SourceMap,
     step_sites: &HashSet<usize>,
+    formats: Option<&crate::io_format::SharedFormats>,
 ) -> (AnalyzedBodies, Vec<Diagnostic>) {
     let preparation = const_eval::prepare(program);
     let (bodies, mut diagnostics, _) = generic_types::check_declaration_bodies(
         program,
         checked,
         &preparation.facts,
-        Checking::new(Some(sources), Some(step_sites)),
+        Checking::new(Some(sources), Some(step_sites), formats),
     );
     diagnostics.extend(preparation.diagnostics);
     diagnostics.sort_by_key(|diagnostic| (diagnostic.span.start, diagnostic.span.end));

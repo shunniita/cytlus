@@ -1164,17 +1164,41 @@ fn compilation_errors(
 }
 
 #[cfg(test)]
+fn check_loaded_declarations(
+    loaded: &mut crate::modules::LoadedProgram,
+    bundled: Option<crate::modules::BundledStd>,
+) -> (AnalyzedBodies, Vec<Diagnostic>, Option<CheckedOperations>) {
+    let (checked, formats) = bundled
+        .map(|std| crate::synthesize_helpers(loaded, std))
+        .unzip();
+    let preparation = const_eval::prepare(&loaded.program);
+    assert!(
+        preparation.diagnostics.is_empty(),
+        "{:?}",
+        preparation.diagnostics
+    );
+    let (bodies, diagnostics, _) = generic_types::check_declaration_bodies(
+        &loaded.program,
+        checked,
+        &preparation.facts,
+        iterator_for::Checking::new(Some(&loaded.sources), None, formats.as_ref()),
+    );
+    (bodies, diagnostics, checked)
+}
+
+#[cfg(test)]
 pub(crate) fn analyze_for_compilation(
     program: &Program,
     checked: Option<CheckedOperations>,
 ) -> Result<SemanticModel, Vec<crate::diagnostic::Diagnostic>> {
-    analyze_for_compilation_with_sources(program, checked, None)
+    analyze_for_compilation_with_sources(program, checked, None, None)
 }
 
 pub(crate) fn analyze_for_compilation_with_sources(
     program: &Program,
     checked: Option<CheckedOperations>,
     sources: Option<&crate::source_map::SourceMap>,
+    formats: Option<&crate::io_format::SharedFormats>,
 ) -> Result<SemanticModel, Vec<crate::diagnostic::Diagnostic>> {
     let preparation = const_eval::prepare(program);
     analyze_prepared_pipeline(
@@ -1182,7 +1206,7 @@ pub(crate) fn analyze_for_compilation_with_sources(
         checked,
         &preparation.facts,
         preparation.diagnostics,
-        iterator_for::Checking::new(sources, None),
+        iterator_for::Checking::new(sources, None, formats),
     )
 }
 
@@ -1357,7 +1381,7 @@ pub(crate) fn analyze_function_instances(
     checked: Option<CheckedOperations>,
     locate: Option<&dyn Fn(Span) -> String>,
 ) -> Result<FunctionInstances, Vec<crate::diagnostic::Diagnostic>> {
-    analyze_function_instances_with_sources(program, checked, locate, None, false)
+    analyze_function_instances_with_sources(program, checked, locate, None, None, false)
 }
 
 pub(crate) fn analyze_function_instances_with_sources(
@@ -1365,6 +1389,7 @@ pub(crate) fn analyze_function_instances_with_sources(
     checked: Option<CheckedOperations>,
     locate: Option<&dyn Fn(Span) -> String>,
     sources: Option<&crate::source_map::SourceMap>,
+    formats: Option<&crate::io_format::SharedFormats>,
     switched_by_bundled_std: bool,
 ) -> Result<FunctionInstances, Vec<crate::diagnostic::Diagnostic>> {
     let preparation = const_eval::prepare(program);
@@ -1374,7 +1399,7 @@ pub(crate) fn analyze_function_instances_with_sources(
         locate,
         &preparation.facts,
         &preparation.diagnostics,
-        iterator_for::Checking::new(sources, None),
+        iterator_for::Checking::new(sources, None, formats),
         switched_by_bundled_std,
     )
 }
@@ -1446,6 +1471,7 @@ fn analyze_generic_semantics(
     );
     let mut instances = generic_types::instantiate(program, &declarations, &mut diagnostics);
     instances.source_uses.bundled_io = iterator_check.bundled_io();
+    instances.source_uses.formats = iterator_check.formats.cloned();
     instances.standard_module = checked.map(|checked| checked.standard_module);
     let functions = generic_types::check_globals(
         program,
@@ -9933,21 +9959,26 @@ mod tests {
         modules.add_file("main.cyt", source.to_owned());
         let (mut loaded, standard) =
             crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-        let checked = standard.map(|standard| {
-            standard.omit_unused_functions(&mut loaded.program);
-            crate::checked_operations::attach(&mut loaded, standard)
-        });
+        let (checked, formats) = standard
+            .map(|std| crate::attach_helpers(&mut loaded, std))
+            .unzip();
         let result = if function_instances {
             analyze_function_instances_with_sources(
                 &loaded.program,
                 checked,
                 None,
                 Some(&loaded.sources),
+                formats.as_ref(),
                 false,
             )
             .map(|analysis| analysis.semantic)
         } else {
-            analyze_for_compilation_with_sources(&loaded.program, checked, Some(&loaded.sources))
+            analyze_for_compilation_with_sources(
+                &loaded.program,
+                checked,
+                Some(&loaded.sources),
+                formats.as_ref(),
+            )
         };
         (loaded, result)
     }
