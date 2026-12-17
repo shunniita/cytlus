@@ -346,12 +346,15 @@ fn iterator_syntax_returns_the_final_ast_for_semantic_analysis() {
             &file.source[span.start..span.end],
             "for Pair { first: a, second: b } in cursor"
         );
-        let checked = std.map(|std| crate::checked_operations::attach(&mut loaded, std));
+        let (checked, formats) = std
+            .map(|std| crate::synthesize_helpers(&mut loaded, std))
+            .unzip();
         let result = crate::validated::analyze_program_with_sources(
             &loaded.program,
             checked,
             None,
             Some(&loaded.sources),
+            formats.as_ref(),
         );
         if with_import {
             let validated = result.unwrap();

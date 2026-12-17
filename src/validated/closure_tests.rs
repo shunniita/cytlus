@@ -9,8 +9,7 @@ fn check(files: &[(&str, &str)], check: impl FnOnce(&ValidatedProgram<'_>)) {
         source.add_file(name, text);
     }
     let (mut loaded, std) = load_for_compilation("root.cyt", &source).unwrap();
-    let checked = std.map(|std| crate::checked_operations::attach(&mut loaded, std));
-    let validated = analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = analyze_loaded(&mut loaded, std).unwrap();
     check(&validated);
 }
 

@@ -318,8 +318,47 @@ fn synthesized_stand_ins_type_check_without_callers() {
             Some(checked),
             None,
             Some(&loaded.sources),
+            Some(&calls),
         )
         .unwrap();
+    }
+}
+
+#[test]
+fn inconsistent_format_bindings_block_validation() {
+    for damage in ["index", "signature", "module", "error"] {
+        let (mut loaded, std) =
+            load_with_std(r#"import io; fn f(b: &mut [u8]) { io.sprintf(&mut b, "%d", 1); }"#);
+        let (checked, mut calls) = crate::attach_helpers(&mut loaded, std);
+        let table = std::sync::Arc::get_mut(&mut calls).unwrap();
+        match damage {
+            "index" => *table.entries.values_mut().next().unwrap() = Ok(99),
+            "signature" => loaded
+                .program
+                .functions
+                .last_mut()
+                .unwrap()
+                .params
+                .swap(1, 2),
+            "module" => table.helper_module = None,
+            "error" => loaded.program.enums.last_mut().unwrap().public = None,
+            _ => unreachable!(),
+        }
+        let errors = crate::validated::analyze_program_with_sources(
+            &loaded.program,
+            Some(checked),
+            None,
+            Some(&loaded.sources),
+            Some(&calls),
+        )
+        .err()
+        .expect("damaged bindings must prevent code generation");
+        assert!(
+            errors
+                .iter()
+                .any(|d| d.message == "internal error: inconsistent bundled io declarations"),
+            "{damage}: {errors:?}"
+        );
     }
 }
 

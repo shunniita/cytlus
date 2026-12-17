@@ -7,8 +7,7 @@ fn propagation_sites_generate_complete_c_through_validated_bodies() {
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", source);
     let (mut loaded, standard) = load_for_compilation("main.cyt", &sources).unwrap();
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = crate::validated::analyze_loaded(&mut loaded, standard).unwrap();
     let output = std::path::Path::new("target/task5-1/generated");
     std::fs::create_dir_all(output).unwrap();
     for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
@@ -27,8 +26,7 @@ fn propagation_sequential_parents_generate_complete_c_through_validated_bodies()
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", source);
     let (mut loaded, standard) = load_for_compilation("main.cyt", &sources).unwrap();
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = crate::validated::analyze_loaded(&mut loaded, standard).unwrap();
     let output = std::path::Path::new("target/task5-2/generated");
     std::fs::create_dir_all(output).unwrap();
     for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
@@ -47,8 +45,7 @@ fn propagation_conditional_parents_generate_complete_c_through_validated_bodies(
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", source);
     let (mut loaded, standard) = load_for_compilation("main.cyt", &sources).unwrap();
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = crate::validated::analyze_loaded(&mut loaded, standard).unwrap();
     let output = std::path::Path::new("target/task5-3/generated");
     std::fs::create_dir_all(output).unwrap();
     for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {

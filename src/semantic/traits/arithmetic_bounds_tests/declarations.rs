@@ -12,8 +12,7 @@ fn check_std(source: &str) -> (AnalyzedBodies, Vec<Diagnostic>) {
     let mut files = InMemoryModuleSource::new();
     files.add_file("main.cyt", source);
     let (mut loaded, std) = crate::modules::load_for_compilation("main.cyt", &files).unwrap();
-    let checked = std.map(|std| crate::checked_operations::attach(&mut loaded, std));
-    let (bodies, diagnostics, _) = generic_types::check_function_bodies(&loaded.program, checked);
+    let (bodies, diagnostics, _) = crate::semantic::check_loaded_declarations(&mut loaded, std);
     (bodies, diagnostics)
 }
 

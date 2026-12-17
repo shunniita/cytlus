@@ -9,26 +9,36 @@ use crate::validated::ValidatedProgram;
 fn load(
     source: &str,
     modules: &[(&str, &str)],
-) -> (LoadedProgram, crate::checked_operations::CheckedOperations) {
+) -> (
+    LoadedProgram,
+    (
+        crate::checked_operations::CheckedOperations,
+        crate::io_format::SharedFormats,
+    ),
+) {
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", source);
     for &(file, text) in modules {
         sources.add_file(file, text);
     }
     let (mut loaded, std) = crate::modules::load_for_compilation("main.cyt", &sources).unwrap();
-    let checked = crate::checked_operations::attach(&mut loaded, std.unwrap());
+    let checked = crate::synthesize_helpers(&mut loaded, std.unwrap());
     (loaded, checked)
 }
 
 fn validate(
     loaded: &LoadedProgram,
-    checked: crate::checked_operations::CheckedOperations,
+    (checked, formats): (
+        crate::checked_operations::CheckedOperations,
+        crate::io_format::SharedFormats,
+    ),
 ) -> ValidatedProgram<'_> {
     crate::validated::analyze_program_with_sources(
         &loaded.program,
         Some(checked),
         None,
         Some(&loaded.sources),
+        Some(&formats),
     )
     .unwrap()
 }

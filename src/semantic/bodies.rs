@@ -438,10 +438,8 @@ mod tests {
         modules.add_file("main.cyt", "import std; fn unused<T,E>(r:std.Result<T,E>, fallback:std.Result<bool,E>) -> std.Result<bool,E> { let n = r?; let f = fn(x:std.Result<i32,u8>) -> std.Result<bool,u8> { let n = x?; return std.Result::<bool,u8>::Ok(n > 0); }; return fallback; }");
         let (mut loaded, standard) =
             crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-        let checked =
-            standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
         let (bodies, diagnostics, _) =
-            generic_types::check_function_bodies(&loaded.program, checked);
+            crate::semantic::check_loaded_declarations(&mut loaded, standard);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         let declaration = FunctionId(
             loaded

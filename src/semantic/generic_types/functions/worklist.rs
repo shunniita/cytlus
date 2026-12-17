@@ -506,6 +506,7 @@ pub(in crate::semantic) fn check_instances_with_context(
     );
     let mut builder = Builder::new(program, &declarations, diagnostics);
     builder.output.source_uses.bundled_io = checking.iterator_check.bundled_io();
+    builder.output.source_uses.formats = checking.iterator_check.formats.cloned();
     builder.output.standard_module = checking
         .checked_operations
         .map(|checked| checked.standard_module);

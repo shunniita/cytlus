@@ -53,8 +53,7 @@ fn main() -> i32 {
     modules.add_file("main.cyt", source);
     let (mut loaded, standard) =
         crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = crate::validated::analyze_loaded(&mut loaded, standard).unwrap();
     let names = CNames::build(&validated);
     let output = CodeGenerator::new(&validated).generate();
     let cleanup = |c: &str| {

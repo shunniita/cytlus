@@ -30,7 +30,9 @@ pub(crate) struct FormatHelper {
     pub(crate) plan: FormatPlan,
 }
 
-#[derive(Default)]
+pub(crate) type SharedFormats = std::sync::Arc<FormatCalls>;
+
+#[derive(Debug, Default, PartialEq)]
 pub(crate) struct FormatCalls {
     pub(crate) helper_module: Option<ModuleId>,
     pub(crate) helpers: Vec<FormatHelper>,
@@ -75,6 +77,21 @@ impl FormatCalls {
             plan,
         });
         index
+    }
+
+    pub(crate) fn valid_indices(&self) -> bool {
+        let mut used = vec![false; self.helpers.len()];
+        for index in self
+            .entries
+            .values()
+            .filter_map(|entry| entry.as_ref().ok())
+        {
+            let Some(slot) = used.get_mut(*index) else {
+                return false;
+            };
+            *slot = true;
+        }
+        used.into_iter().all(|used| used)
     }
 
     #[cfg_attr(not(test), allow(dead_code))]
@@ -241,7 +258,7 @@ impl FormatHelper {
     }
 }
 
-fn parameter_type(conversion: Conversion) -> &'static str {
+pub(crate) fn parameter_type(conversion: Conversion) -> &'static str {
     use Conversion::*;
     match conversion {
         Decimal | Integer => "i64",

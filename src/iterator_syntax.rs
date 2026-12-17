@@ -54,7 +54,7 @@ impl ProvisionalSyntax {
     ) -> (
         LoadedProgram,
         crate::checked_operations::CheckedOperations,
-        crate::io_format::FormatCalls,
+        crate::io_format::SharedFormats,
     ) {
         let mut loaded = LoadedProgram {
             program: self.loaded.program.clone(),
@@ -69,7 +69,7 @@ impl ProvisionalSyntax {
         let prepared = self
             .bundled_std
             .map(|std| self.prepare_for_classification(std));
-        let (loaded, checked, _formats) = prepared
+        let (loaded, checked, formats) = prepared
             .as_ref()
             .map_or((&self.loaded, None, None), |(loaded, checked, formats)| {
                 (loaded, Some(*checked), Some(formats))
@@ -79,6 +79,7 @@ impl ProvisionalSyntax {
             checked,
             &loaded.sources,
             &self.step_sites(),
+            formats,
         )
     }
 

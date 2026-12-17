@@ -9,20 +9,35 @@ fn parse(source: &str) -> Program {
     program
 }
 
-fn load(root: &str, modules: &[(&str, &str)]) -> (LoadedProgram, Option<CheckedOperations>) {
+fn load(
+    root: &str,
+    modules: &[(&str, &str)],
+) -> (
+    LoadedProgram,
+    Option<CheckedOperations>,
+    Option<crate::io_format::SharedFormats>,
+) {
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", root);
     for &(file, source) in modules {
         sources.add_file(file, source);
     }
     let (mut loaded, std) = crate::modules::load_for_compilation("main.cyt", &sources).unwrap();
-    let checked = std.map(|std| crate::checked_operations::attach(&mut loaded, std));
-    (loaded, checked)
+    let (checked, formats) = std
+        .map(|std| crate::synthesize_helpers(&mut loaded, std))
+        .unzip();
+    (loaded, checked, formats)
 }
 
 fn check(root: &str, modules: &[(&str, &str)]) -> (AnalyzedBodies, Vec<Diagnostic>) {
-    let (loaded, checked) = load(root, modules);
-    check_declarations(&loaded.program, checked, &loaded.sources, &HashSet::new())
+    let (loaded, checked, formats) = load(root, modules);
+    check_declarations(
+        &loaded.program,
+        checked,
+        &loaded.sources,
+        &HashSet::new(),
+        formats.as_ref(),
+    )
 }
 
 pub(in crate::semantic) fn check_worklist(
@@ -33,7 +48,7 @@ pub(in crate::semantic) fn check_worklist(
     Vec<Diagnostic>,
     generic_types::InstanceAnalysis,
 ) {
-    let (loaded, checked) = load(source, &[]);
+    let (loaded, checked, formats) = load(source, &[]);
     let preparation = const_eval::prepare(&loaded.program);
     assert!(
         preparation.diagnostics.is_empty(),
@@ -41,7 +56,7 @@ pub(in crate::semantic) fn check_worklist(
         preparation.diagnostics
     );
     let steps = HashSet::new();
-    let checking = Checking::new(Some(&loaded.sources), Some(&steps));
+    let checking = Checking::new(Some(&loaded.sources), Some(&steps), formats.as_ref());
     let (bodies, diagnostics, signatures) = generic_types::check_declaration_bodies(
         &loaded.program,
         checked,
@@ -507,9 +522,14 @@ fn public_next_resolves_by_type_and_carries_concrete_option_without_local_import
             for _ in a {}
             for _ in b {}
         }";
-    let (loaded, checked) = load(source, &[("left.cyt", left), ("right.cyt", right)]);
-    let (bodies, diagnostics) =
-        check_declarations(&loaded.program, checked, &loaded.sources, &HashSet::new());
+    let (loaded, checked, formats) = load(source, &[("left.cyt", left), ("right.cyt", right)]);
+    let (bodies, diagnostics) = check_declarations(
+        &loaded.program,
+        checked,
+        &loaded.sources,
+        &HashSet::new(),
+        formats.as_ref(),
+    );
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
     let mut selected: Vec<_> = bodies.iterator_headers.resolved.into_iter().collect();
     selected.sort_by_key(|(header, _)| header.start);
@@ -669,10 +689,17 @@ fn check_provisional(root: &str, domain: &str) -> (AnalyzedBodies, Vec<Diagnosti
     assert!(pass.diagnostics.is_empty(), "{:?}", pass.diagnostics);
     let step_sites = pass.step_sites();
     let mut loaded = pass.loaded;
-    let checked = pass
+    let (checked, formats) = pass
         .bundled_std
-        .map(|std| crate::checked_operations::attach(&mut loaded, std));
-    check_declarations(&loaded.program, checked, &loaded.sources, &step_sites)
+        .map(|std| crate::synthesize_helpers(&mut loaded, std))
+        .unzip();
+    check_declarations(
+        &loaded.program,
+        checked,
+        &loaded.sources,
+        &step_sites,
+        formats.as_ref(),
+    )
 }
 
 #[test]
