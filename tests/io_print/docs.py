@@ -107,7 +107,7 @@ def main(out=None):
         results.append({"example": example["name"], "configurations": counts})
 
     accepted = sum(1 for example in examples if "exit" in example)
-    require(accepted == 7 and len(results) == 10, "expected 7 accepted and 3 rejected examples")
+    require(accepted == 9 and len(results) == 13, "expected 9 accepted and 4 rejected examples")
     (out / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"PASS io docs: {accepted} accepted examples, {accepted * len(matrix.configurations())} executions; "
           f"{len(examples) - accepted} rejected examples; {HELLO.name} matches {HELLO_EXAMPLE}; logs: {out}")

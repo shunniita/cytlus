@@ -14,13 +14,6 @@ fn program(root: &str, support: &[(&str, &str)]) -> Program {
 }
 
 fn check(program: &Program) -> (AnalyzedBodies, Vec<Diagnostic>) {
-    check_with_operations(program, None)
-}
-
-fn check_with_operations(
-    program: &Program,
-    checked: Option<CheckedOperations>,
-) -> (AnalyzedBodies, Vec<Diagnostic>) {
     let preparation = const_eval::prepare(program);
     assert!(
         preparation.diagnostics.is_empty(),
@@ -28,7 +21,7 @@ fn check_with_operations(
         preparation.diagnostics
     );
     let (bodies, diagnostics, _) =
-        check_function_bodies_with_constants(program, checked, &preparation.facts);
+        check_function_bodies_with_constants(program, None, &preparation.facts);
     (bodies, diagnostics)
 }
 
@@ -563,11 +556,11 @@ fn ordering_guarantees_do_not_change_checked_integer_calls() {
         let mut sources = InMemoryModuleSource::new();
         sources.add_file("main.cyt", source);
         let (mut loaded, std) = load_for_compilation("main.cyt", &sources).unwrap();
-        let checked = crate::checked_operations::attach(&mut loaded, std.unwrap());
-        let (bodies, diagnostics) = check_with_operations(&loaded.program, Some(checked));
+        let (bodies, diagnostics, checked) =
+            crate::semantic::check_loaded_declarations(&mut loaded, std);
         (
             loaded.program,
-            checked.helper_module.unwrap(),
+            checked.unwrap().helper_module.unwrap(),
             bodies,
             diagnostics,
         )

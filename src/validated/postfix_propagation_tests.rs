@@ -6,8 +6,7 @@ fn ownership_diagnostics(source: &str) -> Vec<String> {
     modules.add_file("main.cyt", source);
     let (mut loaded, standard) =
         crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    match analyze_program(&loaded.program, checked, None) {
+    match analyze_loaded(&mut loaded, standard) {
         Ok(_) => Vec::new(),
         Err(diagnostics) => diagnostics.into_iter().map(|d| d.message).collect(),
     }
@@ -217,8 +216,7 @@ fn propagation_facts_keep_instances_and_nested_bodies_separate() {
     modules.add_file("main.cyt", source);
     let (mut loaded, standard) =
         crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    let validated = analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = analyze_loaded(&mut loaded, standard).unwrap();
     let i32_type = ResolvedType::Int {
         width: IntWidth::W32,
         signed: true,
@@ -339,12 +337,10 @@ fn declaration_only_propagation_schemas_do_not_escape_into_validated_bodies() {
             modules.add_file("main.cyt", &source);
             let (mut loaded, standard) =
                 crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-            let checked =
-                standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-            let validated = analyze_program(&loaded.program, checked, None).unwrap();
+            let validated = analyze_loaded(&mut loaded, standard).unwrap();
             let declaration = FunctionId(
-                loaded
-                    .program
+                validated
+                    .program()
                     .functions
                     .iter()
                     .position(|function| function.name.value == "unused")
@@ -494,8 +490,7 @@ fn option_propagation_facts_separate_concrete_generic_and_literal_bodies() {
     modules.add_file("main.cyt", source);
     let (mut loaded, standard) =
         crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    let validated = analyze_program(&loaded.program, checked, None).unwrap();
+    let validated = analyze_loaded(&mut loaded, standard).unwrap();
     let mut instances = Vec::new();
     let mut success_types = Vec::new();
     for (id, definition) in validated.defined_functions() {
@@ -561,8 +556,8 @@ fn option_propagation_facts_separate_concrete_generic_and_literal_bodies() {
         signed: true
     }));
     let unused = FunctionId(
-        loaded
-            .program
+        validated
+            .program()
             .functions
             .iter()
             .position(|f| f.name.value == "unused")

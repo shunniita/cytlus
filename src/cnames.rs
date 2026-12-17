@@ -2981,6 +2981,7 @@ mod tests {
             checked,
             None,
             Some(&loaded.sources),
+            None,
         )
         .unwrap();
         let names = CNames::build(&validated);

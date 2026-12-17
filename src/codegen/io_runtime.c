@@ -3,10 +3,10 @@
  * "cytlus-io:begin <name>" and "cytlus-io:end <name>" is copied only when needed,
  * with its cytlus_io_<name> identifier replaced by the name CNames.io allocated.
  * The including file provides <stdio.h> and, on Windows for write_bytes,
- * <limits.h>, <io.h> and <fcntl.h>; <stdint.h> for write_signed and
- * write_unsigned; <stdbool.h> for write_bool.
+ * <limits.h>, <io.h> and <fcntl.h>; <stdint.h> for write_signed,
+ * write_unsigned and the format_* sections; <stdbool.h> for write_bool.
  *
- * Return codes: 0 Ok, 1 InvalidUtf8, 2 Write, 3 Flush.
+ * Return codes: 0 Ok, 1 InvalidUtf8, 2 Write, 3 Flush, 4 format length overflow.
  * Stream ids: 0 stdout, 1 stderr.
  * Newline ids: 0 Native (CRLF on Windows, LF elsewhere), 1 Lf, 2 CrLf.
  */
@@ -424,4 +424,343 @@ static int cytlus_io_write_f64(int cytlus_io_stream, double cytlus_io_value) {
         cytlus_io_fraction == 0 && cytlus_io_exponent > 1);
 }
 /* cytlus-io:end write_f64 */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_CORE
+/* cytlus-io:begin format_core */
+typedef struct cytlus_io_fmt_sink {
+    unsigned char *buf;
+    size_t len;
+    int (*drain)(struct cytlus_io_fmt_sink *);
+    int stream;
+    int status;
+    size_t used;
+    unsigned char chunk[512];
+} cytlus_io_fmt_sink;
+/* cytlus-io:end format_core */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_PUT
+/* cytlus-io:begin format_put */
+static void cytlus_io_fmt_put(cytlus_io_fmt_sink *sink, const unsigned char *bytes, size_t n) {
+    if (n == 0 || sink->status != 0) return;
+    if (sink->drain != NULL) {
+        for (size_t i = 0; i < n; ++i) {
+            sink->chunk[sink->used++] = bytes[i];
+            if (sink->used == sizeof sink->chunk && sink->drain(sink) != 0) return;
+        }
+        return;
+    }
+    if (n > SIZE_MAX - sink->len) {
+        sink->status = 4;
+        return;
+    }
+    if (sink->buf != NULL) {
+        for (size_t i = 0; i < n; ++i) sink->buf[sink->len + i] = bytes[i];
+    }
+    sink->len += n;
+}
+/* cytlus-io:end format_put */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_PAD
+/* cytlus-io:begin format_pad */
+static void cytlus_io_fmt_pad(cytlus_io_fmt_sink *sink, unsigned char byte, size_t n) {
+    if (n == 0 || sink->status != 0) return;
+    if (sink->drain != NULL) {
+        for (size_t i = 0; i < n; ++i) {
+            sink->chunk[sink->used++] = byte;
+            if (sink->used == sizeof sink->chunk && sink->drain(sink) != 0) return;
+        }
+        return;
+    }
+    if (n > SIZE_MAX - sink->len) {
+        sink->status = 4;
+        return;
+    }
+    if (sink->buf != NULL) {
+        for (size_t i = 0; i < n; ++i) sink->buf[sink->len + i] = byte;
+    }
+    sink->len += n;
+}
+/* cytlus-io:end format_pad */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_STREAM
+/* cytlus-io:begin format_stream */
+static int cytlus_io_fmt_drain(cytlus_io_fmt_sink *sink) {
+    if (sink->status != 0) return sink->status;
+    /* Even an empty final chunk must flush the stream. */
+    sink->status = cytlus_io_write_bytes(sink->stream, sink->chunk, sink->used);
+    sink->used = 0;
+    return sink->status;
+}
+/* cytlus-io:end format_stream */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_INT
+/* cytlus-io:begin format_int */
+static void cytlus_io_fmt_int(cytlus_io_fmt_sink *sink, int64_t signed_value, uint64_t unsigned_value,
+                              char conversion, unsigned flags, size_t width, int precision) {
+    enum { left = 1, plus = 2, space = 4, alternate = 8, zero = 16 };
+    unsigned base = conversion == 'o' ? 8 : (conversion == 'x' || conversion == 'X') ? 16 : 10;
+    const char *alphabet = conversion == 'X' ? "0123456789ABCDEF" : "0123456789abcdef";
+    unsigned char prefix[2];
+    size_t prefix_len = 0;
+    uint64_t value = unsigned_value;
+    if (conversion == 'd' || conversion == 'i') {
+        value = (uint64_t)signed_value;
+        if (signed_value < 0) {
+            /* Unsigned subtraction also covers INT64_MIN. */
+            value = (uint64_t)0 - value;
+            prefix[prefix_len++] = '-';
+        } else if (flags & plus) {
+            prefix[prefix_len++] = '+';
+        } else if (flags & space) {
+            prefix[prefix_len++] = ' ';
+        }
+    } else if (base == 16 && (flags & alternate) && value != 0) {
+        prefix[prefix_len++] = '0';
+        prefix[prefix_len++] = (unsigned char)conversion;
+    }
+
+    unsigned char digits[24];
+    size_t start = sizeof digits;
+    if (value != 0 || precision != 0) {
+        do {
+            digits[--start] = (unsigned char)alphabet[value % base];
+            value /= base;
+        } while (value != 0);
+    }
+    size_t count = sizeof digits - start;
+    size_t zeros = precision > (int)count ? (size_t)precision - count : 0;
+    if (base == 8 && (flags & alternate) && zeros == 0 && (count == 0 || digits[start] != '0')) {
+        zeros = 1;
+    }
+    size_t length = prefix_len + zeros + count;
+    size_t spaces = width > length ? width - length : 0;
+    if ((flags & zero) && !(flags & left) && precision < 0) {
+        zeros += spaces;
+        spaces = 0;
+    }
+    if (!(flags & left)) cytlus_io_fmt_pad(sink, ' ', spaces);
+    cytlus_io_fmt_put(sink, prefix, prefix_len);
+    cytlus_io_fmt_pad(sink, '0', zeros);
+    cytlus_io_fmt_put(sink, digits + start, count);
+    if (flags & left) cytlus_io_fmt_pad(sink, ' ', spaces);
+}
+/* cytlus-io:end format_int */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_TEXT
+/* cytlus-io:begin format_text */
+static void cytlus_io_fmt_text(cytlus_io_fmt_sink *sink, const unsigned char *s, size_t len,
+                               unsigned flags, size_t width, int precision) {
+    enum { left = 1 };
+    size_t cut = len;
+    if (precision >= 0 && (size_t)precision < len) {
+        cut = (size_t)precision;
+        while (cut > 0 && (s[cut] & 0xc0) == 0x80) --cut;
+    }
+    size_t spaces = width > cut ? width - cut : 0;
+    if (!(flags & left)) cytlus_io_fmt_pad(sink, ' ', spaces);
+    cytlus_io_fmt_put(sink, s, cut);
+    if (flags & left) cytlus_io_fmt_pad(sink, ' ', spaces);
+}
+/* cytlus-io:end format_text */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_FLOAT
+/* cytlus-io:begin format_float */
+typedef struct {
+    uint32_t word[40];
+    int used;
+} cytlus_io_fmt_float_big;
+
+typedef struct {
+    cytlus_io_fmt_float_big r, s;
+    int negative, special, order;
+} cytlus_io_fmt_float_ratio;
+
+static void cytlus_io_fmt_float_mul(cytlus_io_fmt_float_big *a, uint32_t factor) {
+    uint64_t carry = 0;
+    for (int i = 0; i < a->used; ++i) {
+        uint64_t product = (uint64_t)a->word[i] * factor + carry;
+        a->word[i] = (uint32_t)product;
+        carry = product >> 32;
+    }
+    if (carry != 0) a->word[a->used++] = (uint32_t)carry;
+}
+
+static int cytlus_io_fmt_float_cmp(const cytlus_io_fmt_float_big *a, const cytlus_io_fmt_float_big *b) {
+    if (a->used != b->used) return a->used < b->used ? -1 : 1;
+    for (int i = a->used - 1; i >= 0; --i) {
+        if (a->word[i] != b->word[i]) return a->word[i] < b->word[i] ? -1 : 1;
+    }
+    return 0;
+}
+
+static void cytlus_io_fmt_float_sub(cytlus_io_fmt_float_big *a, const cytlus_io_fmt_float_big *b) {
+    uint64_t borrow = 0;
+    for (int i = 0; i < a->used; ++i) {
+        uint64_t diff = (uint64_t)a->word[i] - borrow;
+        if (i < b->used) diff -= b->word[i];
+        a->word[i] = (uint32_t)diff;
+        borrow = diff >> 63;
+    }
+    while (a->used > 0 && a->word[a->used - 1] == 0) --a->used;
+}
+
+static void cytlus_io_fmt_float_scale(cytlus_io_fmt_float_big *a, uint64_t value, int shift, int tens) {
+    int start = shift / 32;
+    a->word[start] = (uint32_t)value;
+    a->word[start + 1] = (uint32_t)(value >> 32);
+    a->used = start + (a->word[start + 1] != 0 ? 2 : 1);
+    cytlus_io_fmt_float_mul(a, UINT32_C(1) << (shift % 32));
+    while (tens >= 9) {
+        cytlus_io_fmt_float_mul(a, 1000000000);
+        tens -= 9;
+    }
+    while (tens-- > 0) cytlus_io_fmt_float_mul(a, 10);
+}
+
+static void cytlus_io_fmt_float_normalize(cytlus_io_fmt_float_ratio *ratio, double value) {
+    union { double value; uint64_t bits; } repr = { value };
+    int exponent = (int)((repr.bits >> 52) & 2047);
+    uint64_t f = repr.bits & ((UINT64_C(1) << 52) - 1);
+    ratio->negative = (int)(repr.bits >> 63);
+    if (exponent == 2047) {
+        ratio->special = f == 0 ? 1 : 2;
+        if (f != 0) ratio->negative = 0;
+        return;
+    }
+    if (exponent != 0) f |= UINT64_C(1) << 52;
+    if (f == 0) return;
+    int e = exponent == 0 ? -1074 : exponent - 1075;
+    int binary = e - 1;
+    for (uint64_t scan = f; scan != 0; scan >>= 1) ++binary;
+    /* Bound log10(2) from below for positive orders and above for negative
+       orders, so only the denominator ever needs an upward correction. */
+    int k = binary >= 0 ? binary * 78913 / 262144 : -((-binary * 78914 + 262143) / 262144);
+    cytlus_io_fmt_float_scale(&ratio->r, f, e > 0 ? e : 0, k < -1 ? -k - 1 : 0);
+    cytlus_io_fmt_float_scale(&ratio->s, 1, e < 0 ? -e : 0, k >= 0 ? k + 1 : 0);
+    while (cytlus_io_fmt_float_cmp(&ratio->r, &ratio->s) >= 0) {
+        cytlus_io_fmt_float_mul(&ratio->s, 10);
+        ++k;
+    }
+    ratio->order = k;
+}
+
+typedef struct {
+    unsigned char digits[800];
+    int count, order;
+} cytlus_io_fmt_float_decimal;
+
+static void cytlus_io_fmt_float_increment(cytlus_io_fmt_float_decimal *out) {
+    while (out->count > 0 && out->digits[out->count - 1] == '9') --out->count;
+    if (out->count == 0) {
+        ++out->order;
+        out->digits[out->count++] = '1';
+    } else {
+        ++out->digits[out->count - 1];
+    }
+}
+
+static void cytlus_io_fmt_float_round(cytlus_io_fmt_float_decimal *out,
+                                      cytlus_io_fmt_float_ratio *ratio, int limit) {
+    if (limit < 0 || ratio->r.used == 0) return;
+    out->order = ratio->order;
+    /* An exact binary64 expansion ends within 767 significant digits.
+       Extra precision is padding, never part of this array. */
+    while (out->count < limit && ratio->r.used != 0) {
+        unsigned char digit = '0';
+        cytlus_io_fmt_float_mul(&ratio->r, 10);
+        while (cytlus_io_fmt_float_cmp(&ratio->r, &ratio->s) >= 0) {
+            cytlus_io_fmt_float_sub(&ratio->r, &ratio->s);
+            ++digit;
+        }
+        out->digits[out->count++] = digit;
+    }
+    cytlus_io_fmt_float_mul(&ratio->r, 2);
+    int cmp = cytlus_io_fmt_float_cmp(&ratio->r, &ratio->s);
+    /* At limit zero the implicit retained digit is even. */
+    int odd = out->count > 0 && (out->digits[out->count - 1] - '0') % 2 != 0;
+    if (cmp > 0 || (cmp == 0 && odd)) cytlus_io_fmt_float_increment(out);
+    while (out->count > 0 && out->digits[out->count - 1] == '0') --out->count;
+    if (out->count == 0) out->order = 0;
+}
+
+static int cytlus_io_fmt_float_exponent(unsigned char *suffix, int order, int upper) {
+    int magnitude = order < 0 ? -order : order;
+    int n = 0;
+    suffix[n++] = upper ? 'E' : 'e';
+    suffix[n++] = order < 0 ? '-' : '+';
+    if (magnitude >= 100) suffix[n++] = (unsigned char)('0' + magnitude / 100);
+    suffix[n++] = (unsigned char)('0' + magnitude / 10 % 10);
+    suffix[n++] = (unsigned char)('0' + magnitude % 10);
+    return n;
+}
+
+/* Index zero is the first significant digit. Positions outside the
+   stored interval are zero, including both sides of a rounded zero. */
+static void cytlus_io_fmt_float_span(cytlus_io_fmt_sink *sink, const cytlus_io_fmt_float_decimal *number,
+                                     int start, int length) {
+    if (start < 0) {
+        int zeros = -start < length ? -start : length;
+        cytlus_io_fmt_pad(sink, '0', (size_t)zeros);
+        length -= zeros;
+        start = 0;
+    }
+    if (start < number->count) {
+        int available = number->count - start;
+        int n = available < length ? available : length;
+        cytlus_io_fmt_put(sink, number->digits + start, (size_t)n);
+        length -= n;
+    }
+    cytlus_io_fmt_pad(sink, '0', (size_t)length);
+}
+
+static void cytlus_io_fmt_float(cytlus_io_fmt_sink *sink, double value, char conversion,
+                                unsigned flags, size_t width, int precision) {
+    enum { left = 1, plus = 2, space = 4, alternate = 8, zero = 16 };
+    cytlus_io_fmt_float_ratio ratio = {0};
+    cytlus_io_fmt_float_decimal number = {0};
+    cytlus_io_fmt_float_normalize(&ratio, value);
+    int upper = conversion == 'F' || conversion == 'E' || conversion == 'G';
+    int general = conversion == 'g' || conversion == 'G';
+    int scientific = conversion == 'e' || conversion == 'E';
+    if (precision < 0) precision = 6;
+    if (general && precision == 0) precision = 1;
+    int limit = general ? precision : scientific ? precision + 1 : ratio.order + 1 + precision;
+    cytlus_io_fmt_float_round(&number, &ratio, limit);
+    if (general) scientific = number.order < -4 || number.order >= precision;
+
+    int point = scientific ? 1 : number.order + 1;
+    int whole = point > 0 ? point : 1;
+    int fraction = general ? precision - point : precision;
+    if (general && !(flags & alternate)) {
+        fraction = number.count > point ? number.count - point : 0;
+    }
+    int dot = fraction != 0 || (flags & alternate);
+    unsigned char suffix[5];
+    int tail = scientific ? cytlus_io_fmt_float_exponent(suffix, number.order, upper) : 0;
+    unsigned char sign = ratio.negative ? '-' : (flags & plus) ? '+' : (flags & space) ? ' ' : 0;
+    size_t length = (ratio.special ? 3 : (size_t)(whole + dot + fraction + tail)) + (sign != 0);
+    size_t padding = width > length ? width - length : 0;
+    int zeros = (flags & zero) && !(flags & left) && !ratio.special;
+    if (!(flags & left) && !zeros) cytlus_io_fmt_pad(sink, ' ', padding);
+    if (sign) cytlus_io_fmt_put(sink, &sign, 1);
+    if (zeros) cytlus_io_fmt_pad(sink, '0', padding);
+    if (ratio.special) {
+        const char *word = ratio.special == 1 ? (upper ? "INF" : "inf") : (upper ? "NAN" : "nan");
+        cytlus_io_fmt_put(sink, (const unsigned char *)word, 3);
+    } else {
+        cytlus_io_fmt_float_span(sink, &number, point - whole, whole);
+        if (dot) cytlus_io_fmt_put(sink, (const unsigned char *)".", 1);
+        cytlus_io_fmt_float_span(sink, &number, point, fraction);
+        if (tail) cytlus_io_fmt_put(sink, suffix, (size_t)tail);
+    }
+    if (flags & left) cytlus_io_fmt_pad(sink, ' ', padding);
+}
+/* cytlus-io:end format_float */
 #endif

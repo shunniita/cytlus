@@ -6,6 +6,7 @@ pub mod codegen;
 mod creserved;
 pub mod diagnostic;
 mod entry_point;
+mod io_format;
 mod iterator_syntax;
 pub mod lexer;
 pub mod modules;
@@ -131,11 +132,34 @@ pub fn inspect_test_io(
         },
     );
     let validated =
-        analyze_program_with_sources(&loaded.program, checked, None, Some(&loaded.sources))?;
+        analyze_program_with_sources(&loaded.program, checked, None, Some(&loaded.sources), None)?;
     let leaves = (0..validated.function_count())
         .map(|index| validated.io_leaf(types::FunctionId(index)))
         .collect();
     Ok((leaves, reachability::KeepSet::compute(&validated)))
+}
+
+fn attach_helpers(
+    loaded: &mut modules::LoadedProgram,
+    std: modules::BundledStd,
+) -> (
+    checked_operations::CheckedOperations,
+    io_format::SharedFormats,
+) {
+    std.omit_unused_functions(&mut loaded.program);
+    synthesize_helpers(loaded, std)
+}
+
+fn synthesize_helpers(
+    loaded: &mut modules::LoadedProgram,
+    std: modules::BundledStd,
+) -> (
+    checked_operations::CheckedOperations,
+    io_format::SharedFormats,
+) {
+    let checked = checked_operations::attach(loaded, std);
+    let formats = io_format::attach(loaded, std, checked);
+    (checked, formats.into())
 }
 
 fn compile_loaded_with<T>(
@@ -145,10 +169,9 @@ fn compile_loaded_with<T>(
     module_input: bool,
     render: impl FnOnce(&mut CodeGenerator<'_>) -> T,
 ) -> Result<T, ProgramFailure> {
-    let checked = bundled_std.map(|std| {
-        std.omit_unused_functions(&mut loaded.program);
-        checked_operations::attach(&mut loaded, std)
-    });
+    let (checked, formats) = bundled_std
+        .map(|std| attach_helpers(&mut loaded, std))
+        .unzip();
 
     let locate = |span| {
         let (file, local) = loaded.sources.locate(span);
@@ -159,6 +182,7 @@ fn compile_loaded_with<T>(
         checked,
         Some(&locate),
         Some(&loaded.sources),
+        formats.as_ref(),
     ) {
         Ok(validated) => validated,
         Err(diagnostics) => {
@@ -184,8 +208,8 @@ fn compile_loaded_with<T>(
         }
     };
     let mut generator = CodeGenerator::with_entry_plan(&validated, profile, plan, keep_set);
-    // A leaf that cannot be lowered would otherwise fall back to its stand-in body.
-    if let Some(id) = generator.unlowered_io_leaf() {
+    let format_module = formats.as_ref().and_then(|calls| calls.helper_module);
+    if let Some(id) = generator.unlowered_io_leaf(format_module) {
         let validated::FunctionDeclaration::Defined(function) = validated.function(id) else {
             unreachable!("io leaves are defined functions");
         };

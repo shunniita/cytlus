@@ -48,27 +48,38 @@ impl ProvisionalSyntax {
             .collect()
     }
 
+    fn prepare_for_classification(
+        &self,
+        std: BundledStd,
+    ) -> (
+        LoadedProgram,
+        crate::checked_operations::CheckedOperations,
+        crate::io_format::SharedFormats,
+    ) {
+        let mut loaded = LoadedProgram {
+            program: self.loaded.program.clone(),
+            sources: self.loaded.sources.clone(),
+            bundled_io_module: self.loaded.bundled_io_module,
+        };
+        let (checked, formats) = crate::attach_helpers(&mut loaded, std);
+        (loaded, checked, formats)
+    }
+
     fn classify_sources(&self) -> HashMap<usize, SourceClassification> {
-        let prepared = self.bundled_std.map(|std| {
-            let mut loaded = LoadedProgram {
-                program: self.loaded.program.clone(),
-                sources: self.loaded.sources.clone(),
-                bundled_io_module: self.loaded.bundled_io_module,
-            };
-            std.omit_unused_functions(&mut loaded.program);
-            let checked = crate::checked_operations::attach(&mut loaded, std);
-            (loaded, checked)
-        });
-        let (loaded, checked) = prepared
+        let prepared = self
+            .bundled_std
+            .map(|std| self.prepare_for_classification(std));
+        let (loaded, checked, formats) = prepared
             .as_ref()
-            .map_or((&self.loaded, None), |(loaded, checked)| {
-                (loaded, Some(*checked))
+            .map_or((&self.loaded, None, None), |(loaded, checked, formats)| {
+                (loaded, Some(*checked), Some(formats))
             });
         classify_provisional_sources(
             &loaded.program,
             checked,
             &loaded.sources,
             &self.step_sites(),
+            formats,
         )
     }
 

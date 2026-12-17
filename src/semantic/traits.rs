@@ -567,7 +567,12 @@ impl ResolvedGlobals {
             .map(|definition| resolve_trait(definition, self, move_kinds, diagnostics))
             .collect();
         if let Some(module) = self.source_types.bundled_io {
-            self.io = io::IoBindings::resolve(program, self, module);
+            self.io = io::IoBindings::resolve(
+                program,
+                self,
+                module,
+                self.source_types.formats.as_deref(),
+            );
             if self.io.is_none() {
                 diagnostics.push(io::invalid_bindings(program, module));
             }

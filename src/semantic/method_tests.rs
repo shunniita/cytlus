@@ -8,7 +8,7 @@ fn load(root: &str, support: &[(&str, &str)]) -> LoadedProgram {
 fn load_checked(
     root: &str,
     support: &[(&str, &str)],
-) -> (LoadedProgram, Option<CheckedOperations>) {
+) -> (LoadedProgram, Option<crate::modules::BundledStd>) {
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", root);
     for &(path, source) in support {
@@ -16,8 +16,7 @@ fn load_checked(
     }
     let (mut loaded, standard) = load_for_compilation("main.cyt", &sources).unwrap();
     crate::trait_paths::rewrite(&mut loaded.program);
-    let checked = standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-    (loaded, checked)
+    (loaded, standard)
 }
 
 fn type_methods(program: &Program) -> (AnalyzedBodies, Vec<Diagnostic>) {
@@ -1170,8 +1169,8 @@ fn method_propagation_orders_receiver_places_and_explicit_arguments() {
             slice[idx?].put(effect());
             return std.Result::<i32, u8>::Ok(0);
         }";
-    let (loaded, checked) = load_checked(source, &[]);
-    let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+    let (mut loaded, standard) = load_checked(source, &[]);
+    let validated = crate::validated::analyze_loaded(&mut loaded, standard).unwrap();
     let (owner, function) = validated
         .defined_functions()
         .find(|(_, function)| function.name.value == "test")
@@ -1182,7 +1181,7 @@ fn method_propagation_orders_receiver_places_and_explicit_arguments() {
     let mut replanned = model.clone();
     evaluation::plan_bodies(
         std::slice::from_ref(function),
-        extern_buffers::external_ids(&loaded.program),
+        extern_buffers::external_ids(validated.program()),
         Some(owner),
         &mut replanned,
         &mut facts,
@@ -1370,8 +1369,8 @@ fn validated_bodies_expose_method_reference_plans_and_storage_for_both_paths() {
                  arg: std.Result<i32, u8>) -> std.Result<i32, u8> {
             return std.Result::<i32, u8>::Ok(cells[idx?].sum(&numbers, arg?));
         }";
-    let (loaded, checked) = load_checked(source, &[]);
-    let validated = crate::validated::analyze_program(&loaded.program, checked, None).unwrap();
+    let (mut loaded, standard) = load_checked(source, &[]);
+    let validated = crate::validated::analyze_loaded(&mut loaded, standard).unwrap();
     let owner = |name| {
         validated
             .defined_functions()
@@ -1412,7 +1411,8 @@ fn validated_bodies_expose_method_reference_plans_and_storage_for_both_paths() {
         assert_eq!(anchors.len(), 1);
         assert_eq!(anchors[0].key.role, TempRole::ReceiverAnchor);
 
-        let expressions = evaluation::body_expressions(&loaded.program.functions[owner_id.0].body);
+        let expressions =
+            evaluation::body_expressions(&validated.program().functions[owner_id.0].body);
         let expression = expressions
             .iter()
             .find(|expression| expression.span() == call)

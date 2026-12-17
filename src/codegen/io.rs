@@ -1,5 +1,6 @@
 use super::CodeGenerator;
-use crate::ast::Parameter;
+use crate::ast::{ModuleId, Parameter};
+use crate::io_format::spec::{Conversion, FormatKind, FormatPlan, Piece};
 use crate::types::{EnumId, FunctionId, ResolvedType, VariantId};
 use crate::validated::IoLeaf;
 
@@ -48,11 +49,26 @@ impl CodeGenerator<'_> {
             ("write_f32", &io.write_f32),
             ("write_f64", &io.write_f64),
         ];
+        let formats = [
+            ("format_core", "cytlus_io_fmt_sink", &io.fmt_sink),
+            ("format_put", "cytlus_io_fmt_put", &io.fmt_put),
+            ("format_pad", "cytlus_io_fmt_pad", &io.fmt_pad),
+            ("format_stream", "cytlus_io_fmt_drain", &io.fmt_drain),
+            ("format_int", "cytlus_io_fmt_int", &io.fmt_int),
+            ("format_text", "cytlus_io_fmt_text", &io.fmt_text),
+            ("format_float", "cytlus_io_fmt_float", &io.fmt_float),
+        ];
         let replacements: Vec<_> = helpers
             .iter()
             .filter_map(|(base, allocated)| {
                 Some((format!("cytlus_io_{base}"), allocated.as_deref()?))
             })
+            .chain(formats.iter().filter_map(|(_, base, allocated)| {
+                Some(((*base).to_owned(), allocated.as_deref()?))
+            }))
+            .chain(io.fmt_float_aux.iter().map(|(suffix, allocated)| {
+                (format!("cytlus_io_fmt_float_{suffix}"), allocated.as_str())
+            }))
             .chain(io.float_digits_aux.iter().map(|(suffix, allocated)| {
                 (
                     format!("cytlus_io_float_digits_{suffix}"),
@@ -62,44 +78,53 @@ impl CodeGenerator<'_> {
             .collect();
         helpers
             .iter()
+            .copied()
+            .chain(
+                formats
+                    .iter()
+                    .map(|&(section, _, allocated)| (section, allocated)),
+            )
             .filter(|(_, allocated)| allocated.is_some())
             .map(|(name, _)| rename_runtime_identifiers(section(name), &replacements))
             .collect()
     }
 
-    /// The body that replaces a leaf's stand-in, or `None` when a name or variant it needs is missing.
-    pub(super) fn io_leaf_body(
+    fn io_result(&self, id: FunctionId, value: Result<&str, &str>) -> Option<String> {
+        let ResolvedType::Enum(result) = self.validated.function_signature(id).return_type else {
+            return None;
+        };
+        let schema = self.validated.enum_schema(result);
+        let (variant, payload) = match value {
+            Ok(value) => (schema.variant("Ok")?, value.to_owned()),
+            Err(name) => {
+                let err = schema.variant("Err")?;
+                let [field] = err.payload.as_slice() else {
+                    return None;
+                };
+                let ResolvedType::Enum(error) = field.ty else {
+                    return None;
+                };
+                let variant = self.validated.enum_schema(error).variant(name)?;
+                (err, self.render_enum_value(error, variant.id, &[]))
+            }
+        };
+        Some(self.render_enum_value(result, variant.id, &[payload]))
+    }
+
+    fn io_leaf_body(
         &self,
         id: FunctionId,
         params: &[Parameter],
         leaf: IoLeaf,
     ) -> Option<Vec<String>> {
         let signature = self.validated.function_signature(id);
-        let ResolvedType::Enum(result) = signature.return_type else {
-            return None;
-        };
         let variant = |enum_id: EnumId, name: &str| -> Option<VariantId> {
             Some(self.validated.enum_schema(enum_id).variant(name)?.id)
         };
-        let error_enum = match self
-            .validated
-            .enum_schema(result)
-            .variant("Err")?
-            .payload
-            .as_slice()
-        {
-            [payload] => match payload.ty {
-                ResolvedType::Enum(error) => error,
-                _ => return None,
-            },
-            _ => return None,
-        };
-        let ok = self.render_enum_value(result, variant(result, "Ok")?, &["0".to_owned()]);
-        let err = |name| -> Option<String> {
-            let error = self.render_enum_value(error_enum, variant(error_enum, name)?, &[]);
-            Some(self.render_enum_value(result, variant(result, "Err")?, &[error]))
-        };
-        let [invalid_utf8, write, flush] = [err("InvalidUtf8")?, err("Write")?, err("Flush")?];
+        let ok = self.io_result(id, Ok("0"))?;
+        let invalid_utf8 = self.io_result(id, Err("InvalidUtf8"))?;
+        let write = self.io_result(id, Err("Write"))?;
+        let flush = self.io_result(id, Err("Flush"))?;
 
         let tag = self.names.enum_tag_member();
         let (dest, input) = params.split_last()?;
@@ -168,9 +193,115 @@ impl CodeGenerator<'_> {
         Some(lines)
     }
 
-    pub(super) fn generate_io_leaf(&mut self, id: FunctionId, params: &[Parameter], leaf: IoLeaf) {
+    fn format_piece(&self, piece: &Piece, args: &[Parameter]) -> Option<String> {
+        use Conversion::*;
+        let io = &self.names.io;
+        let (argument, spec) = match piece {
+            Piece::Literal(bytes) => {
+                let put = io.fmt_put.as_ref()?;
+                let text = super::strings::escaped_bytes(bytes);
+                return Some(format!(
+                    "{put}(&sink, (const unsigned char *)\"{text}\", {});",
+                    bytes.len()
+                ));
+            }
+            Piece::Convert { argument, spec } => (self.parameter_name(args.get(*argument)?), spec),
+        };
+        let flags = spec.flags.bits();
+        let width = spec.width.unwrap_or_default();
+        let precision = spec.precision.map_or(-1, i32::from);
+        let options = format!("{flags}, {width}, {precision}");
+        let symbol = spec.conversion.symbol();
+        match spec.conversion {
+            Decimal | Integer => Some(format!(
+                "{}(&sink, {argument}, 0, '{symbol}', {options});",
+                io.fmt_int.as_ref()?
+            )),
+            Unsigned | Hex | UpperHex | Octal => Some(format!(
+                "{}(&sink, 0, {argument}, '{symbol}', {options});",
+                io.fmt_int.as_ref()?
+            )),
+            Str => {
+                let names = self.names.strings()?;
+                Some(format!(
+                    "{}(&sink, (const unsigned char *){argument}.{}, (size_t){argument}.{}, {options});",
+                    io.fmt_text.as_ref()?,
+                    names.bytes,
+                    names.len
+                ))
+            }
+            Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral => {
+                Some(format!(
+                    "{}(&sink, {argument}, '{symbol}', {options});",
+                    io.fmt_float.as_ref()?
+                ))
+            }
+        }
+    }
+
+    fn format_body(
+        &self,
+        id: FunctionId,
+        params: &[Parameter],
+        plan: &FormatPlan,
+    ) -> Option<Vec<String>> {
+        let (buffer, params) = match plan.kind {
+            FormatKind::Print => (None, params),
+            FormatKind::Buffer => {
+                let (buffer, rest) = params.split_first()?;
+                (Some(self.parameter_name(buffer)), rest)
+            }
+        };
+        let (format, args) = params.split_first()?;
+        let sink = self.names.io.fmt_sink.as_ref()?;
+        let mut lines = vec![format!("(void){};", self.parameter_name(format))];
+        let pieces = plan
+            .pieces
+            .iter()
+            .map(|piece| self.format_piece(piece, args))
+            .collect::<Option<Vec<_>>>()?;
+        if let Some(buffer) = buffer {
+            let (data, len) = self.names.slice_members();
+            let error = self.io_result(id, Err("BufferTooSmall"))?;
+            let ok = self.io_result(id, Ok("(int64_t)sink.len"))?;
+            lines.push(format!("{sink} sink = {{0}};"));
+            lines.extend_from_slice(&pieces);
+            lines.push(format!(
+                "if (sink.status != 0 || (uintmax_t)sink.len > (uintmax_t){buffer}.{len}) {{ return {error}; }}"
+            ));
+            lines.push(format!("sink.buf = (unsigned char *){buffer}.{data};"));
+            lines.push("sink.len = 0;".to_owned());
+            lines.extend(pieces);
+            lines.push(format!("return {ok};"));
+            return Some(lines);
+        }
+        let drain = self.names.io.fmt_drain.as_ref()?;
+        lines.push(format!("{sink} sink = {{ .drain = {drain} }};"));
+        lines.extend(pieces);
+        let ok = self.io_result(id, Ok("0"))?;
+        let write = self.io_result(id, Err("Write"))?;
+        let flush = self.io_result(id, Err("Flush"))?;
+        lines.extend([
+            "switch (sink.drain(&sink)) {".to_owned(),
+            format!("case 0: return {ok};"),
+            format!("case 2: return {write};"),
+            format!("default: return {flush};"),
+            "}".to_owned(),
+        ]);
+        Some(lines)
+    }
+
+    fn io_body(&self, id: FunctionId, params: &[Parameter]) -> Option<Vec<String>> {
+        if let Some(plan) = self.validated.format_plan(id) {
+            self.format_body(id, params, plan)
+        } else {
+            self.io_leaf_body(id, params, self.validated.io_leaf(id)?)
+        }
+    }
+
+    pub(super) fn generate_io_body(&mut self, id: FunctionId, params: &[Parameter]) {
         let lines = self
-            .io_leaf_body(id, params, leaf)
+            .io_body(id, params)
             .expect("io leaves are checked for lowering before generation");
         let signature = self.format_signature(id, params);
         self.emit(&format!("{signature} {{"));
@@ -182,15 +313,19 @@ impl CodeGenerator<'_> {
         self.emit("}");
     }
 
-    /// A kept leaf this generator cannot lower. Generation must stop before any stand-in body is emitted.
-    pub(crate) fn unlowered_io_leaf(&self) -> Option<FunctionId> {
+    /// Even unreachable synthetic helpers must have a validated plan.
+    pub(crate) fn unlowered_io_leaf(&self, format_module: Option<ModuleId>) -> Option<FunctionId> {
         self.validated
             .defined_functions()
-            .filter(|(id, _)| self.keep_set.keeps_function(*id))
             .find_map(|(id, function)| {
-                let leaf = self.validated.io_leaf(id)?;
-                self.io_leaf_body(id, &function.params, leaf)
-                    .is_none()
+                if Some(function.module) == format_module {
+                    if self.validated.format_plan(id).is_none() {
+                        return Some(id);
+                    }
+                } else {
+                    self.validated.io_leaf(id)?;
+                }
+                (self.keep_set.keeps_function(id) && self.io_body(id, &function.params).is_none())
                     .then_some(id)
             })
     }
@@ -199,6 +334,63 @@ impl CodeGenerator<'_> {
 #[cfg(test)]
 mod tests {
     use crate::TargetProfile::Hosted;
+
+    #[test]
+    fn buffer_formatting_keeps_only_its_two_pass_runtime() {
+        let mut files = crate::modules::InMemoryModuleSource::new();
+        files.add_file(
+            "main.cyt",
+            r#"import io; import other;
+            #[export] fn show() {
+                let mut b: [u8; 1] = [0];
+                io.sprintf(&mut b[0..1], "%d", 1);
+            }"#,
+        );
+        files.add_file(
+            "other.cyt",
+            r#"import io; pub fn unused() { io.printf("%s", "x"); }"#,
+        );
+        let output = crate::compile_program_with_header("main.cyt", &files, Hosted).unwrap();
+        assert_eq!(output.c.matches("cytlus_io_fmt_int(&sink,").count(), 2);
+        for unused in [
+            "cytlus_io_fmt_drain",
+            "cytlus_io_write_bytes",
+            "cytlus_io_fmt_text",
+        ] {
+            assert!(!output.c.contains(unused), "{unused}");
+        }
+        assert!(output.header.contains("show("));
+        for private in ["cytlus_io", "print_", "buffer_"] {
+            assert!(!output.header.contains(private), "{}", output.header);
+        }
+    }
+
+    #[test]
+    fn float_buffer_formatting_uses_only_the_float_section_and_sink() {
+        let mut files = crate::modules::InMemoryModuleSource::new();
+        files.add_file(
+            "main.cyt",
+            r#"import io;
+            fn main() {
+                let mut b: [u8; 1] = [0];
+                io.sprintf(&mut b[0..1], "%G", 1.0f32);
+            }"#,
+        );
+        let c = crate::compile_program("main.cyt", &files, Hosted).unwrap();
+        assert_eq!(c.matches("cytlus_io_fmt_float(&sink,").count(), 2);
+        for required in ["cytlus_io_fmt_put", "cytlus_io_fmt_pad", "double"] {
+            assert!(c.contains(required), "{required}");
+        }
+        for unused in [
+            "cytlus_io_fmt_drain",
+            "cytlus_io_write_bytes",
+            "cytlus_io_fmt_int",
+            "cytlus_io_fmt_text",
+            "cytlus_io_float_digits",
+        ] {
+            assert!(!c.contains(unused), "{unused}");
+        }
+    }
 
     #[test]
     fn export_header_carries_no_io_runtime() {

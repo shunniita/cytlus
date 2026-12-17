@@ -346,12 +346,15 @@ fn iterator_syntax_returns_the_final_ast_for_semantic_analysis() {
             &file.source[span.start..span.end],
             "for Pair { first: a, second: b } in cursor"
         );
-        let checked = std.map(|std| crate::checked_operations::attach(&mut loaded, std));
+        let (checked, formats) = std
+            .map(|std| crate::synthesize_helpers(&mut loaded, std))
+            .unzip();
         let result = crate::validated::analyze_program_with_sources(
             &loaded.program,
             checked,
             None,
             Some(&loaded.sources),
+            formats.as_ref(),
         );
         if with_import {
             let validated = result.unwrap();
@@ -375,4 +378,43 @@ fn iterator_syntax_returns_the_final_ast_for_semantic_analysis() {
         let (legacy, _) = resolve_case("fn kept() -> i32 { return 42; }", with_import).unwrap();
         assert!(crate::validated::analyze_program(&legacy.program, None, None).is_ok());
     }
+}
+
+#[test]
+fn provisional_iterator_analysis_attaches_format_helpers_to_the_copy() {
+    let source = r#"import io; fn scan(cursor: &mut Cursor) {
+        for (a, b) in cursor { io.printf("%d", a); }
+    }"#;
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", source);
+    let pass = modules::load_provisional_iterators(
+        "main.cyt",
+        &files,
+        &Replays::new(),
+        TargetProfile::Hosted,
+    );
+    assert_eq!(pass.candidates.len(), 1);
+    let std = pass.bundled_std.unwrap();
+    let (loaded, _, calls) = pass.prepare_for_classification(std);
+    let call = r#"io.printf("%d", a)"#;
+    let start = source.find(call).unwrap();
+    let helper = calls
+        .get(Span::new(start, start + call.len()))
+        .unwrap()
+        .unwrap();
+    assert!(
+        loaded
+            .program
+            .functions
+            .iter()
+            .any(|f| f.module == std.next_module && f.name.value == helper.name)
+    );
+    assert!(
+        !pass
+            .loaded
+            .program
+            .functions
+            .iter()
+            .any(|f| f.module == std.next_module)
+    );
 }

@@ -849,9 +849,7 @@ fn associated_calls_in_cleanups_protect_bindings_and_reject_propagation() {
         modules.add_file("main.cyt", source);
         let (mut loaded, standard) =
             crate::modules::load_for_compilation("main.cyt", &modules).unwrap();
-        let checked =
-            standard.map(|standard| crate::checked_operations::attach(&mut loaded, standard));
-        crate::validated::analyze_program(&loaded.program, checked, None).map(|_| ())
+        crate::validated::analyze_loaded(&mut loaded, standard).map(|_| ())
     };
     for keyword in ["defer", "errdefer"] {
         let registered = format!("{keyword} Handle::read(&h);");
