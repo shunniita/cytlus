@@ -1,11 +1,13 @@
+mod input;
 use super::*;
 use crate::ast::Import;
 use crate::io_format::{
     FormatCalls,
     spec::{FormatKind, FormatPlan, Piece},
 };
+use input::InputBindings;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum IoLeaf {
     Signed,
     Unsigned,
@@ -16,6 +18,10 @@ pub enum IoLeaf {
     Bytes,
     Line,
     Flush,
+    Read,
+    ReadLine,
+    ParseSigned { min: i64, max: i64 },
+    ParseUnsigned { max: u64 },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +34,7 @@ pub(super) struct IoBindings {
     sprintf_error: Option<EnumId>,
     pub(super) format_targets: HashMap<String, FunctionId>,
     leaves: [(FunctionId, IoLeaf); 9],
+    input: Option<InputBindings>,
     /// 公開関数・非公開の空行転送先・転送する引数個数の組。
     empty_lines: [(FunctionId, FunctionId, usize); 4],
 }
@@ -51,6 +58,7 @@ impl IoBindings {
         self.leaves
             .iter()
             .find_map(|&(function, kind)| (function == id).then_some(kind))
+            .or_else(|| self.input.as_ref()?.leaf(id))
     }
 
     pub(super) fn resolve(
@@ -84,6 +92,20 @@ impl IoBindings {
                     .map(|v| v.name.as_str())
                     .eq(variants.iter().copied()))
             .then_some(id)
+        };
+        let input = if program
+            .enums
+            .iter()
+            .any(|e| e.module == module && e.name.value == "ReadError")
+        {
+            Some(InputBindings::resolve(
+                program,
+                globals,
+                module,
+                enumeration,
+            )?)
+        } else {
+            None
         };
         let stream_enum = enumeration("Stream", &["Out", "Err"])?;
         let newline_enum = enumeration("Newline", &["Native", "Lf", "CrLf"])?;
@@ -204,6 +226,7 @@ impl IoBindings {
             format_targets,
             leaves,
             empty_lines,
+            input,
         })
     }
 
@@ -342,6 +365,9 @@ impl IoLeaf {
             ),
             Self::Line => ("leaf_line", value(ResolvedType::Enum(newline))),
             Self::Flush => ("leaf_flush", None),
+            Self::Read | Self::ReadLine | Self::ParseSigned { .. } | Self::ParseUnsigned { .. } => {
+                unreachable!("input signatures are resolved separately")
+            }
         }
     }
 }

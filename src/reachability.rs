@@ -35,6 +35,10 @@ impl IoRuntimeNeeds {
             IoLeaf::F64 => self.f64_fmt = true,
             IoLeaf::Bool => self.bool_fmt = true,
             IoLeaf::Text => {}
+            IoLeaf::Read
+            | IoLeaf::ReadLine
+            | IoLeaf::ParseSigned { .. }
+            | IoLeaf::ParseUnsigned { .. } => return,
             IoLeaf::Bytes => self.utf8_validate = true,
             IoLeaf::Line => self.newline = true,
             // Explicit flush never writes, so it alone must not pull in the writer.

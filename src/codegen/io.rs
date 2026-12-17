@@ -180,6 +180,10 @@ impl CodeGenerator<'_> {
                     variant(newline, "CrLf")?.0
                 )
             }
+            IoLeaf::Read
+            | IoLeaf::ReadLine
+            | IoLeaf::ParseSigned { .. }
+            | IoLeaf::ParseUnsigned { .. } => return None,
             IoLeaf::Flush => format!("{}({stream})", io.flush.as_ref()?),
         };
         lines.extend([

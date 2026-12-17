@@ -98,3 +98,79 @@ fn freestanding_programs_have_no_bundled_io() {
         assert_eq!(loaded.program, before);
     }
 }
+
+fn analyzed(source: &str) -> Result<(), Vec<crate::diagnostic::Diagnostic>> {
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", source);
+    let (mut loaded, std) = crate::modules::resolve_with_test_io(
+        "main.cyt",
+        &files,
+        TargetProfile::Hosted,
+        include_str!("../stdlib/io.cyt"),
+    )
+    .unwrap();
+    let (checked, calls) = crate::attach_helpers(&mut loaded, std.unwrap());
+    crate::validated::analyze_program_with_sources(
+        &loaded.program,
+        Some(checked),
+        None,
+        Some(&loaded.sources),
+        Some(&calls),
+    )
+    .map(|_| ())
+}
+
+#[test]
+fn input_signatures_accept_mutable_buffers_and_shared_parse_slices() {
+    analyzed("import io; fn f() { let mut buf: [u8; 4] = [0,0,0,0]; io.read(&mut buf); io.read_line(&mut buf[1..3]); io.parse_u8(&buf[0..2]); }").unwrap();
+    for ty in ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64"] {
+        analyzed(&format!("import io; fn f(b: &[u8]) -> std.Result<{ty}, io.ParseIntError> {{ return io.parse_{ty}(&b); }}")).unwrap();
+    }
+    assert!(analyzed("import io; fn f(b: &[u8]) { io.read(&b); }").is_err());
+}
+
+#[test]
+fn damaged_input_declarations_are_internal_errors() {
+    for name in INPUT_NAMES {
+        let mut files = InMemoryModuleSource::new();
+        files.add_file("main.cyt", "import io; fn f(e: io.ReadError) {}");
+        let (mut loaded, std) = crate::modules::resolve_with_test_io(
+            "main.cyt",
+            &files,
+            TargetProfile::Hosted,
+            include_str!("../stdlib/io.cyt"),
+        )
+        .unwrap();
+        let (checked, calls) = crate::attach_helpers(&mut loaded, std.unwrap());
+        if let Some(e) = loaded
+            .program
+            .enums
+            .iter_mut()
+            .find(|e| e.name.value == name)
+        {
+            e.public = None;
+        } else {
+            loaded
+                .program
+                .functions
+                .iter_mut()
+                .find(|f| f.name.value == name)
+                .unwrap()
+                .public = None;
+        }
+        let errors = crate::validated::analyze_program_with_sources(
+            &loaded.program,
+            Some(checked),
+            None,
+            Some(&loaded.sources),
+            Some(&calls),
+        )
+        .unwrap_err();
+        assert!(
+            errors
+                .iter()
+                .any(|d| d.message == "internal error: inconsistent bundled io declarations"),
+            "{name}: {errors:?}"
+        );
+    }
+}
