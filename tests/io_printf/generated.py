@@ -33,7 +33,7 @@ def generate(args, name, source, *, files=None, flags=()):
     (directory / "main.cyt").write_bytes(source.encode())
     for path, content in (files or {}).items():
         (directory / path).write_bytes(content.encode())
-    cmd = [args.compiler, *flags, "main.cyt"]
+    cmd = [args.compiler, "main.cyt", *flags]
     print(name, subprocess.list2cmdline(cmd), flush=True)
     with (directory / "generated.c").open("wb") as output:
         subprocess.run(cmd, cwd=directory, stdout=output, check=True, timeout=180)
