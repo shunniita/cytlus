@@ -46,6 +46,17 @@ def _pipe(cmd, cwd, data, prompt, timeout):
             proc.kill()
 
 
+def check_file(exe, data, expected, *, timeout=30):
+    """Use a regular file as stdin, preserving embedded NUL, Ctrl+Z and CRLF."""
+    exe = Path(exe).resolve()
+    with tempfile.TemporaryFile() as stream:
+        stream.write(data)
+        stream.seek(0)
+        result = subprocess.run([exe], cwd=exe.parent, stdin=stream, capture_output=True, timeout=timeout)
+    if (result.stdout, result.stderr, result.returncode) != (expected, b"", 0):
+        raise AssertionError((exe, expected, result))
+
+
 def check(exe, data=b"", expected=b"", *, args=(), code=0, stderr=b"", prompt=None,
           unreadable=False, timeout=30):
     """Send data verbatim, optionally waiting for prompt before sending one LF-terminated line."""

@@ -1,7 +1,7 @@
 """Generate stdin probes and expected byte transcripts independently of generated C."""
 
-from verify_input_runtime import Model, render
-from stdin_runner import check
+from verify_input_runtime import expected
+from stdin_runner import check, check_file
 
 
 def source(mode):
@@ -11,7 +11,7 @@ def source(mode):
         "mixed": "if raw { io.read(&mut b[1..4]) } else { io.read_line(&mut b[1..4]) }",
     }[mode]
     toggle = "let mut raw = true;" if mode == "mixed" else ""
-    step = "raw = !raw;" if mode == "mixed" else ""
+    step = 'io.print(if raw { "B " } else { "L " }); raw = !raw;' if mode == "mixed" else ""
     return r'''import io;
 fn main() -> i32 {
     let mut b: [u8; 5] = [17, 99, 99, 99, 71];
@@ -58,18 +58,6 @@ fn main() -> i32 {
 '''.replace("TOGGLE", toggle).replace("CALL", call).replace("STEP", step)
 
 
-def expected(mode, data):
-    model = Model(data)
-    result = []
-    eofs = 0
-    while eofs < 2:
-        raw = mode == "bytes" or (mode == "mixed" and len(result) % 2 == 0)
-        status, chunk = model.read(3) if raw else model.read_line(3)
-        result.append(render("", status, chunk) + "\n")
-        eofs += status == 5
-    return "".join(result).encode("ascii")
-
-
 INPUTS = (b"", b"\n\r\n", b"abc\r\n", b"abcd\r\nx\n", b"abcd", b"ab\r",
           b"abc\r", b"a\r\r\n", b"ab\rc\n", b"a\r\nb\nc", b"abc\r\nx",
           b"\x1a\x00\xff\xfe\x80\n\x1a", "aあ\n".encode(), b"abc\nxyz")
@@ -78,10 +66,16 @@ MODES = ("lines", "bytes", "mixed")
 
 def run(exe, mode):
     for data in INPUTS:
-        check(exe, data, expected(mode, data))
+        check(exe, data, expected(mode, data, 3))
+    # A real redirected file may use a different CRT path than a pipe or console.
+    redirected = b"\x1a\x00\xff\r\n\x80\r\x1a"
+    check_file(exe, redirected, expected(mode, redirected, 3))
     if mode == "lines":
         # Split a CRLF across the Windows 4096-byte refill boundary.
         for n in (4095, 4096):
             data = b"x" * n + b"\r\ny\n"
-            check(exe, data, b"code 8\nok 1 79\ncode 5\ncode 5\n")
-    check(exe, unreadable=True, expected=b"read error\n")
+            want = b"code 8\nok 1 79\ncode 5\ncode 5\n"
+            check(exe, data, want)
+            check_file(exe, data, want)
+    tag = b"B " if mode == "mixed" else b""
+    check(exe, unreadable=True, expected=tag + b"read error\n")
