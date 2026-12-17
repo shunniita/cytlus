@@ -1,9 +1,9 @@
 """Compare the isolated printf float section with the decimal oracle."""
 
+from collections import Counter
 from itertools import product
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 import subprocess
@@ -11,7 +11,8 @@ import tempfile
 
 import float_reference as ref
 from verify_int_text import FLAGS
-from verify_sink import STRICT, sink_header
+from generated import build, runtime_configs
+from verify_sink import sink_header
 
 DRIVER = Path(__file__).with_name("test_runtime_float.c").resolve()
 
@@ -68,24 +69,26 @@ def format_checks(directory):
         raise AssertionError(f"incomplete float matrix: {count}")
 
 
-def verify(directory, locale):
+def verify(directory, locale, configs=None):
+    counts = Counter()
+    if configs is None:
+        configs = runtime_configs()
     sections = ("core", "put", "pad", "float")
     (directory / "format.h").write_text(sink_header(sections), encoding="utf-8")
-    defines = [f"-DCYTLUS_IO_FORMAT_{name.upper()}" for name in sections]
-    exe = directory / ("format.exe" if os.name == "nt" else "format")
+    defines = [f"CYTLUS_IO_FORMAT_{name.upper()}" for name in sections]
     checks = [*ratio_checks(), *digit_checks(), *format_checks(directory)]
     data = "".join(line + "\n" for line, _ in checks).encode("ascii")
-    for cc, std, opt in product(("gcc", "clang"), ("c99", "c11", "c17", "c23"), ("O0", "O2")):
-        cmd = [cc, f"-std={std}", f"-{opt}", *STRICT, *defines, "-I", directory, DRIVER, "-o", exe]
-        print(subprocess.list2cmdline(cmd), flush=True)
-        subprocess.run(cmd, cwd=directory, check=True, timeout=60)
+    for config in configs:
+        exe = build(directory, config, DRIVER, defines)
         program = [exe, locale] if locale else [exe]
         result = subprocess.run(program, input=data, cwd=directory, stdout=subprocess.PIPE,
                                 check=True, timeout=90)
         for (line, expected), actual in zip(checks, result.stdout.splitlines(), strict=True):
             if actual != expected.encode("ascii"):
                 raise AssertionError((line, expected, actual))
-        print(f"PASS {cc} {std} {opt}: {len(checks)} cases", flush=True)
+        print(f"PASS {exe.name}: {len(checks)} cases", flush=True)
+        counts[config] += len(checks)
+    return counts
 
 
 if __name__ == "__main__":

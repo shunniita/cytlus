@@ -1,5 +1,6 @@
 """Check io module resolution, legacy results and public headers alongside baseline.py compare."""
 
+from collections import Counter
 from pathlib import Path
 import subprocess
 import sys
@@ -76,6 +77,7 @@ def freestanding(args):
 
 
 def verify(args):
+    counts = Counter()
     freestanding(args)
     header = ("--emit-header", "exports.h")
     control = generate(args, "control", CONTROL, flags=header)
@@ -97,7 +99,9 @@ def verify(args):
             raise AssertionError((name, "unexpected formatting runtime"))
         for config in args.configs:
             check(build(directory, config), stdout, stderr=stderr)
+            counts[config] += 1
         print(f"PASS {name} header and {len(args.configs)} runs", flush=True)
+    return counts
 
 
 if __name__ == "__main__":

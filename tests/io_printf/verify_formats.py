@@ -1,6 +1,7 @@
 """Check both generated formatting APIs against every task 1.3 row."""
 
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -121,22 +122,27 @@ def compare(rows, stream, data, expected):
 
 
 def verify(args):
+    counts = Counter()
     rows = reference(args.output)
     expected = b"A%\0" b"7\n" + b"".join(bytes.fromhex(row["expected_hex"]) + b"\n" for row in rows)
+    print("Expected bytes SHA-256:", hashlib.sha256(expected).hexdigest(), flush=True)
     directory = generate(args, "formats", program(rows))
     shutil.copyfile(HERE / "test_generated_formats.c", directory / "driver.c")
     for config in args.configs:
         exe = build(directory, config, "driver.c")
         for locale in [None, *args.locale]:
             cmd = [exe, locale] if locale else [exe]
+            (directory / "buffer.bin").unlink(missing_ok=True)
             result = subprocess.run(cmd, cwd=directory, capture_output=True, timeout=120)
             if result.returncode or result.stderr:
                 raise AssertionError((cmd, result.returncode, result.stderr))
             buffer = (directory / "buffer.bin").read_bytes()
             compare(rows, "printf", result.stdout, expected)
             compare(rows, "sprintf", buffer, expected)
+            counts[config, locale or "C"] += len(rows)
             print(f"PASS {exe.name} locale={locale or 'C'} {len(rows)} pairs, "
                   f"plus literal, {len(buffer)} bytes per API", flush=True)
+    return counts
 
 
 if __name__ == "__main__":
