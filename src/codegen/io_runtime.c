@@ -650,5 +650,44 @@ static void cytlus_io_fmt_float_normalize(cytlus_io_fmt_float_ratio *ratio, doub
     }
     ratio->order = k;
 }
+
+typedef struct {
+    unsigned char digits[800];
+    int count, order;
+} cytlus_io_fmt_float_decimal;
+
+static void cytlus_io_fmt_float_increment(cytlus_io_fmt_float_decimal *out) {
+    while (out->count > 0 && out->digits[out->count - 1] == '9') --out->count;
+    if (out->count == 0) {
+        ++out->order;
+        out->digits[out->count++] = '1';
+    } else {
+        ++out->digits[out->count - 1];
+    }
+}
+
+static void cytlus_io_fmt_float_round(cytlus_io_fmt_float_decimal *out,
+                                      cytlus_io_fmt_float_ratio *ratio, int limit) {
+    if (limit < 0 || ratio->r.used == 0) return;
+    out->order = ratio->order;
+    /* An exact binary64 expansion ends within 767 significant digits.
+       Extra precision is padding, never part of this array. */
+    while (out->count < limit && ratio->r.used != 0) {
+        unsigned char digit = '0';
+        cytlus_io_fmt_float_mul(&ratio->r, 10);
+        while (cytlus_io_fmt_float_cmp(&ratio->r, &ratio->s) >= 0) {
+            cytlus_io_fmt_float_sub(&ratio->r, &ratio->s);
+            ++digit;
+        }
+        out->digits[out->count++] = digit;
+    }
+    cytlus_io_fmt_float_mul(&ratio->r, 2);
+    int cmp = cytlus_io_fmt_float_cmp(&ratio->r, &ratio->s);
+    /* At limit zero the implicit retained digit is even. */
+    int odd = out->count > 0 && (out->digits[out->count - 1] - '0') % 2 != 0;
+    if (cmp > 0 || (cmp == 0 && odd)) cytlus_io_fmt_float_increment(out);
+    while (out->count > 0 && out->digits[out->count - 1] == '0') --out->count;
+    if (out->count == 0) out->order = 0;
+}
 /* cytlus-io:end format_float */
 #endif

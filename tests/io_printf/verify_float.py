@@ -20,8 +20,23 @@ def ratio_checks():
             first = 0
             if row["kind"] == "finite":
                 first = ref.Decimal.from_float(ref.bits_to_float(row["bits"], width)).as_tuple().digits[0]
-            yield (f'{width} {row["bits_hex"]}',
+            yield (f'N {width} {row["bits_hex"]}',
                    f'{sign} {special} {row["decimal_exponent"] or 0} {first}')
+
+
+def digit_checks():
+    for width in ref.FORMATS:
+        for row in ref.iter_values(width):
+            if row["kind"] not in ("finite", "zero"):
+                continue
+            value = ref.Decimal.from_float(abs(ref.bits_to_float(row["bits"], width)))
+            for conversion, precision in product("feg", (0, 1, 2, 3, 6, 24, 4095)):
+                limit = {"f": value.adjusted() + 1 + precision, "e": precision + 1,
+                         "g": max(precision, 1)}[conversion]
+                result = ref.rounded_decimal(value, conversion, precision)
+                digits = "".join(map(str, result.as_tuple().digits)).rstrip("0")
+                yield (f'D {width} {row["bits_hex"]} {limit}',
+                       f'{result.adjusted() if result else 0} {digits or "-"}')
 
 
 def verify(directory):
@@ -29,7 +44,7 @@ def verify(directory):
     (directory / "format.h").write_text(sink_header(sections), encoding="utf-8")
     defines = [f"-DCYTLUS_IO_FORMAT_{name.upper()}" for name in sections]
     exe = directory / ("format.exe" if os.name == "nt" else "format")
-    checks = list(ratio_checks())
+    checks = [*ratio_checks(), *digit_checks()]
     data = "".join(line + "\n" for line, _ in checks).encode("ascii")
     for cc, std, opt in product(("gcc", "clang"), ("c99", "c11", "c17", "c23"), ("O0", "O2")):
         cmd = [cc, f"-std={std}", f"-{opt}", *STRICT, *defines, "-I", directory, DRIVER, "-o", exe]
