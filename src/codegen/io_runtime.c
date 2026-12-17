@@ -764,3 +764,293 @@ static void cytlus_io_fmt_float(cytlus_io_fmt_sink *sink, double value, char con
 }
 /* cytlus-io:end format_float */
 #endif
+
+/*
+ * Standard input. Return codes: 0 Ok, 5 end of input, 6 empty buffer,
+ * 7 read error, 8 line too long. Parsing: 0 Ok, 1 invalid, 2 out of range.
+ * Once end of input is seen it is remembered, so later reads return it
+ * without blocking again on a terminal.
+ */
+#ifdef CYTLUS_IO_READ_BYTE
+/* cytlus-io:begin read_byte */
+static int cytlus_io_stdin_eof = 0;
+#ifdef _WIN32
+/* Reading through a binary duplicate keeps CRLF and 0x1A intact without
+   changing the mode of stdin, which external C code may rely on. */
+static int cytlus_io_stdin_fd = -1;
+static unsigned char cytlus_io_stdin_buf[4096];
+static int cytlus_io_stdin_pos = 0;
+static int cytlus_io_stdin_len = 0;
+
+static int cytlus_io_stdin_fill(void) {
+    int n;
+    if (cytlus_io_stdin_fd < 0) {
+        int original = _fileno(stdin);
+        int copy;
+        if (original < 0) {
+            return 7;
+        }
+        copy = _dup(original);
+        if (copy < 0) {
+            return 7;
+        }
+        if (_setmode(copy, _O_BINARY) == -1) {
+            _close(copy);
+            return 7;
+        }
+        cytlus_io_stdin_fd = copy;
+    }
+    n = _read(cytlus_io_stdin_fd, cytlus_io_stdin_buf, (unsigned int)sizeof cytlus_io_stdin_buf);
+    if (n < 0) {
+        return 7;
+    }
+    if (n == 0) {
+        cytlus_io_stdin_eof = 1;
+        return 5;
+    }
+    cytlus_io_stdin_pos = 0;
+    cytlus_io_stdin_len = n;
+    return 0;
+}
+#endif
+
+static int cytlus_io_read_byte(int *out) {
+    if (cytlus_io_stdin_eof) {
+        return 5;
+    }
+#ifdef _WIN32
+    if (cytlus_io_stdin_pos == cytlus_io_stdin_len) {
+        int status = cytlus_io_stdin_fill();
+        if (status != 0) {
+            return status;
+        }
+    }
+    *out = cytlus_io_stdin_buf[cytlus_io_stdin_pos++];
+    return 0;
+#else
+    {
+        int c = getc(stdin);
+        if (c == EOF) {
+            if (ferror(stdin)) {
+                return 7;
+            }
+            cytlus_io_stdin_eof = 1;
+            return 5;
+        }
+        *out = c;
+        return 0;
+    }
+#endif
+}
+/* cytlus-io:end read_byte */
+#endif
+
+#ifdef CYTLUS_IO_PEEK_BYTE
+/* cytlus-io:begin peek_byte */
+static int cytlus_io_peek_byte(int *out) {
+    if (cytlus_io_stdin_eof) {
+        return 5;
+    }
+#ifdef _WIN32
+    if (cytlus_io_stdin_pos == cytlus_io_stdin_len) {
+        int status = cytlus_io_stdin_fill();
+        if (status != 0) {
+            return status;
+        }
+    }
+    *out = cytlus_io_stdin_buf[cytlus_io_stdin_pos];
+    return 0;
+#else
+    {
+        int c = getc(stdin);
+        if (c == EOF) {
+            if (ferror(stdin)) {
+                return 7;
+            }
+            cytlus_io_stdin_eof = 1;
+            return 5;
+        }
+        if (ungetc(c, stdin) == EOF) {
+            return 7;
+        }
+        *out = c;
+        return 0;
+    }
+#endif
+}
+/* cytlus-io:end peek_byte */
+#endif
+
+#ifdef CYTLUS_IO_READ
+/* cytlus-io:begin read */
+static int cytlus_io_read(unsigned char *ptr, size_t len, int64_t *out) {
+    size_t n = 0;
+    int status = 0;
+    int c = 0;
+    if (len == 0) {
+        return 6;
+    }
+    /* Stopping after LF returns terminal input line by line. */
+    while (n < len) {
+        status = cytlus_io_read_byte(&c);
+        if (status != 0) {
+            break;
+        }
+        ptr[n++] = (unsigned char)c;
+        if (c == '\n') {
+            break;
+        }
+    }
+    if (status == 7) {
+        return 7;
+    }
+    if (n == 0) {
+        return 5;
+    }
+    *out = (int64_t)n;
+    return 0;
+}
+/* cytlus-io:end read */
+#endif
+
+#ifdef CYTLUS_IO_READ_LINE
+/* cytlus-io:begin read_line */
+static int cytlus_io_read_line(unsigned char *ptr, size_t len, int64_t *out) {
+    size_t n = 0;
+    int any = 0;
+    int over = 0;
+    int c = 0;
+    int next = 0;
+    if (len == 0) {
+        return 6;
+    }
+    for (;;) {
+        int status = cytlus_io_read_byte(&c);
+        if (status == 7) {
+            return 7;
+        }
+        if (status == 5) {
+            if (!any) {
+                return 5;
+            }
+            break;
+        }
+        any = 1;
+        if (c == '\n') {
+            break;
+        }
+        /* The CR test comes before storing, so a body that exactly fills
+           the buffer still fits when it ends in CRLF. */
+        if (c == '\r') {
+            status = cytlus_io_peek_byte(&next);
+            if (status == 7) {
+                return 7;
+            }
+            if (status == 0 && next == '\n') {
+                if (cytlus_io_read_byte(&next) != 0) {
+                    return 7;
+                }
+                break;
+            }
+        }
+        if (n < len) {
+            ptr[n++] = (unsigned char)c;
+        } else {
+            over = 1;
+        }
+    }
+    if (over) {
+        return 8;
+    }
+    *out = (int64_t)n;
+    return 0;
+}
+/* cytlus-io:end read_line */
+#endif
+
+#ifdef CYTLUS_IO_PARSE_DIGITS
+/* cytlus-io:begin parse_digits */
+/* strtoll is avoided: its whitespace depends on the locale, it accepts 0x
+   prefixes in base 0 and saturates instead of reporting a format error. */
+static int cytlus_io_parse_digits(const unsigned char *ptr, size_t len, int *negative, uint64_t *magnitude) {
+    size_t start = 0;
+    size_t end = len;
+    int overflow = 0;
+    uint64_t value = 0;
+    while (start < end && (ptr[start] == ' ' || (ptr[start] >= '\t' && ptr[start] <= '\r'))) {
+        ++start;
+    }
+    while (end > start && (ptr[end - 1] == ' ' || (ptr[end - 1] >= '\t' && ptr[end - 1] <= '\r'))) {
+        --end;
+    }
+    *negative = 0;
+    if (start < end && (ptr[start] == '+' || ptr[start] == '-')) {
+        *negative = ptr[start] == '-';
+        ++start;
+    }
+    if (start == end) {
+        return 1;
+    }
+    /* Keep scanning after an overflow so that a format error still wins. */
+    for (; start < end; ++start) {
+        unsigned int digit;
+        if (ptr[start] < '0' || ptr[start] > '9') {
+            return 1;
+        }
+        digit = (unsigned int)(ptr[start] - '0');
+        if (value > (UINT64_MAX - digit) / 10) {
+            overflow = 1;
+        } else {
+            value = value * 10 + digit;
+        }
+    }
+    *magnitude = value;
+    return overflow ? 2 : 0;
+}
+/* cytlus-io:end parse_digits */
+#endif
+
+#ifdef CYTLUS_IO_PARSE_SIGNED
+/* cytlus-io:begin parse_signed */
+static int cytlus_io_parse_signed(const unsigned char *ptr, size_t len, int64_t min, int64_t max, int64_t *out) {
+    int negative = 0;
+    uint64_t magnitude = 0;
+    int status = cytlus_io_parse_digits(ptr, len, &negative, &magnitude);
+    if (status != 0) {
+        return status;
+    }
+    if (negative) {
+        /* Negating in uint64_t keeps INT64_MIN defined. */
+        if (magnitude > (uint64_t)0 - (uint64_t)min) {
+            return 2;
+        }
+        *out = magnitude == 0 ? 0 : -(int64_t)(magnitude - 1) - 1;
+        return 0;
+    }
+    if (magnitude > (uint64_t)max) {
+        return 2;
+    }
+    *out = (int64_t)magnitude;
+    return 0;
+}
+/* cytlus-io:end parse_signed */
+#endif
+
+#ifdef CYTLUS_IO_PARSE_UNSIGNED
+/* cytlus-io:begin parse_unsigned */
+static int cytlus_io_parse_unsigned(const unsigned char *ptr, size_t len, uint64_t max, uint64_t *out) {
+    int negative = 0;
+    uint64_t magnitude = 0;
+    int status = cytlus_io_parse_digits(ptr, len, &negative, &magnitude);
+    /* A minus sign is a format error for unsigned targets, even with too many digits. */
+    if (status == 1 || negative) {
+        return 1;
+    }
+    if (status == 2 || magnitude > max) {
+        return 2;
+    }
+    *out = magnitude;
+    return 0;
+}
+/* cytlus-io:end parse_unsigned */
+#endif
