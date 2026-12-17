@@ -236,19 +236,39 @@ impl CodeGenerator<'_> {
         params: &[Parameter],
         plan: &FormatPlan,
     ) -> Option<Vec<String>> {
-        let FormatKind::Print = plan.kind else {
-            return None;
+        let (buffer, params) = match plan.kind {
+            FormatKind::Print => (None, params),
+            FormatKind::Buffer => {
+                let (buffer, rest) = params.split_first()?;
+                (Some(self.parameter_name(buffer)), rest)
+            }
         };
         let (format, args) = params.split_first()?;
         let sink = self.names.io.fmt_sink.as_ref()?;
-        let drain = self.names.io.fmt_drain.as_ref()?;
-        let mut lines = vec![
-            format!("(void){};", self.parameter_name(format)),
-            format!("{sink} sink = {{ .drain = {drain} }};"),
-        ];
-        for piece in &plan.pieces {
-            lines.push(self.format_piece(piece, args)?);
+        let mut lines = vec![format!("(void){};", self.parameter_name(format))];
+        let pieces = plan
+            .pieces
+            .iter()
+            .map(|piece| self.format_piece(piece, args))
+            .collect::<Option<Vec<_>>>()?;
+        if let Some(buffer) = buffer {
+            let (data, len) = self.names.slice_members();
+            let error = self.io_result(id, Err("BufferTooSmall"))?;
+            let ok = self.io_result(id, Ok("(int64_t)sink.len"))?;
+            lines.push(format!("{sink} sink = {{0}};"));
+            lines.extend_from_slice(&pieces);
+            lines.push(format!(
+                "if (sink.status != 0 || (uintmax_t)sink.len > (uintmax_t){buffer}.{len}) {{ return {error}; }}"
+            ));
+            lines.push(format!("sink.buf = (unsigned char *){buffer}.{data};"));
+            lines.push("sink.len = 0;".to_owned());
+            lines.extend(pieces);
+            lines.push(format!("return {ok};"));
+            return Some(lines);
         }
+        let drain = self.names.io.fmt_drain.as_ref()?;
+        lines.push(format!("{sink} sink = {{ .drain = {drain} }};"));
+        lines.extend(pieces);
         let ok = self.io_result(id, Ok("0"))?;
         let write = self.io_result(id, Err("Write"))?;
         let flush = self.io_result(id, Err("Flush"))?;
@@ -293,7 +313,7 @@ impl CodeGenerator<'_> {
                     let Some(plan) = self.validated.format_plan(id) else {
                         return Some(id);
                     };
-                    if plan.kind == FormatKind::Buffer || plan.pieces.iter().any(|piece| {
+                    if plan.pieces.iter().any(|piece| {
                         matches!(piece, Piece::Convert {spec, ..} if spec.conversion.is_float())
                     }) {
                         return Some(id);
@@ -310,6 +330,55 @@ impl CodeGenerator<'_> {
 #[cfg(test)]
 mod tests {
     use crate::TargetProfile::Hosted;
+
+    #[test]
+    fn buffer_formatting_keeps_only_its_two_pass_runtime() {
+        let mut files = crate::modules::InMemoryModuleSource::new();
+        files.add_file(
+            "main.cyt",
+            r#"import io; import other;
+            #[export] fn show() {
+                let mut b: [u8; 1] = [0];
+                io.sprintf(&mut b[0..1], "%d", 1);
+            }"#,
+        );
+        files.add_file(
+            "other.cyt",
+            r#"import io; pub fn unused() { io.printf("%s", "x"); }"#,
+        );
+        let output = crate::compile_program_with_header("main.cyt", &files, Hosted).unwrap();
+        assert_eq!(output.c.matches("cytlus_io_fmt_int(&sink,").count(), 2);
+        for unused in [
+            "cytlus_io_fmt_drain",
+            "cytlus_io_write_bytes",
+            "cytlus_io_fmt_text",
+        ] {
+            assert!(!output.c.contains(unused), "{unused}");
+        }
+        assert!(output.header.contains("show("));
+        for private in ["cytlus_io", "print_", "buffer_"] {
+            assert!(!output.header.contains(private), "{}", output.header);
+        }
+    }
+
+    #[test]
+    fn float_buffer_formatting_still_blocks_generation() {
+        let mut files = crate::modules::InMemoryModuleSource::new();
+        files.add_file(
+            "main.cyt",
+            r#"import io;
+            fn main() {
+                let mut b: [u8; 1] = [0];
+                io.sprintf(&mut b[0..1], "%s%G", "x", 1.0);
+            }"#,
+        );
+        let error = crate::compile_program("main.cyt", &files, Hosted).unwrap_err();
+        assert_eq!(error.diagnostics.len(), 1);
+        assert_eq!(
+            error.diagnostics[0].message,
+            "internal error: bundled io leaf cannot be lowered"
+        );
+    }
 
     #[test]
     fn export_header_carries_no_io_runtime() {

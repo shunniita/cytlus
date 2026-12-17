@@ -37,6 +37,37 @@ fn main() { io.print("a"); io.printf("%d", 2); io.print("b"); io.printf("!"); }
 fn main() {{ show(); }}""", EXPECTED
 
 
+def sprintf_cases():
+    for name, capacity, arguments, data in [
+        ("exact", len(EXPECTED), MIXED, EXPECTED),
+        ("short", len(EXPECTED) - 1, MIXED, None),
+        ("spare", 5, r'"A\0%s", "B"', b"A\0B"),
+        ("zero", 0, '""', b""),
+        ("empty_buffer", 0, '"x"', None),
+        ("empty_result", 2, '"%.0d", 0', b""),
+    ]:
+        size = capacity + 2
+        initial = [90] * size
+        wanted = initial.copy()
+        if data is not None:
+            wanted[1:1 + len(data)] = data
+        check = " || ".join(f"b[{i}] != {byte}" for i, byte in enumerate(wanted))
+        success = "Ok(_) => false" if data is None else f"Ok(n) => n == {len(data)}"
+        failure = "true" if data is None else "false"
+        yield name, f"""import io;
+#[export] fn show() -> i32 {{
+    let mut b: [u8; {size}] = {initial};
+    let valid = match (io.sprintf(&mut b[1..{capacity + 1}], {arguments})) {{
+        std.Result::{success},
+        std.Result::Err(e) => match (e) {{ io.SprintfError::BufferTooSmall() => {failure} }},
+    }};
+    if !valid {{ return 1; }}
+    if {check} {{ return 2; }}
+    return 0;
+}}
+fn main() -> i32 {{ return show(); }}""", b""
+
+
 def generate(compiler, case, source):
     case.mkdir()
     (case / "main.cyt").write_text(source, encoding="utf-8")
@@ -44,6 +75,8 @@ def generate(compiler, case, source):
     print(subprocess.list2cmdline(command), case.name, flush=True)
     c = subprocess.run(command, cwd=case, check=True, stdout=subprocess.PIPE, timeout=30).stdout
     (case / "main.c").write_bytes(c)
+    if "io.sprintf(" in source and any(name in c for name in (b"cytlus_io_fmt_drain", b"cytlus_io_write_bytes")):
+        raise AssertionError((case.name, "buffer formatting included stream output"))
     header = (case / "exports.h").read_bytes()
     if any(part in header for part in (b"cytlus_io", b"print_", b"buffer_")):
         raise AssertionError((case.name, header))
@@ -68,7 +101,7 @@ def verify(compiler, output, wsl):
     lanes = [([], "gcc"), ([], "clang")]
     if wsl:
         lanes.extend([(["wsl", "--exec"], cc) for cc in ("gcc", wsl)])
-    for name, source, expected in printf_cases():
+    for name, source, expected in (*printf_cases(), *sprintf_cases()):
         case = output / name
         generate(compiler, case, source)
         for prefix, cc in lanes:
