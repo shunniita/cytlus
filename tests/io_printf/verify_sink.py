@@ -11,10 +11,10 @@ RUNTIME = DRIVER.parents[2] / "src/codegen/io_runtime.c"
 STRICT = ["-Wall", "-Wextra", "-Wpedantic", "-Wunused", "-Werror"]
 
 
-def sink_header():
+def sink_header(names=("core", "put", "pad", "stream")):
     source = RUNTIME.read_text(encoding="utf-8")
     sections = []
-    for name in ("core", "put", "pad", "stream"):
+    for name in names:
         start = f"#ifdef CYTLUS_IO_FORMAT_{name.upper()}\n/* cytlus-io:begin format_{name} */"
         end = f"/* cytlus-io:end format_{name} */\n#endif"
         first = source.index(start)
