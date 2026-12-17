@@ -82,13 +82,16 @@ def run_client(name, exe):
 
 
 def run_config(clients, config):
+    checked = []
     for name, directory in clients.items():
         if name == "fault":
             check(build(directory, config, HERE / "test_fault.c",
                         ("CYTLUS_IO_READ", "CYTLUS_IO_READ_LINE")))
         else:
             run_client(name, build(directory, config))
-    print("PASS", *config, *clients, flush=True)
+        checked.append(name)
+    print("PASS", *config, *checked, flush=True)
+    return checked
 
 
 def main():

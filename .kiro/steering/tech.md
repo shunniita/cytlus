@@ -176,12 +176,12 @@ Every adopted rule in this section is fully defined in Cytlus. Generated C must 
     gcc/clang E2E at `-O0`, gcc/clang E2E at `-O2`, gcc/clang C23 name-safety lanes, harness output
     contract, evaluation-order matrix contract and C11 matrix, floating-point target candidate,
     floating-point release acceptance, the compile-time functions C matrix, hosted startup,
-    C interop acceptance, C scalar types, the C floating-point boundary, C buffers and strings, C callbacks, and eight MSVC stages (29 stages in total).
+    C interop acceptance, C scalar types, the C floating-point boundary, C buffers and strings, C callbacks, eight MSVC stages, io-print, io-printf, and io-input (32 stages in total).
     (Rustテスト、snapshot、算術harness、gcc/clang の `-O0` E2E、gcc/clang の `-O2` E2E、
     gcc/clang の C23 名前安全レーン、出力契約、評価順序matrix集約契約とC11の4構成、
     浮動小数target候補検証、浮動小数Release受入検査、コンパイル時関数の生成C検証、hosted起動、
-    C連携の合格条件、Cの整数型、Cの浮動小数点境界、Cのバッファと文字列、Cコールバック、MSVCの8段をこの順で直列実行する。
-    全29段のうち、Windows専用のMSVC 8段はWindows以外では対象外と報告する。
+    C連携の合格条件、Cの整数型、Cの浮動小数点境界、Cのバッファと文字列、Cコールバック、MSVCの8段、io-print、io-printf、io-input をこの順で直列実行する。
+    全32段のうち、Windows専用のMSVC 8段はWindows以外では対象外と報告する。
     浮動小数の2stepと現sourceの環境制約は[float README](../../tests/float/README.md)を参照する)
 *   **On success**: one compact line per step (counts, exit code, duration) plus one line naming the
     log directory. Per-test PASS lines and ordinary build progress are not shown.

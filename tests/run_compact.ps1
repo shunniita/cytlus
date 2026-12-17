@@ -608,6 +608,14 @@ function Get-CompactValidationSteps {
             SummaryKind  = 'Case'
             TimeoutMilliseconds = 1800000
         }
+        [pscustomobject]@{
+            Name         = 'io-input'
+            FilePath     = Resolve-CompactCommandPath -Name 'python3'
+            ArgumentList = @('-B', (Join-Path $RepositoryRoot 'tests/io_input/suite.py'),
+                             '--evidence-dir', (Join-Path $LogDirectory 'io-input'))
+            SummaryKind  = 'Case'
+            TimeoutMilliseconds = 1800000
+        }
     )
 }
 
