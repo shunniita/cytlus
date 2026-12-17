@@ -559,6 +559,22 @@ def _emit_cases(
             print(json.dumps(record, ensure_ascii=True, sort_keys=True))
 
 
+def _glibc_alternate_g_carry(fmt: str, expected: str, actual: str) -> bool:
+    """glibc drops the kept zeros when `%#g` rounding carries into a new digit (999999.5 -> 1.e+06).
+
+    C11 7.21.6.1 keeps trailing zeros under `#`, and CPython's `'%#g' % 999999.5` gives
+    1.00000e+06, so only this exact zero-stripped form is accepted as a glibc difference.
+    """
+    spec = parse_format_spec(fmt)
+    if not spec.alt or spec.conversion not in "gG":
+        return False
+    mantissa, marker, exponent = expected.strip().partition("eE"[spec.conversion == "G"])
+    if "." not in mantissa:
+        return False
+    stripped = mantissa.rstrip("0") + marker + exponent
+    return stripped != expected.strip() and actual.strip() == stripped
+
+
 def compare_glibc() -> None:
     import ctypes
     import locale
@@ -571,7 +587,7 @@ def compare_glibc() -> None:
     snprintf.argtypes = (ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p)
     snprintf.restype = ctypes.c_int
     buf = ctypes.create_string_buffer(4500)
-    total = signs = failed = 0
+    total = signs = carries = failed = 0
     for width in FORMATS:
         for case in iter_cases(width):
             total += 1
@@ -589,10 +605,14 @@ def compare_glibc() -> None:
                 if actual == _apply_width("-", token, spec, False):
                     signs += 1
                     continue
+            if _glibc_alternate_g_carry(fmt, case["expected"], actual):
+                carries += 1
+                continue
             failed += 1
             if failed <= 20:
                 print(f'f{width} {case["bits_hex"]} {fmt}: expected {case["expected"]!r}, got {actual!r}')
-    print(f"glibc {version}: {total} cases, {signs} NaN sign differences, {failed} mismatches")
+    print(f"glibc {version}: {total} cases, {signs} NaN sign differences, "
+          f"{carries} %#g carry differences, {failed} mismatches")
     if failed:
         raise SystemExit(1)
 
