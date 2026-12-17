@@ -351,8 +351,7 @@ fn inconsistent_format_bindings_block_validation() {
             Some(&loaded.sources),
             Some(&calls),
         )
-        .err()
-        .expect("damaged bindings must prevent code generation");
+        .expect_err("damaged bindings must prevent code generation");
         assert!(
             errors
                 .iter()
@@ -402,8 +401,22 @@ fn unlowered_format_helper_blocks_rendering_even_when_unreachable() {
 }
 
 fn type_check(source: &str) -> Result<(), Vec<Diagnostic>> {
-    let (mut loaded, std) = load_with_std(source);
-    crate::validated::analyze_loaded(&mut loaded, Some(std)).map(|_| ())
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", source);
+    let (mut loaded, std) =
+        crate::iterator_syntax::resolve_modules("main.cyt", &files, TargetProfile::Hosted)
+            .map_err(|error| error.diagnostics)?;
+    let (checked, formats) = std
+        .map(|std| crate::attach_helpers(&mut loaded, std))
+        .unzip();
+    crate::validated::analyze_program_with_sources(
+        &loaded.program,
+        checked,
+        None,
+        Some(&loaded.sources),
+        formats.as_ref(),
+    )
+    .map(|_| ())
 }
 
 #[test]
@@ -470,6 +483,137 @@ fn malformed_calls_recover_without_spurious_buffer_or_generic_diagnostics() {
             type_check(&source).unwrap_err(),
             [Diagnostic::new(message, span(&source, target))],
             "{body}"
+        );
+    }
+}
+
+#[test]
+fn format_values_keep_their_own_expression_types() {
+    use crate::types::{BodyId, BodyOwner, IntWidth, ResolvedType};
+    let source = r#"import io;
+        fn f(x: i32, c: bool, b: &mut [u8]) {
+            io.printf("%d%i", if c { x } else { 0 }, (1 + 2) + x);
+            io.sprintf(&mut b, "%d%i%d%i%u%x%X%o%s%f%F%e%E%g%G",
+                1i8, 2i16, 3i32, 4i64, 1u8, 2u16, 3u32, 4u64, "str", 1.0f32, 1.0f64, 1.0, 1.0, 1.0, 1.0);
+        }"#;
+    let (mut loaded, std) = load_with_std(source);
+    let validated = crate::validated::analyze_loaded(&mut loaded, Some(std)).unwrap();
+    let (id, function) = validated
+        .defined_functions()
+        .find(|(_, f)| f.name.value == "f")
+        .unwrap();
+    let facts = validated
+        .body_analysis(BodyId::Function(BodyOwner::Concrete(id)))
+        .unwrap();
+    let i32_type = ResolvedType::Int {
+        width: IntWidth::W32,
+        signed: true,
+    };
+    let crate::ast::Statement::Expression {
+        expression: Expression::Call { arguments, .. },
+        ..
+    } = &function.body.statements[0]
+    else {
+        panic!("expected printf call")
+    };
+    assert_eq!(arguments.len(), 3);
+    for argument in &arguments[1..] {
+        assert!(
+            facts
+                .expression_types
+                .contains(&(argument.span(), i32_type.clone()))
+        );
+    }
+}
+
+#[test]
+fn format_value_errors_identify_the_conversion_type_and_argument() {
+    for (spec, argument, expected, found) in [
+        ("d", "7u32", "a signed integer", "u32"),
+        ("i", "&x", "a signed integer", "&i32"),
+        ("d", "&x", "a signed integer", "&i32"),
+        ("u", "7i32", "an unsigned integer", "i32"),
+        ("X", "true", "an unsigned integer", "bool"),
+        ("s", "&buf", "a string", "&[u8]"),
+        ("s", "&mut buf[0..4]", "a string", "&mut [u8]"),
+        ("s", "&name.bytes", "a string", "&[u8]"),
+        ("s", "42", "a string", "i32"),
+        ("g", "1", "a floating-point number", "i32"),
+        ("E", "false", "a floating-point number", "bool"),
+        ("f", "value", "a floating-point number", "T"),
+    ] {
+        let source = format!(
+            r#"import io; fn f<T>(x: i32, buf: &mut [u8], name: str, value: T) {{ io.printf("%{spec}", {argument}); }}"#
+        );
+        let start = source.rfind(argument).unwrap();
+        let message = format!("`%{spec}` expects {expected}, found `{found}`");
+        assert_eq!(
+            type_check(&source).unwrap_err(),
+            [Diagnostic::new(
+                message,
+                Span::new(start, start + argument.len())
+            )],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn format_calls_in_generic_bodies_and_subslices_preserve_borrow_checks() {
+    type_check(
+        r#"import io;
+        fn show<T>(unused: T, n: i16) { io.printf("%d", n); }
+        fn f(b: &mut [u8; 4]) {
+            show(true, 3i16);
+            show("str", 4i16);
+            io.sprintf(&mut b[0..4], "%x", 7u8);
+        }"#,
+    )
+    .unwrap();
+    let source = r#"import io; fn f(b: &[u8]) { io.sprintf(&b, "%d", 1); }"#;
+    assert_eq!(
+        type_check(source).unwrap_err(),
+        [Diagnostic::new(
+            "reference argument access does not match the parameter",
+            span(source, "&b")
+        )]
+    );
+}
+
+#[test]
+fn pending_format_integers_use_the_full_signed_or_unsigned_range() {
+    type_check(
+        r#"import io; fn f() {
+        io.printf("%d%i%u%X", -9223372036854775808, 9223372036854775807, 0, 18446744073709551615);
+    }"#,
+    )
+    .unwrap();
+    for (spec, value, target, message) in [
+        (
+            "d",
+            "-9223372036854775809",
+            "-9223372036854775809",
+            "`-9223372036854775809` does not fit in `i64`",
+        ),
+        (
+            "i",
+            "9223372036854775808",
+            "9223372036854775808",
+            "`9223372036854775808` does not fit in `i64`",
+        ),
+        (
+            "u",
+            "18446744073709551616",
+            "18446744073709551616",
+            "numeric literal is out of range for its type",
+        ),
+        ("u", "-1", "1", "unary `-` does not accept `u64`"),
+    ] {
+        let source = format!(r#"import io; fn f() {{ io.printf("%{spec}", {value}); }}"#);
+        assert_eq!(
+            type_check(&source).unwrap_err(),
+            [Diagnostic::new(message, span(&source, target))],
+            "{source}"
         );
     }
 }

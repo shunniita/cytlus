@@ -15,7 +15,7 @@ use super::traits;
 use crate::ast::{Expression, Identifier, ModuleId, Mutability};
 use crate::checked_operations::{CheckedOperation, CheckedOperations};
 use crate::diagnostic::{SemanticDiagnostic as Diagnostic, Span};
-use crate::io_format::spec::{FormatKind, FormatPlan};
+use crate::io_format::spec::{Conversion, FormatKind, FormatPlan, Piece};
 use crate::numeric::{FloatSuffix, IntegerSuffix, split_float_suffix};
 use crate::semantic::{
     BindingKind, BindingOrigin, DeclarationTypes, FunctionSignature, GlobalLookup,
@@ -4878,15 +4878,102 @@ fn type_format_call(
         );
         return TypeResult::Poisoned;
     }
-    check_call_arguments(
-        call,
-        Some(target),
-        Some(signature),
-        None,
-        arguments,
-        false,
-        cx,
-    )
+    let first_value = 1 + usize::from(kind == FormatKind::Buffer);
+    let mut operands = Vec::with_capacity(arguments.len());
+    let mut references = Vec::new();
+    for (argument, parameter) in arguments[..first_value].iter().zip(&signature.params) {
+        operands.extend(check_call_argument(
+            call,
+            argument,
+            Some(parameter),
+            false,
+            &mut references,
+            cx,
+        ));
+    }
+    for piece in &plan.pieces {
+        if let Piece::Convert { argument, spec } = piece {
+            let index = first_value + argument;
+            operands.extend(type_format_value(
+                &arguments[index],
+                spec.conversion,
+                &signature.params[index].ty,
+                cx,
+            ));
+        }
+    }
+    if operands.len() != arguments.len() {
+        return TypeResult::Poisoned;
+    }
+    finish_typed_call(call, Some(target), signature, operands, cx)
+}
+
+fn type_format_value(
+    argument: &Expression,
+    conversion: Conversion,
+    parameter: &ResolvedType,
+    cx: &mut TypingContext<'_>,
+) -> Option<CallOperand> {
+    let span = argument.span();
+    let found = if let Expression::ReferenceArgument { access, place, .. } = argument {
+        format_reference_type(*access, place, cx)?
+    } else {
+        // A helper's wider parameter must not influence inference inside the expression.
+        let result = type_expression(argument, Expectation::AnyValue, cx);
+        let ty = resolve_typed_value(result, Expectation::Value(parameter), cx)?;
+        let accepted = match (parameter, &ty) {
+            (ResolvedType::Int { signed, .. }, ResolvedType::Int { signed: actual, .. }) => {
+                signed == actual
+            }
+            (ResolvedType::Float(_), ResolvedType::Float(_))
+            | (ResolvedType::Str, ResolvedType::Str) => true,
+            _ => false,
+        };
+        if accepted {
+            return Some(CallOperand::Value(TypedOperand { span, ty }));
+        }
+        cx.show(&ty)
+    };
+    let expected = match parameter {
+        ResolvedType::Int { signed: true, .. } => "a signed integer",
+        ResolvedType::Int { signed: false, .. } => "an unsigned integer",
+        ResolvedType::Float(_) => "a floating-point number",
+        ResolvedType::Str => "a string",
+        _ => unreachable!("validated format parameter"),
+    };
+    let symbol = conversion.symbol();
+    cx.report(
+        format!("`%{symbol}` expects {expected}, found `{found}`"),
+        span,
+    );
+    None
+}
+
+fn format_reference_type(
+    access: ReferenceAccess,
+    place: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> Option<String> {
+    let (base, range) = slice_parts(place);
+    let prefix = if access == ReferenceAccess::Mutable {
+        "&mut "
+    } else {
+        "&"
+    };
+    let ty = match type_bytes_object(base, cx) {
+        Some(member) if member.object_type == ResolvedType::Str => {
+            return Some(format!("{prefix}[u8]"));
+        }
+        Some(member) => known_type(&member.type_member(base.span(), cx))?,
+        None => slice_place_type(base, cx)?,
+    };
+    match ty {
+        ResolvedType::Slice { element, .. } => Some(format!("{prefix}[{}]", cx.show(&element))),
+        ResolvedType::Array { element, .. } if range.is_some() => {
+            Some(format!("{prefix}[{}]", cx.show(&element)))
+        }
+        _ => Some(format!("{prefix}{}", cx.show(&ty))),
+    }
 }
 
 fn recover_format_arguments(
