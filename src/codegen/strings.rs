@@ -98,9 +98,9 @@ pub(super) fn byte_view_helper(
 /// 印字可能ASCIIはそのまま出し、`?` はtrigraphを作らないよう常にエスケープします。
 /// `$` `@` `` ` `` はC17までの基本ソース文字集合に無いので、他のbyteと同じく固定3桁の
 /// 8進にします。8進は後続の数字と結合しません。
-pub(super) fn string_literal(value: &str, names: &StringNames) -> String {
+pub(super) fn escaped_bytes(bytes: &[u8]) -> String {
     let mut text = String::new();
-    for byte in value.bytes() {
+    for &byte in bytes {
         match byte {
             b'"' => text.push_str("\\\""),
             b'\\' => text.push_str("\\\\"),
@@ -115,6 +115,11 @@ pub(super) fn string_literal(value: &str, names: &StringNames) -> String {
             other => write!(text, "\\{other:03o}").expect("writing to a String cannot fail"),
         }
     }
+    text
+}
+
+pub(super) fn string_literal(value: &str, names: &StringNames) -> String {
+    let text = escaped_bytes(value.as_bytes());
     format!(
         "({}){{ (const unsigned char *)\"{text}\", {} }}",
         names.ty,

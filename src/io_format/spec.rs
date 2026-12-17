@@ -51,7 +51,11 @@ pub(crate) enum Conversion {
 pub(crate) struct Flags(u8);
 
 impl Flags {
-    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn bits(self) -> u8 {
+        self.0
+    }
+
+    #[cfg(test)]
     pub(crate) fn contains(self, flag: Self) -> bool {
         self.0 & flag.0 != 0
     }
@@ -231,6 +235,14 @@ impl Flags {
 }
 
 impl Conversion {
+    pub(crate) fn is_float(self) -> bool {
+        use Conversion::*;
+        matches!(
+            self,
+            Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral
+        )
+    }
+
     pub(crate) fn symbol(self) -> char {
         match self {
             Self::Decimal => 'd',

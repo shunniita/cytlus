@@ -378,11 +378,12 @@ fn no_valid_calls_add_no_helper_module() {
 }
 
 #[test]
-fn unlowered_format_helper_blocks_rendering_even_when_unreachable() {
+fn unlowered_float_helper_blocks_rendering_even_when_unreachable() {
     let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", "import other; fn main() {}");
     files.add_file(
-        "main.cyt",
-        r#"import io; fn unused() { io.printf("ok"); } fn main() {}"#,
+        "other.cyt",
+        r#"import io; pub fn unused() { io.printf("%f", 1.0); }"#,
     );
     let (loaded, std) = crate::modules::load_for_compilation("main.cyt", &files).unwrap();
     let error = crate::compile_loaded_with(loaded, std, TargetProfile::Hosted, true, |_| {

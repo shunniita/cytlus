@@ -208,14 +208,8 @@ fn compile_loaded_with<T>(
         }
     };
     let mut generator = CodeGenerator::with_entry_plan(&validated, profile, plan, keep_set);
-    // A leaf that cannot be lowered would otherwise fall back to its stand-in body.
-    let unlowered = generator.unlowered_io_leaf().or_else(|| {
-        let module = formats.as_ref()?.helper_module?;
-        validated
-            .defined_functions()
-            .find_map(|(id, function)| (function.module == module).then_some(id))
-    });
-    if let Some(id) = unlowered {
+    let format_module = formats.as_ref().and_then(|calls| calls.helper_module);
+    if let Some(id) = generator.unlowered_io_leaf(format_module) {
         let validated::FunctionDeclaration::Defined(function) = validated.function(id) else {
             unreachable!("io leaves are defined functions");
         };

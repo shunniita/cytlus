@@ -1242,8 +1242,10 @@ impl<'a> CodeGenerator<'a> {
             self.generate_checked_shift(func_id, &func.params, &shift);
             return;
         }
-        if let Some(leaf) = self.validated.io_leaf(func_id) {
-            self.generate_io_leaf(func_id, &func.params, leaf);
+        if self.validated.io_leaf(func_id).is_some()
+            || self.validated.format_plan(func_id).is_some()
+        {
+            self.generate_io_body(func_id, &func.params);
             return;
         }
         self.current_body = Some(crate::types::BodyId::Function(
