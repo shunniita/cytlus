@@ -1,3 +1,4 @@
+mod input;
 use super::CodeGenerator;
 use crate::ast::{ModuleId, Parameter};
 use crate::io_format::spec::{Conversion, FormatKind, FormatPlan, Piece};
@@ -39,6 +40,13 @@ impl CodeGenerator<'_> {
         let io = &self.names.io;
         let helpers = [
             ("write_bytes", &io.write_bytes),
+            ("read_byte", &io.read_byte),
+            ("peek_byte", &io.peek_byte),
+            ("read", &io.read),
+            ("read_line", &io.read_line),
+            ("parse_digits", &io.parse_digits),
+            ("parse_signed", &io.parse_signed),
+            ("parse_unsigned", &io.parse_unsigned),
             ("flush", &io.flush),
             ("write_unsigned", &io.write_unsigned),
             ("write_signed", &io.write_signed),
@@ -65,6 +73,9 @@ impl CodeGenerator<'_> {
             })
             .chain(formats.iter().filter_map(|(_, base, allocated)| {
                 Some(((*base).to_owned(), allocated.as_deref()?))
+            }))
+            .chain(io.stdin_aux.iter().map(|(suffix, allocated)| {
+                (format!("cytlus_io_stdin_{suffix}"), allocated.as_str())
             }))
             .chain(io.fmt_float_aux.iter().map(|(suffix, allocated)| {
                 (format!("cytlus_io_fmt_float_{suffix}"), allocated.as_str())
@@ -180,6 +191,10 @@ impl CodeGenerator<'_> {
                     variant(newline, "CrLf")?.0
                 )
             }
+            IoLeaf::Read
+            | IoLeaf::ReadLine
+            | IoLeaf::ParseSigned { .. }
+            | IoLeaf::ParseUnsigned { .. } => return None,
             IoLeaf::Flush => format!("{}({stream})", io.flush.as_ref()?),
         };
         lines.extend([
@@ -295,7 +310,14 @@ impl CodeGenerator<'_> {
         if let Some(plan) = self.validated.format_plan(id) {
             self.format_body(id, params, plan)
         } else {
-            self.io_leaf_body(id, params, self.validated.io_leaf(id)?)
+            let leaf = self.validated.io_leaf(id)?;
+            match leaf {
+                IoLeaf::Read
+                | IoLeaf::ReadLine
+                | IoLeaf::ParseSigned { .. }
+                | IoLeaf::ParseUnsigned { .. } => self.input_leaf_body(id, params, leaf),
+                _ => self.io_leaf_body(id, params, leaf),
+            }
         }
     }
 

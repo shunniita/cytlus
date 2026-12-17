@@ -24,9 +24,13 @@ class FloatSuiteTests(unittest.TestCase):
             return check
         def docs(directory):
             directory.mkdir()
-            (directory / "results.json").write_text(json.dumps(
-                [{"rejected": True}] * 4 + [{"configurations": {"-".join(c): 1
-                    for c in matrix.configurations()}}] * 9), encoding="utf-8")
+            examples = [{"rejected": True}] * 4 + [{"configurations": {"-".join(c): 1
+                for c in matrix.configurations()}} for _ in range(12)]
+            if fault == ("docs", "count"):
+                examples.pop()
+            if fault == ("docs", "missing"):
+                examples[-1]["configurations"].pop(next(iter(examples[-1]["configurations"])))
+            (directory / "results.json").write_text(json.dumps(examples), encoding="utf-8")
         def failures(directory, full):
             for name, count in (("inject", 20), ("trap", 4)):
                 child = directory / name
@@ -53,7 +57,7 @@ class FloatSuiteTests(unittest.TestCase):
         self.exercise()
 
     def test_independent_count_and_missing(self):
-        for name in ("float", "float-locale"):
+        for name in ("float", "float-locale", "docs"):
             for fault in ("count", "missing"):
                 with self.subTest(stage=name, fault=fault), self.assertRaises(RuntimeError):
                     self.exercise((name, fault))

@@ -4596,7 +4596,180 @@ error: module file `io.cyt` was not found
   |        ^^
 ```
 
-標準エラーへの書式付き出力と標準入力は扱いません。
+標準エラーへの書式付き出力は扱いません。
+
+### 標準入力
+
+hosted の同梱 `io` は、呼び出し側のバッファに標準入力を読み込みます。ヒープ確保は不要です。配列全体の `&mut buf` と部分スライスの `&mut buf[start..end]` を渡せます。
+
+| 関数 | 引数 | 戻り値 |
+|---|---|---|
+| `io.read` | `&mut [u8]` | `std.Result<std.Option<i64>, io.ReadError>` |
+| `io.read_line` | `&mut [u8]` | `std.Result<std.Option<i64>, io.ReadError>` |
+| `io.parse_i8`・`io.parse_i16`・`io.parse_i32`・`io.parse_i64` | `&[u8]` | `std.Result<T, io.ParseIntError>`（`T` は関数名の整数型） |
+| `io.parse_u8`・`io.parse_u16`・`io.parse_u32`・`io.parse_u64` | `&[u8]` | `std.Result<T, io.ParseIntError>`（同上） |
+
+| 読み込みの結果 | `io.read` | `io.read_line` |
+|---|---|---|
+| `Ok(Some(n))` | 1バイト以上、容量以下のバイトを格納 | 改行を除いた本文を格納。空行は `n == 0` |
+| `Ok(None)` | 次のデータがない EOF | その行に1バイトもない EOF |
+| `Err(io.ReadError::EmptyBuffer())` | 長さ0のバッファ。入力を消費しない | 同左 |
+| `Err(io.ReadError::Read())` | 入出力エラー | 同左。超過行の読み捨て中のエラーも含む |
+| `Err(io.ReadError::LineTooLong())` | 返さない | 本文が容量を超えた。行末まで読み捨て済み |
+
+成功時は先頭の `n` バイトだけが書き換わり、その後ろは変わりません。NUL は追加しません。EOF ではバッファを変えず、その後の読み込みも EOF を返します。失敗時も渡した範囲の外は変えませんが、`Read` と `LineTooLong` では範囲内の内容を保証しません。`Read` では消費した入力の量も保証しません。
+
+`read` は UTF-8 を検証せず、不正な UTF-8、NUL、CR、LF、`0x1A` もそのまま読み込みます。多バイト文字の途中で区切られることがあります。ファイルとパイプでは、Windows でも改行や `0x1A` を変換しません。Windows の対話型コンソールでは、行の先頭の Ctrl+Z を EOF として扱い、行の途中の `0x1A` はバイトとして残します。
+
+`read_line` は LF または CRLF を消費し、本文だけを返します。LF の直前以外の CR は本文です。CR を受け取った時点では、次が LF かどうかを判定するために次のバイトを待つことがあります。入力 `\n\r\n` の結果は `Ok(Some(0))`、`Ok(Some(0))`、`Ok(None)` です。改行のない最終行も一度だけ返します。本文が容量ちょうどなら、LF・CRLF・EOF のどれで終わっても成功します。容量を超えた行は成功した断片として返さず、終端まで捨てて `LineTooLong` を返します。次は次行の先頭から読めます。読み捨て中に入出力エラーが起きれば `Read` を返します。`read` と `read_line` は、交互に使っても未読の位置を共有します。
+
+同梱 `io` の出力が成功した後は、その出力を出力先へ渡し終えてから入力を待ちます。外部 C の `stdin`（`fread`・`getchar` など）との混用は範囲外です。
+
+#### 整数への変換
+
+`parse_*` は指定範囲全体を10進整数として解析し、入力を変更しません。前後の ASCII 空白（`0x20` と `0x09`〜`0x0D`）を除き、省略可能な符号1個と1桁以上の ASCII 数字を受け付けます。`+` は全型、`-` は符号付き型だけで使えます。先頭の0の個数は問いません。
+
+| 結果 | 意味 |
+|---|---|
+| `Ok(value)` | 書式が正しく、変換先の範囲内 |
+| `Err(io.ParseIntError::Invalid())` | 書式の誤り。符号なし型の `-0`・`-1` も含む |
+| `Err(io.ParseIntError::OutOfRange())` | 範囲全体の書式は正しいが、変換先の範囲外 |
+
+空・空白だけ・符号だけの入力、`1 2`、`- 5`、`12x`、`0x10`、`1_000`、`1,000`、`+-1`、全角数字、埋め込み NUL は `Invalid` です。長い数字列でも余分な文字があれば `Invalid` を優先します。範囲外はトラップ・切り詰め・折り返しを起こさず `OutOfRange` を返します。`i64` の最小値 `-9223372036854775808` と `u64` の最大値 `18446744073709551615` も正確に変換できます。
+
+#### echo
+
+次の例は UTF-8 の文字を最大4バイトのバッファに1バイトずつ集め、文字が揃ったところで出力します。`print_bytes` は UTF-8 を検証するため、不完全な末尾は次の読み込みに持ち越します。不正な UTF-8 の出力は終了コード2、不完全な末尾は3で失敗します。空入力は何も出力せず成功します。
+
+<!-- io-example: io-input-echo -->
+```cytlus
+import io;
+
+fn main() -> i32 {
+    let mut buf: [u8; 4] = [0, 0, 0, 0];
+    let mut n: i64 = 0;
+    while (true) {
+        let std.Result::Ok(next) = io.read(&mut buf[n..n + 1]) else { return 1; };
+        let std.Option::Some(count) = next else { break; };
+        n = n + count;
+        let first = buf[0];
+        if (first >= 240 && n < 4) || (first >= 224 && n < 3) || (first >= 192 && n < 2) {
+            continue;
+        }
+        let std.Result::Ok(_) = io.print_bytes(&buf[0..n]) else { return 2; };
+        n = 0;
+    }
+    if n != 0 { return 3; }
+    return 0;
+}
+```
+
+終了コードは0です。標準入力のバイト列は次のとおりです。
+
+```text
+e3 81 82 0d 0a 62 00 63 0a
+```
+
+標準出力のバイト列は次のとおりです。
+
+```text
+e3 81 82 0d 0a 62 00 63 0a
+```
+
+入力と出力はどちらも `あ\r\nb\0c\n` です。
+
+#### 各行の合計
+
+8バイト以下の各行を `i64` に変換し、合計を出力します。空行は整数の書式エラーです。この例では合計が `i64` の範囲内に収まる入力を使います。
+
+<!-- io-example: io-input-sum -->
+```cytlus
+import io;
+
+fn main() -> i32 {
+    let mut buf: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0];
+    let mut total: i64 = 0;
+    while (true) {
+        let std.Result::Ok(line) = io.read_line(&mut buf) else { return 1; };
+        let std.Option::Some(n) = line else { break; };
+        let std.Result::Ok(x) = io.parse_i64(&buf[0..n]) else { return 2; };
+        total = total + x;
+    }
+    return match (io.print(total)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 3,
+    };
+}
+```
+
+終了コードは0です。標準入力のバイト列は次のとおりです。
+
+```text
+31 30 0d 0a 20 2d 33 20 0a 35
+```
+
+標準出力のバイト列は次のとおりです。
+
+```text
+31 32
+```
+
+入力は `10\r\n -3 \n5`、出力は `12` です。改行のない最終行の5も加算します。
+
+#### 入力と出力のエラーをつなぐ
+
+読み込み・解析・出力はそれぞれ別のエラー型を返します。同じエラー型の関数では `?` で伝播できます。異なる型をつなぐ場合は、次のように `match` で自分のエラー型へ変換します。空行を渡したこの実行では、整数の書式エラーを `AppError::Parse` に変換して表示します。
+
+<!-- io-example: io-input-errors -->
+```cytlus
+import io;
+
+enum AppError { Read, Parse, Write }
+
+fn report() -> std.Result<Unit, AppError> {
+    let mut buf: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0];
+    let read = match (io.read_line(&mut buf)) {
+        std.Result::Ok(value) => std.Result::<std.Option<i64>, AppError>::Ok(value),
+        std.Result::Err(_) => std.Result::<std.Option<i64>, AppError>::Err(AppError::Read()),
+    };
+    let std.Option::Some(n) = read? else { return std.Result::<Unit, AppError>::Ok(()); };
+    let parsed = match (io.parse_i64(&buf[0..n])) {
+        std.Result::Ok(value) => std.Result::<i64, AppError>::Ok(value),
+        std.Result::Err(_) => std.Result::<i64, AppError>::Err(AppError::Parse()),
+    };
+    let value = parsed?;
+    return match (io.print(value)) {
+        std.Result::Ok(_) => std.Result::<Unit, AppError>::Ok(()),
+        std.Result::Err(_) => std.Result::<Unit, AppError>::Err(AppError::Write()),
+    };
+}
+
+fn main() -> i32 {
+    return match (report()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(error) => match (error) {
+            AppError::Read() => 1,
+            AppError::Parse() => match (io.print("parse error")) {
+                std.Result::Ok(_) => 2,
+                std.Result::Err(_) => 3,
+            },
+            AppError::Write() => 3,
+        },
+    };
+}
+```
+
+終了コードは2です。標準入力のバイト列は次のとおりです。
+
+```text
+0a
+```
+
+標準出力のバイト列は次のとおりです。
+
+```text
+70 61 72 73 65 20 65 72 72 6f 72
+```
 
 ## モジュール
 

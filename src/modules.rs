@@ -1,7 +1,9 @@
 //! 複数ファイルの module 読み込み、探索、依存関係の解決および Program の統合を行います。
 
 mod references;
-pub(crate) use references::{program_needs_bundled_std, program_needs_sprintf_error};
+pub(crate) use references::{
+    program_needs_bundled_std, program_needs_io_input, program_needs_sprintf_error,
+};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 

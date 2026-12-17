@@ -155,7 +155,7 @@ fn plan_limits_names(
     let mut policy = LimitsNamePolicy::default();
     let mut diagnostics = Vec::new();
     for name in names {
-        if keep_set.io_needs().write_bytes
+        if (keep_set.io_needs().write_bytes || keep_set.io_needs().read_byte)
             && crate::cnames::io_header_conflict(
                 &name.value,
                 crate::creserved::NamePosition::FileScope,

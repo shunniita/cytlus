@@ -1,0 +1,53 @@
+pub enum ReadError { EmptyBuffer, Read, LineTooLong }
+pub enum ParseIntError { Invalid, OutOfRange }
+
+// Bodies are stand-ins: code generation replaces them, and they fail if ever emitted unreplaced.
+pub fn read(buffer: &mut [u8]) -> std.Result<std.Option<i64>, ReadError> {
+    buffer.len;
+    return std.Result::<std.Option<i64>, ReadError>::Err(ReadError::Read());
+}
+
+pub fn read_line(buffer: &mut [u8]) -> std.Result<std.Option<i64>, ReadError> {
+    buffer.len;
+    return std.Result::<std.Option<i64>, ReadError>::Err(ReadError::Read());
+}
+
+pub fn parse_i8(text: &[u8]) -> std.Result<i8, ParseIntError> {
+    text.len;
+    return std.Result::<i8, ParseIntError>::Err(ParseIntError::Invalid());
+}
+
+pub fn parse_i16(text: &[u8]) -> std.Result<i16, ParseIntError> {
+    text.len;
+    return std.Result::<i16, ParseIntError>::Err(ParseIntError::Invalid());
+}
+
+pub fn parse_i32(text: &[u8]) -> std.Result<i32, ParseIntError> {
+    text.len;
+    return std.Result::<i32, ParseIntError>::Err(ParseIntError::Invalid());
+}
+
+pub fn parse_i64(text: &[u8]) -> std.Result<i64, ParseIntError> {
+    text.len;
+    return std.Result::<i64, ParseIntError>::Err(ParseIntError::Invalid());
+}
+
+pub fn parse_u8(text: &[u8]) -> std.Result<u8, ParseIntError> {
+    text.len;
+    return std.Result::<u8, ParseIntError>::Err(ParseIntError::Invalid());
+}
+
+pub fn parse_u16(text: &[u8]) -> std.Result<u16, ParseIntError> {
+    text.len;
+    return std.Result::<u16, ParseIntError>::Err(ParseIntError::Invalid());
+}
+
+pub fn parse_u32(text: &[u8]) -> std.Result<u32, ParseIntError> {
+    text.len;
+    return std.Result::<u32, ParseIntError>::Err(ParseIntError::Invalid());
+}
+
+pub fn parse_u64(text: &[u8]) -> std.Result<u64, ParseIntError> {
+    text.len;
+    return std.Result::<u64, ParseIntError>::Err(ParseIntError::Invalid());
+}

@@ -7,6 +7,7 @@ mod creserved;
 pub mod diagnostic;
 mod entry_point;
 mod io_format;
+mod io_input;
 mod iterator_syntax;
 pub mod lexer;
 pub mod modules;
@@ -157,6 +158,7 @@ fn synthesize_helpers(
     checked_operations::CheckedOperations,
     io_format::SharedFormats,
 ) {
+    io_input::add_input_declarations(loaded);
     let checked = checked_operations::attach(loaded, std);
     let formats = io_format::attach(loaded, std, checked);
     (checked, formats.into())

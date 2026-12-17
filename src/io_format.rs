@@ -11,7 +11,7 @@ use crate::parser::Parser;
 use crate::semantic::dependency_expressions;
 use spec::{Conversion, FormatKind, FormatPlan, Piece};
 
-fn io_aliases(program: &Program, io: ModuleId) -> HashMap<ModuleId, HashSet<&str>> {
+pub(crate) fn io_aliases(program: &Program, io: ModuleId) -> HashMap<ModuleId, HashSet<&str>> {
     let mut aliases = HashMap::<_, HashSet<_>>::new();
     for import in &program.imports {
         if import.target_module == io {

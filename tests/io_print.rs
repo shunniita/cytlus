@@ -759,7 +759,7 @@ fn reached(root: &str) -> (Vec<IoLeaf>, IoRuntimeNeeds) {
         .filter(|(id, _)| kept.keeps_function(FunctionId(*id)))
         .filter_map(|(_, kind)| kind)
         .collect();
-    selected.sort_by_key(|kind| *kind as u8);
+    selected.sort();
     (selected, kept.io_needs())
 }
 

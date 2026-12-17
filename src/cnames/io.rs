@@ -4,6 +4,14 @@ use crate::reachability::IoRuntimeNeeds;
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct IoNames {
     pub write_bytes: Option<String>,
+    pub read_byte: Option<String>,
+    pub peek_byte: Option<String>,
+    pub read: Option<String>,
+    pub read_line: Option<String>,
+    pub parse_digits: Option<String>,
+    pub parse_signed: Option<String>,
+    pub parse_unsigned: Option<String>,
+    pub stdin_aux: Vec<(&'static str, String)>,
     pub flush: Option<String>,
     pub write_signed: Option<String>,
     pub write_unsigned: Option<String>,
@@ -29,9 +37,28 @@ impl IoNames {
         if !needs.needs_any() {
             return Self::default();
         }
-        let mut helper =
-            |needed: bool, base| needed.then(|| registry.allocate(base, NamePosition::FileScope));
+        let mut helper = |needed: bool, base: &str| {
+            needed.then(|| registry.allocate(base, NamePosition::FileScope))
+        };
         Self {
+            read_byte: helper(needs.read_byte, "cytlus_io_read_byte"),
+            peek_byte: helper(needs.peek_byte, "cytlus_io_peek_byte"),
+            read: helper(needs.read, "cytlus_io_read"),
+            read_line: helper(needs.read_line, "cytlus_io_read_line"),
+            parse_digits: helper(needs.parse_digits, "cytlus_io_parse_digits"),
+            parse_signed: helper(needs.parse_signed, "cytlus_io_parse_signed"),
+            parse_unsigned: helper(needs.parse_unsigned, "cytlus_io_parse_unsigned"),
+            stdin_aux: if needs.read_byte {
+                ["eof", "fd", "buf", "pos", "len", "fill"]
+                    .into_iter()
+                    .map(|suffix| {
+                        let base = format!("cytlus_io_stdin_{suffix}");
+                        (suffix, helper(true, &base).expect("requested stdin state"))
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            },
             write_bytes: helper(needs.write_bytes, "cytlus_io_write_bytes"),
             flush: helper(needs.flush, "cytlus_io_flush"),
             write_signed: helper(needs.signed_fmt, "cytlus_io_write_signed"),
@@ -92,7 +119,7 @@ impl IoNames {
 
     // Hosted already includes stdio.h. Explicit flush needs no descriptor operations.
     pub(crate) fn headers(&self) -> &'static [&'static str] {
-        if self.write_bytes.is_some() {
+        if self.write_bytes.is_some() || self.read_byte.is_some() {
             &[
                 "#ifdef _WIN32",
                 "#include <limits.h>",
@@ -136,6 +163,7 @@ pub(crate) fn io_header_conflict(name: &str, position: NamePosition) -> bool {
         "_dup",
         "_setmode",
         "_write",
+        "_read",
         "_close",
         "access",
         "chmod",

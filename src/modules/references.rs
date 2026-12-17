@@ -18,6 +18,18 @@ pub(crate) fn program_needs_bundled_std(program: &Program) -> bool {
     }) || program_mentions(program, |_| Some(Search::Std))
 }
 
+pub(crate) fn program_needs_io_input(
+    program: &Program,
+    aliases: &HashMap<ModuleId, HashSet<&str>>,
+) -> bool {
+    program_mentions(program, |module| {
+        aliases.get(&module).map(|names| Search::IoInput {
+            names,
+            constants: program.const_syntax.as_ref(),
+        })
+    })
+}
+
 pub(crate) fn program_needs_sprintf_error(
     program: &Program,
     aliases: &HashMap<ModuleId, HashSet<&str>>,
@@ -79,6 +91,10 @@ enum Search<'a> {
         names: &'a HashSet<&'a str>,
         constants: Option<&'a ConstSyntax>,
     },
+    IoInput {
+        names: &'a HashSet<&'a str>,
+        constants: Option<&'a ConstSyntax>,
+    },
 }
 
 impl Search<'_> {
@@ -86,6 +102,9 @@ impl Search<'_> {
         match self {
             Self::Std => module == IMPLICIT_STD_MODULE,
             Self::SprintfError { names, .. } => name == "SprintfError" && names.contains(module),
+            Self::IoInput { names, .. } => {
+                crate::io_input::INPUT_NAMES.contains(&name) && names.contains(module)
+            }
         }
     }
 
@@ -97,12 +116,14 @@ impl Search<'_> {
             Self::SprintfError { names, .. } => {
                 matches!(function, Expression::QualifiedName { module, name } if name.value == "sprintf" && names.contains(module.value.as_str()))
             }
+            // Calls name the function with a QualifiedName, which `qualified` already covers.
+            Self::IoInput { .. } => false,
         }
     }
 
     fn array_length(&self, span: Span) -> bool {
         // Merged array lengths have no module ID. Resolve them in the declaring type's scope.
-        matches!(self, Self::SprintfError { constants: Some(syntax), .. }
+        matches!(self, Self::SprintfError { constants: Some(syntax), .. } | Self::IoInput { constants: Some(syntax), .. }
             if syntax.array_length_expression(span).is_some_and(|expr| self.expression(expr)))
     }
 
