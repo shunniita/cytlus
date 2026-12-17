@@ -454,6 +454,11 @@ fn malformed_calls_recover_without_spurious_buffer_or_generic_diagnostics() {
             "unknown format conversion `q`",
         ),
         (
+            r#"fn f() { let mut b: [u8; 2] = [0, 0]; io.printf("%q", &b[0..1]); }"#,
+            "q",
+            "unknown format conversion `q`",
+        ),
+        (
             "fn f(buf: &mut [u8]) { io.sprintf(&mut buf); }",
             "io.sprintf(&mut buf)",
             "`sprintf` requires a format string",

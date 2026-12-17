@@ -4985,6 +4985,11 @@ fn recover_format_arguments(
     let mut references = Vec::new();
     for (index, argument) in arguments.iter().enumerate() {
         let buffer = (kind == FormatKind::Buffer && index == 0).then(super::io::format_buffer);
+        if let (None, Expression::ReferenceArgument { access, place, .. }) = (&buffer, argument) {
+            // Without a declared parameter, a subslice reference would add unrelated diagnostics.
+            let _ = format_reference_type(*access, place, cx);
+            continue;
+        }
         check_call_argument(call, argument, buffer.as_ref(), false, &mut references, cx);
         if buffer.is_some() {
             cx.references
