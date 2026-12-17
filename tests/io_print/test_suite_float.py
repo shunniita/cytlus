@@ -25,8 +25,8 @@ class FloatSuiteTests(unittest.TestCase):
         def docs(directory):
             directory.mkdir()
             (directory / "results.json").write_text(json.dumps(
-                [{"rejected": True}] * 3 + [{"configurations": {"-".join(c): 1
-                    for c in matrix.configurations()}}] * 7), encoding="utf-8")
+                [{"rejected": True}] * 4 + [{"configurations": {"-".join(c): 1
+                    for c in matrix.configurations()}}] * 9), encoding="utf-8")
         def failures(directory, full):
             for name, count in (("inject", 20), ("trap", 4)):
                 child = directory / name
