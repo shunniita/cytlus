@@ -569,3 +569,86 @@ static void cytlus_io_fmt_text(cytlus_io_fmt_sink *sink, const unsigned char *s,
 }
 /* cytlus-io:end format_text */
 #endif
+
+#ifdef CYTLUS_IO_FORMAT_FLOAT
+/* cytlus-io:begin format_float */
+typedef struct {
+    uint32_t word[40];
+    int used;
+} cytlus_io_fmt_float_big;
+
+typedef struct {
+    cytlus_io_fmt_float_big r, s;
+    int negative, special, order;
+} cytlus_io_fmt_float_ratio;
+
+static void cytlus_io_fmt_float_mul(cytlus_io_fmt_float_big *a, uint32_t factor) {
+    uint64_t carry = 0;
+    for (int i = 0; i < a->used; ++i) {
+        uint64_t product = (uint64_t)a->word[i] * factor + carry;
+        a->word[i] = (uint32_t)product;
+        carry = product >> 32;
+    }
+    if (carry != 0) a->word[a->used++] = (uint32_t)carry;
+}
+
+static int cytlus_io_fmt_float_cmp(const cytlus_io_fmt_float_big *a, const cytlus_io_fmt_float_big *b) {
+    if (a->used != b->used) return a->used < b->used ? -1 : 1;
+    for (int i = a->used - 1; i >= 0; --i) {
+        if (a->word[i] != b->word[i]) return a->word[i] < b->word[i] ? -1 : 1;
+    }
+    return 0;
+}
+
+static void cytlus_io_fmt_float_sub(cytlus_io_fmt_float_big *a, const cytlus_io_fmt_float_big *b) {
+    uint64_t borrow = 0;
+    for (int i = 0; i < a->used; ++i) {
+        uint64_t diff = (uint64_t)a->word[i] - borrow;
+        if (i < b->used) diff -= b->word[i];
+        a->word[i] = (uint32_t)diff;
+        borrow = diff >> 63;
+    }
+    while (a->used > 0 && a->word[a->used - 1] == 0) --a->used;
+}
+
+static void cytlus_io_fmt_float_scale(cytlus_io_fmt_float_big *a, uint64_t value, int shift, int tens) {
+    int start = shift / 32;
+    a->word[start] = (uint32_t)value;
+    a->word[start + 1] = (uint32_t)(value >> 32);
+    a->used = start + (a->word[start + 1] != 0 ? 2 : 1);
+    cytlus_io_fmt_float_mul(a, UINT32_C(1) << (shift % 32));
+    while (tens >= 9) {
+        cytlus_io_fmt_float_mul(a, 1000000000);
+        tens -= 9;
+    }
+    while (tens-- > 0) cytlus_io_fmt_float_mul(a, 10);
+}
+
+static void cytlus_io_fmt_float_normalize(cytlus_io_fmt_float_ratio *ratio, double value) {
+    union { double value; uint64_t bits; } repr = { value };
+    int exponent = (int)((repr.bits >> 52) & 2047);
+    uint64_t f = repr.bits & ((UINT64_C(1) << 52) - 1);
+    ratio->negative = (int)(repr.bits >> 63);
+    if (exponent == 2047) {
+        ratio->special = f == 0 ? 1 : 2;
+        if (f != 0) ratio->negative = 0;
+        return;
+    }
+    if (exponent != 0) f |= UINT64_C(1) << 52;
+    if (f == 0) return;
+    int e = exponent == 0 ? -1074 : exponent - 1075;
+    int binary = e - 1;
+    for (uint64_t scan = f; scan != 0; scan >>= 1) ++binary;
+    /* Bound log10(2) from below for positive orders and above for negative
+       orders, so only the denominator ever needs an upward correction. */
+    int k = binary >= 0 ? binary * 78913 / 262144 : -((-binary * 78914 + 262143) / 262144);
+    cytlus_io_fmt_float_scale(&ratio->r, f, e > 0 ? e : 0, k < -1 ? -k - 1 : 0);
+    cytlus_io_fmt_float_scale(&ratio->s, 1, e < 0 ? -e : 0, k >= 0 ? k + 1 : 0);
+    while (cytlus_io_fmt_float_cmp(&ratio->r, &ratio->s) >= 0) {
+        cytlus_io_fmt_float_mul(&ratio->s, 10);
+        ++k;
+    }
+    ratio->order = k;
+}
+/* cytlus-io:end format_float */
+#endif
