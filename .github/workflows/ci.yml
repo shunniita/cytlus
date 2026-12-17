@@ -103,6 +103,17 @@ jobs:
           name: io-print-windows
           path: target/test-logs/io-print/
 
+      - name: io-printf (Windows GCC, Clang, MSVC)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: python -B tests/io_printf/suite.py
+      - name: Upload Windows io-printf evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: io-printf-windows
+          path: target/test-logs/io-printf/
+
   msvc-numeric:
     runs-on: windows-latest
     steps:
@@ -233,6 +244,9 @@ jobs:
         run: |
           python3 -B tests/io_print/test_suite_float.py
           python3 -B tests/io_print/run.py suite
+
+      - name: io-printf (Linux GCC, Clang, glibc)
+        run: python3 -B tests/io_printf/suite.py --glibc
 
       - name: VS Code grammar keywords
         run: python3 -B tests/vscode_syntax/check_keywords.py

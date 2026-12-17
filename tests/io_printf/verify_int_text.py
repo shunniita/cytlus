@@ -1,6 +1,6 @@
 """Check the standalone integer and text fragments against the JSONL oracle."""
 
-from itertools import product
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -9,7 +9,8 @@ import subprocess
 import sys
 import tempfile
 
-from verify_sink import STRICT, sink_header
+from generated import build, runtime_configs
+from verify_sink import sink_header
 
 DRIVER = Path(__file__).with_name("test_runtime_int_text.c").resolve()
 FLAGS = {"-": 1, "+": 2, " ": 4, "#": 8, "0": 16}
@@ -45,23 +46,25 @@ def reference_rows():
     return rows
 
 
-def verify(directory):
-    exe = directory / ("format.exe" if os.name == "nt" else "format")
+def verify(directory, configs=None):
+    counts = Counter()
+    if configs is None:
+        configs = runtime_configs()
     for section, rows in reference_rows().items():
         names = ("core", "put", "pad", section)
         (directory / "format.h").write_text(sink_header(names), encoding="utf-8")
         data = b"".join(map(driver_input, rows))
-        defines = [f"-DCYTLUS_IO_FORMAT_{name.upper()}" for name in names]
-        for cc, std, opt in product(("gcc", "clang"), ("c99", "c11", "c17", "c23"), ("O0", "O2")):
-            cmd = [cc, f"-std={std}", f"-{opt}", *STRICT, *defines, "-I", directory, DRIVER, "-o", exe]
-            print(subprocess.list2cmdline(cmd), flush=True)
-            subprocess.run(cmd, cwd=directory, check=True, timeout=60)
+        defines = [f"CYTLUS_IO_FORMAT_{name.upper()}" for name in names]
+        for config in configs:
+            exe = build(directory, config, DRIVER, defines)
             result = subprocess.run([exe], cwd=directory, input=data, stdout=subprocess.PIPE,
                                     check=True, timeout=60)
             for row, actual in zip(rows, result.stdout.splitlines(), strict=True):
                 if actual != row["expected_hex"].encode("ascii"):
                     raise AssertionError(f"{row}: got {actual!r}")
-            print(f"PASS {section} {cc} {std} {opt}: {len(rows)} cases", flush=True)
+            print(f"PASS {section} {exe.name}: {len(rows)} cases", flush=True)
+            counts[config] += len(rows)
+    return counts
 
 
 if __name__ == "__main__":

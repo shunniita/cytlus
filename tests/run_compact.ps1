@@ -600,6 +600,14 @@ function Get-CompactValidationSteps {
             SummaryKind  = 'Case'
             TimeoutMilliseconds = 1800000
         }
+        [pscustomobject]@{
+            Name         = 'io-printf'
+            FilePath     = Resolve-CompactCommandPath -Name 'python3'
+            ArgumentList = @('-B', (Join-Path $RepositoryRoot 'tests/io_printf/suite.py'),
+                             '--evidence-dir', (Join-Path $LogDirectory 'io-printf'))
+            SummaryKind  = 'Case'
+            TimeoutMilliseconds = 1800000
+        }
     )
 }
 

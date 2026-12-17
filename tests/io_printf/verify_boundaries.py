@@ -1,5 +1,6 @@
 """Run io-printf buffer, stream boundary, fault injection and trap checks."""
 
+from collections import Counter
 import os
 from pathlib import Path
 import shutil
@@ -52,6 +53,7 @@ def faults():
 
 
 def verify(args):
+    counts = Counter()
     programs = [(generate(args, name, source), expected) for name, source, expected in standalone()]
     directory = generate(args, "faults", PROBE)
     shutil.copyfile(HERE / "test_generated_failures.c", directory / "driver.c")
@@ -59,11 +61,14 @@ def verify(args):
     for config in args.configs:
         for case, expected in programs:
             check(build(case, config), expected)
+            counts[config] += 1
         exe = build(directory, config, "driver.c")
         for name, parameters, codes, expected in tests:
             print(exe.name, name, parameters, flush=True)
             check(exe, expected, args=parameters, codes=codes)
+            counts[config] += 1
         print(f"PASS {exe.name} {len(programs)} standalone, {len(tests)} driver cases", flush=True)
+    return counts
 
 
 if __name__ == "__main__":

@@ -1,9 +1,12 @@
 """Build generated hosted C and check raw output from each format helper."""
 
+from collections import Counter
 import argparse
 import os
 import subprocess
 from pathlib import Path
+
+from generated import build, check
 
 STRICT = ["-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wunused", "-Werror"]
 MIXED = r'"%-6s|%4d", "ab", -7i8'
@@ -118,9 +121,10 @@ def check_output(case, expected, prefix, cc):
     print("PASS", case.name, cc, repr(run.stdout), flush=True)
 
 
-def verify(compiler, output, wsl):
+def verify(compiler, output, wsl=None, configs=None):
+    counts = Counter()
     output.mkdir(parents=True)
-    lanes = [([], "gcc"), ([], "clang")]
+    lanes = [([], "gcc"), ([], "clang")] if configs is None else []
     if wsl:
         lanes.extend([(["wsl", "--exec"], cc) for cc in ("gcc", wsl)])
     for name, source, expected in (*printf_cases(), *sprintf_cases()):
@@ -128,6 +132,11 @@ def verify(compiler, output, wsl):
         generate(compiler, case, source)
         for prefix, cc in lanes:
             check_output(case, expected, prefix, cc)
+        if configs is not None:
+            for config in configs:
+                check(build(case, config, "main.c"), expected)
+                counts[config] += 1
+    return counts
 
 
 if __name__ == "__main__":

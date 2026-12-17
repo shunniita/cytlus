@@ -5,9 +5,15 @@ from itertools import product
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 
-from verify_sink import STRICT
+sys.path.append(str(Path(__file__).resolve().parents[1] / "io_print"))
+import matrix
+
+
+def runtime_configs():
+    return [c for c in matrix.configurations() if c[0] != "msvc"]
 
 
 def options(description):
@@ -40,13 +46,22 @@ def generate(args, name, source, *, files=None, flags=()):
     return directory
 
 
-def build(directory, config, source="generated.c"):
+def build(directory, config, source="generated.c", defines=()):
     cc, std, opt = config
     exe = directory / ("-".join((Path(cc).stem, std, opt)) + (".exe" if os.name == "nt" else ""))
-    cmd = [cc, "-std=" + std, "-" + opt, *STRICT, source, "-o", exe.name]
+    binary, env = matrix.toolchain(cc)
+    if cc == "msvc":
+        flags = ["/nologo", "/std:" + std, "/" + opt, "/W4", "/WX", "/utf-8",
+                 "/I.", "/Fe" + exe.name, *("/D" + name for name in defines)]
+        if source == "driver.c" or defines:
+            flags.append("/D_CRT_SECURE_NO_WARNINGS")
+    else:
+        flags = ["-std=" + std, "-" + opt, *matrix.STRICT, "-I.", "-o", exe.name,
+                 *("-D" + name for name in defines)]
+    cmd = [binary, *flags, source]
     print(directory.name, subprocess.list2cmdline(cmd), flush=True)
     start = time.monotonic()
-    subprocess.run(cmd, cwd=directory, check=True, timeout=600)
+    subprocess.run(cmd, cwd=directory, env=env, check=True, timeout=600)
     print(f"Built {exe.name} in {time.monotonic() - start:.2f}s", flush=True)
     return exe
 
