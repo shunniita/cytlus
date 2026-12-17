@@ -497,3 +497,75 @@ static int cytlus_io_fmt_drain(cytlus_io_fmt_sink *sink) {
 }
 /* cytlus-io:end format_stream */
 #endif
+
+#ifdef CYTLUS_IO_FORMAT_INT
+/* cytlus-io:begin format_int */
+static void cytlus_io_fmt_int(cytlus_io_fmt_sink *sink, int64_t signed_value, uint64_t unsigned_value,
+                              char conversion, unsigned flags, size_t width, int precision) {
+    enum { left = 1, plus = 2, space = 4, alternate = 8, zero = 16 };
+    unsigned base = conversion == 'o' ? 8 : (conversion == 'x' || conversion == 'X') ? 16 : 10;
+    const char *alphabet = conversion == 'X' ? "0123456789ABCDEF" : "0123456789abcdef";
+    unsigned char prefix[2];
+    size_t prefix_len = 0;
+    uint64_t value = unsigned_value;
+    if (conversion == 'd' || conversion == 'i') {
+        value = (uint64_t)signed_value;
+        if (signed_value < 0) {
+            /* Unsigned subtraction also covers INT64_MIN. */
+            value = (uint64_t)0 - value;
+            prefix[prefix_len++] = '-';
+        } else if (flags & plus) {
+            prefix[prefix_len++] = '+';
+        } else if (flags & space) {
+            prefix[prefix_len++] = ' ';
+        }
+    } else if (base == 16 && (flags & alternate) && value != 0) {
+        prefix[prefix_len++] = '0';
+        prefix[prefix_len++] = (unsigned char)conversion;
+    }
+
+    unsigned char digits[24];
+    size_t start = sizeof digits;
+    if (value != 0 || precision != 0) {
+        do {
+            digits[--start] = (unsigned char)alphabet[value % base];
+            value /= base;
+        } while (value != 0);
+    }
+    size_t count = sizeof digits - start;
+    size_t zeros = precision > (int)count ? (size_t)precision - count : 0;
+    if (base == 8 && (flags & alternate) && zeros == 0 && (count == 0 || digits[start] != '0')) {
+        zeros = 1;
+    }
+    size_t length = prefix_len + zeros + count;
+    size_t spaces = width > length ? width - length : 0;
+    if ((flags & zero) && !(flags & left) && precision < 0) {
+        zeros += spaces;
+        spaces = 0;
+    }
+    if (!(flags & left)) cytlus_io_fmt_pad(sink, ' ', spaces);
+    cytlus_io_fmt_put(sink, prefix, prefix_len);
+    cytlus_io_fmt_pad(sink, '0', zeros);
+    cytlus_io_fmt_put(sink, digits + start, count);
+    if (flags & left) cytlus_io_fmt_pad(sink, ' ', spaces);
+}
+/* cytlus-io:end format_int */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_TEXT
+/* cytlus-io:begin format_text */
+static void cytlus_io_fmt_text(cytlus_io_fmt_sink *sink, const unsigned char *s, size_t len,
+                               unsigned flags, size_t width, int precision) {
+    enum { left = 1 };
+    size_t cut = len;
+    if (precision >= 0 && (size_t)precision < len) {
+        cut = (size_t)precision;
+        while (cut > 0 && (s[cut] & 0xc0) == 0x80) --cut;
+    }
+    size_t spaces = width > cut ? width - cut : 0;
+    if (!(flags & left)) cytlus_io_fmt_pad(sink, ' ', spaces);
+    cytlus_io_fmt_put(sink, s, cut);
+    if (flags & left) cytlus_io_fmt_pad(sink, ' ', spaces);
+}
+/* cytlus-io:end format_text */
+#endif
