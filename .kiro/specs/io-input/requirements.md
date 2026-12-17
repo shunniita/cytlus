@@ -42,9 +42,10 @@ Cytlus で対話型のプログラムやコマンドラインツールを書く�
 #### 受け入れ基準
 
 1. When 空でないバッファへバイト単位で読み込んでデータを返す, the Cytlus program shall 未読の先頭から順に1バイト以上、容量以下のバイト列を格納する。
-2. When 入力が不正な UTF-8、マルチバイト文字の一部、NUL、CR、LF または `0x1A` を含む, the Cytlus program shall それらを検証・置換・改行変換・終端扱いせず、元のバイトのまま読み込む。
+2. When ファイルまたはパイプからの入力が不正な UTF-8、マルチバイト文字の一部、NUL、CR、LF または `0x1A` を含む, the Cytlus program shall それらを検証・置換・改行変換・終端扱いせず、元のバイトのまま読み込む。
 3. When バイト読み込みを EOF まで繰り返す, the Cytlus program shall 各回で返した範囲を順に連結すると、欠落も重複もなく元の入力と一致する結果を返す。
 4. When バイト読み込みと行読み込みを交互に使う, the Cytlus program shall 直前の操作が消費した最後のバイトの直後から次の読み込みを始める。
+5. Where 標準入力が Windows の対話型コンソールである, the Cytlus program shall 行の先頭で入力された Ctrl+Z（`0x1A`）を EOF として扱う。行の途中の `0x1A` は元のバイトのまま読み込む。
 
 ### 要件3 行と改行を区別する
 
