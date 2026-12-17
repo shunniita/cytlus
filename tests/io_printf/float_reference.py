@@ -569,7 +569,8 @@ def _glibc_alternate_g_carry(fmt: str, expected: str, actual: str) -> bool:
     if not spec.alt or spec.conversion not in "gG":
         return False
     mantissa, marker, exponent = expected.strip().partition("eE"[spec.conversion == "G"])
-    if "." not in mantissa:
+    # A carry past the last kept digit always leaves 1.000... in exponent form.
+    if not marker or mantissa.lstrip("+- ").rstrip("0") != "1.":
         return False
     stripped = mantissa.rstrip("0") + marker + exponent
     return stripped != expected.strip() and actual.strip() == stripped
