@@ -52,7 +52,7 @@ def verify(directory):
         (directory / "format.h").write_text(sink_header(names), encoding="utf-8")
         data = b"".join(map(driver_input, rows))
         defines = [f"-DCYTLUS_IO_FORMAT_{name.upper()}" for name in names]
-        for cc, std, opt in product(("gcc", "clang"), ("c99", "c11", "c23"), ("O0", "O2")):
+        for cc, std, opt in product(("gcc", "clang"), ("c99", "c11", "c17", "c23"), ("O0", "O2")):
             cmd = [cc, f"-std={std}", f"-{opt}", *STRICT, *defines, "-I", directory, DRIVER, "-o", exe]
             print(subprocess.list2cmdline(cmd), flush=True)
             subprocess.run(cmd, cwd=directory, check=True, timeout=60)

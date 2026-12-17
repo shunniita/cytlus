@@ -53,11 +53,13 @@ def sweep_cases(source):
 
 
 def materialize(source, corpus, cases):
+    copied = set()
     for case in cases:
         if "directory" in case:
-            target = corpus / "sweep" / case["directory"]
-            if not target.exists():
-                target.mkdir(parents=True)
+            if case["directory"] not in copied:
+                copied.add(case["directory"])
+                target = corpus / "sweep" / case["directory"]
+                target.mkdir(parents=True, exist_ok=True)
                 for item in (source / case["directory"]).glob("*.cyt"):
                     shutil.copyfile(item, target / item.name)
             continue
@@ -77,6 +79,8 @@ def observe(compiler, corpus, cases, output, log):
     for case in cases:
         destination = output / case["id"]
         destination.mkdir(parents=True)
+        if not (case_dir(corpus, case) / case["entry"]).is_file():
+            raise RuntimeError(f"{case['id']}: input file is missing")
         command = [compiler] + (["--freestanding"] if case["freestanding"] else []) + [case["entry"]]
         if case["emit_header"]:
             command += ["--emit-header", destination / "cytlus_exports.h"]

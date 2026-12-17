@@ -117,9 +117,12 @@ static void check_append(append_fn append, int pad) {
 }
 #endif
 
+/* A compile-time check: a constant runtime condition trips MSVC C4127 under /W4 /WX. */
+typedef char chunk_is_512[sizeof ((cytlus_io_fmt_sink *)0)->chunk == 512 ? 1 : -1];
+
 int main(void) {
     cytlus_io_fmt_sink sink = {0};
-    CHECK(sizeof sink.chunk == 512);
+    (void)sink;
 #ifdef CYTLUS_IO_FORMAT_PUT
     cytlus_io_fmt_put(NULL, NULL, 0);
     check_append(put_bytes, 0);

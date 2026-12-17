@@ -26,7 +26,7 @@ def verify(directory):
     (directory / "sink.h").write_text(sink_header(), encoding="utf-8")
     exe = directory / ("sink.exe" if os.name == "nt" else "sink")
     count = 0
-    for cc, std, opt in product(("gcc", "clang"), ("c99", "c11", "c23"), ("O0", "O2")):
+    for cc, std, opt in product(("gcc", "clang"), ("c99", "c11", "c17", "c23"), ("O0", "O2")):
         for put, pad, stream in product((False, True), repeat=3):
             flags = ["-DCYTLUS_IO_FORMAT_CORE"]
             if put:

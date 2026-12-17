@@ -3,10 +3,10 @@
  * "cytlus-io:begin <name>" and "cytlus-io:end <name>" is copied only when needed,
  * with its cytlus_io_<name> identifier replaced by the name CNames.io allocated.
  * The including file provides <stdio.h> and, on Windows for write_bytes,
- * <limits.h>, <io.h> and <fcntl.h>; <stdint.h> for write_signed and
- * write_unsigned; <stdbool.h> for write_bool.
+ * <limits.h>, <io.h> and <fcntl.h>; <stdint.h> for write_signed,
+ * write_unsigned and the format_* sections; <stdbool.h> for write_bool.
  *
- * Return codes: 0 Ok, 1 InvalidUtf8, 2 Write, 3 Flush.
+ * Return codes: 0 Ok, 1 InvalidUtf8, 2 Write, 3 Flush, 4 format length overflow.
  * Stream ids: 0 stdout, 1 stderr.
  * Newline ids: 0 Native (CRLF on Windows, LF elsewhere), 1 Lf, 2 CrLf.
  */
