@@ -23,7 +23,7 @@ CONFIGS = set(product(("gcc", "clang"), ("c99", "c11", "c17", "c23"), ("O0", "O2
 if os.name == "nt":
     CONFIGS.update({("msvc", "c11", "Od"), ("msvc", "c11", "O2")})
 CLIENTS = {"lines", "bytes", "mixed", "read_only", "read_line_only", "parse_only",
-           "parse", "echo", "sum", "effects", "fault"}
+           "parse", "all_inputs", "echo", "sum", "effects", "fault"}
 
 
 def references():

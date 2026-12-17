@@ -34,6 +34,7 @@ fn main() -> i32 {
 }
 """
     yield "parse", parse_cases.source()
+    yield "all_inputs", parse_cases.source(both=True)
     for name in EXAMPLES:
         yield name, (HERE / (name + ".cyt")).read_text(encoding="utf-8")
 
@@ -61,6 +62,11 @@ def run_client(name, exe):
         check(exe, code=7)
     elif name == "parse":
         parse_cases.run(exe)
+    elif name == "all_inputs":
+        check(exe, b"ab\n42\r\n", b"3\n2\n" + b"42\n" * 8)
+        check(exe, b"ab\n-0", b"3\n2\n" + b"0\nInvalid\n" * 4)
+        check(exe, b"x\n", b"2\n-1\n", code=4)
+        check(exe, unreadable=True, expected=b"-2\n-2\n", code=4)
     elif name == "echo":
         for data in (b"", "あ\r\nb\0c\n".encode(), "aé漢🙂z".encode()):
             check(exe, data, data)

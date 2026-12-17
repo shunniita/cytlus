@@ -230,14 +230,16 @@ fn input_runtime_names_and_windows_crt_names_do_not_collide() {
 fn single_input_leaves_compile_without_unused_static_warnings_and_execute() {
     use std::io::Write;
     use std::process::{Command, Stdio};
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap();
+    #[cfg(windows)]
+    let root =
+        std::path::PathBuf::from(std::env::var_os("USERPROFILE").unwrap()).join("AI-Temp/work");
+    #[cfg(not(windows))]
+    let root = std::env::temp_dir();
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let directory = std::path::PathBuf::from(home)
-        .join("AI-Temp/work")
-        .join(format!("io-input-leaves-{}-{stamp}", std::process::id()));
+    let directory = root.join(format!("io-input-leaves-{}-{stamp}", std::process::id()));
     std::fs::create_dir_all(&directory).unwrap();
     for (call, expected, input) in [
         ("read", 3, &b"ab\n"[..]),
