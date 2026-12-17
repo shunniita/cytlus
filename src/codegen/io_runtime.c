@@ -425,3 +425,75 @@ static int cytlus_io_write_f64(int cytlus_io_stream, double cytlus_io_value) {
 }
 /* cytlus-io:end write_f64 */
 #endif
+
+#ifdef CYTLUS_IO_FORMAT_CORE
+/* cytlus-io:begin format_core */
+typedef struct cytlus_io_fmt_sink {
+    unsigned char *buf;
+    size_t len;
+    int (*drain)(struct cytlus_io_fmt_sink *);
+    int stream;
+    int status;
+    size_t used;
+    unsigned char chunk[512];
+} cytlus_io_fmt_sink;
+/* cytlus-io:end format_core */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_PUT
+/* cytlus-io:begin format_put */
+static void cytlus_io_fmt_put(cytlus_io_fmt_sink *sink, const unsigned char *bytes, size_t n) {
+    if (n == 0 || sink->status != 0) return;
+    if (sink->drain != NULL) {
+        for (size_t i = 0; i < n; ++i) {
+            sink->chunk[sink->used++] = bytes[i];
+            if (sink->used == sizeof sink->chunk && sink->drain(sink) != 0) return;
+        }
+        return;
+    }
+    if (n > SIZE_MAX - sink->len) {
+        sink->status = 4;
+        return;
+    }
+    if (sink->buf != NULL) {
+        for (size_t i = 0; i < n; ++i) sink->buf[sink->len + i] = bytes[i];
+    }
+    sink->len += n;
+}
+/* cytlus-io:end format_put */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_PAD
+/* cytlus-io:begin format_pad */
+static void cytlus_io_fmt_pad(cytlus_io_fmt_sink *sink, unsigned char byte, size_t n) {
+    if (n == 0 || sink->status != 0) return;
+    if (sink->drain != NULL) {
+        for (size_t i = 0; i < n; ++i) {
+            sink->chunk[sink->used++] = byte;
+            if (sink->used == sizeof sink->chunk && sink->drain(sink) != 0) return;
+        }
+        return;
+    }
+    if (n > SIZE_MAX - sink->len) {
+        sink->status = 4;
+        return;
+    }
+    if (sink->buf != NULL) {
+        for (size_t i = 0; i < n; ++i) sink->buf[sink->len + i] = byte;
+    }
+    sink->len += n;
+}
+/* cytlus-io:end format_pad */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_STREAM
+/* cytlus-io:begin format_stream */
+static int cytlus_io_fmt_drain(cytlus_io_fmt_sink *sink) {
+    if (sink->status != 0) return sink->status;
+    /* Even an empty final chunk must flush the stream. */
+    sink->status = cytlus_io_write_bytes(sink->stream, sink->chunk, sink->used);
+    sink->used = 0;
+    return sink->status;
+}
+/* cytlus-io:end format_stream */
+#endif
