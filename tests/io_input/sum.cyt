@@ -1,0 +1,16 @@
+import io;
+
+fn main() -> i32 {
+    let mut buf: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0];
+    let mut total: i64 = 0;
+    while (true) {
+        let std.Result::Ok(line) = io.read_line(&mut buf) else { return 1; };
+        let std.Option::Some(n) = line else { break; };
+        let std.Result::Ok(x) = io.parse_i64(&buf[0..n]) else { return 2; };
+        total = total + x;
+    }
+    return match (io.print(total)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 3,
+    };
+}

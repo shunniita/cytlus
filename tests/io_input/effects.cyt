@@ -1,0 +1,33 @@
+import io;
+
+fn mark(text: str) {
+    io.print(text);
+}
+
+fn fetch(buffer: &mut [u8]) -> std.Result<std.Option<i64>, io.ReadError> {
+    defer mark("A");
+    errdefer mark("B");
+    defer mark("C");
+    let line = io.read_line(&mut buffer)?;
+    mark("r");
+    return std.Result::<std.Option<i64>, io.ReadError>::Ok(line);
+}
+
+fn number(text: &[u8]) -> std.Result<i32, io.ParseIntError> {
+    defer mark("D");
+    errdefer mark("E");
+    defer mark("F");
+    let x = io.parse_i32(&text)?;
+    mark("p");
+    return std.Result::<i32, io.ParseIntError>::Ok(x);
+}
+
+fn main() -> i32 {
+    let mut b: [u8; 3] = [0, 0, 0];
+    mark("value? ");
+    let std.Result::Ok(line) = fetch(&mut b) else { return 1; };
+    let std.Option::Some(n) = line else { return 2; };
+    let std.Result::Ok(x) = number(&b[0..n]) else { return 3; };
+    io.print(x);
+    return 0;
+}
