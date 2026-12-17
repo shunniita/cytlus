@@ -6,6 +6,8 @@
 
 Cytlus is an experimental, statically typed language that transpiles to readable standard C. Cytlus defines its own language semantics first; the C backend must preserve them without relying on C undefined behavior.
 
+With v0.2.0 you can read integers and print their sum entirely in Cytlus. Try [summing lines](examples/sum.cyt) or [echoing UTF-8 text](examples/echo.cyt).
+
 Tuple values, destructuring declarations and assignments, and inclusive integer ranges have passed local validation. Formal approval for these features is pending. [Verification records](.kiro/steering/roadmap.md#phase-5-タプルと閉区間)
 
 The compiler has a working lexer, parser, semantic analyzer, validated-program boundary, C generator, and executable end-to-end tests. The long-term roadmap also includes planned features.
@@ -14,6 +16,7 @@ The compiler has a working lexer, parser, semantic analyzer, validated-program b
 
 | Area | Status | Notes |
 |---|---|---|
+| Standard I/O | Implemented | `import io;` provides [input and integer parsing](docs/LANGUAGE_SPEC.md#標準入力), `print`, `println`, `printf` and `sprintf`. |
 | Functions and local variables | Implemented | Includes calls, recursion, and forward calls |
 | Fixed-width scalar types | Implemented | `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, `bool`, and `Unit` |
 | Type checking and inference | Implemented | Includes explicit integer casts with range checks |
@@ -65,7 +68,7 @@ This is the profile implemented now, not the final portability promise.
 - **Language level:** Standard C99 or later. The generator intentionally avoids compiler-specific extensions.
 - **Environment:** Hosted C by default. Hosted output includes `<stdint.h>`, `<stdio.h>`, `<stdbool.h>`, and `<stdlib.h>`. A hosted `main` returning `i32` also includes `<limits.h>`.
 - **Runtime:** No VM, GC, or separately linked Cytlus runtime. Safety checks can emit helper functions and call `abort()`, so "zero runtime overhead" is not a current guarantee.
-- **Validation configuration:** CI selects GCC 14 and Clang 18 on Ubuntu 24.04. It runs the full E2E corpus and the evaluation-order harness under C99, C11, C17, and C23 at `-O0` and `-O2` (16 configurations each), and the arithmetic harness under C11 and C23 at `-O0` and `-O2` (eight configurations). Unsupported C23 mode fails CI; test logs are uploaded even on failure. This describes the configured checks, not a successful CI run for this revision. Floating-point qualification has a separate [candidate and release acceptance process](tests/float/README.md). The v0.1.0 release includes the qualification summary for the distributed binaries.
+- **Validation configuration:** CI selects GCC 14 and Clang 18 on Ubuntu 24.04. It runs the full E2E corpus and the evaluation-order harness under C99, C11, C17, and C23 at `-O0` and `-O2` (16 configurations each), and the arithmetic harness under C11 and C23 at `-O0` and `-O2` (eight configurations). Unsupported C23 mode fails CI; test logs are uploaded even on failure. This describes the configured checks, not a successful CI run for this revision. Floating-point qualification has a separate [candidate and release acceptance process](tests/float/README.md). The v0.2.0 release includes the qualification summary for the distributed binaries.
 - `cytlusc --freestanding` always includes `<stdint.h>` and `<stdbool.h>`. The generated C may also include `<stddef.h>`, `<limits.h>`, and `<float.h>`, depending on the features used. Your target supplies the trap handler, startup code, and compiler support routines such as `memcpy`. [Freestanding output](docs/LANGUAGE_SPEC.md#freestanding向けの出力)
 - **Not yet guaranteed:** Proprietary embedded C compilers. These belong to the Phase 3 portable-profile work.
 
@@ -73,7 +76,7 @@ This is the profile implemented now, not the final portability promise.
 
 For `.cyt` syntax highlighting, see the [Cytlus extension for Visual Studio Code](editors/vscode/README.md).
 
-Download the Windows x64 ZIP or Linux x64 tar.gz from the [v0.1.0 release](https://github.com/shunniita/cytlus/releases/tag/v0.1.0). Both archives include a quickstart and C interoperability examples.
+Download the Windows x64 ZIP or Linux x64 tar.gz from the [v0.2.0 release](https://github.com/shunniita/cytlus/releases/tag/v0.2.0). Both archives include a quickstart and C interoperability examples.
 
 ### Run the Windows x64 ZIP
 
@@ -138,6 +141,17 @@ echo $?
 ```
 
 The example writes `Hello, world!` and the platform newline to standard output with the bundled `io` module, and `echo $?` shows its exit status, `0`. If the write fails, the exit status is `1`. [Standard output and standard error](docs/LANGUAGE_SPEC.md#標準出力と標準エラーへの出力)
+
+### Read integers from standard input
+
+```bash
+./target/release/cytlusc examples/sum.cyt > sum.c
+gcc -std=c11 sum.c -o sum
+printf '40\n-5\n7' | ./sum
+```
+
+The program prints `42`. Each line holds up to eight bytes including the sign, excluding the line ending. The last line needs no newline.
+
 
 A hosted program starts at a parameterless `main` in the root file. Use `fn main() {}` to exit successfully. An `i32` result is returned to the C runtime when it fits in the target's `int`. Larger or smaller values yield that environment's `EXIT_FAILURE`. Calling `main()` from Cytlus preserves the declared return type and the full value. See [startup and C name collisions](docs/LANGUAGE_SPEC.md#hostedの起動関数).
 

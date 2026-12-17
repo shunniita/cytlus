@@ -4600,6 +4600,8 @@ error: module file `io.cyt` was not found
 
 ### 標準入力
 
+[整数の合計](../examples/sum.cyt)では、`read_line` が返した長さを使って、読み込んだ範囲だけを `parse_i64` に渡します。[UTF-8 のエコー](../examples/echo.cyt)では、`read` で1バイトずつ読み、1文字分がそろってから `print_bytes` に渡します。入力が文字の途中で終わると、この例は終了コード3を返します。
+
 hosted の同梱 `io` は、呼び出し側のバッファに標準入力を読み込みます。ヒープ確保は不要です。配列全体の `&mut buf` と部分スライスの `&mut buf[start..end]` を渡せます。
 
 | 関数 | 引数 | 戻り値 |
