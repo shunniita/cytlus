@@ -1,3 +1,4 @@
+mod input;
 use super::CodeGenerator;
 use crate::ast::{ModuleId, Parameter};
 use crate::io_format::spec::{Conversion, FormatKind, FormatPlan, Piece};
@@ -309,7 +310,14 @@ impl CodeGenerator<'_> {
         if let Some(plan) = self.validated.format_plan(id) {
             self.format_body(id, params, plan)
         } else {
-            self.io_leaf_body(id, params, self.validated.io_leaf(id)?)
+            let leaf = self.validated.io_leaf(id)?;
+            match leaf {
+                IoLeaf::Read
+                | IoLeaf::ReadLine
+                | IoLeaf::ParseSigned { .. }
+                | IoLeaf::ParseUnsigned { .. } => self.input_leaf_body(id, params, leaf),
+                _ => self.io_leaf_body(id, params, leaf),
+            }
         }
     }
 
