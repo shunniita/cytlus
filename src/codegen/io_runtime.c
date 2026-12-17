@@ -689,5 +689,78 @@ static void cytlus_io_fmt_float_round(cytlus_io_fmt_float_decimal *out,
     while (out->count > 0 && out->digits[out->count - 1] == '0') --out->count;
     if (out->count == 0) out->order = 0;
 }
+
+static int cytlus_io_fmt_float_exponent(unsigned char *suffix, int order, int upper) {
+    int magnitude = order < 0 ? -order : order;
+    int n = 0;
+    suffix[n++] = upper ? 'E' : 'e';
+    suffix[n++] = order < 0 ? '-' : '+';
+    if (magnitude >= 100) suffix[n++] = (unsigned char)('0' + magnitude / 100);
+    suffix[n++] = (unsigned char)('0' + magnitude / 10 % 10);
+    suffix[n++] = (unsigned char)('0' + magnitude % 10);
+    return n;
+}
+
+/* Index zero is the first significant digit. Positions outside the
+   stored interval are zero, including both sides of a rounded zero. */
+static void cytlus_io_fmt_float_span(cytlus_io_fmt_sink *sink, const cytlus_io_fmt_float_decimal *number,
+                                     int start, int length) {
+    if (start < 0) {
+        int zeros = -start < length ? -start : length;
+        cytlus_io_fmt_pad(sink, '0', (size_t)zeros);
+        length -= zeros;
+        start = 0;
+    }
+    if (start < number->count) {
+        int available = number->count - start;
+        int n = available < length ? available : length;
+        cytlus_io_fmt_put(sink, number->digits + start, (size_t)n);
+        length -= n;
+    }
+    cytlus_io_fmt_pad(sink, '0', (size_t)length);
+}
+
+static void cytlus_io_fmt_float(cytlus_io_fmt_sink *sink, double value, char conversion,
+                                unsigned flags, size_t width, int precision) {
+    enum { left = 1, plus = 2, space = 4, alternate = 8, zero = 16 };
+    cytlus_io_fmt_float_ratio ratio = {0};
+    cytlus_io_fmt_float_decimal number = {0};
+    cytlus_io_fmt_float_normalize(&ratio, value);
+    int upper = conversion == 'F' || conversion == 'E' || conversion == 'G';
+    int general = conversion == 'g' || conversion == 'G';
+    int scientific = conversion == 'e' || conversion == 'E';
+    if (precision < 0) precision = 6;
+    if (general && precision == 0) precision = 1;
+    int limit = general ? precision : scientific ? precision + 1 : ratio.order + 1 + precision;
+    cytlus_io_fmt_float_round(&number, &ratio, limit);
+    if (general) scientific = number.order < -4 || number.order >= precision;
+
+    int point = scientific ? 1 : number.order + 1;
+    int whole = point > 0 ? point : 1;
+    int fraction = general ? precision - point : precision;
+    if (general && !(flags & alternate)) {
+        fraction = number.count > point ? number.count - point : 0;
+    }
+    int dot = fraction != 0 || (flags & alternate);
+    unsigned char suffix[5];
+    int tail = scientific ? cytlus_io_fmt_float_exponent(suffix, number.order, upper) : 0;
+    unsigned char sign = ratio.negative ? '-' : (flags & plus) ? '+' : (flags & space) ? ' ' : 0;
+    size_t length = (ratio.special ? 3 : (size_t)(whole + dot + fraction + tail)) + (sign != 0);
+    size_t padding = width > length ? width - length : 0;
+    int zeros = (flags & zero) && !(flags & left) && !ratio.special;
+    if (!(flags & left) && !zeros) cytlus_io_fmt_pad(sink, ' ', padding);
+    if (sign) cytlus_io_fmt_put(sink, &sign, 1);
+    if (zeros) cytlus_io_fmt_pad(sink, '0', padding);
+    if (ratio.special) {
+        const char *word = ratio.special == 1 ? (upper ? "INF" : "inf") : (upper ? "NAN" : "nan");
+        cytlus_io_fmt_put(sink, (const unsigned char *)word, 3);
+    } else {
+        cytlus_io_fmt_float_span(sink, &number, point - whole, whole);
+        if (dot) cytlus_io_fmt_put(sink, (const unsigned char *)".", 1);
+        cytlus_io_fmt_float_span(sink, &number, point, fraction);
+        if (tail) cytlus_io_fmt_put(sink, suffix, (size_t)tail);
+    }
+    if (flags & left) cytlus_io_fmt_pad(sink, ' ', padding);
+}
 /* cytlus-io:end format_float */
 #endif

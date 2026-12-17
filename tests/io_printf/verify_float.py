@@ -1,12 +1,16 @@
 """Compare the isolated printf float section with the decimal oracle."""
 
 from itertools import product
+import argparse
+import json
 import os
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
 
 import float_reference as ref
+from verify_int_text import FLAGS
 from verify_sink import STRICT, sink_header
 
 DRIVER = Path(__file__).with_name("test_runtime_float.c").resolve()
@@ -39,18 +43,44 @@ def digit_checks():
                        f'{result.adjusted() if result else 0} {digits or "-"}')
 
 
-def verify(directory):
-    sections = ("float",)
+def format_checks(directory):
+    values = directory / "values.jsonl"
+    with values.open("wb") as stream:
+        subprocess.run([sys.executable, "-B", DRIVER.with_name("float_reference.py"), "values"],
+                       stdout=stream, check=True)
+    args = [sys.executable, "-B", DRIVER.with_name("int_text_reference.py"), "--float-values", values]
+    result = subprocess.run(args, stdout=subprocess.PIPE, check=True)
+    rows = (json.loads(line) for line in result.stdout.splitlines())
+    floats = (row for row in rows if row["type"] in ("f32", "f64"))
+    cases = (case for width in ref.FORMATS for case in ref.iter_cases(width))
+    count = 0
+    for case, row in zip(cases, floats, strict=True):
+        width = case["width"]
+        if (row["type"], row["bits_hex"], row["format"], bytes.fromhex(row["expected_hex"])) != (
+                f"f{width}", case["bits_hex"], case["format"], case["expected"].encode("ascii")):
+            raise AssertionError((case, row))
+        bits = sum(FLAGS[f] for f in case["flags"])
+        precision = -1 if case["precision"] is None else case["precision"]
+        yield (f'F {width} {case["bits_hex"]} {bits} {case["field_width"]} {precision} {case["conversion"]}',
+               case["expected"])
+        count += 1
+    if count != 14784:
+        raise AssertionError(f"incomplete float matrix: {count}")
+
+
+def verify(directory, locale):
+    sections = ("core", "put", "pad", "float")
     (directory / "format.h").write_text(sink_header(sections), encoding="utf-8")
     defines = [f"-DCYTLUS_IO_FORMAT_{name.upper()}" for name in sections]
     exe = directory / ("format.exe" if os.name == "nt" else "format")
-    checks = [*ratio_checks(), *digit_checks()]
+    checks = [*ratio_checks(), *digit_checks(), *format_checks(directory)]
     data = "".join(line + "\n" for line, _ in checks).encode("ascii")
     for cc, std, opt in product(("gcc", "clang"), ("c99", "c11", "c17", "c23"), ("O0", "O2")):
         cmd = [cc, f"-std={std}", f"-{opt}", *STRICT, *defines, "-I", directory, DRIVER, "-o", exe]
         print(subprocess.list2cmdline(cmd), flush=True)
         subprocess.run(cmd, cwd=directory, check=True, timeout=60)
-        result = subprocess.run([exe], input=data, cwd=directory, stdout=subprocess.PIPE,
+        program = [exe, locale] if locale else [exe]
+        result = subprocess.run(program, input=data, cwd=directory, stdout=subprocess.PIPE,
                                 check=True, timeout=90)
         for (line, expected), actual in zip(checks, result.stdout.splitlines(), strict=True):
             if actual != expected.encode("ascii"):
@@ -59,5 +89,10 @@ def verify(directory):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="io-printf-float-", dir=DRIVER.parents[2] / "target") as tmp:
-        verify(Path(tmp))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--locale", help="require a comma decimal point, e.g. de-DE on Windows")
+    args = parser.parse_args()
+    target = DRIVER.parents[2] / "target"
+    target.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="io-printf-float-", dir=target) as tmp:
+        verify(Path(tmp), args.locale)
