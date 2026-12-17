@@ -17,6 +17,9 @@ def printf_cases():
         ("integers", '"%d %i %+05d %#x %#X %#o %u", -128i8, -9i16, 42, 42u8, 42u16, 8u32, 18446744073709551615u64',
          b"-128 -9 +0042 0x2a 0X2A 010 18446744073709551615"),
         ("mixed", MIXED, EXPECTED),
+        ("float32", '"%.20f", 0.1f32', b"0.10000000149011611938"),
+        ("float_flags", '"%+08.2F|%#.0E|%#G", -0.001, 9.5, 999999.5', b"-0000.00|1.E+01|1.00000E+06"),
+        ("float_chunk", '"%.600f", 0.5', b"0.5" + b"0" * 599),
         ("chunk", '"%512s", "x"', b" " * 511 + b"x"),
         ("text", r'"%.4s", "a\0あ"', b"a\0"),
     ]:
@@ -26,15 +29,26 @@ fn main() -> i32 {{
         std.Result::Ok(_) => 0, std.Result::Err(_) => 1
     }};
 }}""", output
+    yield "floats", r'''import io;
+fn main() {
+    let x: f64 = 0.125;
+    let y: f32 = 1.5;
+    let z: f64 = 0.00001;
+    io.printf("%.2f|%e|%g", x, y, z);
+}
+''', b"0.12|1.500000e+00|1e-05"
     yield "order", r'''import io;
 fn main() { io.print("a"); io.printf("%d", 2); io.print("b"); io.printf("!"); }
 ''', b"a2b!"
     names = ("sink", "put", "pad", "drain", "int", "text")
+    names += ("float", "float_big", "float_ratio", "float_mul", "float_cmp", "float_sub",
+              "float_scale", "float_normalize", "float_decimal", "float_increment",
+              "float_round", "float_exponent", "float_span")
     collisions = "".join(f"fn cytlus_io_fmt_{name}() {{}}\n" for name in names)
     yield "names", f"""import io;
 {collisions}
-#[export] fn show() {{ io.printf({MIXED}); }}
-fn main() {{ show(); }}""", EXPECTED
+#[export] fn show() {{ io.printf({MIXED}); io.printf("%g", 1.25); }}
+fn main() {{ show(); }}""", EXPECTED + b"1.25"
 
 
 def sprintf_cases():
@@ -42,6 +56,8 @@ def sprintf_cases():
         ("exact", len(EXPECTED), MIXED, EXPECTED),
         ("short", len(EXPECTED) - 1, MIXED, None),
         ("spare", 5, r'"A\0%s", "B"', b"A\0B"),
+        ("float_buffer", 11, '"%.2f|%G", 0.375f32, 1e6', b"0.38|1E+06"),
+        ("float_short", 3, '"%.2f", 0.375', None),
         ("zero", 0, '""', b""),
         ("empty_buffer", 0, '"x"', None),
         ("empty_result", 2, '"%.0d", 0', b""),

@@ -378,27 +378,16 @@ fn no_valid_calls_add_no_helper_module() {
 }
 
 #[test]
-fn unlowered_float_helper_blocks_rendering_even_when_unreachable() {
+fn unreachable_float_helper_emits_no_runtime() {
     let mut files = InMemoryModuleSource::new();
     files.add_file("main.cyt", "import other; fn main() {}");
     files.add_file(
         "other.cyt",
         r#"import io; pub fn unused() { io.printf("%f", 1.0); }"#,
     );
-    let (loaded, std) = crate::modules::load_for_compilation("main.cyt", &files).unwrap();
-    let error = crate::compile_loaded_with(loaded, std, TargetProfile::Hosted, true, |_| {
-        panic!("rendered stand-in")
-    })
-    .unwrap_err();
-    assert_eq!(error.diagnostics.len(), 1);
-    let diagnostic = &error.diagnostics[0];
-    assert_eq!(
-        diagnostic.message,
-        "internal error: bundled io leaf cannot be lowered"
-    );
-    let (file, local) = error.sources.locate(diagnostic.span);
-    assert_eq!(file.display_path, "<cytlus:io-format>");
-    assert_eq!(&file.source[local.start..local.end], "print_0");
+    let c = crate::compile_program("main.cyt", &files, TargetProfile::Hosted).unwrap();
+    assert!(!c.contains("cytlus_io_fmt_"));
+    assert!(!c.contains("cytlus_io_write_bytes"));
 }
 
 fn type_check(source: &str) -> Result<(), Vec<Diagnostic>> {
