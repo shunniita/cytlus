@@ -1,5 +1,6 @@
 use crate::ast::ModuleId;
 use crate::diagnostic::Span;
+use crate::io_format::spec::{Conversion, FormatKind, FormatPlan, Piece};
 use crate::types::{BodyId, BodyOwner, CallTarget, FunctionId, ResolvedType};
 use crate::validated::{FunctionDeclaration, IoLeaf, ValidatedProgram};
 use std::collections::HashSet;
@@ -16,6 +17,13 @@ pub struct IoRuntimeNeeds {
     pub newline: bool,
     pub write_bytes: bool,
     pub flush: bool,
+    pub format_core: bool,
+    pub format_put: bool,
+    pub format_pad: bool,
+    pub format_stream: bool,
+    pub format_int: bool,
+    pub format_text: bool,
+    pub format_float: bool,
 }
 
 impl IoRuntimeNeeds {
@@ -36,6 +44,27 @@ impl IoRuntimeNeeds {
             }
         }
         self.write_bytes = true;
+    }
+
+    fn add_format(&mut self, plan: &FormatPlan) {
+        use Conversion::*;
+        self.format_core = true;
+        self.format_stream |= plan.kind == FormatKind::Print;
+        self.write_bytes |= self.format_stream;
+        self.format_put |= !plan.pieces.is_empty();
+        for piece in &plan.pieces {
+            let Piece::Convert { spec, .. } = piece else {
+                continue;
+            };
+            self.format_pad = true;
+            match spec.conversion {
+                Decimal | Integer | Unsigned | Hex | UpperHex | Octal => self.format_int = true,
+                Str => self.format_text = true,
+                Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral => {
+                    self.format_float = true
+                }
+            }
+        }
     }
 
     pub fn needs_any(&self) -> bool {
@@ -178,6 +207,8 @@ impl KeepSet {
         for (index, _) in functions.iter().enumerate().filter(|(_, kept)| **kept) {
             if let Some(leaf) = validated.io_leaf(FunctionId(index)) {
                 io_needs.add(leaf);
+            } else if let Some(plan) = validated.format_plan(FunctionId(index)) {
+                io_needs.add_format(plan);
             }
         }
         Self::Selected {
@@ -759,6 +790,87 @@ mod tests {
         .expect("load must succeed");
         let (_, kept) = crate::inspect_test_io(&loaded).expect("validation must succeed");
         kept.io_needs()
+    }
+
+    #[test]
+    fn format_sections_follow_only_retained_plans() {
+        let needs = |body: &str| {
+            let mut files = InMemoryModuleSource::new();
+            files.add_file(
+                "root.cyt",
+                format!("import io; import other; fn main() {{ {body} }}"),
+            );
+            files.add_file(
+                "other.cyt",
+                r#"import io; pub fn unused() { io.printf("%s", "x"); }"#,
+            );
+            let (mut loaded, std) = crate::iterator_syntax::resolve_modules(
+                "root.cyt",
+                &files,
+                crate::TargetProfile::Hosted,
+            )
+            .unwrap();
+            let validated = crate::validated::analyze_loaded(&mut loaded, std).unwrap();
+            KeepSet::compute(&validated).io_needs()
+        };
+        let core = IoRuntimeNeeds {
+            format_core: true,
+            ..Default::default()
+        };
+        let print = IoRuntimeNeeds {
+            format_stream: true,
+            write_bytes: true,
+            ..core
+        };
+        let conversion = IoRuntimeNeeds {
+            format_put: true,
+            format_pad: true,
+            ..print
+        };
+        assert_eq!(needs(""), IoRuntimeNeeds::default());
+        assert_eq!(needs(r#"io.printf("");"#), print);
+        assert_eq!(
+            needs(r#"io.printf("%%");"#),
+            IoRuntimeNeeds {
+                format_put: true,
+                ..print
+            }
+        );
+        assert_eq!(
+            needs(r#"io.printf("%d", 1);"#),
+            IoRuntimeNeeds {
+                format_int: true,
+                ..conversion
+            }
+        );
+        assert_eq!(
+            needs(r#"io.printf("%s", "x");"#),
+            IoRuntimeNeeds {
+                format_text: true,
+                ..conversion
+            }
+        );
+        assert_eq!(
+            needs(r#"io.printf("%f", 1.0);"#),
+            IoRuntimeNeeds {
+                format_float: true,
+                ..conversion
+            }
+        );
+        let buffer = "let mut b: [u8; 1] = [0];";
+        assert_eq!(
+            needs(&format!(r#"{buffer} io.sprintf(&mut b[0..1], "");"#)),
+            core
+        );
+        assert_eq!(
+            needs(&format!(r#"{buffer} io.sprintf(&mut b[0..1], "%x", 1u8);"#)),
+            IoRuntimeNeeds {
+                format_put: true,
+                format_pad: true,
+                format_int: true,
+                ..core
+            }
+        );
     }
 
     #[test]

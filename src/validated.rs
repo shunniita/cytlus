@@ -30,6 +30,8 @@ use crate::types::{
 pub struct ValidatedProgram<'a> {
     program: &'a Program,
     semantic: SemanticModel,
+    formats: Option<crate::io_format::SharedFormats>,
+    format_indices: BTreeMap<FunctionId, usize>,
     bodies: BTreeMap<FunctionId, SemanticModel>,
     functions: Vec<FunctionDeclaration<'a>>,
     source_body_ranges: Vec<(Span, FunctionId)>,
@@ -262,6 +264,14 @@ impl<'a> ValidatedProgram<'a> {
     /// Returns the checked bundled io leaf for a function in this program.
     pub fn io_leaf(&self, function_id: FunctionId) -> Option<IoLeaf> {
         self.semantic.io_leaf(function_id)
+    }
+
+    pub(crate) fn format_plan(
+        &self,
+        id: FunctionId,
+    ) -> Option<&crate::io_format::spec::FormatPlan> {
+        let index = *self.format_indices.get(&id)?;
+        Some(&self.formats.as_ref()?.helpers[index].plan)
     }
 
     pub(crate) fn checked_shift(&self, id: FunctionId) -> Option<CheckedShift<'_>> {
@@ -909,8 +919,15 @@ pub(crate) fn analyze_program_with_sources<'a>(
         })
         .collect();
     source_body_ranges.sort_by_key(|(span, _)| span.start);
+    let format_indices = formats
+        .into_iter()
+        .flat_map(|calls| calls.helpers.iter().enumerate())
+        .filter_map(|(index, helper)| Some((semantic.format_target(&helper.name)?, index)))
+        .collect();
     Ok(ValidatedProgram {
         program,
+        formats: formats.cloned(),
+        format_indices,
         semantic,
         bodies,
         functions,

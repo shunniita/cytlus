@@ -48,11 +48,22 @@ impl CodeGenerator<'_> {
             ("write_f32", &io.write_f32),
             ("write_f64", &io.write_f64),
         ];
+        let formats = [
+            ("format_core", "cytlus_io_fmt_sink", &io.fmt_sink),
+            ("format_put", "cytlus_io_fmt_put", &io.fmt_put),
+            ("format_pad", "cytlus_io_fmt_pad", &io.fmt_pad),
+            ("format_stream", "cytlus_io_fmt_drain", &io.fmt_drain),
+            ("format_int", "cytlus_io_fmt_int", &io.fmt_int),
+            ("format_text", "cytlus_io_fmt_text", &io.fmt_text),
+        ];
         let replacements: Vec<_> = helpers
             .iter()
             .filter_map(|(base, allocated)| {
                 Some((format!("cytlus_io_{base}"), allocated.as_deref()?))
             })
+            .chain(formats.iter().filter_map(|(_, base, allocated)| {
+                Some(((*base).to_owned(), allocated.as_deref()?))
+            }))
             .chain(io.float_digits_aux.iter().map(|(suffix, allocated)| {
                 (
                     format!("cytlus_io_float_digits_{suffix}"),
@@ -62,6 +73,12 @@ impl CodeGenerator<'_> {
             .collect();
         helpers
             .iter()
+            .copied()
+            .chain(
+                formats
+                    .iter()
+                    .map(|&(section, _, allocated)| (section, allocated)),
+            )
             .filter(|(_, allocated)| allocated.is_some())
             .map(|(name, _)| rename_runtime_identifiers(section(name), &replacements))
             .collect()

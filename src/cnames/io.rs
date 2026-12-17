@@ -13,6 +13,12 @@ pub(crate) struct IoNames {
     pub float_digits: Option<String>,
     pub write_f32: Option<String>,
     pub write_f64: Option<String>,
+    pub fmt_sink: Option<String>,
+    pub fmt_put: Option<String>,
+    pub fmt_pad: Option<String>,
+    pub fmt_drain: Option<String>,
+    pub fmt_int: Option<String>,
+    pub fmt_text: Option<String>,
     pub float_digits_aux: Vec<(&'static str, String)>,
 }
 
@@ -34,6 +40,12 @@ impl IoNames {
             float_digits: helper(needs.f32_fmt || needs.f64_fmt, "cytlus_io_float_digits"),
             write_f32: helper(needs.f32_fmt, "cytlus_io_write_f32"),
             write_f64: helper(needs.f64_fmt, "cytlus_io_write_f64"),
+            fmt_sink: helper(needs.format_core, "cytlus_io_fmt_sink"),
+            fmt_put: helper(needs.format_put, "cytlus_io_fmt_put"),
+            fmt_pad: helper(needs.format_pad, "cytlus_io_fmt_pad"),
+            fmt_drain: helper(needs.format_stream, "cytlus_io_fmt_drain"),
+            fmt_int: helper(needs.format_int, "cytlus_io_fmt_int"),
+            fmt_text: helper(needs.format_text, "cytlus_io_fmt_text"),
             float_digits_aux: if needs.f32_fmt || needs.f64_fmt {
                 [
                     "big", "set", "shift", "mul", "pow10", "cmp", "add", "sub", "generate",

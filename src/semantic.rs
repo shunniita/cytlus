@@ -703,6 +703,10 @@ pub(crate) struct NullableOpaqueReturn {
 }
 
 impl SemanticModel {
+    pub(crate) fn format_target(&self, name: &str) -> Option<FunctionId> {
+        self.io.as_ref()?.format_targets.get(name).copied()
+    }
+
     pub(crate) fn io_leaf(&self, id: FunctionId) -> Option<IoLeaf> {
         self.io.as_ref()?.leaf(id)
     }
