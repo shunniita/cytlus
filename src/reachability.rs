@@ -24,6 +24,13 @@ pub struct IoRuntimeNeeds {
     pub format_int: bool,
     pub format_text: bool,
     pub format_float: bool,
+    pub read_byte: bool,
+    pub peek_byte: bool,
+    pub read: bool,
+    pub read_line: bool,
+    pub parse_digits: bool,
+    pub parse_signed: bool,
+    pub parse_unsigned: bool,
 }
 
 impl IoRuntimeNeeds {
@@ -35,10 +42,19 @@ impl IoRuntimeNeeds {
             IoLeaf::F64 => self.f64_fmt = true,
             IoLeaf::Bool => self.bool_fmt = true,
             IoLeaf::Text => {}
-            IoLeaf::Read
-            | IoLeaf::ReadLine
-            | IoLeaf::ParseSigned { .. }
-            | IoLeaf::ParseUnsigned { .. } => return,
+            IoLeaf::Read | IoLeaf::ReadLine => {
+                self.read_byte = true;
+                self.peek_byte |= leaf == IoLeaf::ReadLine;
+                self.read |= leaf == IoLeaf::Read;
+                self.read_line |= leaf == IoLeaf::ReadLine;
+                return;
+            }
+            IoLeaf::ParseSigned { .. } | IoLeaf::ParseUnsigned { .. } => {
+                self.parse_digits = true;
+                self.parse_signed |= matches!(leaf, IoLeaf::ParseSigned { .. });
+                self.parse_unsigned |= matches!(leaf, IoLeaf::ParseUnsigned { .. });
+                return;
+            }
             IoLeaf::Bytes => self.utf8_validate = true,
             IoLeaf::Line => self.newline = true,
             // Explicit flush never writes, so it alone must not pull in the writer.

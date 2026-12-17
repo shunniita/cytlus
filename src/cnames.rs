@@ -1044,7 +1044,7 @@ impl CNames {
         declarations: &[SourceDeclaration<'_>],
         registry: &mut NameRegistry,
     ) {
-        let writer = self.io.write_bytes.is_some();
+        let writer = self.io.write_bytes.is_some() || self.io.read_byte.is_some();
         for (id, name) in &mut self.functions {
             if matches!(validated.function(*id), FunctionDeclaration::Defined(function) if function.export.is_none())
             {

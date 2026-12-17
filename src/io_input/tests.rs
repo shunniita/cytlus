@@ -174,3 +174,62 @@ fn damaged_input_declarations_are_internal_errors() {
         );
     }
 }
+
+#[test]
+fn input_runtime_sections_follow_reached_leaf() {
+    for (call, expected) in [
+        (
+            "io.read(&mut b);",
+            [true, false, true, false, false, false, false],
+        ),
+        (
+            "io.read_line(&mut b);",
+            [true, true, false, true, false, false, false],
+        ),
+        (
+            "io.parse_i8(&b);",
+            [false, false, false, false, true, true, false],
+        ),
+        (
+            "io.parse_u64(&b);",
+            [false, false, false, false, true, false, true],
+        ),
+    ] {
+        let mut files = InMemoryModuleSource::new();
+        files.add_file(
+            "main.cyt",
+            format!("import io; fn f() {{ let mut b: [u8; 1] = [0]; {call} }}"),
+        );
+        let (mut loaded, std) = crate::modules::resolve_with_test_io(
+            "main.cyt",
+            &files,
+            TargetProfile::Hosted,
+            include_str!("../stdlib/io.cyt"),
+        )
+        .unwrap();
+        let (checked, calls) = crate::attach_helpers(&mut loaded, std.unwrap());
+        let validated = crate::validated::analyze_program_with_sources(
+            &loaded.program,
+            Some(checked),
+            None,
+            Some(&loaded.sources),
+            Some(&calls),
+        )
+        .unwrap();
+        let needs = crate::reachability::KeepSet::compute(&validated).io_needs();
+        assert_eq!(
+            [
+                needs.read_byte,
+                needs.peek_byte,
+                needs.read,
+                needs.read_line,
+                needs.parse_digits,
+                needs.parse_signed,
+                needs.parse_unsigned
+            ],
+            expected,
+            "{call}"
+        );
+        assert!(!needs.write_bytes && !needs.flush);
+    }
+}
