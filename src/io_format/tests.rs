@@ -27,13 +27,15 @@ fn collects_plans_by_call_span_including_nested_bodies() {
     let print = span(source, r#"io.printf("ok%%")"#);
     let buffer = span(source, r#"io.sprintf(&mut b, "%d", 42)"#);
     assert_eq!(
-        calls.get(print),
-        Some(&Ok(FormatPlan {
+        calls
+            .get(print)
+            .map(|entry| entry.map(|helper| &helper.plan)),
+        Some(Ok(&FormatPlan {
             kind: FormatKind::Print,
             pieces: vec![Piece::Literal(b"ok%".to_vec())],
         }))
     );
-    let plan = calls.get(buffer).unwrap().as_ref().unwrap();
+    let plan = &calls.get(buffer).unwrap().unwrap().plan;
     assert_eq!(plan.kind, FormatKind::Buffer);
     assert!(matches!(
         &plan.pieces[..],
@@ -101,9 +103,9 @@ fn records_one_reusable_diagnostic_at_the_offending_span() {
         let calls = FormatCalls::collect(&load(&source));
         assert_eq!(calls.entries.len(), 1, "{call}");
         let key = span(&source, call);
-        let expected = Err(Diagnostic::new(message, span(&source, target)));
-        assert_eq!(calls.get(key), Some(&expected), "{call}");
-        assert_eq!(calls.get(key), Some(&expected), "{call}");
+        let expected = Diagnostic::new(message, span(&source, target));
+        assert_eq!(calls.get(key), Some(Err(&expected)), "{call}");
+        assert_eq!(calls.get(key), Some(Err(&expected)), "{call}");
     }
 }
 
@@ -234,4 +236,132 @@ fn leaves_non_users_and_local_io_unchanged() {
         assert_eq!(loaded.program, before);
         assert_eq!(loaded.sources, sources);
     }
+}
+
+fn load_with_std(source: &str) -> (LoadedProgram, BundledStd) {
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", source);
+    let (loaded, std) = crate::modules::load_for_compilation("main.cyt", &files).unwrap();
+    (loaded, std.unwrap())
+}
+
+#[test]
+fn shares_helpers_by_kind_and_decoded_bytes_only() {
+    let source = concat!(
+        "import std; import io; fn main() { checked_add(1, 2); ",
+        "io.printf(\"\\t%.d\", 1); io.printf(\"\t%.d\", 2); ",
+        "io.sprintf(b, \"\\t%.d\", 3); io.printf(\"\\t%.0d\", 4); }",
+    );
+    let (mut loaded, std) = load_with_std(source);
+    let (checked, calls) = crate::attach_helpers(&mut loaded, std);
+    assert_eq!(checked.helper_module, Some(std.next_module));
+    let module = calls.helper_module.unwrap();
+    assert_eq!(module, ModuleId(std.next_module.0 + 1));
+    let helper = |call| calls.get(span(source, call)).unwrap().unwrap();
+    let print = helper(r#"io.printf("\t%.d", 1)"#);
+    assert!(std::ptr::eq(print, helper("io.printf(\"\t%.d\", 2)")));
+    let buffer = helper(r#"io.sprintf(b, "\t%.d", 3)"#);
+    let other = helper(r#"io.printf("\t%.0d", 4)"#);
+    assert_eq!(other.plan, print.plan);
+    assert_ne!(print.name, other.name);
+    assert_ne!(print.name, buffer.name);
+    let names: Vec<_> = loaded
+        .program
+        .functions
+        .iter()
+        .filter(|f| f.module == module)
+        .map(|f| f.name.value.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            print.name.as_str(),
+            buffer.name.as_str(),
+            other.name.as_str()
+        ]
+    );
+}
+
+#[test]
+fn synthesized_stand_ins_type_check_without_callers() {
+    for (call, signature, body) in [
+        (
+            r#"io.printf("%d%i%u%x%X%o%s%f%F%e%E%g%G", 0,1,2,3,4,5,6,7,8,9,10,11,12)"#,
+            "fn print_0(format: str, a0: i64, a1: i64, a2: u64, a3: u64, a4: u64, a5: u64, a6: str, a7: f64, a8: f64, a9: f64, a10: f64, a11: f64, a12: f64) -> std.Result<Unit, io.Error>",
+            "return std.Result::<Unit, io.Error>::Err(io.Error::Write());",
+        ),
+        (
+            r#"io.sprintf(&mut b, "%x", 1)"#,
+            "fn buffer_0(buffer: &mut [u8], format: str, a0: u64) -> std.Result<i64, io.SprintfError>",
+            "return std.Result::<i64, io.SprintfError>::Err(io.SprintfError::BufferTooSmall());",
+        ),
+    ] {
+        let (mut loaded, std) = load_with_std(&format!("import io; fn caller() {{ {call}; }}"));
+        let (checked, calls) = crate::attach_helpers(&mut loaded, std);
+        assert_eq!(calls.helper_module, Some(std.next_module));
+        let imports = &loaded.program.imports;
+        assert_eq!(
+            crate::ast::Import::resolve(imports, std.next_module, "std"),
+            Some(std.module)
+        );
+        assert_eq!(
+            crate::ast::Import::resolve(imports, std.next_module, "io"),
+            loaded.bundled_io_module
+        );
+        let file = loaded.sources.files().last().unwrap();
+        assert_eq!(file.display_path, "<cytlus:io-format>");
+        assert!(file.source.contains(signature), "{}", file.source);
+        assert!(file.source.contains(body), "{}", file.source);
+        loaded.program.functions.retain(|f| f.module != ModuleId(0));
+        crate::validated::analyze_program_with_sources(
+            &loaded.program,
+            Some(checked),
+            None,
+            Some(&loaded.sources),
+        )
+        .unwrap();
+    }
+}
+
+#[test]
+fn no_valid_calls_add_no_helper_module() {
+    for body in ["io.print(1);", "io.printf();"] {
+        let (mut loaded, std) = load_with_std(&format!("import io; fn main() {{ {body} }}"));
+        std.omit_unused_functions(&mut loaded.program);
+        let checked = crate::checked_operations::attach(&mut loaded, std);
+        let program = loaded.program.clone();
+        let sources = loaded.sources.clone();
+        let calls = attach(&mut loaded, std, checked);
+        assert!(calls.helper_module.is_none());
+        assert!(calls.helpers.is_empty());
+        assert_eq!(loaded.program, program);
+        assert_eq!(loaded.sources, sources);
+    }
+}
+
+#[test]
+fn unlowered_format_helper_blocks_rendering_even_when_unreachable() {
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", r#"import io; fn main() { io.printf("ok"); }"#);
+    // Let the call pass ordinary name resolution before format typing is wired in.
+    let io = concat!(
+        include_str!("../stdlib/io.cyt"),
+        "\npub fn printf(format: str) { format; }"
+    );
+    let (loaded, std) =
+        crate::modules::resolve_with_test_io("main.cyt", &files, TargetProfile::Hosted, io)
+            .unwrap();
+    let error = crate::compile_loaded_with(loaded, std, TargetProfile::Hosted, true, |_| {
+        panic!("rendered stand-in")
+    })
+    .unwrap_err();
+    assert_eq!(error.diagnostics.len(), 1);
+    let diagnostic = &error.diagnostics[0];
+    assert_eq!(
+        diagnostic.message,
+        "internal error: bundled io leaf cannot be lowered"
+    );
+    let (file, local) = error.sources.locate(diagnostic.span);
+    assert_eq!(file.display_path, "<cytlus:io-format>");
+    assert_eq!(&file.source[local.start..local.end], "print_0");
 }

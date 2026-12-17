@@ -2,7 +2,6 @@ use crate::diagnostic::{Diagnostic, Span};
 use crate::token::Token;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum FormatKind {
     Print,
     Buffer,
@@ -64,7 +63,6 @@ impl Flags {
     pub(crate) const ZERO: Self = Self(16);
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn parse(
     kind: FormatKind,
     value: &[u8],

@@ -3,12 +3,13 @@ pub(crate) mod spec;
 use std::collections::{HashMap, HashSet};
 
 use crate::ast::{CallTypeArguments, Expression, ModuleId, Program};
+use crate::checked_operations::CheckedOperations;
 use crate::diagnostic::{Diagnostic, Span};
 use crate::lexer::Lexer;
-use crate::modules::{LoadedProgram, program_needs_sprintf_error};
+use crate::modules::{BundledStd, LoadedProgram, program_needs_sprintf_error};
 use crate::parser::Parser;
 use crate::semantic::dependency_expressions;
-use spec::{FormatKind, FormatPlan, Piece};
+use spec::{Conversion, FormatKind, FormatPlan, Piece};
 
 fn io_aliases(program: &Program, io: ModuleId) -> HashMap<ModuleId, HashSet<&str>> {
     let mut aliases = HashMap::<_, HashSet<_>>::new();
@@ -23,42 +24,71 @@ fn io_aliases(program: &Program, io: ModuleId) -> HashMap<ModuleId, HashSet<&str
     aliases
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct FormatHelper {
+    pub(crate) name: String,
+    pub(crate) plan: FormatPlan,
+}
+
 #[derive(Default)]
 pub(crate) struct FormatCalls {
-    entries: HashMap<Span, Result<FormatPlan, Diagnostic>>,
+    pub(crate) helper_module: Option<ModuleId>,
+    pub(crate) helpers: Vec<FormatHelper>,
+    entries: HashMap<Span, Result<usize, Diagnostic>>,
 }
 
 impl FormatCalls {
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn collect(loaded: &LoadedProgram) -> Self {
         let mut calls = Self::default();
         let Some(io) = loaded.bundled_io_module else {
             return calls;
         };
+        let mut indices = HashMap::new();
         let aliases = io_aliases(&loaded.program, io);
         for function in &loaded.program.functions {
             let Some(names) = aliases.get(&function.module) else {
                 continue;
             };
             for expression in dependency_expressions(&function.body) {
-                if let Some(entry) = format_call(expression, names) {
-                    calls.entries.insert(expression.span(), entry);
-                }
+                let Some(entry) = format_call(expression, names) else {
+                    continue;
+                };
+                let index = entry.map(|(bytes, plan)| {
+                    *indices
+                        .entry((plan.kind, bytes))
+                        .or_insert_with(|| calls.add_helper(plan))
+                });
+                calls.entries.insert(expression.span(), index);
             }
         }
         calls
     }
 
+    fn add_helper(&mut self, plan: FormatPlan) -> usize {
+        let index = self.helpers.len();
+        let stem = match plan.kind {
+            FormatKind::Print => "print",
+            FormatKind::Buffer => "buffer",
+        };
+        self.helpers.push(FormatHelper {
+            name: format!("{stem}_{index}"),
+            plan,
+        });
+        index
+    }
+
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) fn get(&self, call: Span) -> Option<&Result<FormatPlan, Diagnostic>> {
-        self.entries.get(&call)
+    pub(crate) fn get(&self, call: Span) -> Option<Result<&FormatHelper, &Diagnostic>> {
+        self.entries
+            .get(&call)
+            .map(|entry| entry.as_ref().map(|&index| &self.helpers[index]))
     }
 }
 
-fn format_call(
-    expression: &Expression,
+fn format_call<'a>(
+    expression: &'a Expression,
     aliases: &HashSet<&str>,
-) -> Option<Result<FormatPlan, Diagnostic>> {
+) -> Option<Result<(&'a [u8], FormatPlan), Diagnostic>> {
     let Expression::Call {
         function,
         type_arguments,
@@ -87,12 +117,12 @@ fn format_call(
     ))
 }
 
-fn plan_call(
+fn plan_call<'a>(
     kind: FormatKind,
     call: Span,
     type_arguments: Option<&CallTypeArguments>,
-    arguments: &[Expression],
-) -> Result<FormatPlan, Diagnostic> {
+    arguments: &'a [Expression],
+) -> Result<(&'a [u8], FormatPlan), Diagnostic> {
     let (name, position) = match kind {
         FormatKind::Print => ("printf", 0),
         FormatKind::Buffer => ("sprintf", 1),
@@ -133,10 +163,94 @@ fn plan_call(
             call,
         ));
     }
-    Ok(plan)
+    Ok((value.as_bytes(), plan))
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn attach(
+    loaded: &mut LoadedProgram,
+    std: BundledStd,
+    checked: CheckedOperations,
+) -> FormatCalls {
+    let Some(io) = loaded.bundled_io_module else {
+        return FormatCalls::default();
+    };
+    add_sprintf_error(loaded);
+    let mut calls = FormatCalls::collect(loaded);
+    if calls.helpers.is_empty() {
+        return calls;
+    }
+    let module = checked
+        .helper_module
+        .map_or(std.next_module, |id| ModuleId(id.0 + 1));
+    let mut source = String::from("import std;\nimport io;\n");
+    for helper in &calls.helpers {
+        helper.append_source(&mut source);
+    }
+    let base = loaded.sources.push("<cytlus:io-format>", &source);
+    let mut parser = Parser::new(Lexer::with_base(source, base));
+    let helpers = parser.parse_program();
+    assert!(
+        parser.diagnostics.is_empty(),
+        "invalid compiler-supplied io format module"
+    );
+    for mut import in helpers.imports {
+        import.module = module;
+        import.target_module = match import.name.value.as_str() {
+            "std" => std.module,
+            "io" => io,
+            _ => unreachable!("unexpected io format import"),
+        };
+        loaded.program.imports.push(import);
+    }
+    for mut function in helpers.functions {
+        function.module = module;
+        loaded.program.functions.push(function);
+    }
+    calls.helper_module = Some(module);
+    calls
+}
+
+impl FormatHelper {
+    fn append_source(&self, source: &mut String) {
+        use std::fmt::Write;
+        let (buffer, use_buffer, result, error) = match self.plan.kind {
+            FormatKind::Print => ("", "", "Unit, io.Error", "io.Error::Write()"),
+            FormatKind::Buffer => (
+                "buffer: &mut [u8], ",
+                "buffer.len; ",
+                "i64, io.SprintfError",
+                "io.SprintfError::BufferTooSmall()",
+            ),
+        };
+        write!(source, "fn {}({buffer}format: str", self.name).unwrap();
+        let mut uses = String::new();
+        for piece in &self.plan.pieces {
+            if let Piece::Convert { argument, spec } = piece {
+                let ty = parameter_type(spec.conversion);
+                write!(source, ", a{argument}: {ty}").unwrap();
+                write!(uses, " a{argument};").unwrap();
+            }
+        }
+        writeln!(source, ") -> std.Result<{result}> {{").unwrap();
+        writeln!(source, "    {use_buffer}format;{uses}").unwrap();
+        writeln!(
+            source,
+            "    return std.Result::<{result}>::Err({error});\n}}"
+        )
+        .unwrap();
+    }
+}
+
+fn parameter_type(conversion: Conversion) -> &'static str {
+    use Conversion::*;
+    match conversion {
+        Decimal | Integer => "i64",
+        Unsigned | Hex | UpperHex | Octal => "u64",
+        Str => "str",
+        Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral => "f64",
+    }
+}
+
 pub(crate) fn add_sprintf_error(loaded: &mut LoadedProgram) {
     let Some(io) = loaded.bundled_io_module else {
         return;
