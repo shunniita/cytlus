@@ -58,6 +58,9 @@ def build(directory, config, source="generated.c", defines=()):
     else:
         flags = ["-std=" + std, "-" + opt, *matrix.STRICT, "-I.", "-o", exe.name,
                  *("-D" + name for name in defines)]
+        # Clang on the CI runner uses the UCRT headers, which deprecate the drivers' scanf.
+        if os.name == "nt" and (source == "driver.c" or defines):
+            flags.append("-D_CRT_SECURE_NO_WARNINGS")
     cmd = [binary, *flags, source]
     print(directory.name, subprocess.list2cmdline(cmd), flush=True)
     start = time.monotonic()
