@@ -21,9 +21,11 @@ pub(crate) fn program_needs_bundled_std(program: &Program) -> bool {
 pub(crate) fn program_needs_io_input(
     program: &Program,
     aliases: &HashMap<ModuleId, HashSet<&str>>,
+    targets: &[&str],
 ) -> bool {
     program_mentions(program, |module| {
         aliases.get(&module).map(|names| Search::IoInput {
+            targets,
             names,
             constants: program.const_syntax.as_ref(),
         })
@@ -92,6 +94,7 @@ enum Search<'a> {
         constants: Option<&'a ConstSyntax>,
     },
     IoInput {
+        targets: &'a [&'a str],
         names: &'a HashSet<&'a str>,
         constants: Option<&'a ConstSyntax>,
     },
@@ -102,8 +105,8 @@ impl Search<'_> {
         match self {
             Self::Std => module == IMPLICIT_STD_MODULE,
             Self::SprintfError { names, .. } => name == "SprintfError" && names.contains(module),
-            Self::IoInput { names, .. } => {
-                crate::io_input::INPUT_NAMES.contains(&name) && names.contains(module)
+            Self::IoInput { names, targets, .. } => {
+                targets.contains(&name) && names.contains(module)
             }
         }
     }

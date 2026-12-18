@@ -233,3 +233,116 @@ fn input_runtime_sections_follow_reached_leaf() {
         assert!(!needs.write_bytes && !needs.flush);
     }
 }
+
+#[test]
+fn float_declarations_are_injected_only_for_matching_references() {
+    for reference in [
+        "fn f(b: &[u8]) { io.parse_f32(&b); }",
+        "fn f(b: &[u8]) { io.parse_f64(&b); }",
+        "fn f(e: io.ParseFloatError) {}",
+        "struct S { e: io.ParseFloatError }",
+        "fn f() { let p = io.parse_f32; }",
+    ] {
+        let mut loaded = load(&format!("import io; {reference}"));
+        let original = loaded.program.clone();
+        add_input_declarations_with_float(&mut loaded);
+        assert_eq!(
+            &loaded.program.enums[..original.enums.len()],
+            &original.enums
+        );
+        assert_eq!(
+            &loaded.program.functions[..original.functions.len()],
+            &original.functions
+        );
+        let enums: Vec<_> = loaded.program.enums[original.enums.len()..]
+            .iter()
+            .map(|e| e.name.value.as_str())
+            .collect();
+        assert_eq!(enums, ["ReadError", "ParseIntError", "ParseFloatError"]);
+        let functions: Vec<_> = loaded.program.functions[original.functions.len()..]
+            .iter()
+            .map(|f| f.name.value.as_str())
+            .collect();
+        assert_eq!(&functions[..10], &INPUT_NAMES[2..]);
+        assert_eq!(&functions[10..], ["parse_f32", "parse_f64"]);
+        let io = loaded.bundled_io_module.unwrap();
+        assert!(
+            loaded.program.enums[original.enums.len()..]
+                .iter()
+                .all(|e| e.module == io && e.public.is_some())
+        );
+        assert!(
+            loaded.program.functions[original.functions.len()..]
+                .iter()
+                .all(|f| f.module == io && f.public.is_some())
+        );
+    }
+}
+
+#[test]
+fn float_injection_preserves_non_users_and_ordinary_loading() {
+    for source in [
+        "import io; fn f() { io.print(1); }",
+        "import io; fn parse_f32() {} enum ParseFloatError { Mine } fn f() { parse_f32(); }",
+        "fn parse_f64() {} fn f() { parse_f64(); }",
+    ] {
+        let mut loaded = load(source);
+        let before = loaded.program.clone();
+        let sources = loaded.sources.clone();
+        add_input_declarations_with_float(&mut loaded);
+        assert_eq!(loaded.program, before);
+        assert_eq!(loaded.sources, sources);
+    }
+    let mut loaded =
+        load("import io; fn f(e: io.ParseFloatError) { io.parse_f32(&b); io.parse_f64(&b); }");
+    let before = loaded.program.clone();
+    add_input_declarations(&mut loaded);
+    assert_eq!(loaded.program, before);
+    for name in ["parse_f32", "parse_f64"] {
+        assert!(analyzed(&format!("import io; fn f(b: &[u8]) {{ io.{name}(&b); }}")).is_err());
+    }
+}
+#[test]
+fn float_injection_uses_bundled_identity_and_import_aliases() {
+    let mut files = InMemoryModuleSource::new();
+    files.add_file(
+        "main.cyt",
+        "import alias; fn f(e: alias.ParseFloatError) {}",
+    );
+    files.add_file("alias.cyt", "pub fn print() {}");
+    let mut loaded = load_program("main.cyt", &files).unwrap();
+    // The loader records module identity separately from each importing name.
+    let alias = loaded
+        .program
+        .imports
+        .iter()
+        .find(|i| i.name.value == "alias")
+        .unwrap()
+        .target_module;
+    loaded.bundled_io_module = Some(alias);
+    add_input_declarations_with_float(&mut loaded);
+    assert_eq!(
+        loaded.program.enums.last().unwrap().name.value,
+        "ParseFloatError"
+    );
+    assert_eq!(loaded.program.enums.last().unwrap().module, alias);
+
+    files.add_file("main.cyt", "import io; fn f() { io.parse_f32(); }");
+    files.add_file("io.cyt", "pub fn parse_f32() {}");
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let (mut loaded, _) =
+            crate::iterator_syntax::resolve_modules("main.cyt", &files, profile).unwrap();
+        assert!(loaded.bundled_io_module.is_none());
+        let before = loaded.program.clone();
+        let sources = loaded.sources.clone();
+        add_input_declarations_with_float(&mut loaded);
+        assert_eq!(loaded.program, before);
+        assert_eq!(loaded.sources, sources);
+    }
+    let mut absent = InMemoryModuleSource::new();
+    absent.add_file("main.cyt", "import io; fn f() { io.parse_f64(&b); }");
+    assert!(
+        crate::iterator_syntax::resolve_modules("main.cyt", &absent, TargetProfile::Freestanding)
+            .is_err()
+    );
+}

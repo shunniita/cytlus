@@ -25,11 +25,44 @@ pub(crate) fn add_input_declarations(loaded: &mut LoadedProgram) {
     let Some(io) = loaded.bundled_io_module else {
         return;
     };
-    if !program_needs_io_input(&loaded.program, &io_aliases(&loaded.program, io)) {
-        return;
+    let aliases = io_aliases(&loaded.program, io);
+    if program_needs_io_input(&loaded.program, &aliases, &INPUT_NAMES) {
+        append_declarations(loaded, io, "<cytlus:io-input>", SOURCE);
     }
-    let base = loaded.sources.push("<cytlus:io-input>", SOURCE);
-    let mut parser = Parser::new(Lexer::with_base(SOURCE.to_owned(), base));
+}
+
+#[cfg(test)]
+const FLOAT_NAMES: [&str; 3] = ["ParseFloatError", "parse_f32", "parse_f64"];
+
+#[cfg(test)]
+pub(crate) fn add_input_declarations_with_float(loaded: &mut LoadedProgram) {
+    let Some(io) = loaded.bundled_io_module else {
+        return;
+    };
+    let aliases = io_aliases(&loaded.program, io);
+    let floats = program_needs_io_input(&loaded.program, &aliases, &FLOAT_NAMES);
+    let inputs = program_needs_io_input(&loaded.program, &aliases, &INPUT_NAMES);
+    if inputs || floats {
+        append_declarations(loaded, io, "<cytlus:io-input>", SOURCE);
+    }
+    if floats {
+        append_declarations(
+            loaded,
+            io,
+            "<cytlus:io-parse-float>",
+            include_str!("stdlib/io_parse_float.cyt"),
+        );
+    }
+}
+
+fn append_declarations(
+    loaded: &mut LoadedProgram,
+    io: crate::ast::ModuleId,
+    label: &str,
+    source: &str,
+) {
+    let base = loaded.sources.push(label, source);
+    let mut parser = Parser::new(Lexer::with_base(source.to_owned(), base));
     let program = parser.parse_program();
     assert!(
         parser.diagnostics.is_empty(),

@@ -1,0 +1,12 @@
+pub enum ParseFloatError { Invalid, OutOfRange }
+
+// Bodies are stand-ins: code generation replaces them, and they fail if ever emitted unreplaced.
+pub fn parse_f32(text: &[u8]) -> std.Result<f32, ParseFloatError> {
+    text.len;
+    return std.Result::<f32, ParseFloatError>::Err(ParseFloatError::Invalid());
+}
+
+pub fn parse_f64(text: &[u8]) -> std.Result<f64, ParseFloatError> {
+    text.len;
+    return std.Result::<f64, ParseFloatError>::Err(ParseFloatError::Invalid());
+}
