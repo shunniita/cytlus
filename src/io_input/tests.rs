@@ -245,7 +245,7 @@ fn float_declarations_are_injected_only_for_matching_references() {
     ] {
         let mut loaded = load(&format!("import io; {reference}"));
         let original = loaded.program.clone();
-        add_input_declarations_with_float(&mut loaded);
+        add_input_declarations(&mut loaded);
         assert_eq!(
             &loaded.program.enums[..original.enums.len()],
             &original.enums
@@ -289,17 +289,9 @@ fn float_injection_preserves_non_users_and_ordinary_loading() {
         let mut loaded = load(source);
         let before = loaded.program.clone();
         let sources = loaded.sources.clone();
-        add_input_declarations_with_float(&mut loaded);
+        add_input_declarations(&mut loaded);
         assert_eq!(loaded.program, before);
         assert_eq!(loaded.sources, sources);
-    }
-    let mut loaded =
-        load("import io; fn f(e: io.ParseFloatError) { io.parse_f32(&b); io.parse_f64(&b); }");
-    let before = loaded.program.clone();
-    add_input_declarations(&mut loaded);
-    assert_eq!(loaded.program, before);
-    for name in ["parse_f32", "parse_f64"] {
-        assert!(analyzed(&format!("import io; fn f(b: &[u8]) {{ io.{name}(&b); }}")).is_err());
     }
 }
 #[test]
@@ -320,7 +312,7 @@ fn float_injection_uses_bundled_identity_and_import_aliases() {
         .unwrap()
         .target_module;
     loaded.bundled_io_module = Some(alias);
-    add_input_declarations_with_float(&mut loaded);
+    add_input_declarations(&mut loaded);
     assert_eq!(
         loaded.program.enums.last().unwrap().name.value,
         "ParseFloatError"
@@ -335,7 +327,7 @@ fn float_injection_uses_bundled_identity_and_import_aliases() {
         assert!(loaded.bundled_io_module.is_none());
         let before = loaded.program.clone();
         let sources = loaded.sources.clone();
-        add_input_declarations_with_float(&mut loaded);
+        add_input_declarations(&mut loaded);
         assert_eq!(loaded.program, before);
         assert_eq!(loaded.sources, sources);
     }
@@ -375,7 +367,7 @@ fn float_pipeline(
     .unwrap();
     let std = std.unwrap();
     std.omit_unused_functions(&mut loaded.program);
-    add_input_declarations_with_float(&mut loaded);
+    add_input_declarations(&mut loaded);
     let checked = crate::checked_operations::attach(&mut loaded, std);
     let calls: crate::io_format::SharedFormats =
         crate::io_format::attach(&mut loaded, std, checked).into();
@@ -656,7 +648,7 @@ fn probe() -> i32 {{
     }};
 }}"#
         );
-        let (output, _, _) = float_pipeline(&source, |_| {}).unwrap();
+        let output = public_float_output(&source);
         run_float_generated_c(&output.c, ty);
     }
 }
@@ -686,7 +678,7 @@ fn float_input_runtime_identifiers_are_all_collision_safe() {
     let source = format!(
         "import io; {declarations} fn probe() -> i32 {{ let b: [u8; 1] = [49]; let std.Result::Ok(a) = io.parse_f32(&b) else {{ return 1; }}; let std.Result::Ok(wide) = io.parse_f64(&b) else {{ return 2; }}; if a != 1.0f32 || wide != 1.0f64 {{ return 3; }} return 0; }}"
     );
-    let (output, _, _) = float_pipeline(&source, |_| {}).unwrap();
+    let output = public_float_output(&source);
     for name in names {
         assert!(output.c.contains(&format!("{name}_")), "{name}");
     }
@@ -714,7 +706,7 @@ fn probe() -> i32 {
     if a != 1.0f32 || wide != 1.0f64 { return 3; }
     return 0;
 }"#;
-    let (output, _, _) = float_pipeline(source, |_| {}).unwrap();
+    let output = public_float_output(source);
     for name in [
         "cytlus_io_parse_float",
         "cytlus_io_parse_f32",
@@ -723,4 +715,101 @@ fn probe() -> i32 {
         assert!(output.c.contains(&format!("{name}_")));
     }
     run_float_generated_c(&output.c, "extern");
+}
+
+fn public_float_output(source: &str) -> crate::ProgramWithHeader {
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", source);
+    files.add_file(
+        "hidden.cyt",
+        "import io; fn unused(b: &[u8]) { io.parse_f32(&b); io.parse_f64(&b); }",
+    );
+    crate::compile_program_with_header("main.cyt", &files, TargetProfile::Hosted).unwrap()
+}
+
+#[test]
+fn public_float_path_generates_only_reached_widths() {
+    for (calls, narrow, wide) in [
+        ("io.parse_f32(&b);", true, false),
+        ("io.parse_f64(&b);", false, true),
+        ("io.parse_f32(&b); io.parse_f64(&b);", true, true),
+        ("", false, false),
+    ] {
+        let output = public_float_output(&format!(
+            "import io; fn probe() -> i32 {{ let b: [u8; 1] = [49]; {calls} return b[0] as i32 - 49; }}"
+        ));
+        assert_eq!(
+            output
+                .c
+                .matches("static inline int cytlus_io_parse_float(")
+                .count(),
+            usize::from(narrow || wide)
+        );
+        assert_eq!(
+            output.c.matches("static int cytlus_io_parse_f32(").count(),
+            usize::from(narrow)
+        );
+        assert_eq!(
+            output.c.matches("static int cytlus_io_parse_f64(").count(),
+            usize::from(wide)
+        );
+        assert!(!output.header.contains("cytlus_io_parse_"));
+        if narrow || wide {
+            assert!(
+                output.c.find("#include <stdint.h>").unwrap()
+                    < output
+                        .c
+                        .find("static inline int cytlus_io_parse_float(")
+                        .unwrap()
+            );
+        }
+        run_float_generated_c(&output.c, &format!("public-{narrow}-{wide}"));
+    }
+}
+
+#[test]
+fn public_float_type_and_unreached_calls_have_no_runtime() {
+    for source in [
+        "import io; fn f(e: io.ParseFloatError) {}",
+        "import io; import hidden; fn probe() -> i32 { return 0; }",
+    ] {
+        let output = public_float_output(source);
+        assert!(!output.c.contains("cytlus_io_parse_float"));
+        assert!(!output.header.contains("cytlus_io_parse_"));
+    }
+}
+
+#[test]
+fn public_float_arguments_use_normal_type_diagnostics() {
+    for name in ["parse_f32", "parse_f64"] {
+        let mut files = InMemoryModuleSource::new();
+        files.add_file("main.cyt", format!("import io; fn f() {{ io.{name}(1); }}"));
+        let failure =
+            crate::compile_program("main.cyt", &files, TargetProfile::Hosted).unwrap_err();
+        assert!(!failure.diagnostics.is_empty());
+        assert!(
+            failure
+                .diagnostics
+                .iter()
+                .all(|d| !d.message.contains("internal error")
+                    && !d.message.contains("undefined function"))
+        );
+    }
+}
+
+#[test]
+fn public_float_respects_local_io_and_freestanding() {
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let mut files = InMemoryModuleSource::new();
+        files.add_file(
+            "main.cyt",
+            "import io; fn probe() -> i32 { return io.parse_f32(); }",
+        );
+        files.add_file("io.cyt", "pub fn parse_f32() -> i32 { return 0; }");
+        let output = crate::compile_program_with_header("main.cyt", &files, profile).unwrap();
+        assert!(!output.c.contains("cytlus_io_parse_float"));
+    }
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("main.cyt", "import io; fn f() {}");
+    assert!(crate::compile_program("main.cyt", &files, TargetProfile::Freestanding).is_err());
 }

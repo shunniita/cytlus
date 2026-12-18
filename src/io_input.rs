@@ -21,20 +21,9 @@ pub(crate) const INPUT_NAMES: [&str; 12] = [
 
 const SOURCE: &str = include_str!("stdlib/io_input.cyt");
 
-pub(crate) fn add_input_declarations(loaded: &mut LoadedProgram) {
-    let Some(io) = loaded.bundled_io_module else {
-        return;
-    };
-    let aliases = io_aliases(&loaded.program, io);
-    if program_needs_io_input(&loaded.program, &aliases, &INPUT_NAMES) {
-        append_declarations(loaded, io, "<cytlus:io-input>", SOURCE);
-    }
-}
-
 pub(crate) const FLOAT_NAMES: [&str; 3] = ["ParseFloatError", "parse_f32", "parse_f64"];
 
-#[cfg(test)]
-pub(crate) fn add_input_declarations_with_float(loaded: &mut LoadedProgram) {
+pub(crate) fn add_input_declarations(loaded: &mut LoadedProgram) {
     let Some(io) = loaded.bundled_io_module else {
         return;
     };
