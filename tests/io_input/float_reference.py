@@ -118,16 +118,23 @@ def boundary_cases():
         infinity = (2 * bias + 1) << p
         # Lower/upper midpoint parity and a carry into the next exponent.
         boundaries = [
-            (2 ** (p + 1) + 1, -p - 1, one, "tie-even-down"),
-            (2 ** (p + 1) + 3, -p - 1, one + 2, "tie-even-up"),
-            (2 ** (p + 2) - 1, -p - 1, (bias + 1) << p, "carry"),
-            (1, -bias - p, None, "zero-midpoint"),
-            (3, -bias - p, 2, "subnormal-tie"),
-            (2 ** (p + 1) - 1, -bias - p, minimum_normal, "normal-midpoint"),
-            (2 ** (p + 2) - 1, bias - p - 1, None, "overflow-midpoint"),
+            (2 ** (p + 1) + 1, -p - 1, one, one, "tie-even-down"),
+            (2 ** (p + 1) + 3, -p - 1, one + 1, one + 2, "tie-even-up"),
+            (2 ** (p + 2) - 1, -p - 1, ((bias + 1) << p) - 1, (bias + 1) << p, "carry"),
+            (1, -bias - p, 0, 0, "zero-midpoint"),
+            (3, -bias - p, 1, 2, "subnormal-tie"),
+            (2 ** (p + 1) - 1, -bias - p, minimum_normal - 1, minimum_normal, "normal-midpoint"),
+            (2 ** (p + 2) - 1, bias - p - 1, infinity - 1, infinity, "overflow-midpoint"),
         ]
-        for coefficient, exponent, expected, name in boundaries:
-            yield kind, name, dyadic_decimal(coefficient, exponent), ("OutOfRange", None) if expected is None else ("Ok", expected)
+        for coefficient, exponent, lower, tie, name in boundaries:
+            # One tenth of the exact decimal's last place remains inside
+            # either neighboring rounding interval, including zero/overflow.
+            places = max(0, -exponent) + 1
+            scaled = (coefficient << exponent) * 10 ** places if exponent >= 0 else coefficient * 5 ** -exponent * 10
+            for delta, bits, side in ((-1, lower, "below"), (0, tie, "tie"), (1, lower + 1, "above")):
+                raw = str(scaled + delta).encode() + b"e-" + str(places).encode()
+                expected = ("OutOfRange", None) if bits in (0, infinity) else ("Ok", bits)
+                yield kind, name + "-" + side, raw, expected
         yield kind, "negative-zero", b"-0e" + b"9" * 5000, ("Ok", 1 << (width - 1))
         yield kind, "negative-one", b"-1", ("Ok", one | (1 << (width - 1)))
         yield kind, "half", b"-.5", ("Ok", ((bias - 1) << p) | (1 << (width - 1)))
@@ -155,17 +162,19 @@ def boundary_cases():
             yield "f64", "late-midpoint", raw, ("Ok", bits)
 
 
+    for kind, raw, expected in (("f32", b"1e-46", None), ("f32", b"9e-46", 1),
+                                ("f32", b"3e38", 0x7f61b1e6), ("f32", b"4e38", None),
+                                ("f64", b"1e-324", None), ("f64", b"9e-324", 2),
+                                ("f64", b"1e308", 0x7fe1ccf385ebc8a0), ("f64", b"2e308", None)):
+        yield kind, "decimal-endpoint", raw, (("OutOfRange", None) if expected is None else ("Ok", expected))
+
+
 def self_test():
     cases = list(boundary_cases())
     for kind, name, raw, expected in cases:
         actual = reference(raw, kind)
         assert actual == expected, (kind, name, expected, actual)
-    for kind, raw, expected in (("f32", b"1e-46", None), ("f32", b"9e-46", 1),
-                                ("f32", b"3e38", 0x7f61b1e6), ("f32", b"4e38", None),
-                                ("f64", b"1e-324", None), ("f64", b"9e-324", 2),
-                                ("f64", b"1e308", 0x7fe1ccf385ebc8a0), ("f64", b"2e308", None)):
-        assert reference(raw, kind) == (("OutOfRange", None) if expected is None else ("Ok", expected))
-    print(json.dumps({"self_test": "passed", "cases": len(cases) + 8}))
+    print(json.dumps({"self_test": "passed", "cases": len(cases)}))
 
 
 def main():

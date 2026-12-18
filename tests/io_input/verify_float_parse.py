@@ -147,11 +147,14 @@ def check_midpoints(executable):
 
 def check_real(executable, kinds):
     from float_reference import reference, boundary_cases
+    cases = list(boundary_cases())
+    for kind, name, text, wanted in cases:
+        assert reference(text, kind) == wanted, (kind, name, "independent oracle")
+    # Preserve prior cross-width inputs and add the expanded boundary corpus.
     texts = [b"1", b"NaN", b"inf", b"-inf", b"-0", b"-0e999999", b"1e-45",
              b"1e-324", b"9e-324", b"3e38", b"4e38", b"1e308", b"2e308",
              b"1e9999x", b"1\x00", b"+inf", b"", b"1e+", b"1" + b"0"*10000 + b"e-10000"]
-    for item in boundary_cases():
-        texts.append(item[2] if isinstance(item, tuple) else item)
+    texts.extend(item[2] for item in cases)
     count = 0
     for kind in kinds:
         for text in texts:
@@ -165,6 +168,40 @@ def check_real(executable, kinds):
             assert actual == expected, (kind, text[:80], actual, expected)
             count += 1
     return count
+
+
+def check_rounding_controls(runtime, args):
+    """Compile faulty conversions; unchanged hand oracles must reject them."""
+    sticky = "return value->tail_nonzero ? 1 : 0;"
+    narrow = "*out = result.value;"
+    assert runtime.count(sticky) == 1
+    # First round with the production f64 path, then round its value to f32.
+    double_round = """*out = result.value;
+        union { uint64_t bits; double value; } intermediate;
+        int wide_status = cytlus_io_parse_float(ptr, len, 1, &intermediate.bits);
+        if (wide_status) return wide_status;
+        *out = (float)intermediate.value;"""
+    assert runtime.count(narrow) == 2
+    controls = (("sticky", runtime.replace(sticky, "return 0;"), ("f32", "f64")),
+                ("double-round", runtime.replace(narrow, double_round, 1), ("f32",)))
+    for name, faulty, kinds in controls:
+        (args.work_dir / "normalize_runtime.h").write_text(faulty)
+        executable = args.work_dir / (name + ".exe")
+        subprocess.run([args.cc, "-I", str(args.work_dir.resolve()), "-std=" + args.std,
+                        "-" + args.opt, "-Wall", "-Wextra", "-Werror", "-DFLOAT_DRIVER_REAL",
+                        str(HERE / "test_float_parse.c"), "-o", str(executable)], check=True)
+        from float_reference import boundary_cases
+        for kind in kinds:
+            case_name = "late-sticky" if kind == "f32" else "late-midpoint"
+            # Last f64 late-midpoint is (2^54-3)*2^-1075 + 10^-1200.
+            selected = [case for case in boundary_cases() if case[:2] == (kind, case_name)][-1]
+            text, expected = selected[2:]
+            wrong = "3f800000" if kind == "f32" else "001ffffffffffffe"
+            actual = observe(executable, kind, b"\xff" + text + b"x\x00", 1, len(text))
+            assert expected == ("Ok", int(wrong, 16) + 1), selected[:2]
+            assert actual == (0, wrong), (name, kind, "unexpected mutant outcome", actual)
+            print(f"negative-control {name} {kind}: {case_name} wrong={wrong} expected={expected[1]:x} detected")
+    (args.work_dir / "normalize_runtime.h").write_text(runtime)
 
 
 def main():
@@ -191,6 +228,7 @@ def main():
                 command.append("-DFLOAT_DRIVER_ONLY_" + mode)
             subprocess.run(command + [str(HERE / "test_float_parse.c"), "-o", str(executable)], check=True)
             print(f"PASS real {mode} observations={check_real(executable, kinds)}")
+        check_rounding_controls("\n".join(fragments), args)
         return
     if args.normalize or args.midpoint:
         executable = args.work_dir / "normalize.exe"
