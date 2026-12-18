@@ -31,6 +31,8 @@ pub struct IoRuntimeNeeds {
     pub parse_digits: bool,
     pub parse_signed: bool,
     pub parse_unsigned: bool,
+    pub parse_f32: bool,
+    pub parse_f64: bool,
 }
 
 impl IoRuntimeNeeds {
@@ -53,6 +55,11 @@ impl IoRuntimeNeeds {
                 self.parse_digits = true;
                 self.parse_signed |= matches!(leaf, IoLeaf::ParseSigned { .. });
                 self.parse_unsigned |= matches!(leaf, IoLeaf::ParseUnsigned { .. });
+                return;
+            }
+            IoLeaf::ParseF32 | IoLeaf::ParseF64 => {
+                self.parse_f32 |= leaf == IoLeaf::ParseF32;
+                self.parse_f64 |= leaf == IoLeaf::ParseF64;
                 return;
             }
             IoLeaf::Bytes => self.utf8_validate = true,

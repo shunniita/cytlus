@@ -31,8 +31,7 @@ pub(crate) fn add_input_declarations(loaded: &mut LoadedProgram) {
     }
 }
 
-#[cfg(test)]
-const FLOAT_NAMES: [&str; 3] = ["ParseFloatError", "parse_f32", "parse_f64"];
+pub(crate) const FLOAT_NAMES: [&str; 3] = ["ParseFloatError", "parse_f32", "parse_f64"];
 
 #[cfg(test)]
 pub(crate) fn add_input_declarations_with_float(loaded: &mut LoadedProgram) {

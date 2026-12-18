@@ -22,6 +22,8 @@ pub enum IoLeaf {
     ReadLine,
     ParseSigned { min: i64, max: i64 },
     ParseUnsigned { max: u64 },
+    ParseF32,
+    ParseF64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -97,6 +99,7 @@ impl IoBindings {
             .enums
             .iter()
             .any(|e| e.module == module && e.name.value == "ReadError")
+            || InputBindings::has_float(program, module)
         {
             Some(InputBindings::resolve(
                 program,
@@ -365,7 +368,12 @@ impl IoLeaf {
             ),
             Self::Line => ("leaf_line", value(ResolvedType::Enum(newline))),
             Self::Flush => ("leaf_flush", None),
-            Self::Read | Self::ReadLine | Self::ParseSigned { .. } | Self::ParseUnsigned { .. } => {
+            Self::Read
+            | Self::ReadLine
+            | Self::ParseSigned { .. }
+            | Self::ParseUnsigned { .. }
+            | Self::ParseF32
+            | Self::ParseF64 => {
                 unreachable!("input signatures are resolved separately")
             }
         }
