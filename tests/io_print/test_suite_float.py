@@ -25,7 +25,11 @@ class FloatSuiteTests(unittest.TestCase):
         def docs(directory):
             directory.mkdir()
             examples = [{"rejected": True}] * 4 + [{"configurations": {"-".join(c): 1
-                for c in matrix.configurations()}} for _ in range(12)]
+                for c in matrix.configurations()}} for _ in range(15)]
+            if fault == ("docs", "rejected"):
+                examples[0] = examples[-1]
+            if fault == ("docs", "extra"):
+                examples.append(examples[-1])
             if fault == ("docs", "count"):
                 examples.pop()
             if fault == ("docs", "missing"):
@@ -61,6 +65,11 @@ class FloatSuiteTests(unittest.TestCase):
             for fault in ("count", "missing"):
                 with self.subTest(stage=name, fault=fault), self.assertRaises(RuntimeError):
                     self.exercise((name, fault))
+
+    def test_document_rejection_and_extra_record(self):
+        for fault in ("rejected", "extra"):
+            with self.subTest(fault=fault), self.assertRaises(RuntimeError):
+                self.exercise(("docs", fault))
 
     def test_one_byte(self):
         with self.assertRaises(RuntimeError):

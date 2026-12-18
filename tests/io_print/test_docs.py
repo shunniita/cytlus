@@ -25,7 +25,11 @@ class InputDocsTests(unittest.TestCase):
         self.assertEqual(examples["io-input-errors"]["stdin"], b"\n")
         self.assertEqual(examples["io-input-errors"]["exit"], 2)
         self.assertEqual(examples["io-input-errors"]["stdout"], b"parse error")
-        self.assertEqual(len(examples), 16)
+        self.assertEqual(len(examples), 19)
+        self.assertEqual(docs.EXPECTED_ACCEPTED_EXAMPLES, 15)
+        self.assertEqual(docs.EXPECTED_REJECTED_EXAMPLES, 4)
+        self.assertTrue({"io-parse-float-line", "io-parse-float-errors",
+                         "io-parse-float-readback"} <= examples.keys())
         self.assertEqual(sum("diagnostics" in example for example in examples.values()), 4)
 
     def test_stdin_is_sent_and_old_examples_receive_eof(self):
