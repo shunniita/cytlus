@@ -1,0 +1,127 @@
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
+#ifndef FLOAT_DRIVER_FAULT
+#define FLOAT_DRIVER_FAULT 0
+#endif
+
+/* This is deliberately a fixed mock, not a decimal parser. Replace this
+   adapter only when the production conversion is introduced in task 2.3. */
+static int mock_parse(const unsigned char *ptr, size_t len, int wide,
+                      unsigned char *out) {
+    uint64_t bits;
+    int status = 1;
+    if (len == 1 && ptr[0] == '1') {
+        bits = wide ? UINT64_C(0x3ff0000000000000) : UINT64_C(0x3f800000);
+        status = 0;
+    } else if (len == 1 && ptr[0] == 'N') {
+        bits = wide ? UINT64_C(0x7ff8000000000000) : UINT64_C(0x7fc00000);
+        status = 0;
+    } else if (len == 2 && ptr[0] == '-' && ptr[1] == '0') {
+        bits = wide ? UINT64_C(0x8000000000000000) : UINT64_C(0x80000000);
+        status = 0;
+    } else if (len == 1 && ptr[0] == 'R') {
+        status = 2;
+    }
+    if (status == 0) {
+        if (wide) {
+            double value;
+            memcpy(&value, &bits, sizeof value);
+            memcpy(out, &value, sizeof value);
+        } else {
+            uint32_t narrow = (uint32_t)bits;
+            float value;
+            memcpy(&value, &narrow, sizeof value);
+            memcpy(out, &value, sizeof value);
+        }
+    }
+    return status;
+}
+
+static int size_arg(const char *text, size_t *out) {
+    size_t value = 0;
+    if (*text == '\0') return 0;
+    while (*text != '\0') {
+        unsigned digit = (unsigned)(*text++ - '0');
+        if (digit > 9 || value > (SIZE_MAX - digit) / 10) return 0;
+        value = value * 10 + digit;
+    }
+    *out = value;
+    return 1;
+}
+
+int main(int argc, char **argv) {
+    size_t allocation, offset, length, width;
+    unsigned char *buffer, *snapshot;
+    unsigned char output[24], saved[24];
+    uint64_t bits = 0;
+    int status, wide, intact, guards, unchanged;
+    #ifdef _WIN32
+    if (_setmode(_fileno(stdin), _O_BINARY) == -1 ||
+        _setmode(_fileno(stdout), _O_BINARY) == -1) return 3;
+    #endif
+    if (argc != 5 || (strcmp(argv[1], "f32") && strcmp(argv[1], "f64")))
+        return 2;
+    if (!size_arg(argv[2], &allocation) || !size_arg(argv[3], &offset) ||
+        !size_arg(argv[4], &length) || offset > allocation ||
+        length > allocation - offset || allocation > SIZE_MAX - 2)
+        return 2;
+    wide = strcmp(argv[1], "f64") == 0;
+    width = wide ? 8 : 4;
+    if (sizeof(float) != 4 || sizeof(double) != 8) return 3;
+    buffer = malloc(allocation + 2);
+    snapshot = malloc(allocation + 2);
+    if (buffer == NULL || snapshot == NULL) {
+        free(buffer);
+        free(snapshot);
+        return 3;
+    }
+    buffer[0] = 0xa5;
+    buffer[allocation + 1] = 0x5a;
+    if (fread(buffer + 1, 1, allocation, stdin) != allocation ||
+        fgetc(stdin) != EOF) {
+        free(buffer);
+        free(snapshot);
+        return 2;
+    }
+    memcpy(snapshot, buffer, allocation + 2);
+    memset(output, 0x69, sizeof output);
+    memcpy(saved, output, sizeof output);
+    /* Non-NUL suffix and varied out-of-range bytes expose whole-buffer reads. */
+    status = mock_parse(buffer + 1 + offset,
+                        FLOAT_DRIVER_FAULT == 1 ? allocation : length,
+                        wide, output + 8);
+    if (FLOAT_DRIVER_FAULT == 2) buffer[1] ^= 1;
+    if (FLOAT_DRIVER_FAULT == 3) buffer[0] ^= 1;
+    if (FLOAT_DRIVER_FAULT == 4 && status != 0) output[8] ^= 1;
+    if (FLOAT_DRIVER_FAULT == 5) output[8 + width] ^= 1;
+    intact = memcmp(buffer, snapshot, allocation + 2) == 0;
+    guards = memcmp(output, saved, 8) == 0 &&
+             memcmp(output + 8 + width, saved + 8 + width, 16 - width) == 0;
+    unchanged = status == 0 || memcmp(output + 8, saved + 8, width) == 0;
+    if (status == 0) {
+        if (wide) memcpy(&bits, output + 8, 8);
+        else {
+            uint32_t narrow;
+            memcpy(&narrow, output + 8, 4);
+            bits = narrow;
+        }
+    }
+    if (FLOAT_DRIVER_FAULT != 6) {
+        printf("%d ", status);
+        if (status == 0) printf(wide ? "%016llx" : "%08llx", (unsigned long long)bits);
+        else printf("-");
+        printf(" %d %d %d\n", intact, guards, unchanged);
+    }
+    if (FLOAT_DRIVER_FAULT == 7) printf("unexpected output\n");
+    if (FLOAT_DRIVER_FAULT == 8) fprintf(stderr, "unexpected error\n");
+    free(buffer);
+    free(snapshot);
+    return 0;
+}
