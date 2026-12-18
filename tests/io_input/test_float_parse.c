@@ -13,7 +13,7 @@
 
 /* This is deliberately a fixed mock, not a decimal parser. Replace this
    adapter only when the production conversion is introduced in task 2.3. */
-#ifndef FLOAT_DRIVER_NORMALIZE
+#if !defined(FLOAT_DRIVER_NORMALIZE) && !defined(FLOAT_DRIVER_MIDPOINT)
 static int mock_parse(const unsigned char *ptr, size_t len, int wide,
                       unsigned char *out) {
     uint64_t bits;
@@ -47,6 +47,7 @@ static int mock_parse(const unsigned char *ptr, size_t len, int wide,
 
 #endif
 
+#ifndef FLOAT_DRIVER_MIDPOINT
 static int size_arg(const char *text, size_t *out) {
     size_t value = 0;
     if (*text == '\0') return 0;
@@ -59,7 +60,37 @@ static int size_arg(const char *text, size_t *out) {
     return 1;
 }
 
-#ifdef FLOAT_DRIVER_NORMALIZE
+#endif
+
+#ifdef FLOAT_DRIVER_MIDPOINT
+#define CYTLUS_IO_PARSE_FLOAT
+#include "normalize_runtime.h"
+int main(void) {
+    cytlus_io_parse_float_cache cache = {{0}, 0, 0, 0};
+    cytlus_io_parse_float_midpoint_value value;
+    unsigned long long bits;
+    int wide;
+    cytlus_io_parse_float_normalized normalized;
+    if (cytlus_io_parse_float_normalize((const unsigned char *)"1", 1, 0, &normalized)) return 8;
+    /* Deliberately alter the cache: same t must reuse it, changed t rebuild it. */
+    cytlus_io_parse_float_midpoint(0, 0, &cache, &value);
+    cache.power[0] = 7;
+    cytlus_io_parse_float_midpoint(0, 0, &cache, &value);
+    if (value.digits[value.length - 1] != 7) return 5;
+    cytlus_io_parse_float_midpoint(UINT64_C(0x00800000), 0, &cache, &value);
+    if (cache.power[0] != 7) return 6;
+    cytlus_io_parse_float_midpoint(UINT64_C(0x01000000), 0, &cache, &value);
+    if (cache.power[0] == 7) return 7;
+    while (scanf("%d %llx", &wide, &bits) == 2) {
+        size_t i;
+        cytlus_io_parse_float_midpoint((uint64_t)bits, wide, &cache, &value);
+        printf("%d ", value.exponent);
+        for (i = 0; i < value.length; ++i) putchar('0' + value.digits[i]);
+        putchar('\n');
+    }
+    return 0;
+}
+#elif defined(FLOAT_DRIVER_NORMALIZE)
 #define CYTLUS_IO_PARSE_FLOAT
 #include "normalize_runtime.h"
 int main(int argc, char **argv) {

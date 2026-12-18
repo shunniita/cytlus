@@ -1168,5 +1168,93 @@ static int cytlus_io_parse_float_normalize(const unsigned char *ptr, size_t len,
     *out = value;
     return 0;
 }
+/* Base 10^9 words are little endian. A cache belongs to one conversion. */
+typedef struct {
+    uint32_t power[90];
+    size_t used;
+    int exponent;
+    int valid;
+} cytlus_io_parse_float_cache;
+
+typedef struct {
+    unsigned char digits[800];
+    size_t length;
+    int exponent;
+} cytlus_io_parse_float_midpoint_value;
+
+static inline void cytlus_io_parse_float_scale(cytlus_io_parse_float_cache *cache,
+                                                uint32_t multiplier) {
+    size_t i;
+    uint64_t carry = 0;
+    for (i = 0; i < cache->used; ++i) {
+        uint64_t u = (uint64_t)cache->power[i] * multiplier + carry;
+        cache->power[i] = (uint32_t)(u % UINT32_C(1000000000));
+        carry = u / UINT32_C(1000000000);
+    }
+    if (carry) cache->power[cache->used++] = (uint32_t)carry;
+}
+
+static inline void cytlus_io_parse_float_power(cytlus_io_parse_float_cache *cache,
+                                                int t) {
+    unsigned remaining = (unsigned)(t < 0 ? -t : t);
+    unsigned chunk = t < 0 ? 12 : 29;
+    uint32_t base = t < 0 ? 5 : 2;
+    uint32_t multiplier = t < 0 ? UINT32_C(244140625) : UINT32_C(536870912);
+    cache->used = 1;
+    cache->power[0] = 1;
+    while (remaining >= chunk) {
+        cytlus_io_parse_float_scale(cache, multiplier);
+        remaining -= chunk;
+    }
+    multiplier = 1;
+    while (remaining--) multiplier *= base;
+    cytlus_io_parse_float_scale(cache, multiplier);
+    cache->exponent = t;
+    cache->valid = 1;
+}
+
+/* b is a nonnegative finite encoding; its upper neighbor may be virtual. */
+static inline void cytlus_io_parse_float_midpoint(uint64_t b, int wide,
+                    cytlus_io_parse_float_cache *cache,
+                    cytlus_io_parse_float_midpoint_value *out) {
+    unsigned p = wide ? 52 : 23;
+    int bias = wide ? 1023 : 127;
+    unsigned a = (unsigned)(b >> p);
+    uint64_t m = b & ((UINT64_C(1) << p) - 1);
+    uint64_t coefficient;
+    uint32_t factors[2], product[90] = {0};
+    size_t used, i, j;
+    int t = (int)(a ? a : 1) - bias - (int)p - 1;
+    if (a) m += UINT64_C(1) << p;
+    coefficient = 2 * m + 1;
+    if (!cache->valid || cache->exponent != t)
+        cytlus_io_parse_float_power(cache, t);
+    factors[0] = (uint32_t)(coefficient % UINT32_C(1000000000));
+    factors[1] = (uint32_t)(coefficient / UINT32_C(1000000000));
+    for (j = 0; j < 2; ++j) {
+        uint64_t carry = 0;
+        for (i = 0; i < cache->used; ++i) {
+            uint64_t u = (uint64_t)cache->power[i] * factors[j] + product[i+j] + carry;
+            product[i+j] = (uint32_t)(u % UINT32_C(1000000000));
+            carry = u / UINT32_C(1000000000);
+        }
+        product[cache->used+j] = (uint32_t)carry;
+    }
+    used = cache->used + 2;
+    while (used > 1 && product[used-1] == 0) --used;
+    out->length = 0;
+    for (i = used; i > 0; --i) {
+        uint32_t divisor = UINT32_C(100000000);
+        if (i == used) {
+            while (divisor > product[i-1] && divisor > 1) divisor /= 10;
+        }
+        while (divisor) {
+            out->digits[out->length++] = (unsigned char)((product[i-1] / divisor) % 10);
+            divisor /= 10;
+        }
+    }
+    out->exponent = (int)out->length - 1 + (t < 0 ? t : 0);
+}
+
 /* cytlus-io:end parse_float */
 #endif

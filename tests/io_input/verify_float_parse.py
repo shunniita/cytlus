@@ -107,14 +107,53 @@ def check_normalization(executable):
     return count
 
 
+def check_midpoints(executable):
+    cases = []
+    expected = []
+    for wide, p, bias, maximum in ((0, 23, 127, 254), (1, 52, 1023, 2046)):
+        for a in range(maximum + 1):
+            for f in (0, (1 << p) - 1):
+                bits = (a << p) | f
+                # Independent rational construction: add exact adjacent values
+                # then divide their sum by two, including virtual overflow value.
+                def rational(b):
+                    exponent, fraction = divmod(b, 1 << p)
+                    m = fraction if exponent == 0 else (1 << p) + fraction
+                    q = max(exponent, 1) - bias - p
+                    return (m << q, 1) if q >= 0 else (m, 1 << -q)
+                n, d = rational(bits)
+                nn, dd = rational(bits + 1)
+                numerator, denominator = n * dd + nn * d, 2 * d * dd
+                while denominator > 1 and numerator % 2 == 0:
+                    numerator //= 2
+                    denominator //= 2
+                power = denominator.bit_length() - 1
+                digits = str(numerator * 5**power)
+                expected.append((len(digits) - 1 - power, digits))
+                cases.append(f"{wide} {bits:x}\n")
+    result = subprocess.run([str(executable)], input="".join(cases).encode(),
+                            capture_output=True, timeout=30)
+    assert result.returncode == 0 and not result.stderr, result
+    lines = result.stdout.decode().splitlines()
+    assert len(lines) == len(expected), (len(lines), len(expected))
+    lengths = []
+    for case, line, wanted in zip(cases, lines, expected):
+        exponent, digits = line.split()
+        lengths.append(len(digits))
+        assert (int(exponent), digits) == wanted, (case, line, wanted)
+    assert max(lengths) == 768, max(lengths)
+    return len(cases)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--cc", default="gcc")
     parser.add_argument("--normalize", action="store_true")
+    parser.add_argument("--midpoint", action="store_true")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
-    if args.normalize:
+    if args.normalize or args.midpoint:
         executable = args.work_dir / "normalize.exe"
         runtime = (HERE.parents[1] / "src/codegen/io_runtime.c").read_text(encoding="utf-8")
         begin = "/* cytlus-io:begin parse_float */"
@@ -122,9 +161,12 @@ def main():
         fragment = runtime.split(begin)[1].split(end)[0] if begin in runtime else ""
         (args.work_dir / "normalize_runtime.h").write_text(fragment, encoding="utf-8")
         subprocess.run([args.cc, "-I", str(args.work_dir.resolve()), "-std=c99", "-O2", "-Wall", "-Wextra", "-Werror",
-                        "-DFLOAT_DRIVER_NORMALIZE", str(HERE / "test_float_parse.c"),
+                        ("-DFLOAT_DRIVER_MIDPOINT" if args.midpoint else "-DFLOAT_DRIVER_NORMALIZE"), str(HERE / "test_float_parse.c"),
                         "-o", str(executable)], check=True)
-        print(f"PASS normalization observations={check_normalization(executable)}")
+        if args.midpoint:
+            print(f"PASS midpoint observations={check_midpoints(executable)}; cache reuse/rebuild=PASS")
+        else:
+            print(f"PASS normalization observations={check_normalization(executable)}")
         return
     total = 0
     for fault in range(9):
