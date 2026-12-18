@@ -4610,6 +4610,8 @@ hosted の同梱 `io` は、呼び出し側のバッファに標準入力を読�
 | `io.read_line` | `&mut [u8]` | `std.Result<std.Option<i64>, io.ReadError>` |
 | `io.parse_i8`・`io.parse_i16`・`io.parse_i32`・`io.parse_i64` | `&[u8]` | `std.Result<T, io.ParseIntError>`（`T` は関数名の整数型） |
 | `io.parse_u8`・`io.parse_u16`・`io.parse_u32`・`io.parse_u64` | `&[u8]` | `std.Result<T, io.ParseIntError>`（同上） |
+| `io.parse_f32` | `&[u8]` | `std.Result<f32, io.ParseFloatError>` |
+| `io.parse_f64` | `&[u8]` | `std.Result<f64, io.ParseFloatError>` |
 
 | 読み込みの結果 | `io.read` | `io.read_line` |
 |---|---|---|
@@ -4629,7 +4631,7 @@ hosted の同梱 `io` は、呼び出し側のバッファに標準入力を読�
 
 #### 整数への変換
 
-`parse_*` は指定範囲全体を10進整数として解析し、入力を変更しません。前後の ASCII 空白（`0x20` と `0x09`〜`0x0D`）を除き、省略可能な符号1個と1桁以上の ASCII 数字を受け付けます。`+` は全型、`-` は符号付き型だけで使えます。先頭の0の個数は問いません。
+整数の `parse_*` は指定範囲全体を10進整数として解析し、入力を変更しません。前後の ASCII 空白（`0x20` と `0x09`〜`0x0D`）を除き、省略可能な符号1個と1桁以上の ASCII 数字を受け付けます。`+` は全型、`-` は符号付き型だけで使えます。先頭の0の個数は問いません。
 
 | 結果 | 意味 |
 |---|---|
@@ -4638,6 +4640,117 @@ hosted の同梱 `io` は、呼び出し側のバッファに標準入力を読�
 | `Err(io.ParseIntError::OutOfRange())` | 範囲全体の書式は正しいが、変換先の範囲外 |
 
 空・空白だけ・符号だけの入力、`1 2`、`- 5`、`12x`、`0x10`、`1_000`、`1,000`、`+-1`、全角数字、埋め込み NUL は `Invalid` です。長い数字列でも余分な文字があれば `Invalid` を優先します。範囲外はトラップ・切り詰め・折り返しを起こさず `OutOfRange` を返します。`i64` の最小値 `-9223372036854775808` と `u64` の最大値 `18446744073709551615` も正確に変換できます。
+
+#### 浮動小数点数への変換
+
+`io.parse_f32(text: &[u8]) -> std.Result<f32, io.ParseFloatError>` と `io.parse_f64(text: &[u8]) -> std.Result<f64, io.ParseFloatError>` は、指定したバイト範囲だけを binary32・binary64 に変換します。`&buf[0..n]` や `&s.bytes` を渡せます。末尾の NUL は不要で、入力を変更せず、標準入出力も行いません。同梱 `io` は hosted 限定で、freestanding では使えません。
+
+前後の ASCII 空白（`0x09`〜`0x0D` と `0x20`）を除き、残った全体をロケールに依存せず判定します。10進表記は次の規則です。
+
+- 先頭に符号 `+` または `-` を1つ付けられます。
+- 仮数は1桁以上の ASCII 数字で、小数点 `.` を先頭・途中・末尾のどこかに1個入れても構いません。先頭のゼロも使えます。
+- 続けて `e` または `E`、省略可能な符号、1桁以上の ASCII 数字からなる指数を付けられます。
+
+`+12`、`-.5`、`1.`、`01.25e-2`、`1E+3` は有効です。特殊値は大文字小文字を含めて `NaN`、`inf`、`-inf` だけを受け付け、それぞれ非数、正の無限大、負の無限大を `Ok` で返します。
+
+全桁と指数が表す正確な値から、変換先の型へ直接、最近接・偶数丸めします。中点では最下位ビットが偶数の側を選び、桁数や指数の長さだけでは失敗しません。非正規化数も成功で、例えば `1e-45` は `f32` の最小正数になります。仮数がすべてゼロなら指数にかかわらず符号付きゼロとなり、`-0e9999` も負のゼロです。
+
+| 結果 | 意味 |
+|---|---|
+| `Ok(value)` | 特殊値、明示的なゼロ、または丸めた結果がゼロ以外の有限値 |
+| `Err(io.ParseFloatError::Invalid())` | 範囲全体が書式に一致しない |
+| `Err(io.ParseFloatError::OutOfRange())` | 書式は正しいが、非ゼロの10進数がゼロまたは無限大に丸まる |
+
+失敗はトラップを起こしません。空入力、空白だけ、`.`、`1e+`、`1 2`、`1,5`、`1_0`、`0x1p0`、全角数字、埋め込み NUL、`nan`、`+inf` は `Invalid` です。書式の誤りを範囲外より優先するので、`1e9999x` も `Invalid` になります。`1e40` と `-1e-50` は `f32` では範囲外ですが、`f64` では成功します。整数変換と違い、小数点・指数・特殊値を受け付け、浮動小数点型の精度に丸めます。ソース中の数値リテラルの規則は変わりません。
+
+次の例は各行を `f64` に変換して2倍し、出力します。読み込みが返した長さだけを渡すので、バッファの残りは解析しません。空行は `Invalid`、EOF はループの終了です。
+
+<!-- io-example: io-parse-float-line -->
+```cytlus
+import io;
+
+fn main() -> i32 {
+    let mut buf: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0];
+    while (true) {
+        let std.Result::Ok(line) = io.read_line(&mut buf) else { return 1; };
+        let std.Option::Some(n) = line else { break; };
+        let std.Result::Ok(value) = io.parse_f64(&buf[0..n]) else { return 2; };
+        let std.Result::Ok(_) = io.println(value * 2.0) else { return 3; };
+    }
+    return 0;
+}
+```
+
+終了コードは0です。標準入力のバイト列は次のとおりです。
+
+```text
+31 2e 35 0a 2d 2e 35
+```
+
+標準出力は次のとおりです。行末は環境標準の改行です。
+
+```text
+3.0
+-1.0
+```
+
+文字列からの変換にも同じ関数を使えます。次の例は2種類の失敗を区別し、失敗後も処理を続けます。
+
+<!-- io-example: io-parse-float-errors -->
+```cytlus
+import io;
+
+fn report(text: str) -> i32 {
+    return match (io.parse_f32(&text.bytes)) {
+        std.Result::Ok(_) => 1,
+        std.Result::Err(error) => match (error) {
+            io.ParseFloatError::Invalid() => match (io.println("invalid")) {
+                std.Result::Ok(_) => 0,
+                std.Result::Err(_) => 2,
+            },
+            io.ParseFloatError::OutOfRange() => match (io.println("out of range")) {
+                std.Result::Ok(_) => 0,
+                std.Result::Err(_) => 2,
+            },
+        },
+    };
+}
+
+fn main() -> i32 {
+    let first = report("1e9999x");
+    if first != 0 { return first; }
+    return report("1e40");
+}
+```
+
+終了コードは0です。標準出力は次のとおりです。行末は環境標準の改行です。
+
+```text
+invalid
+out of range
+```
+
+`io.print` が出力した表記は元と同じ型で読み戻せます。有限値はゼロの符号も含めて同じビット列、無限大は同じ符号、非数は非数になります。非数の符号やペイロードの復元は保証しません。次の例の入力は `io.print` が `f32` の負のゼロを出力した表記 `-0.0` です。読み戻した値を再び出力し、ゼロの符号も確認します。
+
+<!-- io-example: io-parse-float-readback -->
+```cytlus
+import io;
+
+fn main() -> i32 {
+    let text = "-0.0";
+    let std.Result::Ok(value) = io.parse_f32(&text.bytes) else { return 1; };
+    return match (io.print(value)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 2,
+    };
+}
+```
+
+終了コードは0です。標準出力のバイト列は次のとおりです。
+
+```text
+2d 30 2e 30
+```
 
 #### echo
 
