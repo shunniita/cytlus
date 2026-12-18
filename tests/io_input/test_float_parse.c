@@ -1,3 +1,4 @@
+#include <locale.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -167,6 +168,18 @@ int main(int argc, char **argv) {
     if (_setmode(_fileno(stdin), _O_BINARY) == -1 ||
         _setmode(_fileno(stdout), _O_BINARY) == -1) return 3;
     #endif
+#ifdef FLOAT_DRIVER_LOCALE
+    if (argc != 7) return 2;
+    if (setlocale(LC_NUMERIC, argv[5]) == NULL) {
+        fprintf(stderr, "locale unavailable: %s\n", argv[5]);
+        return 10;
+    }
+    if (strcmp(localeconv()->decimal_point, argv[6]) != 0) {
+        fprintf(stderr, "unexpected decimal point: %s\n", localeconv()->decimal_point);
+        return 11;
+    }
+    argc = 5;
+#endif
     if (argc != 5 || (strcmp(argv[1], "f32") && strcmp(argv[1], "f64")))
         return 2;
     if (!size_arg(argv[2], &allocation) || !size_arg(argv[3], &offset) ||

@@ -1,5 +1,6 @@
 """Observe production float conversion, normalization, midpoint and mock integrity controls."""
 import argparse
+import os
 from pathlib import Path
 import subprocess
 import re
@@ -204,6 +205,75 @@ def check_rounding_controls(runtime, args):
     (args.work_dir / "normalize_runtime.h").write_text(runtime)
 
 
+# Inspect only production fragments; locale setup belongs to the test driver.
+FORBIDDEN_LOCALE = re.compile(r"\b(?:strto(?:d|f|ld|d_l|f_l|ld_l)|ato[fi]|(?:is|to)(?:alnum|alpha|blank|cntrl|digit|graph|lower|print|punct|space|upper|xdigit)|localeconv|setlocale|newlocale|uselocale|duplocale|freelocale|_strtod_l|_strtof_l|_create_locale)\b")
+
+
+def check_locale_source(runtime):
+    for name in ("parse_float", "parse_f32", "parse_f64"):
+        begin, end = f"/* cytlus-io:begin {name} */", f"/* cytlus-io:end {name} */"
+        assert runtime.count(begin) == runtime.count(end) == 1, name
+        fragment = runtime.split(begin)[1].split(end)[0]
+        # Consume comments and complete escaped C literals before scanning tokens.
+        code = re.sub(r"""/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""", ' ', fragment, flags=re.S)
+        match = FORBIDDEN_LOCALE.search(code)
+        assert match is None, (name, match.group() if match else "")
+
+
+def check_locale_controls(runtime):
+    marker = "/* cytlus-io:begin parse_float */"
+    harmless = """/* strtod setlocale */ "localeconv"; 's'; // isspace\n"""
+    check_locale_source(runtime.replace(marker, marker + harmless, 1))
+    for name in ("parse_float", "parse_f32", "parse_f64"):
+        marker = f"/* cytlus-io:begin {name} */"
+        for token in ("strtod", "strtof", "isspace", "isdigit", "localeconv", "setlocale"):
+            try:
+                check_locale_source(runtime.replace(marker, marker + f"\n{token}(0);", 1))
+            except AssertionError:
+                continue
+            raise AssertionError(("static control escaped", name, token))
+    print("PASS locale static scan; negative controls=18; comments/literals ignored")
+
+
+def check_locales(executable, locale_name):
+    count = 0
+    texts = [(b"1.5", True), (b"1,5", False)]
+    texts += [(bytes([c]) + b"1.5" + bytes([c]), True) for c in (9, 10, 11, 12, 13, 32)]
+    texts += [(space + b"1.5" + space, False) for space in (b"\xa0", b"\xc2\xa0", b"\xe2\x80\x83", b"\x85")]
+    for locale, decimal in (("C", "."), (locale_name, ",")):
+        for kind in ("f32", "f64"):
+            for raw, valid in texts:
+                result = subprocess.run([str(executable), kind, str(len(raw)), "0", str(len(raw)), locale, decimal], input=raw, capture_output=True, timeout=15)
+                if result.returncode == 10:
+                    print(f"未実施 locale={locale} environment={os.name} reason={result.stderr.decode(errors='replace').strip()}")
+                    raise SystemExit(3)
+                assert result.returncode == 0 and not result.stderr, (locale, result)
+                bits = "3fc00000" if kind == "f32" else "3ff8000000000000"
+                expected = f"0 {bits} 1 1 1\n" if valid else "1 - 1 1 1\n"
+                assert result.stdout == expected.encode(), (locale, kind, raw, result.stdout, expected)
+                count += 1
+        print(f"PASS locale={locale} decimal_point={decimal} observations={len(texts)*2} exit=0")
+    # Invalid arguments/input ensure locale setup fails before any conversion/read.
+    missing = subprocess.run([str(executable), "f32", "1", "0", "1", "cytlus_missing_locale_2_5", ","], input=b"", capture_output=True, timeout=15)
+    assert missing.returncode == 10 and missing.stdout == b"" and b"locale unavailable:" in missing.stderr, missing
+    wrong = subprocess.run([str(executable), "f32", "1", "0", "1", "C", ","], input=b"", capture_output=True, timeout=15)
+    assert wrong.returncode == 11 and wrong.stdout == b"" and b"unexpected decimal point:" in wrong.stderr, wrong
+    print(f"PASS locale observations={count}; missing locale exit=10 and wrong decimal exit=11 before conversion")
+
+
+def run_locale(args):
+    runtime = (HERE.parents[1] / "src/codegen/io_runtime.c").read_text(encoding="utf-8")
+    check_locale_source(runtime)
+    check_locale_controls(runtime)
+    fragments = []
+    for name in ("parse_float", "parse_f32", "parse_f64"):
+        fragments.append("#ifdef CYTLUS_IO_" + name.upper() + "\n" + runtime.split("/* cytlus-io:begin " + name + " */")[1].split("/* cytlus-io:end " + name + " */")[0] + "\n#endif\n")
+    (args.work_dir / "normalize_runtime.h").write_text("\n".join(fragments), encoding="utf-8")
+    executable = args.work_dir.resolve() / "locale.exe"
+    subprocess.run([args.cc, "-I", str(args.work_dir.resolve()), "-std=" + args.std, "-" + args.opt, "-Wall", "-Wextra", "-Werror", "-DFLOAT_DRIVER_REAL", "-DFLOAT_DRIVER_LOCALE", str(HERE / "test_float_parse.c"), "-o", str(executable)], check=True)
+    check_locales(executable, args.locale_name or ("German" if os.name == "nt" else "de_DE.UTF-8"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
@@ -213,8 +283,13 @@ def main():
     parser.add_argument("--normalize", action="store_true")
     parser.add_argument("--midpoint", action="store_true")
     parser.add_argument("--real", action="store_true")
+    parser.add_argument("--locale", action="store_true")
+    parser.add_argument("--locale-name")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
+    if args.locale:
+        run_locale(args)
+        return
     if args.real:
         runtime = (HERE.parents[1] / "src/codegen/io_runtime.c").read_text()
         fragments = []
