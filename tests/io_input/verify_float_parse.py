@@ -5,8 +5,10 @@ from pathlib import Path
 import subprocess
 import re
 import statistics
+import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE.parent / "io_printf"))
 CASES = (
     (b"1", 0, 1, 0, "3f800000", "3ff0000000000000"),
     (b"x1y", 1, 1, 0, "3f800000", "3ff0000000000000"),
@@ -147,7 +149,7 @@ def check_midpoints(executable):
     return len(cases)
 
 
-def check_real(executable, kinds):
+def check_real(executable, kinds, statuses=None):
     from float_reference import reference, boundary_cases
     cases = list(boundary_cases())
     for kind, name, text, wanted in cases:
@@ -168,6 +170,8 @@ def check_real(executable, kinds):
             raw = b"\xff" + text + b"x\x00"
             actual = observe(executable, kind, raw, 1, len(text))
             assert actual == expected, (kind, text[:80], actual, expected)
+            if statuses is not None:
+                statuses[str(actual[0])] += 1
             count += 1
     return count
 
@@ -188,10 +192,7 @@ def check_rounding_controls(runtime, args):
                 ("double-round", runtime.replace(narrow, double_round, 1), ("f32",)))
     for name, faulty, kinds in controls:
         (args.work_dir / "normalize_runtime.h").write_text(faulty)
-        executable = args.work_dir / (name + ".exe")
-        subprocess.run([args.cc, "-I", str(args.work_dir.resolve()), "-std=" + args.std,
-                        "-" + args.opt, "-Wall", "-Wextra", "-Werror", "-DFLOAT_DRIVER_REAL",
-                        str(HERE / "test_float_parse.c"), "-o", str(executable)], check=True)
+        executable = driver_build(args, name + ".exe", ["FLOAT_DRIVER_REAL"])
         from float_reference import boundary_cases
         for kind in kinds:
             case_name = "late-sticky" if kind == "f32" else "late-midpoint"
@@ -238,6 +239,7 @@ def check_locale_controls(runtime):
 
 def check_locales(executable, locale_name):
     count = 0
+    locales = []
     texts = [(b"1.5", True), (b"1,5", False)]
     texts += [(bytes([c]) + b"1.5" + bytes([c]), True) for c in (9, 10, 11, 12, 13, 32)]
     texts += [(space + b"1.5" + space, False) for space in (b"\xa0", b"\xc2\xa0", b"\xe2\x80\x83", b"\x85")]
@@ -246,13 +248,14 @@ def check_locales(executable, locale_name):
             for raw, valid in texts:
                 result = subprocess.run([str(executable), kind, str(len(raw)), "0", str(len(raw)), locale, decimal], input=raw, capture_output=True, timeout=15)
                 if result.returncode == 10:
-                    print(f"未実施 locale={locale} environment={os.name} reason={result.stderr.decode(errors='replace').strip()}")
+                    print(f"UNRUN locale={locale} environment={os.name} reason={result.stderr.decode(errors='replace').strip()}")
                     raise SystemExit(3)
                 assert result.returncode == 0 and not result.stderr, (locale, result)
                 bits = "3fc00000" if kind == "f32" else "3ff8000000000000"
                 expected = f"0 {bits} 1 1 1\n" if valid else "1 - 1 1 1\n"
                 assert result.stdout == expected.encode(), (locale, kind, raw, result.stdout, expected)
                 count += 1
+        locales.append({"locale": locale, "decimal_point": decimal, "inputs": len(texts)*2, "returncode": result.returncode})
         print(f"PASS locale={locale} decimal_point={decimal} observations={len(texts)*2} exit=0")
     # Invalid arguments/input ensure locale setup fails before any conversion/read.
     missing = subprocess.run([str(executable), "f32", "1", "0", "1", "cytlus_missing_locale_2_5", ","], input=b"", capture_output=True, timeout=15)
@@ -260,6 +263,7 @@ def check_locales(executable, locale_name):
     wrong = subprocess.run([str(executable), "f32", "1", "0", "1", "C", ","], input=b"", capture_output=True, timeout=15)
     assert wrong.returncode == 11 and wrong.stdout == b"" and b"unexpected decimal point:" in wrong.stderr, wrong
     print(f"PASS locale observations={count}; missing locale exit=10 and wrong decimal exit=11 before conversion")
+    return {"inputs": count, "locales": locales, "negative_controls": 20}
 
 
 def run_locale(args):
@@ -270,9 +274,8 @@ def run_locale(args):
     for name in ("parse_float", "parse_f32", "parse_f64"):
         fragments.append("#ifdef CYTLUS_IO_" + name.upper() + "\n" + runtime.split("/* cytlus-io:begin " + name + " */")[1].split("/* cytlus-io:end " + name + " */")[0] + "\n#endif\n")
     (args.work_dir / "normalize_runtime.h").write_text("\n".join(fragments), encoding="utf-8")
-    executable = args.work_dir.resolve() / "locale.exe"
-    subprocess.run([args.cc, "-I", str(args.work_dir.resolve()), "-std=" + args.std, "-" + args.opt, "-Wall", "-Wextra", "-Werror", "-DFLOAT_DRIVER_REAL", "-DFLOAT_DRIVER_LOCALE", str(HERE / "test_float_parse.c"), "-o", str(executable)], check=True)
-    check_locales(executable, args.locale_name or ("German" if os.name == "nt" else "de_DE.UTF-8"))
+    executable = driver_build(args, "locale.exe", ["FLOAT_DRIVER_REAL", "FLOAT_DRIVER_LOCALE"])
+    return check_locales(executable, args.locale_name or ("German" if os.name == "nt" else "de_DE.UTF-8"))
 
 
 
@@ -307,18 +310,24 @@ def performance_cases():
             yield kind, name, text, {"Ok": 0, "Invalid": 1, "OutOfRange": 2}[status], bits or 0
 
 
+def driver_build(args, name, defines):
+    from generated import build
+    driver = (HERE / "test_float_parse.c").read_text(encoding="utf-8")
+    (args.work_dir / "driver.c").write_bytes(driver.encode())
+    executable = build(args.work_dir.resolve(), (args.cc, args.std, args.opt),
+                       source="driver.c", defines=defines)
+    target = args.work_dir.resolve() / name
+    executable.replace(target)
+    return target
+
+
 def performance_build(args, fragment, counted, name=None):
-    (args.work_dir / "normalize_runtime.h").write_text(
-        instrument_performance(fragment) if counted else fragment, encoding="utf-8")
-    executable = args.work_dir.resolve() / (name or ("counted.exe" if counted else "benchmark.exe"))
-    command = [args.cc, "-I", str(args.work_dir.resolve()), "-std=" + args.std,
-               "-" + args.opt, "-Wall", "-Wextra", "-Werror", "-DFLOAT_DRIVER_PERFORMANCE"]
+    (args.work_dir / "normalize_runtime.h").write_bytes(
+        (instrument_performance(fragment) if counted else fragment).encode())
+    defines = ["FLOAT_DRIVER_PERFORMANCE"]
     if counted:
-        command.append("-DFLOAT_DRIVER_COUNTERS")
-    command += [str(HERE / "test_float_parse.c"), "-o", str(executable)]
-    print("compile", subprocess.list2cmdline(command), flush=True)
-    subprocess.run(command, check=True)
-    return executable
+        defines.append("FLOAT_DRIVER_COUNTERS")
+    return driver_build(args, name or ("counted.exe" if counted else "benchmark.exe"), defines)
 
 
 def performance_observe(executable, case):
@@ -345,6 +354,7 @@ def run_performance(args):
     runtime = (HERE.parents[1] / "src/codegen/io_runtime.c").read_text(encoding="utf-8")
     fragment = runtime.split("/* cytlus-io:begin parse_float */")[1].split("/* cytlus-io:end parse_float */")[0]
     cases = list(performance_cases())
+    counters, timings = [], []
     executable = performance_build(args, fragment, True)
     for case in cases:
         kind, name = case[:2]
@@ -359,6 +369,7 @@ def run_performance(args):
             assert builds == 1 + changes and repeats + changes == steps - 1, lines
             if name == "minimum-subnormal":
                 assert repeats > 0, lines
+        counters.append(dict(kind=kind, name=name, steps=steps, changes=changes, builds=builds, repeats=repeats))
         print(kind, name, lines[0], flush=True)
     # A deliberately rebuilt same-t power must violate the independent visit count.
     condition = "if (!cache->valid || cache->exponent != t)"
@@ -378,10 +389,13 @@ def run_performance(args):
             continue
         samples = performance_samples(executable, case)
         median = statistics.median(samples)
+        timings.append(dict(kind=case[0], name=case[1], samples_s=samples, median_s=median, maximum_s=max(samples)))
         print(f"benchmark {args.cc}/{args.std}/{args.opt} {case[0]} {case[1]} samples_s={samples} median_ms={median*1000:.6f} max_ms={max(samples)*1000:.6f}", flush=True)
         if median > .001:
             again = performance_samples(executable, case)
             print(f"retest {case[:2]} samples_s={again} median_ms={statistics.median(again)*1000:.6f} max_ms={max(again)*1000:.6f}; investigation=bounded exact midpoint arithmetic and full input scan; accepted by mandatory count constraints, timing is advisory", flush=True)
+
+    return {"inputs": len(cases), "counters": counters, "timings": timings}
 
 
 def float_client_source(kind, mode):
@@ -441,12 +455,13 @@ fn report(text: &[u8]) {
     let mut buf: [u8; 32] = [ZEROES];
     let std.Result::Ok(line) = io.read_line(&mut buf) else { return 10; };
     let std.Option::Some(n) = line else { return 12; };
+    let mut code: i32 = 13;
     match (number(&buf[0..n])) {
-        std.Result::Ok(value) => { io.print(value); return 0; },
-        std.Result::Err(io.ParseFloatError::Invalid()) => { io.print("Invalid"); return 21; },
-        std.Result::Err(io.ParseFloatError::OutOfRange()) => { io.print("OutOfRange"); return 22; },
+        std.Result::Ok(value) => { io.print(value); code = 0; },
+        std.Result::Err(io.ParseFloatError::Invalid()) => { io.print("Invalid"); code = 21; },
+        std.Result::Err(io.ParseFloatError::OutOfRange()) => { io.print("OutOfRange"); code = 22; },
     };
-    return 13;
+    return code;
 }
 '''
     return (common + body).replace("KIND", kind).replace("ZEROES", ", ".join(["88"] * 32))
@@ -501,7 +516,7 @@ def run_float_clients(clients, config):
             check_client(exe, data, output, code=code)
             count += 1
     print("PASS float clients", *config, f"clients={len(clients)} cases={count}", flush=True)
-    return {"clients": len(clients), "cases": count, "exit_mismatches": 0,
+    return {"clients": len(clients), "cases": count, "inputs": count, "exit_mismatches": 0,
             "output_mismatches": 0}
 
 
@@ -618,8 +633,73 @@ def run_roundtrip(clients, config):
         (parser.parent / f"{suffix}-bits.txt").write_bytes(parsed.stdout)
         print("PASS roundtrip", *config, kind, f"inputs={len(expected)} outputs={len(observed)} bit_mismatches=0 status=Ok exit=0", flush=True)
         count += len(expected)
-    return {"clients": 4, "cases": count, "bit_mismatches": 0,
+    return {"clients": 4, "cases": count, "inputs": count, "bit_mismatches": 0,
             "exit_mismatches": 0, "negative_controls": 4}
+
+
+def runtime_fragments():
+    runtime = (HERE.parents[1] / "src/codegen/io_runtime.c").read_text(encoding="utf-8")
+    return "\n".join("#ifdef CYTLUS_IO_" + name.upper() + "\n" +
+                     runtime.split("/* cytlus-io:begin " + name + " */")[1].split(
+                         "/* cytlus-io:end " + name + " */")[0] + "\n#endif\n"
+                     for name in ("parse_float", "parse_f32", "parse_f64"))
+
+
+def run_unit(args):
+    from collections import Counter
+    fragment = runtime_fragments()
+    (args.work_dir / "normalize_runtime.h").write_bytes(fragment.encode())
+    statuses = Counter()
+    count = 0
+    for mode, kinds in (("F32", ("f32",)), ("F64", ("f64",)), ("BOTH", ("f32", "f64"))):
+        defines = ["FLOAT_DRIVER_REAL"]
+        if mode != "BOTH":
+            defines.append("FLOAT_DRIVER_ONLY_" + mode)
+        executable = driver_build(args, mode + ".exe", defines)
+        count += check_real(executable, kinds, statuses)
+    check_rounding_controls(fragment, args)
+    common = fragment.split("#ifdef CYTLUS_IO_PARSE_F32")[0]
+    (args.work_dir / "normalize_runtime.h").write_bytes(common.encode())
+    normalized = driver_build(args, "normalize.exe", ["FLOAT_DRIVER_NORMALIZE"])
+    count += check_normalization(normalized)
+    midpoint = driver_build(args, "midpoint.exe", ["FLOAT_DRIVER_MIDPOINT"])
+    count += check_midpoints(midpoint)
+    for fault in range(9):
+        executable = driver_build(args, f"mock-{fault}.exe", [f"FLOAT_DRIVER_FAULT={fault}"])
+        try:
+            observed = check(executable)
+        except AssertionError:
+            if not fault:
+                raise
+        else:
+            if fault:
+                raise AssertionError(f"negative-control {fault} escaped")
+            count += observed
+    return {"inputs": count, "states": dict(statuses), "bit_mismatches": 0,
+            "negative_controls": 11}
+
+
+def compile_minimal(args):
+    from generated import generate
+    return {kind: generate(args, "minimal_" + kind,
+            'import io;\nfn main() -> i32 {\n'
+            'let bytes: [u8; 3] = [49, 46, 53];\n'
+            'let std.Result::Ok(value) = io.parse_' + kind +
+            '(&bytes) else { return 1; };\n'
+            'if (value == 1.5' + kind + ') { return 0; }\nreturn 2;\n}\n')
+            for kind in ("f32", "f64")}
+
+
+def run_minimal(programs, config):
+    from generated import build, check as check_program
+    assert set(programs) == {"f32", "f64"}, "missing minimal program"
+    for kind, directory in programs.items():
+        source = (directory / "generated.c").read_text(encoding="utf-8")
+        assert source.index("#include <stdint.h>") < source.index("uint64_t"), kind
+        other = "f64" if kind == "f32" else "f32"
+        assert "cytlus_io_parse_" + other + "(" not in source, kind
+        check_program(build(directory, config))
+    return {"inputs": len(programs), "builds": len(programs)}
 
 
 def main():

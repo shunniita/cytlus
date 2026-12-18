@@ -46,7 +46,7 @@ static int mock_parse(const unsigned char *ptr, size_t len, int wide, unsigned c
 #if !defined(FLOAT_DRIVER_NORMALIZE) && !defined(FLOAT_DRIVER_MIDPOINT)
 static int mock_parse(const unsigned char *ptr, size_t len, int wide,
                       unsigned char *out) {
-    uint64_t bits;
+    uint64_t bits = 0;
     int status = 1;
     if (len == 1 && ptr[0] == '1') {
         bits = wide ? UINT64_C(0x3ff0000000000000) : UINT64_C(0x3f800000);
@@ -232,6 +232,7 @@ int main(int argc, char **argv) {
     unsigned char saved[sizeof output_storage];
     uint64_t bits = 0;
     int status, wide, intact, guards, unchanged;
+    volatile int fault = FLOAT_DRIVER_FAULT;
     #ifdef _WIN32
     if (_setmode(_fileno(stdin), _O_BINARY) == -1 ||
         _setmode(_fileno(stdout), _O_BINARY) == -1) return 3;
@@ -278,12 +279,12 @@ int main(int argc, char **argv) {
     memcpy(saved, output, sizeof output);
     /* Non-NUL suffix and varied out-of-range bytes expose whole-buffer reads. */
     status = mock_parse(buffer + 1 + offset,
-                        FLOAT_DRIVER_FAULT == 1 ? allocation : length,
+                        fault == 1 ? allocation : length,
                         wide, output + 8);
-    if (FLOAT_DRIVER_FAULT == 2) buffer[1] ^= 1;
-    if (FLOAT_DRIVER_FAULT == 3) buffer[0] ^= 1;
-    if (FLOAT_DRIVER_FAULT == 4 && status != 0) output[8] ^= 1;
-    if (FLOAT_DRIVER_FAULT == 5) output[8 + width] ^= 1;
+    if (fault == 2) buffer[1] ^= 1;
+    if (fault == 3) buffer[0] ^= 1;
+    if (fault == 4 && status != 0) output[8] ^= 1;
+    if (fault == 5) output[8 + width] ^= 1;
     intact = memcmp(buffer, snapshot, allocation + 2) == 0;
     guards = memcmp(output, saved, 8) == 0 &&
              memcmp(output + 8 + width, saved + 8 + width, 16 - width) == 0;
@@ -296,14 +297,14 @@ int main(int argc, char **argv) {
             bits = narrow;
         }
     }
-    if (FLOAT_DRIVER_FAULT != 6) {
+    if (fault != 6) {
         printf("%d ", status);
         if (status == 0) printf(wide ? "%016llx" : "%08llx", (unsigned long long)bits);
         else printf("-");
         printf(" %d %d %d\n", intact, guards, unchanged);
     }
-    if (FLOAT_DRIVER_FAULT == 7) printf("unexpected output\n");
-    if (FLOAT_DRIVER_FAULT == 8) fprintf(stderr, "unexpected error\n");
+    if (fault == 7) printf("unexpected output\n");
+    if (fault == 8) fprintf(stderr, "unexpected error\n");
     free(buffer);
     free(snapshot);
     return 0;
