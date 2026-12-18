@@ -34,7 +34,8 @@ def native(root):
     for name, cases in stages.items():
         matrix.validate(json.loads((root / name / "results.json").read_text(encoding="utf-8")), cases)
     examples = json.loads((root / "docs/results.json").read_text(encoding="utf-8"))
-    if len(examples) != 16 or sum(item.get("rejected", False) for item in examples) != 4:
+    if (len(examples) != docs.EXPECTED_ACCEPTED_EXAMPLES + docs.EXPECTED_REJECTED_EXAMPLES or
+            sum(item.get("rejected", False) for item in examples) != docs.EXPECTED_REJECTED_EXAMPLES):
         raise RuntimeError("incomplete documentation evidence")
     for item in examples:
         if not item.get("rejected"):

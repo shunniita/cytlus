@@ -1,0 +1,45 @@
+{
+  "feature_name": "io-parse-float",
+  "created_at": "2026-12-18T15:05:48+09:00",
+  "updated_at": "2026-12-18T23:57:48+09:00",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "2026-12-18 利用者が要件を承認し、設計への移行を指示",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "332033721f24d2e63c83ac4af974ce3e5c001876b8ef66784ccaf0c530a55672",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-18"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "2026-12-18 利用者がレビュー反映後の設計を承認し、タスク作成を指示",
+      "artifact_path": "design.md",
+      "artifact_sha256": "d7d2caa2d687271cd5b99a603b7a20aae546fa140ff918b8e57bbab14897f174",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-18"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "2026-12-18 利用者がタスクを承認し、実装への移行を指示",
+      "review_mode": "independent",
+      "review_verdict": "PASS",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "f7bd3e3169022c1a9d6616cc373e399d311caee700e5d82c27d762a9b1219837",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with task checkboxes unchecked",
+      "approved_at": "2026-12-18"
+    }
+  },
+  "ready_for_implementation": true
+}

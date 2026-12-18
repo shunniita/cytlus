@@ -39,6 +39,67 @@ class SuiteTests(unittest.TestCase):
         with patch.object(suite.matrix, "configurations", return_value=configs):
             self.fails("incomplete configuration list")
 
+    def test_float_groups_missing_duplicate_and_unrun(self):
+        records = [{"group": name, "returncode": 0, "status": "passed",
+                    "inputs": 1} for name in suite.FLOAT_GROUPS]
+        suite.validate_float_records(records)
+        for changed in (records[:-1], [records[-1], *records[1:]],
+                        [{**row, "status": "unrun"} for row in records],
+                        [{**row, "inputs": 0} for row in records]):
+            with self.assertRaises(RuntimeError):
+                suite.validate_float_records(changed)
+
+    def test_missing_locale_continues_other_groups(self):
+        calls = []
+        def action(name):
+            calls.append(name)
+            if name == "locale":
+                raise SystemExit(3)
+            return {"inputs": 1}
+        records = suite.run_float_groups(self.output, {
+            name: lambda name=name: action(name) for name in suite.FLOAT_GROUPS})
+        self.assertEqual(calls, list(suite.FLOAT_GROUPS))
+        self.assertEqual(next(r for r in records if r["group"] == "locale")["status"], "unrun")
+        with self.assertRaises(RuntimeError):
+            suite.validate_float_records(records)
+
+    def test_locale_failure_reaches_main_summary(self):
+        config = ("gcc", "c11", "O0")
+        observed = []
+        def action(name):
+            observed.append(name)
+            if name == "locale":
+                raise SystemExit(3)
+            return {"inputs": 1}
+        with patch.object(suite, "CONFIGS", {config}), \
+             patch.object(suite.matrix, "configurations", return_value=[config]), \
+             patch.object(suite.runtime, "self_check"), \
+             patch.object(suite.runtime, "parse_cases"), \
+             patch.object(suite.clients, "compile_clients"), \
+             patch.object(suite, "verify_config", return_value={"builds": 6, "runs": 649}), \
+             patch.object(suite.floats, "compile_float_clients"), \
+             patch.object(suite.floats, "compile_roundtrip"), \
+             patch.object(suite.floats, "compile_minimal"), \
+             patch.object(suite, "float_actions", return_value={
+                 name: lambda name=name: action(name) for name in suite.FLOAT_GROUPS}):
+            self.fails("missing configuration results")
+        summary = json.loads((self.output / "summary.json").read_text(encoding="utf-8"))
+        rows = summary["configurations"]["gcc-c11-O0"]["groups"]
+        self.assertEqual(observed, list(suite.FLOAT_GROUPS))
+        self.assertEqual([r["status"] for r in rows],
+                         ["passed", "unrun", "passed", "passed", "passed", "passed"])
+        self.assertEqual(rows[1]["returncode"], 3)
+
+    def test_nonzero_group_exit_is_preserved(self):
+        def failure():
+            raise subprocess.CalledProcessError(17, ["driver"])
+        rows = suite.run_float_groups(self.output, {
+            name: failure if name == "unit" else lambda: {"inputs": 1}
+            for name in suite.FLOAT_GROUPS})
+        self.assertEqual(rows[0]["returncode"], 17)
+        with self.assertRaises(RuntimeError):
+            suite.validate_float_records(rows)
+
     def stub_builds(self, programs):
         self.enterContext(patch.object(suite.clients, "compile_clients", return_value=programs))
         self.enterContext(patch.object(suite.clients, "build", return_value=Path(__file__)))

@@ -12,6 +12,18 @@ impl InputBindings {
             .find_map(|&(f, leaf)| (f == id).then_some(leaf))
     }
 
+    pub(super) fn has_float(program: &Program, module: ModuleId) -> bool {
+        let names = crate::io_input::FLOAT_NAMES;
+        program
+            .enums
+            .iter()
+            .any(|e| e.module == module && names.contains(&e.name.value.as_str()))
+            || program
+                .functions
+                .iter()
+                .any(|f| f.module == module && names.contains(&f.name.value.as_str()))
+    }
+
     pub(super) fn resolve(
         program: &Program,
         globals: &ResolvedGlobals,
@@ -22,7 +34,16 @@ impl InputBindings {
         let parse_error = enumeration("ParseIntError", &["Invalid", "OutOfRange"])?;
         let std = Import::resolve(&program.imports, module, "std")?;
         let mut leaves = Vec::new();
-        for name in &crate::io_input::INPUT_NAMES[2..] {
+        let float_error = if Self::has_float(program, module) {
+            Some(enumeration("ParseFloatError", &["Invalid", "OutOfRange"])?)
+        } else {
+            None
+        };
+        for name in crate::io_input::INPUT_NAMES[2..].iter().chain(
+            crate::io_input::FLOAT_NAMES[1..]
+                .iter()
+                .filter(|_| float_error.is_some()),
+        ) {
             let (index, function) =
                 unique(program.functions.iter().enumerate().filter(|(_, f)| {
                     f.module == module
@@ -63,7 +84,15 @@ impl InputBindings {
             else {
                 return None;
             };
-            if *err != ResolvedType::Enum(if reading { read_error } else { parse_error }) {
+            let float = matches!(*name, "parse_f32" | "parse_f64");
+            let error = if reading {
+                read_error
+            } else if float {
+                float_error?
+            } else {
+                parse_error
+            };
+            if *err != ResolvedType::Enum(error) {
                 return None;
             }
             let leaf = if reading {
@@ -76,30 +105,38 @@ impl InputBindings {
                     IoLeaf::ReadLine
                 }
             } else {
-                let ty = primitive_type(name.strip_prefix("parse_")?)?;
-                if *ok != ty {
-                    return None;
-                }
-                let ResolvedType::Int { width, signed } = ty else {
-                    return None;
-                };
-                let bits = match width {
-                    IntWidth::W8 => 8,
-                    IntWidth::W16 => 16,
-                    IntWidth::W32 => 32,
-                    IntWidth::W64 => 64,
-                };
-                if signed {
-                    let max = (u64::MAX >> (65 - bits)) as i64;
-                    IoLeaf::ParseSigned { min: -max - 1, max }
-                } else {
-                    IoLeaf::ParseUnsigned {
-                        max: u64::MAX >> (64 - bits),
-                    }
-                }
+                parse_leaf(name, ok)?
             };
             leaves.push((id, leaf));
         }
         Some(Self { leaves })
+    }
+}
+
+fn parse_leaf(name: &str, ok: &ResolvedType) -> Option<IoLeaf> {
+    let ty = primitive_type(name.strip_prefix("parse_")?)?;
+    if *ok != ty {
+        return None;
+    }
+    match ty {
+        ResolvedType::Float(FloatWidth::F32) => Some(IoLeaf::ParseF32),
+        ResolvedType::Float(FloatWidth::F64) => Some(IoLeaf::ParseF64),
+        ResolvedType::Int { width, signed } => {
+            let bits = match width {
+                IntWidth::W8 => 8,
+                IntWidth::W16 => 16,
+                IntWidth::W32 => 32,
+                IntWidth::W64 => 64,
+            };
+            Some(if signed {
+                let max = (u64::MAX >> (65 - bits)) as i64;
+                IoLeaf::ParseSigned { min: -max - 1, max }
+            } else {
+                IoLeaf::ParseUnsigned {
+                    max: u64::MAX >> (64 - bits),
+                }
+            })
+        }
+        _ => None,
     }
 }

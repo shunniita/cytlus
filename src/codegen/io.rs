@@ -47,6 +47,9 @@ impl CodeGenerator<'_> {
             ("parse_digits", &io.parse_digits),
             ("parse_signed", &io.parse_signed),
             ("parse_unsigned", &io.parse_unsigned),
+            ("parse_float", &io.parse_float),
+            ("parse_f32", &io.parse_f32),
+            ("parse_f64", &io.parse_f64),
             ("flush", &io.flush),
             ("write_unsigned", &io.write_unsigned),
             ("write_signed", &io.write_signed),
@@ -79,6 +82,12 @@ impl CodeGenerator<'_> {
             }))
             .chain(io.fmt_float_aux.iter().map(|(suffix, allocated)| {
                 (format!("cytlus_io_fmt_float_{suffix}"), allocated.as_str())
+            }))
+            .chain(io.parse_float_aux.iter().map(|(suffix, allocated)| {
+                (
+                    format!("cytlus_io_parse_float_{suffix}"),
+                    allocated.as_str(),
+                )
             }))
             .chain(io.float_digits_aux.iter().map(|(suffix, allocated)| {
                 (
@@ -194,7 +203,9 @@ impl CodeGenerator<'_> {
             IoLeaf::Read
             | IoLeaf::ReadLine
             | IoLeaf::ParseSigned { .. }
-            | IoLeaf::ParseUnsigned { .. } => return None,
+            | IoLeaf::ParseUnsigned { .. }
+            | IoLeaf::ParseF32
+            | IoLeaf::ParseF64 => return None,
             IoLeaf::Flush => format!("{}({stream})", io.flush.as_ref()?),
         };
         lines.extend([
@@ -315,7 +326,9 @@ impl CodeGenerator<'_> {
                 IoLeaf::Read
                 | IoLeaf::ReadLine
                 | IoLeaf::ParseSigned { .. }
-                | IoLeaf::ParseUnsigned { .. } => self.input_leaf_body(id, params, leaf),
+                | IoLeaf::ParseUnsigned { .. }
+                | IoLeaf::ParseF32
+                | IoLeaf::ParseF64 => self.input_leaf_body(id, params, leaf),
                 _ => self.io_leaf_body(id, params, leaf),
             }
         }

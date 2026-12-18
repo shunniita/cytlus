@@ -56,7 +56,10 @@ impl CodeGenerator<'_> {
                 lines.extend([format!("default: return {read};"), "}".into()]);
                 Some(lines)
             }
-            IoLeaf::ParseSigned { .. } | IoLeaf::ParseUnsigned { .. } => {
+            IoLeaf::ParseSigned { .. }
+            | IoLeaf::ParseUnsigned { .. }
+            | IoLeaf::ParseF32
+            | IoLeaf::ParseF64 => {
                 let (storage, call) = match leaf {
                     IoLeaf::ParseSigned { min, max } => {
                         let min = if min == i64::MIN {
@@ -78,6 +81,14 @@ impl CodeGenerator<'_> {
                             "{}({span}, UINT64_C({max}), &value)",
                             io.parse_unsigned.as_ref()?
                         ),
+                    ),
+                    IoLeaf::ParseF32 => (
+                        "float",
+                        format!("{}({span}, &value)", io.parse_f32.as_ref()?),
+                    ),
+                    IoLeaf::ParseF64 => (
+                        "double",
+                        format!("{}({span}, &value)", io.parse_f64.as_ref()?),
                     ),
                     _ => unreachable!(),
                 };

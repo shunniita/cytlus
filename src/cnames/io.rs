@@ -11,6 +11,10 @@ pub(crate) struct IoNames {
     pub parse_digits: Option<String>,
     pub parse_signed: Option<String>,
     pub parse_unsigned: Option<String>,
+    pub parse_float: Option<String>,
+    pub parse_f32: Option<String>,
+    pub parse_f64: Option<String>,
+    pub parse_float_aux: Vec<(&'static str, String)>,
     pub stdin_aux: Vec<(&'static str, String)>,
     pub flush: Option<String>,
     pub write_signed: Option<String>,
@@ -48,6 +52,35 @@ impl IoNames {
             parse_digits: helper(needs.parse_digits, "cytlus_io_parse_digits"),
             parse_signed: helper(needs.parse_signed, "cytlus_io_parse_signed"),
             parse_unsigned: helper(needs.parse_unsigned, "cytlus_io_parse_unsigned"),
+            parse_float: helper(needs.parse_f32 || needs.parse_f64, "cytlus_io_parse_float"),
+            parse_f32: helper(needs.parse_f32, "cytlus_io_parse_f32"),
+            parse_f64: helper(needs.parse_f64, "cytlus_io_parse_f64"),
+            parse_float_aux: if needs.parse_f32 || needs.parse_f64 {
+                [
+                    "normalized",
+                    "space",
+                    "digit",
+                    "exponent",
+                    "normalize",
+                    "cache",
+                    "midpoint_value",
+                    "scale",
+                    "power",
+                    "midpoint",
+                    "compare",
+                ]
+                .into_iter()
+                .map(|suffix| {
+                    let base = format!("cytlus_io_parse_float_{suffix}");
+                    (
+                        suffix,
+                        helper(true, &base).expect("requested float input helper"),
+                    )
+                })
+                .collect()
+            } else {
+                Vec::new()
+            },
             stdin_aux: if needs.read_byte {
                 ["eof", "fd", "buf", "pos", "len", "fill"]
                     .into_iter()

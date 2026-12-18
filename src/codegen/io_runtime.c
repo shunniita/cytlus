@@ -5,6 +5,9 @@
  * The including file provides <stdio.h> and, on Windows for write_bytes,
  * <limits.h>, <io.h> and <fcntl.h>; <stdint.h> for write_signed,
  * write_unsigned and the format_* sections; <stdbool.h> for write_bool.
+ * parse_float requires <stdint.h> and size_t; parse_f32 and parse_f64
+ * require that common section first. Their guards are outside extracted sections.
+ * Parse return codes: 0 Ok, 1 Invalid, 2 OutOfRange; only Ok writes out.
  *
  * Return codes: 0 Ok, 1 InvalidUtf8, 2 Write, 3 Flush, 4 format length overflow.
  * Stream ids: 0 stdout, 1 stderr.
@@ -1053,4 +1056,280 @@ static int cytlus_io_parse_unsigned(const unsigned char *ptr, size_t len, uint64
     return 0;
 }
 /* cytlus-io:end parse_unsigned */
+#endif
+
+#ifdef CYTLUS_IO_PARSE_FLOAT
+/* cytlus-io:begin parse_float */
+typedef struct {
+    unsigned char digits[800];
+    int kind; /* 0 nonzero decimal, 1 signed zero, 2 quiet NaN, 3 infinity */
+    int negative;
+    int exponent;
+    int tail_nonzero;
+} cytlus_io_parse_float_normalized;
+
+static int cytlus_io_parse_float_space(unsigned char c) {
+    return c == ' ' || (c >= '\t' && c <= '\r');
+}
+
+static int cytlus_io_parse_float_digit(unsigned char c) {
+    return c >= '0' && c <= '9';
+}
+
+/* Combine signed magnitudes before clamping: input positions can cancel an
+   exponent far larger than 4096. No signed input-length arithmetic is used. */
+static int cytlus_io_parse_float_exponent(uint64_t offset, int offset_negative,
+                                          uint64_t power, int power_negative) {
+    uint64_t magnitude;
+    int negative = offset_negative;
+    if (offset_negative == power_negative) {
+        magnitude = offset > 4096 || power > 4096 ? 4096 : offset + power;
+    } else if (offset >= power) {
+        magnitude = offset - power;
+    } else {
+        magnitude = power - offset;
+        negative = power_negative;
+    }
+    if (magnitude > 4096) magnitude = 4096;
+    return negative ? -(int)magnitude : (int)magnitude;
+}
+
+static inline int cytlus_io_parse_float_normalize(const unsigned char *ptr, size_t len,
+                                          int wide, cytlus_io_parse_float_normalized *out) {
+    size_t start = 0, end = len, count = 0, before = 0, zeros = 0, kept = 0;
+    uint64_t power = 0, offset;
+    const uint64_t cap = (UINT64_C(1) << 63) + UINT64_C(4096);
+    int dot = 0, power_negative = 0, offset_negative;
+    cytlus_io_parse_float_normalized value = {{0}, 0, 0, 0, 0};
+    while (start < end && cytlus_io_parse_float_space(ptr[start])) ++start;
+    while (end > start && cytlus_io_parse_float_space(ptr[end - 1])) --end;
+    if (start == end) return 1;
+    if (end - start == 3 && ptr[start] == 'N' && ptr[start + 1] == 'a' && ptr[start + 2] == 'N') {
+        value.kind = 2;
+        *out = value;
+        return 0;
+    }
+    if (ptr[start] == '+' || ptr[start] == '-') {
+        value.negative = ptr[start] == '-';
+        ++start;
+    }
+    if (end - start == 3 && ptr[start] == 'i' && ptr[start + 1] == 'n' && ptr[start + 2] == 'f') {
+        /* +inf is deliberately excluded, while -inf is accepted. */
+        if (start > 0 && ptr[start - 1] == '+') return 1;
+        value.kind = 3;
+        *out = value;
+        return 0;
+    }
+    while (start < end) {
+        unsigned char c = ptr[start];
+        if (c == '.' && !dot) {
+            dot = 1;
+        } else if (cytlus_io_parse_float_digit(c)) {
+            ++count;
+            if (!dot) ++before;
+            if (kept == 0 && c == '0') {
+                ++zeros;
+            } else if (kept < 800) {
+                value.digits[kept++] = (unsigned char)(c - '0');
+            } else if (c != '0') {
+                value.tail_nonzero = 1;
+            }
+        } else {
+            break;
+        }
+        ++start;
+    }
+    if (count == 0) return 1;
+    if (start < end && (ptr[start] == 'e' || ptr[start] == 'E')) {
+        size_t exponent_start;
+        ++start;
+        if (start < end && (ptr[start] == '+' || ptr[start] == '-')) {
+            power_negative = ptr[start] == '-';
+            ++start;
+        }
+        exponent_start = start;
+        while (start < end && cytlus_io_parse_float_digit(ptr[start])) {
+            unsigned int digit = (unsigned int)(ptr[start] - '0');
+            power = power > (cap - digit) / 10 ? cap : power * 10 + digit;
+            ++start;
+        }
+        if (start == exponent_start) return 1;
+    }
+    if (start != end) return 1;
+    if (kept == 0) {
+        value.kind = 1;
+        *out = value;
+        return 0;
+    }
+    /* D - Z - 1, with maximum magnitude 2^63 for admitted slice lengths. */
+    offset_negative = before <= zeros;
+    offset = offset_negative ? (uint64_t)(zeros - before) + 1 : (uint64_t)(before - zeros - 1);
+    value.exponent = cytlus_io_parse_float_exponent(offset, offset_negative, power, power_negative);
+    if (value.exponent < (wide ? -324 : -46) || value.exponent > (wide ? 308 : 38)) return 2;
+    *out = value;
+    return 0;
+}
+/* Base 10^9 words are little endian. A cache belongs to one conversion. */
+typedef struct {
+    uint32_t power[90];
+    size_t used;
+    int exponent;
+    int valid;
+} cytlus_io_parse_float_cache;
+
+typedef struct {
+    unsigned char digits[800];
+    size_t length;
+    int exponent;
+} cytlus_io_parse_float_midpoint_value;
+
+static inline void cytlus_io_parse_float_scale(cytlus_io_parse_float_cache *cache,
+                                                uint32_t multiplier) {
+    size_t i;
+    uint64_t carry = 0;
+    for (i = 0; i < cache->used; ++i) {
+        uint64_t u = (uint64_t)cache->power[i] * multiplier + carry;
+        cache->power[i] = (uint32_t)(u % UINT32_C(1000000000));
+        carry = u / UINT32_C(1000000000);
+    }
+    if (carry) cache->power[cache->used++] = (uint32_t)carry;
+}
+
+static inline void cytlus_io_parse_float_power(cytlus_io_parse_float_cache *cache,
+                                                int t) {
+    unsigned remaining = (unsigned)(t < 0 ? -t : t);
+    unsigned chunk = t < 0 ? 12 : 29;
+    uint32_t base = t < 0 ? 5 : 2;
+    uint32_t multiplier = t < 0 ? UINT32_C(244140625) : UINT32_C(536870912);
+    cache->used = 1;
+    cache->power[0] = 1;
+    while (remaining >= chunk) {
+        cytlus_io_parse_float_scale(cache, multiplier);
+        remaining -= chunk;
+    }
+    multiplier = 1;
+    while (remaining--) multiplier *= base;
+    cytlus_io_parse_float_scale(cache, multiplier);
+    cache->exponent = t;
+    cache->valid = 1;
+}
+
+/* b is a nonnegative finite encoding; its upper neighbor may be virtual. */
+static inline void cytlus_io_parse_float_midpoint(uint64_t b, int wide,
+                    cytlus_io_parse_float_cache *cache,
+                    cytlus_io_parse_float_midpoint_value *out) {
+    unsigned p = wide ? 52 : 23;
+    int bias = wide ? 1023 : 127;
+    unsigned a = (unsigned)(b >> p);
+    uint64_t m = b & ((UINT64_C(1) << p) - 1);
+    uint64_t coefficient;
+    uint32_t factors[2], product[90] = {0};
+    size_t used, i, j;
+    int t = (int)(a ? a : 1) - bias - (int)p - 1;
+    if (a) m += UINT64_C(1) << p;
+    coefficient = 2 * m + 1;
+    if (!cache->valid || cache->exponent != t)
+        cytlus_io_parse_float_power(cache, t);
+    factors[0] = (uint32_t)(coefficient % UINT32_C(1000000000));
+    factors[1] = (uint32_t)(coefficient / UINT32_C(1000000000));
+    for (j = 0; j < 2; ++j) {
+        uint64_t carry = 0;
+        for (i = 0; i < cache->used; ++i) {
+            uint64_t u = (uint64_t)cache->power[i] * factors[j] + product[i+j] + carry;
+            product[i+j] = (uint32_t)(u % UINT32_C(1000000000));
+            carry = u / UINT32_C(1000000000);
+        }
+        product[cache->used+j] = (uint32_t)carry;
+    }
+    used = cache->used + 2;
+    while (used > 1 && product[used-1] == 0) --used;
+    out->length = 0;
+    for (i = used; i > 0; --i) {
+        uint32_t divisor = UINT32_C(100000000);
+        if (i == used) {
+            while (divisor > product[i-1] && divisor > 1) divisor /= 10;
+        }
+        while (divisor) {
+            out->digits[out->length++] = (unsigned char)((product[i-1] / divisor) % 10);
+            divisor /= 10;
+        }
+    }
+    out->exponent = (int)out->length - 1 + (t < 0 ? t : 0);
+}
+
+static inline int cytlus_io_parse_float_compare(
+        const cytlus_io_parse_float_normalized *value,
+        const cytlus_io_parse_float_midpoint_value *midpoint) {
+    size_t i;
+    if (value->exponent != midpoint->exponent)
+        return value->exponent < midpoint->exponent ? -1 : 1;
+    for (i = 0; i < 800; ++i) {
+        unsigned char digit = i < midpoint->length ? midpoint->digits[i] : 0;
+        if (value->digits[i] != digit)
+            return value->digits[i] < digit ? -1 : 1;
+    }
+    return value->tail_nonzero ? 1 : 0;
+}
+
+static inline int cytlus_io_parse_float(const unsigned char *ptr, size_t len,
+                                       int wide, uint64_t *out) {
+    cytlus_io_parse_float_normalized value;
+    cytlus_io_parse_float_cache cache = {{0}, 0, 0, 0};
+    cytlus_io_parse_float_midpoint_value midpoint;
+    uint64_t infinity = wide ? UINT64_C(0x7ff0000000000000) : UINT64_C(0x7f800000);
+    uint64_t sign = wide ? UINT64_C(0x8000000000000000) : UINT64_C(0x80000000);
+    uint64_t lo = 0, hi = infinity;
+    int status = cytlus_io_parse_float_normalize(ptr, len, wide, &value);
+    if (status) return status;
+    if (value.kind) {
+        uint64_t bits = value.kind == 1 ? 0 : infinity;
+        if (value.kind == 2)
+            bits |= wide ? UINT64_C(0x8000000000000) : UINT64_C(0x400000);
+        *out = bits | (value.negative ? sign : 0);
+        return 0;
+    }
+    while (lo < hi) {
+        uint64_t b = lo + (hi - lo) / 2;
+        int order;
+        cytlus_io_parse_float_midpoint(b, wide, &cache, &midpoint);
+        order = cytlus_io_parse_float_compare(&value, &midpoint);
+        if (order < 0 || (order == 0 && (b & 1) == 0)) hi = b;
+        else lo = b + 1;
+    }
+    if (lo == 0 || lo == infinity) return 2;
+    *out = lo | (value.negative ? sign : 0);
+    return 0;
+}
+
+/* cytlus-io:end parse_float */
+#endif
+
+#ifdef CYTLUS_IO_PARSE_F32
+/* cytlus-io:begin parse_f32 */
+static int cytlus_io_parse_f32(const unsigned char *ptr, size_t len, float *out) {
+    uint64_t bits;
+    int status = cytlus_io_parse_float(ptr, len, 0, &bits);
+    if (!status) {
+        union { uint32_t bits; float value; } result;
+        result.bits = (uint32_t)bits;
+        *out = result.value;
+    }
+    return status;
+}
+/* cytlus-io:end parse_f32 */
+#endif
+
+#ifdef CYTLUS_IO_PARSE_F64
+/* cytlus-io:begin parse_f64 */
+static int cytlus_io_parse_f64(const unsigned char *ptr, size_t len, double *out) {
+    uint64_t bits;
+    int status = cytlus_io_parse_float(ptr, len, 1, &bits);
+    if (!status) {
+        union { uint64_t bits; double value; } result;
+        result.bits = bits;
+        *out = result.value;
+    }
+    return status;
+}
+/* cytlus-io:end parse_f64 */
 #endif
