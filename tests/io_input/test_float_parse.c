@@ -13,6 +13,7 @@
 
 /* This is deliberately a fixed mock, not a decimal parser. Replace this
    adapter only when the production conversion is introduced in task 2.3. */
+#ifndef FLOAT_DRIVER_NORMALIZE
 static int mock_parse(const unsigned char *ptr, size_t len, int wide,
                       unsigned char *out) {
     uint64_t bits;
@@ -44,6 +45,8 @@ static int mock_parse(const unsigned char *ptr, size_t len, int wide,
     return status;
 }
 
+#endif
+
 static int size_arg(const char *text, size_t *out) {
     size_t value = 0;
     if (*text == '\0') return 0;
@@ -56,6 +59,40 @@ static int size_arg(const char *text, size_t *out) {
     return 1;
 }
 
+#ifdef FLOAT_DRIVER_NORMALIZE
+#define CYTLUS_IO_PARSE_FLOAT
+#include "normalize_runtime.h"
+int main(int argc, char **argv) {
+    unsigned char *raw, *saved;
+    size_t allocation, offset, length, i;
+    cytlus_io_parse_float_normalized value;
+    int status;
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin), _O_BINARY) == -1) return 3;
+#endif
+    if (argc != 5 || !size_arg(argv[2], &allocation) ||
+        !size_arg(argv[3], &offset) || !size_arg(argv[4], &length) ||
+        offset > allocation || length > allocation - offset) return 2;
+    raw = malloc(allocation + 1);
+    saved = malloc(allocation + 1);
+    if (!raw || !saved) return 3;
+    if (fread(raw, 1, allocation, stdin) != allocation) return 2;
+    memcpy(saved, raw, allocation);
+    status = cytlus_io_parse_float_normalize(raw + offset, length,
+                                            strcmp(argv[1], "f64") == 0, &value);
+    if (memcmp(raw, saved, allocation)) return 4;
+    printf("%d", status);
+    if (status == 0) {
+        printf(" %d %d %d %d ", value.kind, value.negative,
+               value.exponent, value.tail_nonzero);
+        for (i = 0; i < 800; ++i) putchar('0' + value.digits[i]);
+    }
+    putchar('\n');
+    free(saved);
+    free(raw);
+    return 0;
+}
+#else
 int main(int argc, char **argv) {
     size_t allocation, offset, length, width;
     unsigned char *buffer, *snapshot;
@@ -125,3 +162,5 @@ int main(int argc, char **argv) {
     free(snapshot);
     return 0;
 }
+
+#endif

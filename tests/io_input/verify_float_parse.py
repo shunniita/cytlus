@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import subprocess
+import re
 
 HERE = Path(__file__).resolve().parent
 CASES = (
@@ -53,12 +54,78 @@ def check(executable):
     return count
 
 
+def check_normalization(executable):
+    raw_cases = [b"", b" \t\n\v\f\r", b"+12", b"-.5", b"1.", b"01.25e-2",
+                 b"1E+3", b"NaN", b"inf", b"-inf", b"+inf", b"nan", b".",
+                 b"1e+", b"1 2", b"1,5", b"1_0", b"0x1p0", bytes.fromhex("efbc91efbc92"),
+                 b"1\x00", b"1e9999x", b"0e99999x", b"-0e" + b"9" * 12000,
+                 b"1" + b"0" * 10000 + b"e-10000",
+                 b"0." + b"0" * 10000 + b"1e10001",
+                 b"1" + b"0" * 799 + b"7e-800", b"1" + b"0" * 12000,
+                 b"1e-99999999999999999999999999", b"1e9223372036854779904",
+                 b"1e-9223372036854779904", b"\xc2\xa01", b"-0", b"+0.000E-99999"]
+    raw_cases += [f"1e{k}".encode() for k in (-325, -324, -47, -46, 38, 39, 308, 309)]
+    count = 0
+    for wide in (False, True):
+        for text in raw_cases:
+            raw = b"\xff" + text + b"x\x00"
+            result = subprocess.run([str(executable), "f64" if wide else "f32",
+                                     str(len(raw)), "1", str(len(text))],
+                                    input=raw, capture_output=True, timeout=15)
+            assert result.returncode == 0 and not result.stderr, result
+            fields = result.stdout.decode().split()
+            trimmed = text.strip(b" \t\n\v\f\r")
+            kind, negative, exponent, tail, digits = 0, 0, 0, 0, "0" * 800
+            if trimmed in (b"NaN", b"inf", b"-inf"):
+                status = 0
+                kind = 2 if trimmed == b"NaN" else 3
+                negative = int(trimmed == b"-inf")
+            elif re.fullmatch(rb"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", trimmed):
+                negative = int(trimmed.startswith(b"-"))
+                mantissa, *power = re.split(b"[eE]", trimmed.lstrip(b"+-"))
+                coefficient = mantissa.replace(b".", b"")
+                significant = coefficient.lstrip(b"0")
+                if not significant:
+                    status, kind = 0, 1
+                else:
+                    # Exponents longer than 30 digits cannot cancel these inputs.
+                    explicit = (int(power[0]) if len(power[0]) < 30 else
+                                (-10**30 if power[0].startswith(b"-") else 10**30)) if power else 0
+                    exponent = (len(mantissa.split(b".")[0]) -
+                                (len(coefficient) - len(significant)) - 1 + explicit)
+                    exponent = max(-4096, min(4096, exponent))
+                    status = 0 if ((-324 <= exponent <= 308) if wide else (-46 <= exponent <= 38)) else 2
+                    digits = significant[:800].decode().ljust(800, "0")
+                    tail = int(any(c != 48 for c in significant[800:]))
+            else:
+                status = 1
+            expected = [str(status)]
+            if status == 0:
+                expected += list(map(str, (kind, negative, exponent, tail))) + [digits]
+            assert fields == expected, (wide, text[:80], fields, expected)
+            count += 1
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--cc", default="gcc")
+    parser.add_argument("--normalize", action="store_true")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
+    if args.normalize:
+        executable = args.work_dir / "normalize.exe"
+        runtime = (HERE.parents[1] / "src/codegen/io_runtime.c").read_text(encoding="utf-8")
+        begin = "/* cytlus-io:begin parse_float */"
+        end = "/* cytlus-io:end parse_float */"
+        fragment = runtime.split(begin)[1].split(end)[0] if begin in runtime else ""
+        (args.work_dir / "normalize_runtime.h").write_text(fragment, encoding="utf-8")
+        subprocess.run([args.cc, "-I", str(args.work_dir.resolve()), "-std=c99", "-O2", "-Wall", "-Wextra", "-Werror",
+                        "-DFLOAT_DRIVER_NORMALIZE", str(HERE / "test_float_parse.c"),
+                        "-o", str(executable)], check=True)
+        print(f"PASS normalization observations={check_normalization(executable)}")
+        return
     total = 0
     for fault in range(9):
         executable = args.work_dir / f"driver-{fault}.exe"

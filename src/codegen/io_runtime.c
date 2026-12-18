@@ -1054,3 +1054,119 @@ static int cytlus_io_parse_unsigned(const unsigned char *ptr, size_t len, uint64
 }
 /* cytlus-io:end parse_unsigned */
 #endif
+
+#ifdef CYTLUS_IO_PARSE_FLOAT
+/* cytlus-io:begin parse_float */
+/* Including code supplies <stdint.h> and size_t. The common section is
+   shared by the f32/f64 sections; none is enabled by ordinary generation yet. */
+typedef struct {
+    unsigned char digits[800];
+    int kind; /* 0 nonzero decimal, 1 signed zero, 2 quiet NaN, 3 infinity */
+    int negative;
+    int exponent;
+    int tail_nonzero;
+} cytlus_io_parse_float_normalized;
+
+static int cytlus_io_parse_float_space(unsigned char c) {
+    return c == ' ' || (c >= '\t' && c <= '\r');
+}
+
+static int cytlus_io_parse_float_digit(unsigned char c) {
+    return c >= '0' && c <= '9';
+}
+
+/* Combine signed magnitudes before clamping: input positions can cancel an
+   exponent far larger than 4096. No signed input-length arithmetic is used. */
+static int cytlus_io_parse_float_exponent(uint64_t offset, int offset_negative,
+                                          uint64_t power, int power_negative) {
+    uint64_t magnitude;
+    int negative = offset_negative;
+    if (offset_negative == power_negative) {
+        magnitude = offset > 4096 || power > 4096 ? 4096 : offset + power;
+    } else if (offset >= power) {
+        magnitude = offset - power;
+    } else {
+        magnitude = power - offset;
+        negative = power_negative;
+    }
+    if (magnitude > 4096) magnitude = 4096;
+    return negative ? -(int)magnitude : (int)magnitude;
+}
+
+static int cytlus_io_parse_float_normalize(const unsigned char *ptr, size_t len,
+                                          int wide, cytlus_io_parse_float_normalized *out) {
+    size_t start = 0, end = len, count = 0, before = 0, zeros = 0, kept = 0;
+    uint64_t power = 0, offset;
+    const uint64_t cap = (UINT64_C(1) << 63) + UINT64_C(4096);
+    int dot = 0, power_negative = 0, offset_negative;
+    cytlus_io_parse_float_normalized value = {{0}, 0, 0, 0, 0};
+    while (start < end && cytlus_io_parse_float_space(ptr[start])) ++start;
+    while (end > start && cytlus_io_parse_float_space(ptr[end - 1])) --end;
+    if (start == end) return 1;
+    if (end - start == 3 && ptr[start] == 'N' && ptr[start + 1] == 'a' && ptr[start + 2] == 'N') {
+        value.kind = 2;
+        *out = value;
+        return 0;
+    }
+    if (ptr[start] == '+' || ptr[start] == '-') {
+        value.negative = ptr[start] == '-';
+        ++start;
+    }
+    if (end - start == 3 && ptr[start] == 'i' && ptr[start + 1] == 'n' && ptr[start + 2] == 'f') {
+        /* +inf is deliberately excluded, while -inf is accepted. */
+        if (start > 0 && ptr[start - 1] == '+') return 1;
+        value.kind = 3;
+        *out = value;
+        return 0;
+    }
+    while (start < end) {
+        unsigned char c = ptr[start];
+        if (c == '.' && !dot) {
+            dot = 1;
+        } else if (cytlus_io_parse_float_digit(c)) {
+            ++count;
+            if (!dot) ++before;
+            if (kept == 0 && c == '0') {
+                ++zeros;
+            } else if (kept < 800) {
+                value.digits[kept++] = (unsigned char)(c - '0');
+            } else if (c != '0') {
+                value.tail_nonzero = 1;
+            }
+        } else {
+            break;
+        }
+        ++start;
+    }
+    if (count == 0) return 1;
+    if (start < end && (ptr[start] == 'e' || ptr[start] == 'E')) {
+        size_t exponent_start;
+        ++start;
+        if (start < end && (ptr[start] == '+' || ptr[start] == '-')) {
+            power_negative = ptr[start] == '-';
+            ++start;
+        }
+        exponent_start = start;
+        while (start < end && cytlus_io_parse_float_digit(ptr[start])) {
+            unsigned int digit = (unsigned int)(ptr[start] - '0');
+            power = power > (cap - digit) / 10 ? cap : power * 10 + digit;
+            ++start;
+        }
+        if (start == exponent_start) return 1;
+    }
+    if (start != end) return 1;
+    if (kept == 0) {
+        value.kind = 1;
+        *out = value;
+        return 0;
+    }
+    /* D - Z - 1, with maximum magnitude 2^63 for admitted slice lengths. */
+    offset_negative = before <= zeros;
+    offset = offset_negative ? (uint64_t)(zeros - before) + 1 : (uint64_t)(before - zeros - 1);
+    value.exponent = cytlus_io_parse_float_exponent(offset, offset_negative, power, power_negative);
+    if (value.exponent < (wide ? -324 : -46) || value.exponent > (wide ? 308 : 38)) return 2;
+    *out = value;
+    return 0;
+}
+/* cytlus-io:end parse_float */
+#endif
