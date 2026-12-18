@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import re
+import statistics
 
 HERE = Path(__file__).resolve().parent
 CASES = (
@@ -274,6 +275,115 @@ def run_locale(args):
     check_locales(executable, args.locale_name or ("German" if os.name == "nt" else "de_DE.UTF-8"))
 
 
+
+def instrument_performance(fragment):
+    """Instrument a test copy only; count executed work and independent t visits."""
+    replacements = (
+        ("cache->used = 1;", "++perf_builds;\n    cache->used = 1;"),
+        ("if (a) m +=", "if (perf_steps && perf_last_t != t) ++perf_changes;\n"
+         "    if (perf_steps && perf_last_t == t) ++perf_repeats;\n"
+         "    perf_last_t = t;\n    ++perf_steps;\n    if (a) m +="),
+    )
+    for old, new in replacements:
+        assert fragment.count(old) == 1, old
+        fragment = fragment.replace(old, new)
+    return ("static unsigned perf_steps, perf_changes, perf_builds, perf_repeats;\n"
+            "static int perf_last_t;\n" + fragment)
+
+
+def performance_cases():
+    from float_reference import boundary_cases, reference
+    boundaries = list(boundary_cases())
+    for kind in ("f32", "f64"):
+        long = [c[2] for c in boundaries if c[:2] == (kind, "late-sticky" if kind == "f32" else "late-midpoint")][-1]
+        texts = (("normal", b"1.5"),
+                 ("minimum-subnormal", b"1e-45" if kind == "f32" else b"5e-324"),
+                 ("maximum-finite", b"3.40282346638528859811704183484516925440e38" if kind == "f32" else b"1.797693134862315708145274237317043567981e308"),
+                 ("long-midpoint", long),
+                 ("cancellation", b"1" + b"0" * 10000 + b"e-10000"),
+                 ("early-low", b"1e-9999"), ("early-high", b"1e9999"))
+        for name, text in texts:
+            status, bits = reference(text, kind)
+            yield kind, name, text, {"Ok": 0, "Invalid": 1, "OutOfRange": 2}[status], bits or 0
+
+
+def performance_build(args, fragment, counted, name=None):
+    (args.work_dir / "normalize_runtime.h").write_text(
+        instrument_performance(fragment) if counted else fragment, encoding="utf-8")
+    executable = args.work_dir.resolve() / (name or ("counted.exe" if counted else "benchmark.exe"))
+    command = [args.cc, "-I", str(args.work_dir.resolve()), "-std=" + args.std,
+               "-" + args.opt, "-Wall", "-Wextra", "-Werror", "-DFLOAT_DRIVER_PERFORMANCE"]
+    if counted:
+        command.append("-DFLOAT_DRIVER_COUNTERS")
+    command += [str(HERE / "test_float_parse.c"), "-o", str(executable)]
+    print("compile", subprocess.list2cmdline(command), flush=True)
+    subprocess.run(command, check=True)
+    return executable
+
+
+def performance_observe(executable, case):
+    kind, name, text, status, bits = case
+    result = subprocess.run([str(executable), kind, str(len(text)), f"{bits:x}", str(status)],
+                            input=text, capture_output=True, timeout=120)
+    assert result.returncode == 0 and not result.stderr, (kind, name, result)
+    return result.stdout.decode().splitlines()
+
+
+def performance_samples(executable, case):
+    lines = performance_observe(executable, case)
+    assert len(lines) == 5, lines
+    samples = []
+    for line in lines:
+        tag, elapsed, count, per = line.split()
+        assert tag == "sample" and float(elapsed) >= .100 and int(count) > 0, line
+        print(f"batch {case[0]} {case[1]} {line}", flush=True)
+        samples.append(float(per))
+    return samples
+
+
+def run_performance(args):
+    runtime = (HERE.parents[1] / "src/codegen/io_runtime.c").read_text(encoding="utf-8")
+    fragment = runtime.split("/* cytlus-io:begin parse_float */")[1].split("/* cytlus-io:end parse_float */")[0]
+    cases = list(performance_cases())
+    executable = performance_build(args, fragment, True)
+    for case in cases:
+        kind, name = case[:2]
+        lines = performance_observe(executable, case)
+        tag, steps, changes, builds, repeats = lines[0].split()
+        steps, changes, builds, repeats = map(int, (steps, changes, builds, repeats))
+        assert tag == "counts" and len(lines) == 1, lines
+        if name.startswith("early"):
+            assert (steps, changes, builds, repeats) == (0, 0, 0, 0), lines
+        else:
+            assert 0 < steps <= (64 if kind == "f64" else 32), lines
+            assert builds == 1 + changes and repeats + changes == steps - 1, lines
+            if name == "minimum-subnormal":
+                assert repeats > 0, lines
+        print(kind, name, lines[0], flush=True)
+    # A deliberately rebuilt same-t power must violate the independent visit count.
+    condition = "if (!cache->valid || cache->exponent != t)"
+    assert fragment.count(condition) == 1
+    faulty = fragment.replace(condition, "if (1)")
+    executable = performance_build(args, faulty, True, "rebuild-mutant.exe")
+    for case in cases:
+        if case[1] == "minimum-subnormal":
+            fields = performance_observe(executable, case)[0].split()
+            steps, changes, builds, repeats = map(int, fields[1:])
+            assert repeats > 0 and builds == steps and builds != changes + 1, fields
+            print(f"negative-control repeated rebuild {case[0]} detected: {fields}", flush=True)
+    executable = performance_build(args, fragment, False)
+    assert "perf_steps" not in (args.work_dir / "normalize_runtime.h").read_text()
+    for case in cases:
+        if case[1].startswith("early"):
+            continue
+        samples = performance_samples(executable, case)
+        median = statistics.median(samples)
+        print(f"benchmark {args.cc}/{args.std}/{args.opt} {case[0]} {case[1]} samples_s={samples} median_ms={median*1000:.6f} max_ms={max(samples)*1000:.6f}", flush=True)
+        if median > .001:
+            again = performance_samples(executable, case)
+            print(f"retest {case[:2]} samples_s={again} median_ms={statistics.median(again)*1000:.6f} max_ms={max(again)*1000:.6f}; investigation=bounded exact midpoint arithmetic and full input scan; accepted by mandatory count constraints, timing is advisory", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
@@ -285,8 +395,12 @@ def main():
     parser.add_argument("--real", action="store_true")
     parser.add_argument("--locale", action="store_true")
     parser.add_argument("--locale-name")
+    parser.add_argument("--performance", action="store_true")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
+    if args.performance:
+        run_performance(args)
+        return
     if args.locale:
         run_locale(args)
         return

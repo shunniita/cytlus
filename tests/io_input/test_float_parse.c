@@ -1,3 +1,4 @@
+#include <time.h>
 #include <locale.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -12,7 +13,10 @@
 #define FLOAT_DRIVER_FAULT 0
 #endif
 
-#ifdef FLOAT_DRIVER_REAL
+#ifdef FLOAT_DRIVER_PERFORMANCE
+#define CYTLUS_IO_PARSE_FLOAT
+#include "normalize_runtime.h"
+#elif defined(FLOAT_DRIVER_REAL)
 #define CYTLUS_IO_PARSE_FLOAT
 #ifndef FLOAT_DRIVER_ONLY_F64
 #define CYTLUS_IO_PARSE_F32
@@ -90,7 +94,71 @@ static int size_arg(const char *text, size_t *out) {
 
 #endif
 
-#ifdef FLOAT_DRIVER_MIDPOINT
+
+#ifdef FLOAT_DRIVER_PERFORMANCE
+/* Volatile indirect calls prevent invariant-input conversion hoisting at O2. */
+static int (* volatile performance_parse)(const unsigned char *, size_t, int,
+                                         uint64_t *) = cytlus_io_parse_float;
+
+#ifndef FLOAT_DRIVER_COUNTERS
+static int performance_batch(const unsigned char *raw, size_t length, int wide,
+                             int expected_status, uint64_t expected, int timed) {
+    clock_t start = clock();
+    size_t count = 0;
+    double elapsed;
+    do {
+        uint64_t bits = 0;
+        int status = performance_parse(raw, length, wide, &bits);
+        if (status != expected_status || (status == 0 && bits != expected)) return 9;
+        ++count;
+        elapsed = (double)(clock() - start) / CLOCKS_PER_SEC;
+    } while (elapsed < 0.100);
+    if (timed) printf("sample %.9f %llu %.9f\n", elapsed,
+                      (unsigned long long)count, elapsed / (double)count);
+    return 0;
+}
+
+#endif
+
+static int performance_main(int argc, char **argv) {
+    unsigned char *raw;
+    size_t length;
+    unsigned long long expected;
+    int wide, status, result = 0;
+#ifndef FLOAT_DRIVER_COUNTERS
+    int i;
+#endif
+    if (argc != 5 || !size_arg(argv[2], &length) ||
+        sscanf(argv[3], "%llx", &expected) != 1) return 2;
+    wide = strcmp(argv[1], "f64") == 0;
+    status = atoi(argv[4]);
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin), _O_BINARY) == -1) return 3;
+#endif
+    raw = malloc(length + 1);
+    if (!raw) return 3;
+    if (fread(raw, 1, length, stdin) != length) { free(raw); return 2; }
+#ifdef FLOAT_DRIVER_COUNTERS
+    {
+        uint64_t bits = 0;
+        result = performance_parse(raw, length, wide, &bits);
+        if (result != status || (result == 0 && bits != (uint64_t)expected)) {
+            free(raw); return 9;
+        }
+        printf("counts %u %u %u %u\n", perf_steps, perf_changes,
+               perf_builds, perf_repeats);
+        result = 0;
+    }
+#else
+    result = performance_batch(raw, length, wide, status, (uint64_t)expected, 0);
+    for (i = 0; i < 5 && result == 0; ++i)
+        result = performance_batch(raw, length, wide, status, (uint64_t)expected, 1);
+#endif
+    free(raw);
+    return result;
+}
+int main(int argc, char **argv) { return performance_main(argc, argv); }
+#elif defined(FLOAT_DRIVER_MIDPOINT)
 #define CYTLUS_IO_PARSE_FLOAT
 #include "normalize_runtime.h"
 int main(void) {
