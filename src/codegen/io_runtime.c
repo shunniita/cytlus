@@ -1060,8 +1060,6 @@ static int cytlus_io_parse_unsigned(const unsigned char *ptr, size_t len, uint64
 
 #ifdef CYTLUS_IO_PARSE_FLOAT
 /* cytlus-io:begin parse_float */
-/* Including code supplies <stdint.h> and size_t. The common section is
-   shared by the f32/f64 sections; none is enabled by ordinary generation yet. */
 typedef struct {
     unsigned char digits[800];
     int kind; /* 0 nonzero decimal, 1 signed zero, 2 quiet NaN, 3 infinity */
