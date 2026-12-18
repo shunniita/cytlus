@@ -505,12 +505,130 @@ def run_float_clients(clients, config):
             "output_mismatches": 0}
 
 
+
+def roundtrip_bits(kind):
+    import random
+    width, fraction, exponent = (32, 23, 8) if kind == "f32" else (64, 52, 11)
+    sign = 1 << (width - 1)
+    infinity = ((1 << exponent) - 1) << fraction
+    edges = [0, 1, 2, (1 << fraction) - 1, 1 << fraction,
+             (1 << fraction) + 1, infinity - 1, infinity,
+             infinity + 1, infinity + (1 << (fraction - 1))]
+    edges += [e << fraction for e in range(1, (1 << exponent) - 1)]
+    edges += [(e << fraction) - 1 for e in range(1, (1 << exponent) - 1)]
+    rng = random.Random(0x4359544C5553 + width)
+    return list(dict.fromkeys(edges + [v | sign for v in edges]
+                              + [rng.getrandbits(width) for _ in range(256)]))
+
+
+def roundtrip_source(kind, mode):
+    prelude = ('import io;\nextern "C" fn decode(bits: UINT) -> KIND;\n'
+               'extern "C" fn observe(value: KIND);\n').replace(
+                   "UINT", "u32" if kind == "f32" else "u64").replace("KIND", kind)
+    if mode == "print":
+        integer = "u32" if kind == "f32" else "u64"
+        body = "".join(f'io.print(decode({bits}{integer})); io.print("\\n");\n'
+                       for bits in roundtrip_bits(kind))
+        return prelude + 'fn main() -> i32 {\n' + body + 'return 0;\n}\n'
+    return prelude + r'''fn main() -> i32 {
+    let mut buf: [u8; 128] = [ZEROES];
+    while (true) {
+        let std.Result::Ok(line) = io.read_line(&mut buf) else { return 10; };
+        let std.Option::Some(n) = line else { return 0; };
+        let std.Result::Ok(value) = io.parse_KIND(&buf[0..n]) else { return 11; };
+        observe(value);
+    }
+    return 12;
+}
+'''.replace("KIND", kind).replace("ZEROES", ", ".join(["0"] * 128))
+
+
+def compile_roundtrip(args):
+    import sys
+    sys.path.append(str(HERE.parent / "io_printf"))
+    from generated import generate
+    clients = {}
+    for kind in ("f32", "f64"):
+        ctype, uint, fmt = (("float", "uint32_t", '"%08" PRIx32') if kind == "f32"
+                           else ("double", "uint64_t", '"%016" PRIx64'))
+        bridge = ('#include <stdint.h>\n#include <inttypes.h>\n#include <string.h>\n'
+                  '#include <stdio.h>\n#include "generated.c"\n'
+                  f'{ctype} decode({uint} bits) {{ {ctype} value; '
+                  'memcpy(&value, &bits, sizeof value); return value; }\n'
+                  f'void observe({ctype} value) {{ {uint} bits; '
+                  'memcpy(&bits, &value, sizeof bits); '
+                  f'printf({fmt} "\\n", bits); }}\n')
+        for mode in ("print", "parse"):
+            name = f"roundtrip_{kind}_{mode}"
+            clients[name] = generate(args, name, roundtrip_source(kind, mode),
+                                     files={"driver.c": bridge})
+    return clients
+
+
+def check_roundtrip_bits(kind, expected, observed):
+    if len(expected) != len(observed):
+        raise AssertionError(("roundtrip count", kind, len(expected), len(observed)))
+    fraction, infinity = (23, 0x7f800000) if kind == "f32" else (52, 0x7ff0000000000000)
+    mask = (1 << fraction) - 1
+    for index, (original, actual) in enumerate(zip(expected, observed)):
+        if original & infinity == infinity and original & mask:
+            valid = actual & infinity == infinity and bool(actual & mask)
+        else:
+            valid = original == actual
+        if not valid:
+            raise AssertionError(("roundtrip bits", kind, index, hex(original), hex(actual)))
+
+
+def roundtrip_controls(kind, expected, observed):
+    controls = (observed[:-1], [observed[0] ^ 1, *observed[1:]])
+    for name, changed in zip(("missing", "one-bit"), controls):
+        try:
+            check_roundtrip_bits(kind, expected, changed)
+        except AssertionError:
+            print(f"PASS roundtrip negative-control {kind} {name}", flush=True)
+        else:
+            raise AssertionError(("roundtrip control escaped", kind, name))
+
+
+def run_roundtrip(clients, config):
+    from generated import build
+    expected_names = {f"roundtrip_{kind}_{mode}" for kind in ("f32", "f64")
+                      for mode in ("print", "parse")}
+    if set(clients) != expected_names:
+        raise AssertionError("missing or unexpected roundtrip client")
+    count = 0
+    for kind in ("f32", "f64"):
+        printer = build(clients[f"roundtrip_{kind}_print"], config, source="driver.c")
+        parser = build(clients[f"roundtrip_{kind}_parse"], config, source="driver.c")
+        printed = subprocess.run([printer], capture_output=True, timeout=120)
+        expected = roundtrip_bits(kind)
+        assert printed.returncode == 0 and not printed.stderr, printed
+        assert len(printed.stdout.splitlines()) == len(expected), (kind, "printed count")
+        assert printed.stdout.endswith(b"\n"), (kind, "unterminated print")
+        parsed = subprocess.run([parser], input=printed.stdout, capture_output=True, timeout=120)
+        assert parsed.returncode == 0 and not parsed.stderr, parsed
+        lines = parsed.stdout.splitlines()
+        digits = 8 if kind == "f32" else 16
+        assert all(re.fullmatch(rb"[0-9a-f]{%d}" % digits, line) for line in lines), lines
+        observed = [int(line, 16) for line in lines]
+        check_roundtrip_bits(kind, expected, observed)
+        roundtrip_controls(kind, expected, observed)
+        suffix = "-".join(config)
+        (printer.parent / f"{suffix}-printed.bin").write_bytes(printed.stdout)
+        (parser.parent / f"{suffix}-bits.txt").write_bytes(parsed.stdout)
+        print("PASS roundtrip", *config, kind, f"inputs={len(expected)} outputs={len(observed)} bit_mismatches=0 status=Ok exit=0", flush=True)
+        count += len(expected)
+    return {"clients": 4, "cases": count, "bit_mismatches": 0,
+            "exit_mismatches": 0, "negative_controls": 4}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--cc", default="gcc")
     parser.add_argument("--std", default="c99")
     parser.add_argument("--opt", default="O2")
+    parser.add_argument("--roundtrip", action="store_true")
     parser.add_argument("--clients", action="store_true")
     parser.add_argument("--compiler", type=Path)
     parser.add_argument("--normalize", action="store_true")
@@ -521,6 +639,13 @@ def main():
     parser.add_argument("--performance", action="store_true")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
+    if args.roundtrip:
+        if args.compiler is None:
+            parser.error("--roundtrip requires --compiler")
+        args.compiler = args.compiler.resolve(strict=True)
+        args.output = args.work_dir.resolve()
+        run_roundtrip(compile_roundtrip(args), (args.cc, args.std, args.opt))
+        return
     if args.clients:
         if args.compiler is None:
             parser.error("--clients requires --compiler")
