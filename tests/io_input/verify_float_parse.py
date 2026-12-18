@@ -384,12 +384,135 @@ def run_performance(args):
             print(f"retest {case[:2]} samples_s={again} median_ms={statistics.median(again)*1000:.6f} max_ms={max(again)*1000:.6f}; investigation=bounded exact midpoint arithmetic and full input scan; accepted by mandatory count constraints, timing is advisory", flush=True)
 
 
+def float_client_source(kind, mode):
+    '''Self-contained public clients with hand calculated arithmetic results.'''
+    common = r'''import io;
+fn number(text: &[u8]) -> std.Result<KIND, io.ParseFloatError> {
+    let value = io.parse_KIND(&text)?;
+    return std.Result::<KIND, io.ParseFloatError>::Ok(value + 0.5KIND);
+}
+fn report(text: &[u8]) {
+    match (number(&text)) {
+        std.Result::Ok(value) => io.print(value),
+        std.Result::Err(io.ParseFloatError::Invalid()) => io.print("Invalid"),
+        std.Result::Err(io.ParseFloatError::OutOfRange()) => io.print("OutOfRange"),
+    };
+    io.print("\n");
+}
+'''
+    if mode == "lines":
+        body = r'''fn main() -> i32 {
+    let mut buf: [u8; 32] = [ZEROES];
+    while (true) {
+        let std.Result::Ok(line) = io.read_line(&mut buf) else { return 10; };
+        let std.Option::Some(n) = line else { io.print("EOF\n"); return 0; };
+        let original = buf;
+        report(&buf[0..n]);
+        let mut i: i64 = 0;
+        while (i < 32) {
+            if buf[i] != original[i] { return 11; }
+            i = i + 1;
+        }
+    }
+    return 13;
+}
+'''
+    elif mode == "ranges":
+        body = r'''fn main() -> i32 {
+    let text = " \t+01.25e1\r\n";
+    report(&text.bytes);
+    let mut buf: [u8; 7] = [255, 45, 46, 53, 120, 0, 254];
+    let original = buf;
+    report(&buf[1..4]);
+    report(&buf[1..6]);
+    report(&buf[2..2]);
+    let invalid = "1e9999x";
+    report(&invalid.bytes);
+    let mut i: i64 = 0;
+    while (i < 7) {
+        if buf[i] != original[i] { return 11; }
+        i = i + 1;
+    }
+    return 0;
+}
+'''
+    else:
+        body = r'''fn main() -> i32 {
+    let mut buf: [u8; 32] = [ZEROES];
+    let std.Result::Ok(line) = io.read_line(&mut buf) else { return 10; };
+    let std.Option::Some(n) = line else { return 12; };
+    match (number(&buf[0..n])) {
+        std.Result::Ok(value) => { io.print(value); return 0; },
+        std.Result::Err(io.ParseFloatError::Invalid()) => { io.print("Invalid"); return 21; },
+        std.Result::Err(io.ParseFloatError::OutOfRange()) => { io.print("OutOfRange"); return 22; },
+    };
+    return 13;
+}
+'''
+    return (common + body).replace("KIND", kind).replace("ZEROES", ", ".join(["88"] * 32))
+
+
+def compile_float_clients(args):
+    """Generate once, then pass directories to run_float_clients for each matrix row.
+
+    args uses the existing generated.generate compiler/output contract.
+    """
+    import sys
+    sys.path.append(str(HERE.parent / "io_printf"))
+    from generated import generate as generate_client
+
+    return {f"float_{kind}_{mode}": generate_client(
+        args, f"float_{kind}_{mode}", float_client_source(kind, mode))
+        for kind in ("f32", "f64") for mode in ("lines", "ranges", "exit")}
+
+
+def float_client_cases(kind, mode):
+    """Input bytes, exact output and exit independent of production conversion."""
+    big, small = (b"1e40", b"-1e-50") if kind == "f32" else (b"2e308", b"-1e-999")
+    if mode == "ranges":
+        return [(b"", b"13.0\n0.0\nInvalid\nInvalid\nInvalid\n", 0)]
+    if mode == "exit":
+        return [(b"1.25", b"1.75", 0), (b"\n", b"Invalid", 21),
+                (b"x\n", b"Invalid", 21), (big, b"OutOfRange", 22),
+                (small, b"OutOfRange", 22), (b"", b"", 12)]
+    return [(b"", b"EOF\n", 0), (b"\n", b"Invalid\nEOF\n", 0),
+            (b"1.25", b"1.75\nEOF\n", 0),
+            (b"123.5\r\n2\n-.5", b"124.0\n2.5\n0.0\nEOF\n", 0),
+            (b"x\n1.5\n" + big + b"\n2\n" + small + b"\n3",
+             b"Invalid\n2.0\nOutOfRange\n2.5\nOutOfRange\n3.5\nEOF\n", 0),
+            (b"1\x00\n4\n", b"Invalid\n4.5\nEOF\n", 0),
+            (b" \t\v\f\r\n", b"Invalid\nEOF\n", 0)]
+
+
+def run_float_clients(clients, config):
+    """Build every public client and check bytes, stderr and process exit."""
+    from generated import build as build_client
+    from stdin_runner import check as check_client
+
+    expected = {f"float_{kind}_{mode}" for kind in ("f32", "f64")
+                for mode in ("lines", "ranges", "exit")}
+    if set(clients) != expected:
+        raise AssertionError("missing or unexpected float client")
+    count = 0
+    for name, directory in clients.items():
+        _, kind, mode = name.split("_")
+        exe = build_client(directory, config)
+        for data, output, code in float_client_cases(kind, mode):
+            check_client(exe, data, output, code=code)
+            count += 1
+    print("PASS float clients", *config, f"clients={len(clients)} cases={count}", flush=True)
+    return {"clients": len(clients), "cases": count, "exit_mismatches": 0,
+            "output_mismatches": 0}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--cc", default="gcc")
     parser.add_argument("--std", default="c99")
     parser.add_argument("--opt", default="O2")
+    parser.add_argument("--clients", action="store_true")
+    parser.add_argument("--compiler", type=Path)
     parser.add_argument("--normalize", action="store_true")
     parser.add_argument("--midpoint", action="store_true")
     parser.add_argument("--real", action="store_true")
@@ -398,6 +521,14 @@ def main():
     parser.add_argument("--performance", action="store_true")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
+    if args.clients:
+        if args.compiler is None:
+            parser.error("--clients requires --compiler")
+        args.compiler = args.compiler.resolve(strict=True)
+        args.output = args.work_dir.resolve()
+        clients = compile_float_clients(args)
+        run_float_clients(clients, (args.cc, args.std, args.opt))
+        return
     if args.performance:
         run_performance(args)
         return
