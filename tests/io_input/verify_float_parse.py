@@ -1,4 +1,4 @@
-"""Observe a standalone fixed mock C driver; no oracle or production conversion."""
+"""Observe production float conversion, normalization, midpoint and mock integrity controls."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -145,14 +145,53 @@ def check_midpoints(executable):
     return len(cases)
 
 
+def check_real(executable, kinds):
+    from float_reference import reference, boundary_cases
+    texts = [b"1", b"NaN", b"inf", b"-inf", b"-0", b"-0e999999", b"1e-45",
+             b"1e-324", b"9e-324", b"3e38", b"4e38", b"1e308", b"2e308",
+             b"1e9999x", b"1\x00", b"+inf", b"", b"1e+", b"1" + b"0"*10000 + b"e-10000"]
+    for item in boundary_cases():
+        texts.append(item[2] if isinstance(item, tuple) else item)
+    count = 0
+    for kind in kinds:
+        for text in texts:
+            status, bits = reference(text, kind)
+            if bits == "NaN":
+                bits = 0x7fc00000 if kind == "f32" else 0x7ff8000000000000
+            expected = ({"Ok": 0, "Invalid": 1, "OutOfRange": 2}[status],
+                        format(bits, "08x" if kind == "f32" else "016x") if bits is not None else "-")
+            raw = b"\xff" + text + b"x\x00"
+            actual = observe(executable, kind, raw, 1, len(text))
+            assert actual == expected, (kind, text[:80], actual, expected)
+            count += 1
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--cc", default="gcc")
+    parser.add_argument("--std", default="c99")
+    parser.add_argument("--opt", default="O2")
     parser.add_argument("--normalize", action="store_true")
     parser.add_argument("--midpoint", action="store_true")
+    parser.add_argument("--real", action="store_true")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
+    if args.real:
+        runtime = (HERE.parents[1] / "src/codegen/io_runtime.c").read_text()
+        fragments = []
+        for name in ("parse_float", "parse_f32", "parse_f64"):
+            fragments.append("#ifdef CYTLUS_IO_" + name.upper() + "\n" + runtime.split("/* cytlus-io:begin " + name + " */")[1].split("/* cytlus-io:end " + name + " */")[0] + "\n#endif\n")
+        (args.work_dir / "normalize_runtime.h").write_text("\n".join(fragments))
+        for mode, kinds in (("F32", ("f32",)), ("F64", ("f64",)), ("BOTH", ("f32", "f64"))):
+            executable = args.work_dir / (mode + ".exe")
+            command = [args.cc, "-I", str(args.work_dir.resolve()), "-std=" + args.std, "-" + args.opt, "-Wall", "-Wextra", "-Werror", "-DFLOAT_DRIVER_REAL"]
+            if mode != "BOTH":
+                command.append("-DFLOAT_DRIVER_ONLY_" + mode)
+            subprocess.run(command + [str(HERE / "test_float_parse.c"), "-o", str(executable)], check=True)
+            print(f"PASS real {mode} observations={check_real(executable, kinds)}")
+        return
     if args.normalize or args.midpoint:
         executable = args.work_dir / "normalize.exe"
         runtime = (HERE.parents[1] / "src/codegen/io_runtime.c").read_text(encoding="utf-8")
@@ -160,7 +199,7 @@ def main():
         end = "/* cytlus-io:end parse_float */"
         fragment = runtime.split(begin)[1].split(end)[0] if begin in runtime else ""
         (args.work_dir / "normalize_runtime.h").write_text(fragment, encoding="utf-8")
-        subprocess.run([args.cc, "-I", str(args.work_dir.resolve()), "-std=c99", "-O2", "-Wall", "-Wextra", "-Werror",
+        subprocess.run([args.cc, "-I", str(args.work_dir.resolve()), "-std=" + args.std, "-" + args.opt, "-Wall", "-Wextra", "-Werror",
                         ("-DFLOAT_DRIVER_MIDPOINT" if args.midpoint else "-DFLOAT_DRIVER_NORMALIZE"), str(HERE / "test_float_parse.c"),
                         "-o", str(executable)], check=True)
         if args.midpoint:
@@ -171,7 +210,7 @@ def main():
     total = 0
     for fault in range(9):
         executable = args.work_dir / f"driver-{fault}.exe"
-        command = [args.cc, "-std=c99", "-O2", "-Wall", "-Wextra", "-Werror",
+        command = [args.cc, "-std=" + args.std, "-" + args.opt, "-Wall", "-Wextra", "-Werror",
                    f"-DFLOAT_DRIVER_FAULT={fault}", str(HERE / "test_float_parse.c"),
                    "-o", str(executable)]
         subprocess.run(command, check=True)

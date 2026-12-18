@@ -5,6 +5,9 @@
  * The including file provides <stdio.h> and, on Windows for write_bytes,
  * <limits.h>, <io.h> and <fcntl.h>; <stdint.h> for write_signed,
  * write_unsigned and the format_* sections; <stdbool.h> for write_bool.
+ * parse_float requires <stdint.h> and size_t; parse_f32 and parse_f64
+ * require that common section first. Their guards are outside extracted sections.
+ * Parse return codes: 0 Ok, 1 Invalid, 2 OutOfRange; only Ok writes out.
  *
  * Return codes: 0 Ok, 1 InvalidUtf8, 2 Write, 3 Flush, 4 format length overflow.
  * Stream ids: 0 stdout, 1 stderr.
@@ -1093,7 +1096,7 @@ static int cytlus_io_parse_float_exponent(uint64_t offset, int offset_negative,
     return negative ? -(int)magnitude : (int)magnitude;
 }
 
-static int cytlus_io_parse_float_normalize(const unsigned char *ptr, size_t len,
+static inline int cytlus_io_parse_float_normalize(const unsigned char *ptr, size_t len,
                                           int wide, cytlus_io_parse_float_normalized *out) {
     size_t start = 0, end = len, count = 0, before = 0, zeros = 0, kept = 0;
     uint64_t power = 0, offset;
@@ -1256,5 +1259,79 @@ static inline void cytlus_io_parse_float_midpoint(uint64_t b, int wide,
     out->exponent = (int)out->length - 1 + (t < 0 ? t : 0);
 }
 
+static inline int cytlus_io_parse_float_compare(
+        const cytlus_io_parse_float_normalized *value,
+        const cytlus_io_parse_float_midpoint_value *midpoint) {
+    size_t i;
+    if (value->exponent != midpoint->exponent)
+        return value->exponent < midpoint->exponent ? -1 : 1;
+    for (i = 0; i < 800; ++i) {
+        unsigned char digit = i < midpoint->length ? midpoint->digits[i] : 0;
+        if (value->digits[i] != digit)
+            return value->digits[i] < digit ? -1 : 1;
+    }
+    return value->tail_nonzero ? 1 : 0;
+}
+
+static inline int cytlus_io_parse_float(const unsigned char *ptr, size_t len,
+                                       int wide, uint64_t *out) {
+    cytlus_io_parse_float_normalized value;
+    cytlus_io_parse_float_cache cache = {{0}, 0, 0, 0};
+    cytlus_io_parse_float_midpoint_value midpoint;
+    uint64_t infinity = wide ? UINT64_C(0x7ff0000000000000) : UINT64_C(0x7f800000);
+    uint64_t sign = wide ? UINT64_C(0x8000000000000000) : UINT64_C(0x80000000);
+    uint64_t lo = 0, hi = infinity;
+    int status = cytlus_io_parse_float_normalize(ptr, len, wide, &value);
+    if (status) return status;
+    if (value.kind) {
+        uint64_t bits = value.kind == 1 ? 0 : infinity;
+        if (value.kind == 2)
+            bits |= wide ? UINT64_C(0x8000000000000) : UINT64_C(0x400000);
+        *out = bits | (value.negative ? sign : 0);
+        return 0;
+    }
+    while (lo < hi) {
+        uint64_t b = lo + (hi - lo) / 2;
+        int order;
+        cytlus_io_parse_float_midpoint(b, wide, &cache, &midpoint);
+        order = cytlus_io_parse_float_compare(&value, &midpoint);
+        if (order < 0 || (order == 0 && (b & 1) == 0)) hi = b;
+        else lo = b + 1;
+    }
+    if (lo == 0 || lo == infinity) return 2;
+    *out = lo | (value.negative ? sign : 0);
+    return 0;
+}
+
 /* cytlus-io:end parse_float */
+#endif
+
+#ifdef CYTLUS_IO_PARSE_F32
+/* cytlus-io:begin parse_f32 */
+static int cytlus_io_parse_f32(const unsigned char *ptr, size_t len, float *out) {
+    uint64_t bits;
+    int status = cytlus_io_parse_float(ptr, len, 0, &bits);
+    if (!status) {
+        union { uint32_t bits; float value; } result;
+        result.bits = (uint32_t)bits;
+        *out = result.value;
+    }
+    return status;
+}
+/* cytlus-io:end parse_f32 */
+#endif
+
+#ifdef CYTLUS_IO_PARSE_F64
+/* cytlus-io:begin parse_f64 */
+static int cytlus_io_parse_f64(const unsigned char *ptr, size_t len, double *out) {
+    uint64_t bits;
+    int status = cytlus_io_parse_float(ptr, len, 1, &bits);
+    if (!status) {
+        union { uint64_t bits; double value; } result;
+        result.bits = bits;
+        *out = result.value;
+    }
+    return status;
+}
+/* cytlus-io:end parse_f64 */
 #endif

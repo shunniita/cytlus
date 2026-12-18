@@ -11,6 +11,31 @@
 #define FLOAT_DRIVER_FAULT 0
 #endif
 
+#ifdef FLOAT_DRIVER_REAL
+#define CYTLUS_IO_PARSE_FLOAT
+#ifndef FLOAT_DRIVER_ONLY_F64
+#define CYTLUS_IO_PARSE_F32
+#endif
+#ifndef FLOAT_DRIVER_ONLY_F32
+#define CYTLUS_IO_PARSE_F64
+#endif
+#include "normalize_runtime.h"
+static int mock_parse(const unsigned char *ptr, size_t len, int wide, unsigned char *out) {
+    if (wide) {
+#ifndef FLOAT_DRIVER_ONLY_F32
+        return cytlus_io_parse_f64(ptr, len, (double *)(void *)out);
+#else
+        return 1;
+#endif
+    }
+#ifndef FLOAT_DRIVER_ONLY_F64
+    return cytlus_io_parse_f32(ptr, len, (float *)(void *)out);
+#else
+    return 1;
+#endif
+}
+
+#else
 /* This is deliberately a fixed mock, not a decimal parser. Replace this
    adapter only when the production conversion is introduced in task 2.3. */
 #if !defined(FLOAT_DRIVER_NORMALIZE) && !defined(FLOAT_DRIVER_MIDPOINT)
@@ -44,6 +69,8 @@ static int mock_parse(const unsigned char *ptr, size_t len, int wide,
     }
     return status;
 }
+
+#endif
 
 #endif
 
@@ -127,7 +154,13 @@ int main(int argc, char **argv) {
 int main(int argc, char **argv) {
     size_t allocation, offset, length, width;
     unsigned char *buffer, *snapshot;
-    unsigned char output[24], saved[24];
+    struct {
+        uint64_t prefix;
+        union { double wide; float narrow; } value;
+        unsigned char suffix[8];
+    } output_storage;
+#define output (*(unsigned char (*)[sizeof output_storage])(void *)&output_storage)
+    unsigned char saved[sizeof output_storage];
     uint64_t bits = 0;
     int status, wide, intact, guards, unchanged;
     #ifdef _WIN32
@@ -142,7 +175,8 @@ int main(int argc, char **argv) {
         return 2;
     wide = strcmp(argv[1], "f64") == 0;
     width = wide ? 8 : 4;
-    if (sizeof(float) != 4 || sizeof(double) != 8) return 3;
+    if (sizeof(float) != 4 || sizeof(double) != 8 ||
+        (unsigned char *)&output_storage.value - output != 8 || sizeof output != 24) return 3;
     buffer = malloc(allocation + 2);
     snapshot = malloc(allocation + 2);
     if (buffer == NULL || snapshot == NULL) {
