@@ -113,7 +113,8 @@ fn a_field_named_char_keeps_its_existing_c_keyword_diagnostic() {
 }
 
 fn run_c(name: &str, c: &str, expected_exit: i32) {
-    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("char_type_e2e");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("char_type_e2e_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let source = dir.join(format!("{name}.c"));
     std::fs::write(&source, c).unwrap();
