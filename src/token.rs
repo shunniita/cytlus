@@ -22,6 +22,8 @@ pub enum LexErrorKind {
     UnknownStringEscape(char),
     InvalidByteLiteral(ByteLiteralProblem),
     UnterminatedByteLiteral,
+    InvalidCharLiteral(CharLiteralProblem),
+    UnterminatedCharLiteral,
     /// 文字列リテラル中の不正な `\u{...}`。
     InvalidUnicodeEscape(UnicodeEscapeProblem),
 }
@@ -84,6 +86,29 @@ impl ByteLiteralProblem {
     }
 }
 
+#[derive(Debug, PartialEq, Clone)]
+pub enum CharLiteralProblem {
+    Empty,
+    /// 2つ以上のスカラー値。結合文字を後ろに付けた `é` も含む。
+    TooLong,
+    /// U+0000〜U+001F と U+007F をそのまま書いた。
+    Control,
+    UnescapedQuote,
+    UnknownEscape(char),
+}
+
+impl CharLiteralProblem {
+    fn message(&self) -> String {
+        match self {
+            Self::Empty => "empty character literal".into(),
+            Self::TooLong => "more than one character".into(),
+            Self::Control => "control character must be escaped".into(),
+            Self::UnescapedQuote => "unescaped single quote".into(),
+            Self::UnknownEscape(ch) => format!("unknown escape `\\{}`", ch.escape_default()),
+        }
+    }
+}
+
 impl LexErrorKind {
     pub fn message(&self) -> String {
         match self {
@@ -114,6 +139,13 @@ impl LexErrorKind {
             LexErrorKind::UnterminatedByteLiteral => {
                 "unterminated byte literal: expected a closing `'` on the same line".into()
             }
+            LexErrorKind::InvalidCharLiteral(problem) => format!(
+                r#"invalid character literal: {}; write one character or one of \n \r \t \\ \' \" \0 \u{{...}}"#,
+                problem.message()
+            ),
+            LexErrorKind::UnterminatedCharLiteral => {
+                "unterminated character literal: expected a closing `'` on the same line".into()
+            }
             LexErrorKind::InvalidUnicodeEscape(problem) => problem.message(),
         }
     }
@@ -143,6 +175,8 @@ pub enum TokenType {
     },
     /// 文字列リテラル
     String(String),
+    /// 文字リテラル
+    Char(char),
 
     // Operators
     Question,
