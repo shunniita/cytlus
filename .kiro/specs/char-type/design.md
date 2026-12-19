@@ -107,7 +107,7 @@ flowchart LR
 
 | ファイル | 担当 |
 |---|---|
-| `src/codegen.rs` | 文字リテラルの出力（同じ値の `u32` の整数リテラルと同じく `emit_integer` で出し、`'A'` と `65u32` の生成 C を一致させる）、`c_base_type` の `Char`、退避（`call_stage`・`TypedScalar`）の `Char`、変換の生成 |
+| `src/codegen.rs` | 文字リテラルの出力（同じ値の `u32` の整数リテラルと同じく `emit_integer` で出し、`'A'` と `65u32` の生成 C を一致させる）、`c_base_type` の `Char`、呼び出し引数の退避（`call_stage`）の `Char`（定数評価用の `TypedScalar` には加えない）、変換の生成 |
 | `src/codegen/casts.rs` | `u32 → char` の検査付き補助関数 |
 | `src/codegen/tagged_unions.rs` | pattern の照合で値域の関数を使う |
 | `src/cnames.rs` | 配列などの C 型名の候補 `char`、変換の補助関数名 |
