@@ -565,6 +565,7 @@ fn render_type<'a, 'b>(
         ResolvedType::CInt(kind) => kind.cytlus_name().to_string(),
         ResolvedType::Float(width) => float_type_name(*width).to_string(),
         ResolvedType::Str => "str".to_string(),
+        ResolvedType::Char => "char".to_string(),
         ResolvedType::Enum(_) | ResolvedType::Struct(_) => {
             let id = match ty {
                 ResolvedType::Enum(id) => NamedTypeId::Enum(*id),
@@ -2104,6 +2105,7 @@ fn type_expression_inner(
         } => super::tagged_unions::type_constructor(expr.span(), type_name, variant, arguments, cx),
         Expression::UnitLiteral { .. } => TypeResult::Known(ResolvedType::Unit),
         Expression::Boolean { .. } => TypeResult::Known(ResolvedType::Bool),
+        Expression::CharLiteral { .. } => TypeResult::Known(ResolvedType::Char),
         Expression::StringLiteral { .. } => {
             cx.strings.literal_seen = true;
             TypeResult::Known(ResolvedType::Str)

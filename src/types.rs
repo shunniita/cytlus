@@ -1145,6 +1145,8 @@ pub enum ResolvedType {
     Float(FloatWidth),
     /// 不変のUTF-8テキスト。値は静的storageのbyte列と長さの組です。
     Str,
+    /// Unicodeスカラー値。数値型ではありません。
+    Char,
     Struct(StructId),
     Enum(EnumId),
     OpaqueParameter {

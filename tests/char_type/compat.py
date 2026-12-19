@@ -21,6 +21,13 @@ SCRUTINEE = re.compile(r"(`match` scrutinee must be )(.*), or (.*?)(, found `[^`
 RESERVED = re.compile(r"`char` is a C keyword and cannot be used as a (.*) name")
 DIAGNOSTIC = re.compile(rb"^(?:error|warning): (.*)\n --> .*?:(\d+):(\d+)", re.M)
 
+# Probes whose reserved-name diagnostic is followed by the same kind of cascade `str` produces. The whole
+# stderr is pinned byte for byte (@PATH@ is the input path) so no other cascade passes.
+PINNED_CASCADES = {
+    "tests/char_type/compat/inputs/char_name_enum/main.cyt": "error: reserved type name `char` cannot be used as a enum name\n --> @PATH@:1:6\n  |\n1 | enum char { A, B }\n  |      ^^^^\n\nerror: `char` is not an enum\n --> @PATH@:4:19\n  |\n4 |     let c: char = char::A();\n  |                   ^^^^\n\nerror: `match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `char`\n --> @PATH@:5:19\n  |\n5 |     return match (c) { char::A() => 0, char::B() => 1 };\n  |                   ^\n\nerror: `char` is not an enum\n --> @PATH@:5:24\n  |\n5 |     return match (c) { char::A() => 0, char::B() => 1 };\n  |                        ^^^^\n\nerror: `char` is not an enum\n --> @PATH@:5:40\n  |\n5 |     return match (c) { char::A() => 0, char::B() => 1 };\n  |                                        ^^^^\n\n",
+    "tests/char_type/compat/inputs/char_name_struct/main.cyt": "error: reserved type name `char` cannot be used as a struct name\n --> @PATH@:1:8\n  |\n1 | struct char { x: i32 }\n  |        ^^^^\n\nerror: member access does not accept `char`\n --> @PATH@:5:12\n  |\n5 |     return c.x - 1;\n  |            ^\n\n",
+}
+
 
 def load_helpers(root):
     path = root / "tests/match_patterns/compat.py"
@@ -79,6 +86,9 @@ def compare_case(case, old, new, intended):
     if old[1] != new[1]:
         found.append(f"{label}: {'generated C' if old[0] == 0 else 'stdout'} differs (SHA-256 {new[1]})")
     if old[2] == new[2] or expected_stderr(old[2], new[2], intended) == new[2]:
+        return found
+    pinned = PINNED_CASCADES.get(case[0])
+    if pinned is not None and new[2] == pinned.replace("@PATH@", case[0]).encode():
         return found
     before, after = diagnostics(old[2]), diagnostics(new[2])
     changed = [f"{label}: removed {d}" for d in before if d not in after]
@@ -168,6 +178,17 @@ def self_test(helpers, inventory, baseline, root, work):
     ):
         detected({**baseline, listed: (1, old[1], edit.encode())}, "diagnostic changed")
 
+    for path in PINNED_CASCADES:
+        for profile in PROFILES:
+            case = (path, profile)
+            old = baseline[case]
+            pinned = PINNED_CASCADES[path].replace("@PATH@", path).encode()
+            if differences(helpers, inventory, baseline, {**baseline, case: (1, old[1], pinned)}):
+                raise ValueError("self-test: a pinned cascade was rejected")
+            for edit in (pinned.replace(b"error: ", b"error: X", 2), pinned + b"note: extra\n"):
+                detected({**baseline, case: (1, old[1], edit)}, "diagnostic changed")
+    print("ACCEPTED pinned char-name cascades")
+
     path = rejected[0]
     selected = {path: inventory["files"][path]}
     expect_failure("missing input", lambda: helpers.stage_inputs(work / "empty", selected))
@@ -176,7 +197,7 @@ def self_test(helpers, inventory, baseline, root, work):
     original = (root / path).read_bytes()
     (changed / path).write_bytes(bytes([original[0] ^ 1]) + original[1:])
     expect_failure("1-byte input change", lambda: helpers.stage_inputs(changed, selected))
-    print("PASS char-type compatibility self-test (10 detected, 1 listed change accepted)")
+    print("PASS char-type compatibility self-test (listed and pinned changes accepted, others detected)")
 
 
 def main(root, compiler, run, with_self_test):

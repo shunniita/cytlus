@@ -806,6 +806,11 @@ pub enum Expression {
         token: Token,
         value: String,
     },
+    /// 文字リテラル。`value` は復号済みのUnicodeスカラー値です。
+    CharLiteral {
+        token: Token,
+        value: char,
+    },
     /// 構造体リテラル (インスタンス化)
     StructLiteral {
         /// トークン (構造体名に対応するトークン)
@@ -994,7 +999,8 @@ impl Expression {
             Expression::IntegerLiteral { token, .. }
             | Expression::FloatLiteral { token, .. }
             | Expression::Boolean { token, .. }
-            | Expression::StringLiteral { token, .. } => token.span,
+            | Expression::StringLiteral { token, .. }
+            | Expression::CharLiteral { token, .. } => token.span,
             Expression::StructLiteral {
                 name,
                 module,

@@ -156,7 +156,7 @@ flowchart LR
 ### 2. 型 `char`（1.1〜1.8、4.1〜4.3）
 
 - `primitive_type("char")` が `ResolvedType::Char` を返す。型名の解決は型の位置すべて（変数、仮引数、戻り値、field、配列・タプルの要素、型引数、参照、スライスの要素、`as` の変換先）でこの関数を通る。
-- `is_reserved_type_name` に `"char"` を加える。呼び出し元は `str` と同じ（1.5）。fieldの名前は検査しない。
+- `is_reserved_type_name` に `"char"` を加える。呼び出し元は `str` と同じ（1.5）。fieldの名前は検査しない（field の名前の `char` は、既存の C のキーワードの規則で拒否される）。
 - `is_numeric` には含めない。`BinaryKind::accepts` の Equality と Ordering にだけ加える。これで算術・ビット・シフト・論理・複合代入が既存の判定で拒否され（4.3）、組み込み境界 `Eq`・`Ord` が満たされる（1.4）。単項 `-` `!` `~` が `char` を拒否することは試験で固定する。
 - 両辺が同じ型であることの検査は既存のまま。`char` と整数の比較は型の不一致で拒否される（4.2）。
 - 次のワイルドカードの `match` に `Char` を加える: 汎用型引数の妥当性、`impl` の対象型、`match` の対象の型、`moves` のコピー判定（1.2〜1.4、5.1）。
@@ -236,7 +236,7 @@ pub fn char_from_u32(value: u32) -> Option<char> {
 | 1.2 | 型、汎用型引数の妥当性、退避 | 各位置での受け渡し、`std.min::<char>`、汎用 struct |
 | 1.3 | 型、既存の参照とスライス | `std.swap::<char>`、`&[char]` を読む関数、`&mut [char]` を書く関数 |
 | 1.4 | 比較の許可、`moves` | `Copy`・`Eq`・`Ord` の境界を持つ汎用関数 |
-| 1.5 | `is_reserved_type_name` | `str` が拒否される全ての位置と、fieldの名前 |
+| 1.5 | `is_reserved_type_name` | `str` が拒否される全ての位置と、fieldの名前の既存の拒否 |
 | 1.6 | 既存の境界検査 | 外部 C 関数・`#[export]`・`#[repr(C)]`・`&[char]` の外部引数の拒否 |
 | 1.7 | 定数評価の入口 | `const C: char`、`const fn` の仮引数・戻り値・本体の文字リテラル |
 | 1.8 | 停止の入口 | freestanding での比較・pattern・変換と、`u32 → char` の停止 |

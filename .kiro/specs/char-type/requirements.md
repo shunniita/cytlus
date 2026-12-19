@@ -36,7 +36,7 @@ v0.3 の1番目の仕様として、Unicodeスカラー値（U+0000〜U+10FFFF�
 2. The compiler shall `char` の値を、変数（`let mut` への再代入を含む）、仮引数、戻り値、structのfield、enumのpayload、固定長配列の要素、タプルの要素、汎用関数・汎用型の型引数に使えるようにする。
 3. The compiler shall 関数引数の参照 `&char`・`&mut char` と、要素が `char` の共有・可変スライス引数 `&[char]`・`&mut [char]` を、整数を参照先・要素とする場合と同じ規則で使えるようにする。
 4. The compiler shall `char` をコピーできる型として扱い、組み込みの境界 `Copy`・`Eq`・`Ord` を満たす型とする。
-5. If `str` が予約された型名として拒否される位置に `char` を名前として使った場合, then the compiler shall 同じく予約された型名としてコンパイルエラーにする。fieldの名前など、`str` を名前に使える位置では `char` も使えるものとする。
+5. If `str` が予約された型名として拒否される位置に `char` を名前として使った場合, then the compiler shall 同じく予約された型名としてコンパイルエラーにする。fieldの名前など、`str` を名前に使える位置での `char` は、C のキーワードの名前に関する既存の規則に従う（2026-12-19 に利用者が確認。今のコンパイラは field の名前の `char` を C のキーワードとして拒否しており、これを変えない）。
 6. If 外部C関数の仮引数・戻り値、`#[export]` 関数の仮引数・戻り値、`#[repr(C)]` structのfieldに `char` を含む型を使った場合, then the compiler shall Cとの受け渡しに使えない型としてコンパイルエラーにする。
 7. If トップレベルの `const` 宣言の型、`const fn` の仮引数・戻り値・本体の評価で `char` を扱う場合, then the compiler shall 未対応であることを示すコンパイルエラーにする。
 8. Where freestanding 出力を選んだ場合, the compiler shall `char` 型、文字リテラル、比較、pattern、変換を hosted 出力と同じ規則で提供する。

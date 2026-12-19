@@ -194,7 +194,7 @@ use crate::ast::{
 use crate::cnames::{CNames, CTempType, ExpressionSpill, integer_name};
 use crate::creserved::{self, NamePosition};
 use crate::diagnostic::Span;
-use crate::numeric::IntegerMagnitude;
+use crate::numeric::{IntegerMagnitude, IntegerRadix, parse_integer_literal};
 use crate::reachability::KeepSet;
 use crate::semantic::SemanticModel;
 use crate::token::Token;
@@ -366,6 +366,7 @@ fn c_base_type(ty: &ResolvedType, validated: &ValidatedProgram, names: &CNames) 
             FloatWidth::F64 => "f64".to_string(),
         },
         ResolvedType::Str => names.string_names().ty.clone(),
+        ResolvedType::Char => "u32".to_string(),
         ResolvedType::Struct(id) => names.struct_c_name(*id).to_string(),
         ResolvedType::Enum(id) => names.enum_c_name(*id).to_string(),
         ResolvedType::Tuple(_) => names.tuple_type(ty).to_string(),
@@ -2212,6 +2213,15 @@ impl<'a> CodeGenerator<'a> {
             }
             Expression::UnitLiteral { .. } => (UNIT_VALUE.to_string(), Atom),
             Expression::Boolean { value, .. } => (value.to_string(), Atom),
+            Expression::CharLiteral { value, .. } => {
+                let scalar =
+                    parse_integer_literal(&u32::from(*value).to_string(), IntegerRadix::Decimal)
+                        .expect("a scalar value is a valid decimal literal");
+                (
+                    emit_integer(scalar.magnitude, IntegerEmission::LegacyDecimal),
+                    Atom,
+                )
+            }
             Expression::StringLiteral { value, .. } => {
                 (string_literal(value, self.names.string_names()), Postfix)
             }
@@ -3290,7 +3300,8 @@ fn expression_at(expression: &Expression, target: Span) -> Option<&Expression> {
         | Expression::FloatLiteral { .. }
         | Expression::UnitLiteral { .. }
         | Expression::Boolean { .. }
-        | Expression::StringLiteral { .. } => None,
+        | Expression::StringLiteral { .. }
+        | Expression::CharLiteral { .. } => None,
     }
 }
 

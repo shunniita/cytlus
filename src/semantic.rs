@@ -1734,6 +1734,7 @@ fn object_size_lower_bound(ty: &ResolvedType, named_sizes: &HashMap<NamedTypeId,
             unreachable!("a parameter-only type is not a stored object")
         }
         ResolvedType::Str => 9,
+        ResolvedType::Char => 4,
         // 型が未確定でも、同じ構造体の他のフィールドはサイズ検査を続ける。
         ResolvedType::OpaqueParameter { .. } | ResolvedType::Unknown => 0,
         ResolvedType::Struct(id) => named_sizes[&NamedTypeId::Struct(*id)],
@@ -3974,6 +3975,7 @@ fn primitive_type(name: &str) -> Option<ResolvedType> {
         "f64" => Some(ResolvedType::Float(FloatWidth::F64)),
         "bool" => Some(ResolvedType::Bool),
         "str" => Some(ResolvedType::Str),
+        "char" => Some(ResolvedType::Char),
         "c_char" => Some(ResolvedType::CInt(CIntKind::Char)),
         "c_schar" => Some(ResolvedType::CInt(CIntKind::SChar)),
         "c_uchar" => Some(ResolvedType::CInt(CIntKind::UChar)),
@@ -3992,7 +3994,7 @@ fn primitive_type(name: &str) -> Option<ResolvedType> {
 
 /// lexerのキーワードではない組み込み型名です。宣言名には使わせません。
 pub(super) fn is_reserved_type_name(name: &str) -> bool {
-    matches!(name, "Unit" | "str")
+    matches!(name, "Unit" | "str" | "char")
 }
 
 fn is_c_int_type_name(name: &str) -> bool {

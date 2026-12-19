@@ -1716,6 +1716,7 @@ fn array_type_candidate(ty: &ResolvedType, validated: &ValidatedProgram<'_>) -> 
         ResolvedType::Float(FloatWidth::F32) => "f32".to_string(),
         ResolvedType::Float(FloatWidth::F64) => "f64".to_string(),
         ResolvedType::Str => "str".to_string(),
+        ResolvedType::Char => "char".to_string(),
         ResolvedType::Tuple(_) => "tuple".to_string(),
         ResolvedType::Struct(id) => validated.struct_name(*id).to_string(),
         ResolvedType::Enum(id) => validated.enum_schema(*id).name.clone(),
@@ -2829,7 +2830,8 @@ fn collect_expression_declarations<'a>(
         | Expression::FloatLiteral { .. }
         | Expression::UnitLiteral { .. }
         | Expression::Boolean { .. }
-        | Expression::StringLiteral { .. } => {}
+        | Expression::StringLiteral { .. }
+        | Expression::CharLiteral { .. } => {}
         Expression::ReferenceArgument { place, .. } => {
             collect_expression_declarations(place, declarations)
         }

@@ -584,6 +584,7 @@ impl<'a> Collector<'a> {
             | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
             | Expression::StringLiteral { .. }
+            | Expression::CharLiteral { .. }
             | Expression::AssociatedFunction { .. } => {}
         }
     }

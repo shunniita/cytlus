@@ -289,7 +289,8 @@ impl Search<'_> {
             | Expression::FloatLiteral { .. }
             | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
-            | Expression::StringLiteral { .. } => false,
+            | Expression::StringLiteral { .. }
+            | Expression::CharLiteral { .. } => false,
             Expression::QualifiedName { module, name } => {
                 self.qualified(&module.value, &name.value)
             }

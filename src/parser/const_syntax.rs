@@ -247,7 +247,8 @@ impl Parser {
                 | Expression::FloatLiteral { .. }
                 | Expression::UnitLiteral { .. }
                 | Expression::Boolean { .. }
-                | Expression::StringLiteral { .. } => {}
+                | Expression::StringLiteral { .. }
+                | Expression::CharLiteral { .. } => {}
             }
         }
         Ok(())

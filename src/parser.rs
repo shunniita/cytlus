@@ -2001,6 +2001,10 @@ impl Parser {
                 token: self.cur_token.clone(),
                 value: value.clone(),
             }),
+            TokenType::Char(value) => Ok(Expression::CharLiteral {
+                token: self.cur_token.clone(),
+                value: *value,
+            }),
             TokenType::BitAnd => {
                 let token = self.cur_token.clone();
                 let access = if self.peek_token_is(&TokenType::Mut) {

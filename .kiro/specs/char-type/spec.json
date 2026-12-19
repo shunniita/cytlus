@@ -10,9 +10,9 @@
       "approved": true,
       "approval_kind": "human",
       "human_reviewed": true,
-      "authorization_basis": "2026-12-19 利用者がNeonのレビュー反映後の要件を承認し、設計への移行を指示",
+      "authorization_basis": "2026-12-19 利用者がNeonのレビュー反映後の要件を承認し、設計への移行を指示。同日、要件1.5の field の名前の扱いを、利用者の確認に基づき既存の C のキーワードの規則に従う形へ訂正し、ハッシュを更新",
       "artifact_path": "requirements.md",
-      "artifact_sha256": "5bb4387c0cbc05d352d59ed1976ea2ac6a85060ed7cd24bbdb4f3af58ba3ec4f",
+      "artifact_sha256": "fde6dddf33d08d870a171199a1835f4474d4fd14a85fb3f441cf92d5374dc0ec",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
       "approved_at": "2026-12-19"
     },
@@ -21,9 +21,9 @@
       "approved": true,
       "approval_kind": "human",
       "human_reviewed": true,
-      "authorization_basis": "2026-12-19 利用者がNeonとAstraのレビュー反映後の設計を承認し、タスク作成を指示。同日、タスクのレビューで判明した記述の誤り1か所（TypedScalar は定数評価用で退避の対象外）を訂正し、ハッシュを更新",
+      "authorization_basis": "2026-12-19 利用者がNeonとAstraのレビュー反映後の設計を承認し、タスク作成を指示。同日、タスクのレビューで判明した記述の誤り1か所（TypedScalar は定数評価用で退避の対象外）を訂正し、ハッシュを更新。同日、要件1.5の訂正に合わせて field の名前の記述を更新",
       "artifact_path": "design.md",
-      "artifact_sha256": "e5182dfd9d8d41500a7d8f6ac36e83d92ad592fbb331c1eecd41222ca7f63eee",
+      "artifact_sha256": "f625b465476091378d7b316c991064334b7c035b022895c139942348e4cf3c11",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
       "approved_at": "2026-12-19"
     },
