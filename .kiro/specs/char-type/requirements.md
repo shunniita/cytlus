@@ -20,7 +20,7 @@ v0.3 の1番目の仕様として、Unicodeスカラー値（U+0000〜U+10FFFF�
 - `str` の文字単位の走査、部分文字列、`&[u8]` からの変換（`str-operations`）
 - `char` の算術・ビット演算、`u32`・`u8` 以外の整数型との `as`
 - 外部C関数・`#[export]`・`#[repr(C)]` structで `char` を受け渡すこと。Cの `char` は従来どおり `c_char`・`u8` で扱う
-- コンパイル時関数の評価で `char` を扱うこと
+- トップレベルの `const` と `const fn` で `char` を扱うこと
 - 標準入力からの `char` の読み込み、大文字・小文字の変換、文字の種類の判定
 - バイトリテラル `b'A'` の規則の変更
 
@@ -34,11 +34,12 @@ v0.3 の1番目の仕様として、Unicodeスカラー値（U+0000〜U+10FFFF�
 
 1. The compiler shall 型名 `char` を、U+0000〜U+D7FF と U+E000〜U+10FFFF のいずれか1つの値だけをとる型として受け付ける。
 2. The compiler shall `char` の値を、変数（`let mut` への再代入を含む）、仮引数、戻り値、structのfield、enumのpayload、固定長配列の要素、タプルの要素、汎用関数・汎用型の型引数に使えるようにする。
-3. The compiler shall `char` をコピーできる型として扱い、組み込みの境界 `Copy`・`Eq`・`Ord` を満たす型とする。
-4. If 関数・struct・enum・仮引数・局所変数の名前に `char` を使った場合, then the compiler shall `str` と同じく予約された型名としてコンパイルエラーにする。fieldの名前には使えるものとする。
-5. If 外部C関数の仮引数・戻り値、`#[export]` 関数の仮引数・戻り値、`#[repr(C)]` structのfieldに `char` を含む型を使った場合, then the compiler shall Cとの受け渡しに使えない型としてコンパイルエラーにする。
-6. If コンパイル時関数の評価で `char` の値を扱う場合, then the compiler shall 未対応であることを示すコンパイルエラーにする。
-7. Where freestanding 出力を選んだ場合, the compiler shall `char` 型、文字リテラル、比較、pattern、変換を hosted 出力と同じ規則で提供する。
+3. The compiler shall 関数引数の参照 `&char`・`&mut char` と、要素が `char` の共有・可変スライス引数 `&[char]`・`&mut [char]` を、整数を参照先・要素とする場合と同じ規則で使えるようにする。
+4. The compiler shall `char` をコピーできる型として扱い、組み込みの境界 `Copy`・`Eq`・`Ord` を満たす型とする。
+5. If `str` が予約された型名として拒否される位置に `char` を名前として使った場合, then the compiler shall 同じく予約された型名としてコンパイルエラーにする。fieldの名前など、`str` を名前に使える位置では `char` も使えるものとする。
+6. If 外部C関数の仮引数・戻り値、`#[export]` 関数の仮引数・戻り値、`#[repr(C)]` structのfieldに `char` を含む型を使った場合, then the compiler shall Cとの受け渡しに使えない型としてコンパイルエラーにする。
+7. If トップレベルの `const` 宣言の型、`const fn` の仮引数・戻り値・本体の評価で `char` を扱う場合, then the compiler shall 未対応であることを示すコンパイルエラーにする。
+8. Where freestanding 出力を選んだ場合, the compiler shall `char` 型、文字リテラル、比較、pattern、変換を hosted 出力と同じ規則で提供する。
 
 ### 要件2 文字リテラル
 
@@ -81,9 +82,10 @@ v0.3 の1番目の仕様として、Unicodeスカラー値（U+0000〜U+10FFFF�
 
 1. When `char` の値を `match` したとき, the compiler shall 文字リテラル、両端が文字リテラルの範囲 `'a'..'z'` と `'a'..='z'`、`_`、名前束縛を、`|` で並べたものも含めて pattern として受け付ける。範囲の意味は整数の範囲 pattern と同じとする。
 2. The compiler shall `char` の pattern を、enum・タプル・struct・固定長配列の pattern の中、`let`・`let else` の pattern、ガード付きの腕でも、整数の pattern と同じ規則で使えるようにする。
-3. When `char` の `match` の網羅性を検査するとき, the compiler shall サロゲートを除く全スカラー値を対象とし、腕で覆われない値があれば、整数の `match` と同じ形式の診断でコンパイルエラーにする。サロゲートの範囲を覆う腕は求めない。
-4. If 範囲の始点が終点より後にある場合、または範囲がスカラー値を1つも含まない場合, then the compiler shall 整数の範囲 pattern と同じくコンパイルエラーにする。
-5. If `char` を照合する位置に整数・バイトリテラル・文字列の pattern を書いた場合、または整数を照合する位置に文字リテラルを書いた場合, then the compiler shall 型の不一致としてコンパイルエラーにする。
+3. When 範囲 pattern がサロゲートの領域をまたぐとき, the compiler shall その範囲を、範囲内の有効なスカラー値だけに一致する pattern として受け付ける。`'\u{0}'..='\u{10FFFF}'` は `char` の全値を覆う。
+4. When `char` の `match` の網羅性を検査するとき, the compiler shall サロゲートを除く全スカラー値を対象とし、腕で覆われない値があれば、整数の `match` と同じ形式の診断でコンパイルエラーにする。サロゲートの範囲を覆う腕は求めない。
+5. If 範囲の始点が終点より後にある場合、または範囲がスカラー値を1つも含まない場合, then the compiler shall 整数の範囲 pattern と同じくコンパイルエラーにする。
+6. If `char` を照合する位置に整数・バイトリテラル・文字列の pattern を書いた場合、または整数を照合する位置に文字リテラルを書いた場合, then the compiler shall 型の不一致としてコンパイルエラーにする。
 
 ### 要件6 整数との変換
 
@@ -93,10 +95,10 @@ v0.3 の1番目の仕様として、Unicodeスカラー値（U+0000〜U+10FFFF�
 
 1. When `c as u32` と書いたとき, the program shall `char` の値 `c` のスカラー値を返す。
 2. When `b as char` と書き `b` が `u8` のとき, the program shall スカラー値が `b` と等しい文字（U+0000〜U+00FF）を返す。
-3. When `n as char` と書き `n` が `u32` のとき, the program shall `n` が有効なスカラー値ならその文字を返す。
-4. If `n as char` の `n` が定数でスカラー値の範囲外（サロゲートまたは U+10FFFF 超）と分かる場合, then the compiler shall コンパイルエラーにする。
+3. When `n as char` と書き `n` が `u32` のとき, the program shall `n` が有効なスカラー値ならその文字を返す。接尾辞のない整数リテラル（`65 as char`、`0x3042 as char`）は、既存の `0 as c_int` と同じく `as` の変換元として受け付け、`u32` の値として扱う。
+4. If `n as char` の `n` が、既存の `as` の範囲外検査が定数として扱う式で、その値がスカラー値の範囲外（サロゲートまたは U+10FFFF 超）の場合, then the compiler shall コンパイルエラーにする。
 5. If `n as char` の `n` が実行時にスカラー値の範囲外だった場合, then the program shall 既存の `as` の範囲外と同じく停止する（hosted では `abort()`、freestanding では `cytlus_trap_handler`）。
-6. The compiler shall 標準ライブラリ `std` に、`u32` を受け取り、有効なスカラー値なら `std.Option::Some` にその文字を、範囲外なら `std.Option::None` を入れて返す関数を、`import` なしで使えるように加える。この関数は停止しない。
+6. The compiler shall 標準ライブラリ `std` に、`u32` を受け取り、有効なスカラー値なら `std.Option::Some` にその文字を、範囲外なら `std.Option::None()` を返す関数を、`import` なしで使えるように加える。この関数は停止しない。
 7. If `char` と `u32`・`u8` 以外の型との間で `as` を使った場合、または `c as u8` と書いた場合, then the compiler shall 未対応の変換としてコンパイルエラーにする。
 
 ### 要件7 `io` での出力
@@ -107,8 +109,8 @@ v0.3 の1番目の仕様として、Unicodeスカラー値（U+0000〜U+10FFFF�
 
 1. When `char` の値を `io.print`・`io.eprint`・`io.println`・`io.eprintln` とそれらの `_with`・`_ref` 版に渡したとき, the program shall その文字をUTF-8で表した1〜4バイトを書き、既存の出力関数と同じ規則で成功・失敗を返す。
 2. The compiler shall `char` を出力用トレイト `io.Print` を満たす型とし、型仮引数に `io.Print` の境界を持つ汎用関数へ渡せるようにする。
-3. When `io.printf` または `io.sprintf` の書式に `%c` を書き、対応する値が `char` のとき, the program shall その文字をUTF-8で表したバイト列を書く。
-4. When `%c` にフラグ `-` や幅を付けたとき, the program shall `%s` と同じくバイト数を単位として空白で埋める。
+3. When `io.printf` または `io.sprintf` の書式に `%c` を書き、対応する値が `char` のとき, the program shall その文字をUTF-8で表したバイト列を書く。`'\0'` は1バイトの0として書く。
+4. When `%c` にフラグ `-` や幅を付けたとき, the program shall `%s` と同じくバイト数を単位として空白で埋める。文字のバイト数が幅より大きい場合（`%2c` に `'あ'`）は切り詰めずに全バイトを書く。
 5. If `%c` に `-` 以外のフラグや精度を付けた場合、または `%c` に `char` 以外の型の値を対応させた場合, then the compiler shall 書式の該当箇所か実引数の位置を示してコンパイルエラーにする。`%s` などほかの変換に `char` を対応させた場合も同様とする。
 6. Where freestanding 出力を選んだ場合, the compiler shall 既存の規則どおり同梱の `io` を提供しない。
 
@@ -118,6 +120,7 @@ v0.3 の1番目の仕様として、Unicodeスカラー値（U+0000〜U+10FFFF�
 
 #### 受け入れ条件
 
-1. When `char` も文字リテラルも `\u{...}` も `%c` も使わないプログラムをコンパイルしたとき, the compiler shall 本仕様の導入前と同じ生成Cを出力する。名前に `char` を使っていたプログラムは要件1.4のとおりエラーになる。
+1. When `char` も文字リテラルも `\u{...}` も `%c` も使わないプログラムをコンパイルしたとき, the compiler shall 本仕様の導入前と同じ生成Cを出力する。名前に `char` を使っていたプログラムは要件1.5のとおりエラーになる。
 2. The documentation shall 言語仕様書に、`char` 型、文字リテラルとエスケープ、比較、pattern、変換、出力の規則を、実行できる例とともに記載する。
 3. The documentation shall 文字列リテラルの節に `\u{...}` を、書式付き出力の節に `%c` を加え、`%c` を拒否する記述を除く。
+4. The documentation shall 標準ライブラリの文書に要件6.6の関数を、トレイトの文書に `char` が `Copy`・`Eq`・`Ord`・`io.Print` を満たすことを加える。
