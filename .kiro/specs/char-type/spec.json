@@ -29,8 +29,15 @@
     },
     "tasks": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "2026-12-19 利用者がOpusの2回のレビューとAstraのレビューを反映したタスクを承認し、実装の開始を指示",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "7e95675e7a0a720a9d88204039f502b17817d856005a569cb6cc6dede319d17c",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-19"
     }
   },
-  "ready_for_implementation": false
+  "ready_for_implementation": true
 }
