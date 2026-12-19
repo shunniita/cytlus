@@ -3,14 +3,21 @@
   "created_at": "2026-12-19T00:00:00+09:00",
   "updated_at": "2026-12-19T00:00:00+09:00",
   "language": "ja",
-  "phase": "requirements-generated",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "2026-12-19 利用者がNeonのレビュー反映後の要件を承認し、設計への移行を指示",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "5bb4387c0cbc05d352d59ed1976ea2ac6a85060ed7cd24bbdb4f3af58ba3ec4f",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-19"
     },
     "design": {
-      "generated": false,
+      "generated": true,
       "approved": false
     },
     "tasks": {
