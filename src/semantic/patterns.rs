@@ -199,19 +199,16 @@ impl<'pat> PatternChecker<'_, '_, 'pat> {
                     self.report_shape("a character range pattern", ty, span);
                     return None;
                 }
-                let limit =
-                    i128::from(u32::from(*last)) + i128::from(*endpoint == RangeEnd::Inclusive);
-                let first = i128::from(u32::from(*first));
-                if first >= limit {
-                    self.cx
-                        .diagnostics
-                        .push(Diagnostic::new("empty character range pattern", span));
-                    return None;
+                match resolve_char_range(*first, *last, endpoint, span) {
+                    Ok(interval) => Some(ResolvedPattern::IntegerRange {
+                        interval,
+                        ty: ResolvedType::Char,
+                    }),
+                    Err(diagnostic) => {
+                        self.cx.diagnostics.push(diagnostic);
+                        None
+                    }
                 }
-                Some(ResolvedPattern::IntegerRange {
-                    interval: IntegerInterval { first, limit },
-                    ty: ResolvedType::Char,
-                })
             }
             // Reported up front by `report_float_literals`, which also reaches recovery paths.
             Pattern::Float { .. } => None,
@@ -707,6 +704,20 @@ fn resolve_integer_range(
         ));
     }
     Ok(IntegerInterval { first: a, limit })
+}
+
+fn resolve_char_range(
+    first: char,
+    last: char,
+    endpoint: &RangeEnd,
+    span: Span,
+) -> Result<IntegerInterval, Diagnostic> {
+    let first = i128::from(u32::from(first));
+    let limit = i128::from(u32::from(last)) + i128::from(*endpoint == RangeEnd::Inclusive);
+    if first >= limit {
+        return Err(Diagnostic::new("empty character range pattern", span));
+    }
+    Ok(IntegerInterval { first, limit })
 }
 
 fn resolve_integer_value(

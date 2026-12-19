@@ -129,6 +129,8 @@ enum Constructor {
     Tuple,
     Struct(StructId),
     Integer(i128),
+    // Witness-only: matching and specialization of a char column use `Integer`.
+    Char(u32),
     String(Arc<str>),
 }
 
@@ -691,7 +693,13 @@ impl CoverageChecker<'_> {
             self.useful(&column.specialize(constructor, arity), &query, &field_types)?;
         let mut fields = witness.split_off(witness.len() - arity);
         fields.reverse();
-        witness.push(WitnessPattern::Ctor(constructor.clone(), fields));
+        let constructor = match (constructor, types[0]) {
+            (Constructor::Integer(value), ResolvedType::Char) => {
+                Constructor::Char(u32::try_from(*value).expect("a char value is a scalar value"))
+            }
+            _ => constructor.clone(),
+        };
+        witness.push(WitnessPattern::Ctor(constructor, fields));
         Some(witness)
     }
 
@@ -707,9 +715,10 @@ impl CoverageChecker<'_> {
                 .iter()
                 .map(|variant| Constructor::Variant(id, variant.id))
                 .find(absent),
-            ResolvedType::Int { .. } | ResolvedType::Char => {
-                Some(Constructor::Integer(missing_integer(column, ty)))
-            }
+            ResolvedType::Int { .. } => Some(Constructor::Integer(missing_integer(column, ty))),
+            ResolvedType::Char => Some(Constructor::Char(
+                u32::try_from(missing_integer(column, ty)).expect("a char value is a scalar value"),
+            )),
             ResolvedType::Str => std::iter::once(String::new())
                 .chain((0..=column.by_constructor.len()).map(|n| n.to_string()))
                 .map(|value| Constructor::String(Arc::from(value)))
@@ -737,9 +746,13 @@ impl CoverageChecker<'_> {
                 .iter()
                 .map(|field| &field.ty)
                 .collect(),
-            (Constructor::Bool(_) | Constructor::Integer(_) | Constructor::String(_), _) => {
-                Vec::new()
-            }
+            (
+                Constructor::Bool(_)
+                | Constructor::Integer(_)
+                | Constructor::Char(_)
+                | Constructor::String(_),
+                _,
+            ) => Vec::new(),
             _ => unreachable!("constructor must agree with its resolved type"),
         }
     }
@@ -1458,7 +1471,7 @@ mod tests {
             .missing?
             .witness
         {
-            WitnessPattern::Ctor(Constructor::Integer(value), _) => Some(value),
+            WitnessPattern::Ctor(Constructor::Char(value), _) => Some(i128::from(value)),
             other => panic!("unexpected witness {other:?}"),
         }
     }

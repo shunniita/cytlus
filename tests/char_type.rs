@@ -801,3 +801,93 @@ fn char_is_a_valid_match_subject_but_other_types_keep_the_rejection() {
         vec!["`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `Unit`".to_string()]
     );
 }
+
+fn char_match(arms: &[&str]) -> String {
+    let body: String = arms.iter().map(|arm| format!("{arm} => 1, ")).collect();
+    format!("fn f(c: char) -> i32 {{ return match (c) {{ {body} }}; }}")
+}
+
+#[test]
+fn char_witnesses_print_as_character_literals() {
+    let case = |arms: &[&str], witness: &str| {
+        let source = char_match(arms);
+        assert_eq!(
+            messages(&source),
+            vec![format!(
+                "non-exhaustive `match`: `{witness}` is not covered"
+            )],
+            "{source}"
+        );
+    };
+    case(&["'\\u{0}'..='\\u{60}'", "'b'..='\\u{10FFFF}'"], "'a'");
+    case(&["'\\u{0}'..='&'", "'('..='\\u{10FFFF}'"], r"'\''");
+    case(&["'\\u{0}'..='['", "']'..='\\u{10FFFF}'"], r"'\\'");
+    case(
+        &["'\\u{0}'..='\\u{7F}'", "'\\u{81}'..='\\u{10FFFF}'"],
+        r"'\u{80}'",
+    );
+    case(
+        &["'\\u{0}'..='\\u{D7FF}'", "'\\u{E001}'..='\\u{10FFFF}'"],
+        r"'\u{E000}'",
+    );
+    case(&["'\\u{0}'..='\\u{10FFFE}'"], r"'\u{10FFFF}'");
+}
+
+#[test]
+fn char_witnesses_inside_tuples_and_options_stay_distinct_from_integers() {
+    assert_eq!(
+        messages("fn f(t: (char, i32)) -> i32 { return match (t) { (_, 1) => 1, }; }"),
+        vec!["non-exhaustive `match`: `(_, 0)` is not covered".to_string()]
+    );
+    assert_eq!(
+        messages(
+            "fn f(t: (char, i32)) -> i32 { return match (t) { ('\\u{0}'..='\\u{60}', _) => 1, ('b'..='\\u{10FFFF}', _) => 2, }; }"
+        ),
+        vec!["non-exhaustive `match`: `('a', _)` is not covered".to_string()]
+    );
+    assert_eq!(
+        messages(
+            "fn f(t: (char, i32)) -> i32 { return match (t) { ('a', 0) => 1, ('a', _) => 2, }; }"
+        ),
+        vec!["non-exhaustive `match`: `('\\u{0}', _)` is not covered".to_string()]
+    );
+    assert_eq!(
+        messages(
+            "fn f(o: std.Option<char>) -> i32 { return match (o) { std.Option::Some('\\u{1}'..='\\u{10FFFF}') => 1, std.Option::None() => 2, }; }"
+        ),
+        vec!["non-exhaustive `match`: `std.Option::Some('\\u{0}')` is not covered".to_string()]
+    );
+}
+
+#[test]
+fn a_refutable_char_let_prints_a_character_witness() {
+    assert_eq!(
+        messages("fn f(c: char) { let 'a' = c; }"),
+        vec!["refutable pattern in `let` binding: `'\\u{0}'` is not covered".to_string()]
+    );
+}
+
+#[test]
+fn char_ranges_cover_the_scalar_domain_around_the_surrogate_gap() {
+    for arms in [
+        "'\\u{0}'..='\\u{10FFFF}' => 1, ",
+        "'\\u{0}'..='\\u{D7FF}' => 1, '\\u{E000}'..='\\u{10FFFF}' => 2, ",
+    ] {
+        emit(
+            &format!("fn f(c: char) -> i32 {{ return match (c) {{ {arms} }}; }}"),
+            TargetProfile::Hosted,
+        );
+    }
+}
+
+#[test]
+fn a_range_across_the_gap_is_unreachable_after_both_side_ranges() {
+    let source = "fn f(c: char) -> i32 { return match (c) { '\\u{0}'..='\\u{D7FF}' => 1, '\\u{E000}'..='\\u{10FFFF}' => 2, '\\u{D7FF}'..='\\u{E000}' => 3, }; }";
+    assert_eq!(
+        program_diagnostics(source),
+        vec![(
+            "unreachable `match` arm".to_string(),
+            "'\\u{D7FF}'..='\\u{E000}'".to_string()
+        )]
+    );
+}

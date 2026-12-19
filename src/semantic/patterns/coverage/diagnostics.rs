@@ -128,6 +128,7 @@ pub(super) fn render_witness(
     match constructor {
         Constructor::Bool(value) => value.to_string(),
         Constructor::Integer(value) => value.to_string(),
+        Constructor::Char(value) => render_char(*value),
         Constructor::String(value) => format!("{value:?}"),
         Constructor::Tuple => format!("({})", render_fields(fields, enums, scope)),
         Constructor::Struct(id) => {
@@ -160,6 +161,15 @@ pub(super) fn render_witness(
             let fields = render_fields(fields, enums, scope);
             format!("{type_name}::{variant_name}({fields})")
         }
+    }
+}
+
+fn render_char(value: u32) -> String {
+    match char::from_u32(value) {
+        Some('\'') => r"'\''".to_string(),
+        Some('\\') => r"'\\'".to_string(),
+        Some(c) if c.is_ascii_graphic() || c == ' ' => format!("'{c}'"),
+        _ => format!("'\\u{{{value:X}}}'"),
     }
 }
 
