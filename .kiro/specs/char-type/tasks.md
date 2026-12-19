@@ -14,6 +14,7 @@
   - 保存した生成物と実装版の生成物を比べ、生成 C の差分と、診断の差分を入力・文言・位置ごとに報告する比較器を `tests/char_type/compat.py` に用意する。保存・ハッシュ・コンパイラ実行は既存の `tests/match_patterns/compat.py` の関数を再利用し、3つ目の複製を作らない。
   - 意図した診断の差分を事前に固定する: 名前に `char` を使う入力の拒否（要件1.5）と、`match` の対象の型の一覧に `char` が加わる診断文（`docs/TAGGED_UNIONS.md` の `unit_bare` など、該当する入力を列挙する）。
   - 比較用の複製の1バイトの変更、入力の欠落、一覧にない診断の差分を検出でき、一覧にある差分だけなら成功する。
+  - 2026-12-19 追記: 比較のときに固定する入力は `.cyt` だけとする。コンパイラが読むのは `.cyt` だけで、在庫に記録した C の試験ドライバー292件を固定すると、既存の試験を更新する後続タスクが比較で止まるため。ゲートレビューで、`.cyt` 以外を読む入力がないことを確かめた。
   - _Requirements: 8.1_
 
 - [ ] 2. 字句解析を拡張する
@@ -85,7 +86,7 @@
   - _Requirements: 6.6, 8.1_
 
 - [ ] 6. 出力を加える
-- [ ] 6.1 (P) UTF-8 の符号化と文字の出力を実行時コードに加える
+- [x] 6.1 (P) UTF-8 の符号化と文字の出力を実行時コードに加える
   - 実行時コードに、符号化・文字の出力・幅付きの文字の書式の3セクションを、設計の契約と依存関係で加える。既存の任意セクションと同じく、begin/end の印の外側を `#ifdef CYTLUS_IO_ENCODE_UTF8`・`CYTLUS_IO_WRITE_CHAR`・`CYTLUS_IO_FORMAT_CHAR` で囲み、ファイル全体を取り込む既存の試験で未使用の関数の警告を出さない。既存のセクションは変えない。新しいセクションは生成器の表に載せて C 名を割り当てたときだけ出るため、既存の生成 C は変わらない。
   - 符号化と文字の出力の検査（U+0000、U+007F、U+0080、U+07FF、U+0800、U+FFFF、U+10000、U+10FFFF）を `tests/io_print/` の C 単体の試験（`test_runtime_format.c` か `test_runtime_utf8.c`）に、幅・左寄せ・幅より長い文字を切り詰めないことの検査を `tests/io_printf/` の書式の実行時の試験（`test_runtime_int_text.c` と `verify_sink.py`）に加え、通る。
   - 実行時コードを取り込む既存の試験（`test_runtime_posix.c`・`test_runtime_windows.c`・`test_runtime_format.c`・`verify_sink.py`・`tests/io_input/verify_float_parse.py`）が `-Wall -Wextra -Werror` で警告なく通る。

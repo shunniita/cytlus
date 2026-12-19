@@ -190,7 +190,9 @@ def main(root, compiler, run, with_self_test):
         if folded.setdefault(path.lower(), path) != path:
             raise ValueError(f"inventory paths differ only by case: {folded[path.lower()]} and {path}")
     inputs = run / "inputs"
-    helpers.stage_inputs(root, inventory["files"], inputs)
+    # The compiler reads only Cytlus sources; pinning C drivers would block later tasks that update them.
+    sources = {path: sha for path, sha in inventory["files"].items() if path.endswith(".cyt")}
+    helpers.stage_inputs(root, sources, inputs)
     observed = {}
     for case in baseline:
         code, stdout, stderr = helpers.run_compiler(compiler, inputs, *case)
