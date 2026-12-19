@@ -161,15 +161,14 @@ impl<'pat> PatternChecker<'_, '_, 'pat> {
                 endpoint,
             } => {
                 let ty = ty?;
-                let ResolvedType::Int { width, signed } = *ty else {
+                let ResolvedType::Int { .. } = *ty else {
                     self.report_shape("an integer range pattern", ty, span);
                     return None;
                 };
                 match resolve_integer_range(first, last, endpoint, ty) {
                     Ok(interval) => Some(ResolvedPattern::IntegerRange {
                         interval,
-                        width,
-                        signed,
+                        ty: ty.clone(),
                     }),
                     Err(diagnostic) => {
                         self.cx.diagnostics.push(diagnostic);

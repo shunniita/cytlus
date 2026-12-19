@@ -775,8 +775,7 @@ pub enum ResolvedPattern {
     },
     IntegerRange {
         interval: IntegerInterval,
-        width: IntWidth,
-        signed: bool,
+        ty: ResolvedType,
     },
     Bool(bool),
     String(std::sync::Arc<str>),
@@ -1182,6 +1181,24 @@ pub enum TypeDefinition {
 }
 
 impl ResolvedType {
+    /// 値が取りうる区間の列。整数は1区間、`char` はサロゲートを除く2区間、それ以外は `None`。
+    pub(crate) fn scalar_domain(&self) -> Option<Vec<IntegerInterval>> {
+        match *self {
+            Self::Int { width, signed } => Some(vec![IntegerInterval::domain(width, signed)]),
+            Self::Char => Some(vec![
+                IntegerInterval {
+                    first: 0,
+                    limit: 0xD800,
+                },
+                IntegerInterval {
+                    first: 0xE000,
+                    limit: 0x11_0000,
+                },
+            ]),
+            _ => None,
+        }
+    }
+
     /// 整数型であるかを返します。演算子の受理領域と明示変換の判定が共有します。
     pub fn is_integer(&self) -> bool {
         matches!(self, ResolvedType::Int { .. })
