@@ -13,12 +13,13 @@ DRIVER = Path(__file__).with_name("test_runtime_sink.c").resolve()
 RUNTIME = DRIVER.parents[2] / "src/codegen/io_runtime.c"
 
 
-def sink_header(names=("core", "put", "pad", "stream")):
+def sink_header(names=("core", "put", "pad", "stream"), extra=()):
+    """`extra` lists complete section names outside the format_ family, placed first."""
     source = RUNTIME.read_text(encoding="utf-8")
     sections = []
-    for name in names:
-        start = f"#ifdef CYTLUS_IO_FORMAT_{name.upper()}\n/* cytlus-io:begin format_{name} */"
-        end = f"/* cytlus-io:end format_{name} */\n#endif"
+    for full in (*extra, *(f"format_{name}" for name in names)):
+        start = f"#ifdef CYTLUS_IO_{full.upper()}\n/* cytlus-io:begin {full} */"
+        end = f"/* cytlus-io:end {full} */\n#endif"
         first = source.index(start)
         sections.append(source[first:source.index(end, first) + len(end)])
     return "\n".join(sections) + "\n"
