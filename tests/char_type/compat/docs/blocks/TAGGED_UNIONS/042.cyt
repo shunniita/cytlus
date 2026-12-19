@@ -1,0 +1,6 @@
+#[move] struct Ticket { code: i32 }
+enum Delivery { Item(Ticket), Empty }
+fn main() -> i32 {
+    let delivery: Delivery = Delivery::Item(Ticket { code: 1 });
+    return match (&delivery) { Delivery::Item(ticket) => ticket.code, Delivery::Empty() => 0 };
+}

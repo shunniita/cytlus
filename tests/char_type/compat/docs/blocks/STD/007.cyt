@@ -1,0 +1,8 @@
+fn main() -> i32 {
+    let first: str = "先";
+    let selected = std.min::<str>(
+        first,
+        "後"
+    );
+    return 0;
+}

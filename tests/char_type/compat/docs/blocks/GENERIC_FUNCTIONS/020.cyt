@@ -1,0 +1,2 @@
+fn id<T>(value: T) -> T { return value; }
+fn main() { id::<_>(1); }

@@ -1,0 +1,15 @@
+trait Answer { fn read() -> i32; }
+
+struct Point {}
+
+impl Point {
+    fn value() -> i32 { return 42; }
+}
+
+impl Answer for Point {
+    fn read() -> i32 { return Self::value(); }
+}
+
+fn main() -> i32 {
+    return Answer::<Point>::read();
+}

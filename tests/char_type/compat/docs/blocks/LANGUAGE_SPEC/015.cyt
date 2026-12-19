@@ -1,0 +1,10 @@
+fn main() -> i32 {
+    let reflected: std.Option<i8> = checked_neg(-128);
+    return match(reflected) {
+        std.Option::Some(_) => 1,
+        std.Option::None() => match(checked_sub(50, 8)) {
+            std.Option::Some(difference) => difference,
+            std.Option::None() => 2
+        }
+    };
+}

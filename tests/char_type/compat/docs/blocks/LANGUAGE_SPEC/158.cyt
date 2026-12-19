@@ -1,0 +1,35 @@
+import io;
+
+enum AppError { Read, Parse, Write }
+
+fn report() -> std.Result<Unit, AppError> {
+    let mut buf: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0];
+    let read = match (io.read_line(&mut buf)) {
+        std.Result::Ok(value) => std.Result::<std.Option<i64>, AppError>::Ok(value),
+        std.Result::Err(_) => std.Result::<std.Option<i64>, AppError>::Err(AppError::Read()),
+    };
+    let std.Option::Some(n) = read? else { return std.Result::<Unit, AppError>::Ok(()); };
+    let parsed = match (io.parse_i64(&buf[0..n])) {
+        std.Result::Ok(value) => std.Result::<i64, AppError>::Ok(value),
+        std.Result::Err(_) => std.Result::<i64, AppError>::Err(AppError::Parse()),
+    };
+    let value = parsed?;
+    return match (io.print(value)) {
+        std.Result::Ok(_) => std.Result::<Unit, AppError>::Ok(()),
+        std.Result::Err(_) => std.Result::<Unit, AppError>::Err(AppError::Write()),
+    };
+}
+
+fn main() -> i32 {
+    return match (report()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(error) => match (error) {
+            AppError::Read() => 1,
+            AppError::Parse() => match (io.print("parse error")) {
+                std.Result::Ok(_) => 2,
+                std.Result::Err(_) => 3,
+            },
+            AppError::Write() => 3,
+        },
+    };
+}

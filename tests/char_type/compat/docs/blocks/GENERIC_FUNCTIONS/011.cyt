@@ -1,0 +1,6 @@
+fn equal<T: Eq>(left: T, right: T) -> bool { return left == right; }
+
+fn main() {
+    let values: [i32; 1] = [42];
+    equal::<[i32; 1]>(values, values);
+}

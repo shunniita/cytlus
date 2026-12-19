@@ -1,0 +1,11 @@
+fn classify(x: f64) -> i32 {
+    return match (x) {
+        v if std.approx_eq::<f64>(v, 0.3, 1e-9) => 1,
+        _ => 2,
+    };
+}
+
+fn main() -> i32 {
+    let x: f64 = 0.1 + 0.2;
+    return classify(x);
+}

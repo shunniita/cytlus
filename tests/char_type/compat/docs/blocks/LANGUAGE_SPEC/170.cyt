@@ -1,0 +1,6 @@
+fn main() -> i32 {
+    let mut arr: [i32; 5] = [10, 20, 30, 40, 50];
+    let first = arr[0];
+    arr[0] = 100;
+    return arr[0]; // 100
+}

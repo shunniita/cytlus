@@ -1,0 +1,8 @@
+#[move] struct Handle { n: i32 }
+fn consume(value: Handle) {}
+fn invalid(flag: bool) -> i32 {
+    let x = Handle { n: 3 };
+    if flag { consume(x); }
+    return x.n;
+}
+fn main() -> i32 { return invalid(false); }

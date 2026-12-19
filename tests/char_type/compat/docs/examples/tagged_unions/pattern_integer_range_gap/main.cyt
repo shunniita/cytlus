@@ -1,0 +1,10 @@
+fn classify(value: u8) -> i32 {
+    return match (value) {
+        0..10 => 1,
+        11..=255 => 2,
+    };
+}
+
+fn main() -> i32 {
+    return classify(10);
+}

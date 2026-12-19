@@ -1,0 +1,19 @@
+import io;
+
+fn main() -> i32 {
+    let mut buf: [u8; 4] = [0, 0, 0, 0];
+    let mut n: i64 = 0;
+    while (true) {
+        let std.Result::Ok(next) = io.read(&mut buf[n..n + 1]) else { return 1; };
+        let std.Option::Some(count) = next else { break; };
+        n = n + count;
+        let first = buf[0];
+        if (first >= 240 && n < 4) || (first >= 224 && n < 3) || (first >= 192 && n < 2) {
+            continue;
+        }
+        let std.Result::Ok(_) = io.print_bytes(&buf[0..n]) else { return 2; };
+        n = 0;
+    }
+    if n != 0 { return 3; }
+    return 0;
+}

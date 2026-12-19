@@ -1,0 +1,4 @@
+fn main() -> i32 {
+    let mut x = 1 else { return 0; };
+    return x;
+}

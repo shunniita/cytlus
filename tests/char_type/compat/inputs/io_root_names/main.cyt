@@ -1,0 +1,12 @@
+import io;
+
+fn value() -> i32 { return 1; }
+fn dest() -> i32 { return value() + 1; }
+fn leaf_char() -> i32 { return dest() + 1; }
+
+fn main() -> i32 {
+    return match (io.println("hi")) {
+        std.Result::Ok(_) => leaf_char() - 3,
+        std.Result::Err(_) => 1,
+    };
+}

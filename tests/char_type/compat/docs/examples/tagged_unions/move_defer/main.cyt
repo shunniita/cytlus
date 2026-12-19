@@ -1,0 +1,26 @@
+#[move] struct Ticket { code: i32 }
+enum Delivery { Item(Ticket), Empty }
+struct Log { code: i32 }
+fn add(log: &mut Log, digit: i32) { log.code = log.code * 10 + digit; }
+fn inspect(delivery: &Delivery) -> i32 {
+    return match (delivery) { Delivery::Item(_) => 7, Delivery::Empty() => 0 };
+}
+fn consume(delivery: Delivery, log: &mut Log) -> i32 {
+    defer add(&mut log, 9);
+    match (delivery) {
+        Delivery::Item(ticket) => {
+            defer add(&mut log, 2);
+            add(&mut log, 1);
+            return ticket.code;
+        },
+        Delivery::Empty() => { return 0; },
+    }
+}
+fn main() -> i32 {
+    let delivery: Delivery = Delivery::Item(Ticket { code: 11 });
+    let observed: i32 = inspect(&delivery);
+    let mut log: Log = Log { code: 0 };
+    let value: i32 = consume(delivery, &mut log);
+    if (observed == 7 && log.code == 129) { return value; }
+    return 0;
+}

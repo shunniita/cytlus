@@ -1,0 +1,12 @@
+import io;
+
+fn main() -> i32 {
+    let mut buf: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0];
+    while (true) {
+        let std.Result::Ok(line) = io.read_line(&mut buf) else { return 1; };
+        let std.Option::Some(n) = line else { break; };
+        let std.Result::Ok(value) = io.parse_f64(&buf[0..n]) else { return 2; };
+        let std.Result::Ok(_) = io.println(value * 2.0) else { return 3; };
+    }
+    return 0;
+}

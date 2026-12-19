@@ -1,0 +1,21 @@
+trait Score { fn score(value: &Self) -> i32; }
+
+struct Counter { value: i32 }
+
+impl Counter {
+    fn add(counter: &mut Self, amount: i32) { counter.value = counter.value + amount; }
+    fn get(counter: &Self) -> i32 { return counter.value; }
+}
+
+impl Score for Counter {
+    fn score(value: &Counter) -> i32 { return value.value * 2; }
+}
+
+fn double_score<T: Score>(item: &T) -> i32 { return item.score(); }
+
+fn main() -> i32 {
+    let mut c = Counter { value: 10 };
+    c.add(5);
+    c.add(1);
+    return c.get() + double_score::<Counter>(&c) - 6;
+}

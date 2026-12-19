@@ -1,0 +1,2 @@
+let source: [i32; 2] = [1, 2];
+let copy = source; // copyも[i32; 2]

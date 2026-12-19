@@ -1,0 +1,5 @@
+// 型注釈なし
+let P = expr else { block };
+
+// 型注釈あり
+let P: T = expr else { block };

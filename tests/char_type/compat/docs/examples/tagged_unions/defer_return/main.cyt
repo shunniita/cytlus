@@ -1,0 +1,5 @@
+enum Choice { A, B }
+fn main() -> i32 {
+    defer match (Choice::A()) { Choice::A() => { return 1; }, Choice::B() => {} }
+    return 0;
+}

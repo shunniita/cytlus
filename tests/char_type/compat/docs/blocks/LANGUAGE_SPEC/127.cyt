@@ -1,0 +1,5 @@
+fn third(xs: &[i32]) -> i32 { return xs[2]; }
+fn main() -> i32 {
+    let a: [i32; 2] = [4, 7];
+    return third(&a);
+}

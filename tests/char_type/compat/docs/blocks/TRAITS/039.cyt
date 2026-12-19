@@ -1,0 +1,10 @@
+struct Point { x: i32 }
+
+impl Point {
+    fn read(point: &Self) -> i32 { return point.x; }
+}
+
+fn main() -> i32 {
+    let p = Point { x: 42 };
+    return Point::read(p);
+}

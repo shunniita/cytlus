@@ -1,0 +1,4 @@
+fn finish(r: std.Result<i32, i32>) -> std.Result<i32, i32> {
+    defer { r?; }
+    return r;
+}

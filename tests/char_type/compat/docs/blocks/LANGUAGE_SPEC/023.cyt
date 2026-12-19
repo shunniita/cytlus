@@ -1,0 +1,16 @@
+struct Point { x: i32, y: i32 }
+enum Pack { Val(i32) }
+
+fn sum((a, b): (i32, i32)) -> i32 {
+    return a + b;
+}
+
+fn main() -> i32 {
+    let (p, (q, _)) = (Point { x: 30, y: 2 }, (8, true));
+    let Point { x: x, .. } = p;
+    let [first, .., last]: [i32; 4] = [1, 0, 0, 1];
+    let Pack::Val(v) = Pack::Val(10);
+    let result = sum((x, q)) + first + last + v;
+    if result != 50 { return 1; }
+    return 0;
+}

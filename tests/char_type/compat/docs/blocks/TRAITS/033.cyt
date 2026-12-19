@@ -1,0 +1,5 @@
+trait Score { fn score(value: Self) -> i32; }
+impl Score for i32 {
+    fn score(value: Self) -> i32 { return value; }
+}
+fn main() -> i32 { return Score::score(42); }

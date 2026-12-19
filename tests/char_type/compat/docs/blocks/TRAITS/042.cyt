@@ -1,0 +1,7 @@
+struct Point { x: i32 }
+
+impl Point {
+    fn origin() -> Self { return Self::missing(); }
+}
+
+fn main() {}

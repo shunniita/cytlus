@@ -1,0 +1,14 @@
+fn main() -> i32 {
+    let mut total = 0;
+    for i in 0..6 step 2 {
+        total = total + i;
+    }
+    for i in 5..0 step -2 {
+        total = total + i;
+    }
+    for i in 1..4 {
+        total = total + i;
+    }
+    if total == 21 { return 0; }
+    return 1;
+}

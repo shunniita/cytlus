@@ -1,0 +1,6 @@
+enum char { A, B }
+
+fn main() -> i32 {
+    let c: char = char::A();
+    return match (c) { char::A() => 0, char::B() => 1 };
+}

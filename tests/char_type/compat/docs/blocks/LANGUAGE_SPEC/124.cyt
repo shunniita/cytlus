@@ -1,0 +1,6 @@
+fn change(xs: &[i32]) { xs[0] = 9; }
+fn main() -> i32 {
+    let mut a: [i32; 2] = [4, 7];
+    change(&a);
+    return 0;
+}

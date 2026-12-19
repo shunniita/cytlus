@@ -1,0 +1,8 @@
+fn main() -> i32 {
+    let x_u8: u8 = 40;
+    let opt_u8 = std.Option::<u8>::Some(x_u8);
+    let x_f32: f32 = 1.5;
+    if std.min(1.5, 2.5) != 1.5 { return 1; }
+    if std.max(x_f32, -0.5 * 2.0) != x_f32 { return 2; }
+    return (std.min(x_u8, 2 * 50) as i32) + (std.unwrap_or(opt_u8, 2) as i32) - std.min(38, 99);
+}

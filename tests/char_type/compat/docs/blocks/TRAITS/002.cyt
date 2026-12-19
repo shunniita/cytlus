@@ -1,0 +1,5 @@
+pub trait Counter {
+    fn new(value: i32) -> Self;
+    fn add(count: &mut Self, amount: i32);
+    fn get(count: &Self) -> i32;
+}

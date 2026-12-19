@@ -1,0 +1,19 @@
+struct Counter { value: i32 }
+
+impl Counter {
+    fn bump(counter: &mut Self) { counter.value += 1; }
+    fn read(counter: &Self) -> i32 { return counter.value; }
+    fn copy_value(counter: Self) -> i32 { return counter.value; }
+}
+
+fn copy_through_reference(counter: &Counter) -> i32 { return counter.copy_value(); }
+
+fn adjust(counter: &mut Counter) -> i32 {
+    counter.bump();
+    return counter.read() + copy_through_reference(&counter);
+}
+
+fn main() -> i32 {
+    let mut counter = Counter { value: 20 };
+    return adjust(&mut counter);
+}

@@ -1,0 +1,11 @@
+// if-else
+if (x > 0) {
+    return 1;
+} else {
+    return 0;
+}
+
+// ifのみ
+if (flag) {
+    do_something();
+}

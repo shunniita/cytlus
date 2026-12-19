@@ -1,0 +1,8 @@
+fn twice<T: Add>(x: T) -> T {
+    return x + x;
+}
+
+fn main() -> i32 {
+    twice::<bool>(true);
+    return 0;
+}

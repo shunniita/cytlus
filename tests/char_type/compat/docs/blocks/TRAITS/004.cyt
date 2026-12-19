@@ -1,0 +1,12 @@
+struct Point { x: i32 }
+
+impl Point {
+    fn shift(point: Self, delta: i32) -> Self { return Point { x: point.x + delta }; }
+    fn coordinate(point: Self) -> i32 { return point.x; }
+}
+
+fn make() -> Point { return Point { x: 35 }; }
+
+fn main() -> i32 {
+    return make().shift(7).coordinate();
+}

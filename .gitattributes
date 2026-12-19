@@ -27,3 +27,7 @@ tests/io_input/*.cyt text eol=lf
 src/codegen/io_runtime.c text eol=lf
 tests/extern_repr_c_references/compat/** text eol=lf
 tests/checked_shifts/compat/** text eol=lf
+
+# char-type の互換比較は開始版のbyte列をhashで固定するので、checkoutでも改行を変えない。
+tests/char_type/** text eol=lf
+tests/char_type/compat/inventory.json.gz binary

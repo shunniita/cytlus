@@ -1,0 +1,2 @@
+impl Copy for i32 {}
+fn main() {}

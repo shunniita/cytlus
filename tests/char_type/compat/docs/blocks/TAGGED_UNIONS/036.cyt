@@ -1,0 +1,11 @@
+#[move] struct Ticket { number: i32 }
+enum Parcel { Ready(Ticket), Empty }
+
+fn eligible(ticket: &Ticket) -> bool { return ticket.number > 0; }
+
+fn main() -> i32 {
+    return match (Parcel::Ready(Ticket { number: 42 })) {
+        Parcel::Ready(ticket) if eligible(&ticket) => ticket.number,
+        _ => 0,
+    };
+}

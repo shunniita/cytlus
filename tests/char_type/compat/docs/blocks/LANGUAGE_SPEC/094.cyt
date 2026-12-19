@@ -1,0 +1,30 @@
+extern "C" fn record(value: i32);
+
+fn test_syntax() {
+    let opened = true;
+
+    // 1. 式文（末尾にセミコロンが必要）
+    defer record(1);
+
+    // 2. 文の位置のif（末尾にセミコロンは不要）
+    defer if (opened) {
+        record(2);
+    }
+
+    // 3. ブロック
+    defer {
+        let val: i32 = 3;
+        record(val);
+    }
+
+    // ループ本体のdeferは反復ごとに実行されます（更新式より前）
+    for (let mut i: i32 = 0; i < 2; i = i + 1) {
+        defer record(10 + i);
+        record(i);
+    }
+}
+
+fn main() -> i32 {
+    test_syntax();
+    return 0;
+}

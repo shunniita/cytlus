@@ -1,0 +1,6 @@
+struct Label { text: str }
+
+fn greet(name: str) -> bool {
+    let label = Label { text: name };
+    return label.text == "Cytlus" && name.len == 6 && name[0] == 67;
+}

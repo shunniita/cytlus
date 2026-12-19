@@ -1,0 +1,13 @@
+fn first<T>(a: T, b: T) -> T {
+    let mut result = b;
+    result = a;
+    return result;
+}
+
+fn main() -> i32 {
+    let n = first::<i32>(40, 99);
+    if first::<bool>(true, false) {
+        return n + 2;
+    }
+    return 1;
+}

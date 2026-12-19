@@ -1,0 +1,9 @@
+enum Packet { Data(i32, bool, i32), Empty }
+
+fn main() -> i32 {
+    let packet = Packet::Data(1, true, 42);
+    return match (packet) {
+        Packet::Data(1, .., last) => last,
+        _ => 0,
+    };
+}

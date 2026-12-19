@@ -1,0 +1,9 @@
+import support;
+fn read(pair: support.Pair<i32, bool>) -> i32 {
+    if pair.second { return pair.first; }
+    return 0;
+}
+fn main() -> i32 {
+    let pair = support.Pair::<i32, bool> { first: 19, second: true };
+    return read(pair);
+}

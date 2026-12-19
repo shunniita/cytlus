@@ -1,0 +1,6 @@
+import support;
+
+fn main() -> i32 {
+    let p = support.Point::new(42);
+    return support.Point::read(&p);
+}

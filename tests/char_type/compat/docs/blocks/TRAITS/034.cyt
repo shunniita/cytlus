@@ -1,0 +1,2 @@
+trait Score { fn score(value: Self); }
+fn f<T: Score>() { Score::<T>::score; }

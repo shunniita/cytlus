@@ -1,0 +1,113 @@
+enum Action {
+    Step(i32),
+    Skip,
+    Stop,
+}
+
+fn update_helper(defer_val: i32) -> i32 {
+    if defer_val == 100 {
+        return 1;
+    }
+    return 999;
+}
+
+fn main() -> i32 {
+    let mut sum: i32 = 0;
+
+    // 1. while with continue and break
+    let mut i: i32 = 0;
+    while (true) {
+        i = i + 1;
+        if (i == 2) {
+            continue;
+        }
+        if (i > 4) {
+            break;
+        }
+        sum = sum + i; // 1 + 3 + 4 = 8
+    }
+
+    // 2. C-style for with continue (update runs on continue) and break
+    for (let mut j: i32 = 0; j < 5; j = j + 1) {
+        if (j % 2 == 1) {
+            continue;
+        }
+        if (j == 4) {
+            break;
+        }
+        sum = sum + j; // 0 + 2 = 2 -> sum = 10
+    }
+
+    // 3. for-each range with break and continue
+    for k in 0..10 {
+        if (k == 1) {
+            continue;
+        }
+        if (k == 4) {
+            break;
+        }
+        sum = sum + k; // 0 + 2 + 3 = 5 -> sum = 15
+    }
+
+    // 4. for-each array with continue and break
+    let arr: [i32; 4] = [10, 99, 15, 20];
+    for x in arr {
+        if (x == 99) {
+            continue;
+        }
+        if (x == 20) {
+            break;
+        }
+        sum = sum + x; // 10 + 15 = 25 -> sum = 40
+    }
+
+    // 5. match statement arms with break and continue
+    let actions: [Action; 4] = [
+        Action::Step(2),
+        Action::Skip(),
+        Action::Step(100),
+        Action::Stop()
+    ];
+    for act in actions {
+        match (act) {
+            Action::Step(val) => {
+                sum = sum + val; // 40 + 2 = 42
+                break;
+            },
+            Action::Skip() => {
+                continue;
+            },
+            Action::Stop() => {
+                break;
+            },
+        }
+    }
+
+    // 6. defer execution order (LIFO) and defer before for-update
+    let mut defer_order: i32 = 0;
+    while (true) {
+        defer defer_order = defer_order + 1;
+        if (true) {
+            defer defer_order = defer_order * 10;
+            break;
+        }
+    }
+    // Innermost defer runs first: (0 * 10) + 1 = 1
+
+    let mut defer_flag: i32 = 0;
+    for (let mut c: i32 = 0; c < 1; c = c + update_helper(defer_flag)) {
+        defer defer_flag = 100;
+        continue;
+    }
+
+    if sum != 42 {
+        return 1;
+    }
+    if defer_order != 1 {
+        return 2;
+    }
+    if defer_flag != 100 {
+        return 3;
+    }
+    return 0;
+}

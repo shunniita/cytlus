@@ -1,0 +1,18 @@
+trait Score { fn score(value: Self) -> i32; }
+trait Bonus { fn bonus(value: Self) -> i32; }
+
+impl Score for i32 {
+    fn score(value: Self) -> i32 { return value * 2; }
+}
+
+impl Bonus for i32 {
+    fn bonus(value: Self) -> i32 { return value + 2; }
+}
+
+fn total<T: Score + Bonus>(a: T, b: T) -> i32 {
+    return Score::<T>::score(a) + Bonus::<T>::bonus(b);
+}
+
+fn main() -> i32 {
+    return total::<i32>(15, 10);
+}

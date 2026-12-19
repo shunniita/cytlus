@@ -1,0 +1,17 @@
+fn count(raw: i32) -> std.Result<i32, i32> {
+    if raw < 0 { return std.Result::<i32, i32>::Err(2); }
+    return std.Result::<i32, i32>::Ok(raw);
+}
+
+fn in_stock(raw: i32) -> std.Result<bool, i32> {
+    let n = count(raw)?;
+    return std.Result::<bool, i32>::Ok(n > 0);
+}
+
+fn main() -> i32 {
+    return match(in_stock(3)) {
+        std.Result::Ok(true) => 0,
+        std.Result::Ok(false) => 1,
+        std.Result::Err(code) => code
+    };
+}

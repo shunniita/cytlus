@@ -1,0 +1,6 @@
+struct Reading { value: i32, valid: bool, channel: i32 }
+
+fn main() -> i32 {
+    let reading = Reading { value: 42, valid: true, channel: 1 };
+    return match (reading) { Reading { value: n, .. } => n };
+}

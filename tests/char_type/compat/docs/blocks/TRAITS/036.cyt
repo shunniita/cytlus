@@ -1,0 +1,2 @@
+trait Score {}
+struct Box<T: Score> { value: T }

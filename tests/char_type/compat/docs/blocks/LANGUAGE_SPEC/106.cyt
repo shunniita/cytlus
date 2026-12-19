@@ -1,0 +1,7 @@
+#[move] struct Handle { n: i32 }
+struct Packet { handle: Handle }
+fn main() -> i32 {
+    let first = Packet { handle: Handle { n: 3 } };
+    let second = first;
+    return first.handle.n;
+}

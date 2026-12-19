@@ -1,0 +1,9 @@
+import bytes;
+
+fn main() -> i32 {
+    let data: [u8; 3] = [65, 10, 10];
+    return match(bytes.find(&data, 10)) {
+        std.Option::Some(i) => if i == 1 { 0 } else { 1 },
+        std.Option::None() => 2
+    };
+}

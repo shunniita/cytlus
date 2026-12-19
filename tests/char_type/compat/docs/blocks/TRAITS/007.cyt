@@ -1,0 +1,7 @@
+pub struct Point { x: i32 }
+
+impl Point {
+    pub fn value(point: &Self) -> i32 { return point.x; }
+}
+
+pub fn make() -> Point { return Point { x: 17 }; }

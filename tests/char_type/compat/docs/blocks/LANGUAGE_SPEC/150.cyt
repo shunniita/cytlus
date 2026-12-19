@@ -1,0 +1,26 @@
+import io;
+
+fn row(name: str, count: i32, ratio: f64) -> std.Result<Unit, io.Error> {
+    io.printf("%-6s|%4d|%6.2f|", name, count, ratio)?;
+    return io.println();
+}
+
+fn report() -> std.Result<Unit, io.Error> {
+    let large = 1e308;
+    let infinity = large * large;
+    row("apple", 7, 0.125)?;
+    row("kiwi", -12, 2.5)?;
+    io.printf("%+d %05d %x %#X %#o %u 100%%", 42, -42, 255, 255u16, 8u8, 18446744073709551615u64)?;
+    io.println()?;
+    io.printf("%e %.3g %g %#g %f %F %08.1f", 1.5, 0.0001234, 100000.0, 1.0, infinity - infinity, -infinity, -2.25)?;
+    io.println()?;
+    io.printf("[%5s][%-5s][%.4s]", "あ", "ab", "あい")?;
+    return io.println();
+}
+
+fn main() -> i32 {
+    return match (report()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}

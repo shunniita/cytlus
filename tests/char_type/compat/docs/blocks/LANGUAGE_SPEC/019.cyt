@@ -1,0 +1,19 @@
+fn main() -> i32 {
+    let left = match(checked_shl(1i8, 7)) {
+        std.Option::Some(value) => value == -128i8,
+        std.Option::None() => false
+    };
+    let right = match(checked_shr(-5i8, 1)) {
+        std.Option::Some(value) => value == -3i8,
+        std.Option::None() => false
+    };
+    let too_wide = match(checked_shl(1i8, 8)) {
+        std.Option::Some(_) => false,
+        std.Option::None() => true
+    };
+    let negative = match(checked_shr(-5i8, -1)) {
+        std.Option::Some(_) => false,
+        std.Option::None() => true
+    };
+    return if left && right && too_wide && negative { 42 } else { 1 };
+}

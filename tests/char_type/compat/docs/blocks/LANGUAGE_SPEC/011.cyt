@@ -1,0 +1,3 @@
+fn convert(r: std.Result<i32, u8>) -> std.Result<i32, i32> {
+    return std.Result::<i32, i32>::Ok(r?);
+}

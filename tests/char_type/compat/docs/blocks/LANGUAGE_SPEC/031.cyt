@@ -1,0 +1,8 @@
+enum Boxed {
+    Item(i32)
+}
+
+fn main() -> i32 {
+    let Boxed::Item(x) = Boxed::Item(42) else { return 0; };
+    return x;
+}

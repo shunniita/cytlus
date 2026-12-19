@@ -1,0 +1,13 @@
+fn bad_syntax() {
+    // 誤り: deferの直後にletやwhile、for、returnは書けません
+    // defer let x = 1;
+
+    // 誤り: deferした処理の中にreturnやdeferは書けません
+    // defer { return 0; }
+    // defer { defer 1; }
+
+    // 誤り: deferで参照した名前を同じブロックのdeferより後で再宣言できません
+    // let mut a = 1;
+    // defer record(a);
+    // let a = 2;
+}

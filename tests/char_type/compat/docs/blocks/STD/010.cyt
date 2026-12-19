@@ -1,0 +1,10 @@
+fn near(a: f64, b: f64) -> bool {
+    let scale = std.max::<f64>(std.abs::<f64>(a), std.abs::<f64>(b));
+    return std.approx_eq::<f64>(a, b, scale * 1e-9);
+}
+
+fn main() -> i32 {
+    if !near(1.0e12, 1.0e12 + 1.0) { return 1; }
+    if near(1.0, 1.1) { return 2; }
+    return std.abs::<i32>(-42);
+}

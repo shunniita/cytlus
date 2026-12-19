@@ -1,0 +1,17 @@
+// 整数リテラル
+let x: i32 = 42;
+let y: i64 = -100;
+
+// 浮動小数点リテラル
+let pi: f32 = 3.14;
+let e: f64 = 2.71828;
+
+// 真偽値リテラル
+let flag: bool = true;
+let done: bool = false;
+
+// 文字列リテラル
+let name: str = "Cytlus";
+
+// バイトリテラル
+let initial: u8 = b'C';

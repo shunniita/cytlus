@@ -1,0 +1,8 @@
+fn fee(rush: bool, base: i32) -> i32 {
+    return if rush {
+        let base = base + 20 in
+        let tax = base / 10 in
+        base + tax
+    } else { base };
+}
+fn main() -> i32 { return fee(true, 80); }

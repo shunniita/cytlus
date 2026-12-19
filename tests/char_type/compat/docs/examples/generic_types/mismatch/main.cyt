@@ -1,0 +1,3 @@
+struct Box<T> { value: T }
+fn take(value: Box<bool>) {}
+fn main() { take(Box::<i32> { value: 1 }); }

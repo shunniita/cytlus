@@ -1,0 +1,1 @@
+#[export] fn attach_predicate(f: fn(i32) -> bool) {}

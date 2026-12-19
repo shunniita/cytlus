@@ -1,0 +1,9 @@
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+struct Person {
+    age: i32,
+    height: f32,
+}

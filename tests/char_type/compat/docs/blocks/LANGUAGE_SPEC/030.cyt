@@ -1,0 +1,21 @@
+fn sum_until_none(items: [std.Option<i32>; 5]) -> i32 {
+    let mut sum = 0;
+    for i in 0..5 {
+        let std.Option::Some(v) = items[i] else { break; };
+        if v <= 0 { continue; }
+        sum += v;
+    }
+    return sum;
+}
+
+fn main() -> i32 {
+    let xs: [std.Option<i32>; 5] = [
+        std.Option::<i32>::Some(10),
+        std.Option::<i32>::Some(-5),
+        std.Option::<i32>::Some(20),
+        std.Option::<i32>::None(),
+        std.Option::<i32>::Some(30)
+    ];
+    if sum_until_none(xs) != 30 { return 1; }
+    return 0;
+}

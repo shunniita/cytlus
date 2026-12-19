@@ -1,0 +1,2 @@
+fn row<T>(values: [T; 2]) -> [T; 2] { return values; }
+fn main() { let values = row([1, 2]); }

@@ -1,0 +1,2 @@
+let p = Point { x: 10, y: 20 };
+let person = Person { age: 25, height: 175.5 };

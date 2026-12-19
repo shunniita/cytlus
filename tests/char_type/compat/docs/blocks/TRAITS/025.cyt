@@ -1,0 +1,11 @@
+enum E { V(i32) }
+
+impl E {
+    fn payload(value: Self) -> i32 {
+        return match (value) { E::V(n) => n };
+    }
+}
+
+fn main() -> i32 {
+    return E::payload(E::V(42));
+}

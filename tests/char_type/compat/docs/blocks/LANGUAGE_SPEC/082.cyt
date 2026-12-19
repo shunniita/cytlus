@@ -1,0 +1,15 @@
+fn main() -> i32 {
+    let mut open_up = 0;
+    let mut closed_up = 0;
+    let mut open_down = 0;
+    let mut closed_down = 0;
+    for i in 1..5 step 2 { open_up = open_up * 10 + i; }
+    for i in 1..=5 step 2 { closed_up = closed_up * 10 + i; }
+    for i in 5..1 step -2 { open_down = open_down * 10 + i; }
+    for i in 5..=1 step -2 { closed_down = closed_down * 10 + i; }
+    if open_up != 13 { return 1; }
+    if closed_up != 135 { return 2; }
+    if open_down != 53 { return 3; }
+    if closed_down != 531 { return 4; }
+    return 0;
+}

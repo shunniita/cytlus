@@ -1,0 +1,5 @@
+fn empty<T>() -> std.Option<T> { return std.Option::<T>::None(); }
+fn main() -> i32 {
+    let value: std.Option<u8> = empty::<u8>();
+    return std.unwrap_or(value, 42) as i32;
+}

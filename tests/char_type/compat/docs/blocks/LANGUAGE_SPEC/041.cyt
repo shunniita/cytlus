@@ -1,0 +1,5 @@
+let x = 1;
+x = 2;          // エラー: cannot assign to immutable variable `x`
+
+let mut y = 1;
+y = 2;          // OK

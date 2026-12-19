@@ -1,0 +1,13 @@
+struct Cursor { value: i32 }
+
+impl Cursor {
+    fn next(cursor: &mut Self) -> std.Option<bool> {
+        return std.Option::<bool>::Some(cursor.value == 0);
+    }
+}
+
+fn main() -> i32 {
+    let cursor = Cursor { value: 0 };
+    for _ in cursor {}
+    return 0;
+}

@@ -1,0 +1,7 @@
+fn twice<T>(x: T) -> T {
+    return x + x;
+}
+
+fn main() -> i32 {
+    return 0;
+}

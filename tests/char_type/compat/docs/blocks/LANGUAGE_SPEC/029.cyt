@@ -1,0 +1,19 @@
+fn first_positive(xs: [std.Option<i32>; 3]) -> i32 {
+    for i in 0..3 {
+        let std.Option::Some(v) = xs[i] else { continue; };
+        if v > 0 { return v; }
+    }
+    return -1;
+}
+
+fn main() -> i32 {
+    let o: std.Option<i32> = std.Option::<i32>::Some(7);
+    let std.Option::Some(seven) = o else { return 1; };
+    let xs: [std.Option<i32>; 3] = [
+        std.Option::<i32>::None(),
+        std.Option::<i32>::Some(-2),
+        std.Option::<i32>::Some(5)
+    ];
+    if seven + first_positive(xs) != 12 { return 2; }
+    return 0;
+}

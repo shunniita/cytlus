@@ -1,0 +1,3 @@
+trait Score { fn score(value: Self) -> i32; }
+fn read<T: Score>(value: T) -> i32 { return Score::<T>::score(value); }
+fn main() -> i32 { return read::<i32>(42); }

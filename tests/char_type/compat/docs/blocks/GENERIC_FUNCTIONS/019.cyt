@@ -1,0 +1,2 @@
+fn first<T, U>(a: T, b: U) -> T { return a; }
+fn main() { first::<i32>(1, true); }

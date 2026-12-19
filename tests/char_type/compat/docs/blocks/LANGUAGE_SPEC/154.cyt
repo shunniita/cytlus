@@ -1,0 +1,23 @@
+import io;
+
+fn report(text: str) -> i32 {
+    return match (io.parse_f32(&text.bytes)) {
+        std.Result::Ok(_) => 1,
+        std.Result::Err(error) => match (error) {
+            io.ParseFloatError::Invalid() => match (io.println("invalid")) {
+                std.Result::Ok(_) => 0,
+                std.Result::Err(_) => 2,
+            },
+            io.ParseFloatError::OutOfRange() => match (io.println("out of range")) {
+                std.Result::Ok(_) => 0,
+                std.Result::Err(_) => 2,
+            },
+        },
+    };
+}
+
+fn main() -> i32 {
+    let first = report("1e9999x");
+    if first != 0 { return first; }
+    return report("1e40");
+}

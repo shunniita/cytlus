@@ -1,0 +1,9 @@
+extern "C" fn unused_c_calc(x: i32) -> i32;
+
+pub fn used_fn(x: i32) -> i32 {
+    return x + 1;
+}
+
+pub fn unused_fn(x: i32) -> i32 {
+    return unused_c_calc(x);
+}

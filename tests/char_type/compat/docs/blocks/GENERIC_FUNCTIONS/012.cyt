@@ -1,0 +1,5 @@
+fn before<T: Ord>(left: T, right: T) -> bool { return left < right; }
+
+fn main() {
+    before::<bool>(false, true);
+}

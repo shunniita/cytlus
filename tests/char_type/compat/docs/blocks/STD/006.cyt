@@ -1,0 +1,1 @@
+fn main() { std.min(1, 1.5); }

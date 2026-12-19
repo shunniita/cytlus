@@ -1,0 +1,7 @@
+fn repeat<T>() {
+    repeat::<bool>();
+}
+
+fn main() {
+    repeat::<i32>();
+}

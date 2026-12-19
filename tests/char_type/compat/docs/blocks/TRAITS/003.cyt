@@ -1,0 +1,15 @@
+import support;
+
+struct Count { value: i32 }
+
+impl support.Counter for Count {
+    fn new(value: i32) -> Self { return Count { value: value }; }
+    fn add(count: &mut Self, amount: i32) { count.value += amount; }
+    fn get(count: &Self) -> i32 { return count.value; }
+}
+
+fn main() -> i32 {
+    let mut count = support.Counter::<Count>::new(40);
+    support.Counter::<Count>::add(&mut count, 2);
+    return support.Counter::<Count>::get(&count);
+}

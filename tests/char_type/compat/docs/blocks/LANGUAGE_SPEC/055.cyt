@@ -1,0 +1,7 @@
+extern "C" fn guide_update(value: &mut i32);
+extern "C" fn guide_read(value: &i32) -> i32;
+fn main() -> i32 {
+    let mut n: i32 = 7;
+    guide_update(&mut n);
+    return guide_read(&n);
+}

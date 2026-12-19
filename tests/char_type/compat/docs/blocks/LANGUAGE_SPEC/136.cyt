@@ -1,0 +1,9 @@
+let mut source: [i32; 2] = [1, 2];
+let mut copy = source;
+
+copy[0] = 3;       // sourceは[1, 2]のまま
+source[1] = 4;     // copyは[3, 2]のまま
+
+let mut rows: [[i32; 2]; 2] = [source, copy];
+rows[0] = copy;    // 行全体の代入
+rows[1] = [5, 6]; // 配列リテラルによる置き換え

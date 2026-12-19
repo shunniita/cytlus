@@ -1,0 +1,7 @@
+fn main() -> i32 {
+    let p = ((42, true), 7);
+    let inner: (i32, bool) = p.0;
+    let value: i32 = p.0.0;
+    if p.0.1 && inner.1 && value == inner.0 { return value; }
+    return 0;
+}
