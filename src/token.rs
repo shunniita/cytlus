@@ -22,6 +22,43 @@ pub enum LexErrorKind {
     UnknownStringEscape(char),
     InvalidByteLiteral(ByteLiteralProblem),
     UnterminatedByteLiteral,
+    /// 文字列リテラル中の不正な `\u{...}`。
+    InvalidUnicodeEscape(UnicodeEscapeProblem),
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum UnicodeEscapeProblem {
+    MissingOpenBrace,
+    Empty,
+    TooManyDigits,
+    NotHex,
+    MissingCloseBrace,
+    /// 診断文へ書かれた値をそのまま示すため、値を持つ。
+    Surrogate(u32),
+    TooLarge(u32),
+}
+
+impl UnicodeEscapeProblem {
+    fn message(&self) -> String {
+        let reason = match self {
+            Self::MissingOpenBrace => "expected `{` after `\\u`",
+            Self::Empty => "expected 1 to 6 hex digits between `{` and `}`",
+            Self::TooManyDigits => "more than 6 hex digits",
+            Self::NotHex => "contains a character that is not a hex digit",
+            Self::MissingCloseBrace => "expected a closing `}`",
+            Self::Surrogate(value) => {
+                return format!(
+                    "invalid unicode escape `\\u{{{value:X}}}`: surrogate code points are not characters"
+                );
+            }
+            Self::TooLarge(value) => {
+                return format!(
+                    "invalid unicode escape `\\u{{{value:X}}}`: the maximum code point is U+10FFFF"
+                );
+            }
+        };
+        format!("invalid unicode escape: {reason}")
+    }
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -77,6 +114,7 @@ impl LexErrorKind {
             LexErrorKind::UnterminatedByteLiteral => {
                 "unterminated byte literal: expected a closing `'` on the same line".into()
             }
+            LexErrorKind::InvalidUnicodeEscape(problem) => problem.message(),
         }
     }
 }
