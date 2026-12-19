@@ -2490,6 +2490,7 @@ impl<'a> CodeGenerator<'a> {
             ResolvedType::Bool => ExpressionSpill::Bool,
             ResolvedType::Int { signed: true, .. } => ExpressionSpill::I64,
             ResolvedType::Int { signed: false, .. } => ExpressionSpill::U64,
+            ResolvedType::Char => ExpressionSpill::U64,
             ResolvedType::Float(FloatWidth::F32) => ExpressionSpill::F32,
             ResolvedType::Float(FloatWidth::F64) => ExpressionSpill::F64,
             _ => return None,

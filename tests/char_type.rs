@@ -369,3 +369,100 @@ fn operators_other_than_comparison_reject_char() {
         assert_eq!(found, text, "{source}: {first:?}");
     }
 }
+
+const HELPERS: &str = r#"
+#include <stdlib.h>
+void cytlus_trap_handler(void) { exit(99); }
+static i32 trace_log;
+i32 record(i32 digit) { trace_log = trace_log * 10 + digit; return digit; }
+i32 recorded(void) { return trace_log; }
+"#;
+
+const CONTAINER_PROGRAM: &str = r#"
+import std;
+struct Pair { a: char, b: char }
+enum Slot { Full(char), Empty }
+struct W<T> { v: T }
+fn ident<T>(x: T) -> T { return x; }
+fn slot_value(s: Slot) -> char {
+    return match (s) { Slot::Full(c) => c, Slot::Empty() => 'z' };
+}
+fn first(chars: &[char]) -> char { return chars[0]; }
+fn bump(c: &mut char) { c = 'B'; }
+fn fill(chars: &mut [char]) { chars[1] = '😀'; }
+fn peek(c: &char) -> char { return c; }
+fn opt_value(o: std.Option<char>) -> i32 {
+    return match (o) { std.Option::Some(c) => 1, std.Option::None() => 0 };
+}
+fn main() -> i32 {
+    let p = Pair { a: 'a', b: 'あ' };
+    if (p.a != 'a' || p.b != 'あ') { return 1; }
+    if (slot_value(Slot::Full('q')) != 'q' || slot_value(Slot::Empty()) != 'z') { return 2; }
+    let grid: [[char; 2]; 2] = [['a', 'b'], ['c', '\u{10FFFF}']];
+    if (grid[1][1] != '\u{10FFFF}' || grid[0][1] != 'b') { return 3; }
+    let t = ('x', 7);
+    if (t.0 != 'x' || t.1 != 7) { return 4; }
+    if (ident('m') != 'm') { return 5; }
+    let wc = W::<char> { v: 'w' };
+    let wu = W::<u32> { v: 9 };
+    if (wc.v != 'w' || wu.v != 9) { return 6; }
+    let o = std.Option::<char>::Some('o');
+    if (opt_value(o) != 1 || opt_value(std.Option::<char>::None()) != 0) { return 7; }
+    let mut c = 'a';
+    bump(&mut c);
+    if (c != 'B' || peek(&c) != 'B') { return 8; }
+    let mut arr: [char; 2] = ['a', 'b'];
+    fill(&mut arr);
+    if (arr[1] != '😀' || arr[0] != 'a' || first(&arr) != 'a') { return 9; }
+    return 0;
+}
+"#;
+
+#[test]
+fn chars_work_as_fields_payloads_elements_and_generic_arguments() {
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        let c = format!("{}{HELPERS}", emit(CONTAINER_PROGRAM, profile));
+        run_c(&format!("containers_{index}"), &c, 0);
+    }
+}
+
+#[test]
+fn multi_argument_char_calls_evaluate_in_source_order() {
+    let source = r#"
+extern "C" fn record(digit: i32) -> i32;
+extern "C" fn recorded() -> i32;
+fn tick(digit: i32, c: char) -> char { record(digit); return c; }
+fn three(a: char, b: char, c: char) -> char { if (a < b) { return c; } return a; }
+fn int_three(a: i32, b: i32, c: i32) -> i32 { return a + b + c; }
+fn main() -> i32 {
+    let r = three(tick(1, 'a'), tick(2, 'b'), tick(3, 'c'));
+    if (r != 'c' || recorded() != 123) { return 1; }
+    int_three(record(4), record(5), record(6));
+    if (recorded() != 123456) { return 2; }
+    return 0;
+}
+"#;
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        let c = format!("{}{HELPERS}", emit(source, profile));
+        run_c(&format!("call_order_{index}"), &c, 0);
+    }
+}
+
+#[test]
+fn deeply_nested_char_calls_spill_through_the_call_sequence() {
+    let depth = 128;
+    let source = format!(
+        "fn id(x: char) -> char {{ return x; }} fn main() -> i32 {{ if ({}'a'{} == 'a') {{ return 0; }} return 1; }}",
+        "id(".repeat(depth),
+        ")".repeat(depth),
+    );
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        let c = emit(&source, profile);
+        assert!(c.contains("id((u32)cytlus_call_spills_u64["), "{c}");
+        run_c(
+            &format!("nested_calls_{index}"),
+            &format!("{c}{HELPERS}"),
+            0,
+        );
+    }
+}

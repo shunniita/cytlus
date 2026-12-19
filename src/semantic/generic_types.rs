@@ -201,6 +201,7 @@ impl SymbolicType {
                     | ResolvedType::Int { .. }
                     | ResolvedType::Float(_)
                     | ResolvedType::Bool
+                    | ResolvedType::Char
                     | ResolvedType::Str
                     | ResolvedType::Unit
             ),
