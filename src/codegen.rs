@@ -2387,12 +2387,26 @@ impl<'a> CodeGenerator<'a> {
             }
             Expression::Cast { operand, .. } => {
                 let plan = self.body().cast_plan_at(expr.span());
-                if !plan.emits_helper() {
+                if plan.target == ResolvedType::Char && !plan.emits_helper() {
+                    // u8 を u32 の値として明示し、暗黙の整数拡張に頼らない
+                    let rhs = self.expression_in_with(
+                        operand,
+                        CExprContext::Operand {
+                            parent: Prefix,
+                            side: OperandSide::Right,
+                        },
+                        replacements,
+                        true,
+                    );
+                    (format!("(u32){rhs}"), Prefix)
+                } else if !plan.emits_helper() {
                     return self.render_expression_with(operand, replacements, true);
+                } else {
+                    let name = self.names.cast_helper(plan);
+                    let value =
+                        self.expression_in_with(operand, AssignmentValue, replacements, true);
+                    (format!("{name}({value})"), Postfix)
                 }
-                let name = self.names.cast_helper(plan);
-                let value = self.expression_in_with(operand, AssignmentValue, replacements, true);
-                (format!("{name}({value})"), Postfix)
             }
             Expression::Assign { left, value, .. } => {
                 if let Some(plan) = self.body().array_assignment_at(expr.span()) {

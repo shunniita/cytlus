@@ -113,6 +113,12 @@ fn a_field_named_char_keeps_its_existing_c_keyword_diagnostic() {
 }
 
 fn run_c(name: &str, c: &str, expected_exit: i32) {
+    run_c_checked(name, c, |run| {
+        assert_eq!(run.status.code(), Some(expected_exit), "{run:?}");
+    });
+}
+
+fn run_c_checked(name: &str, c: &str, check: impl Fn(&std::process::Output)) {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("char_type_e2e_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -139,7 +145,7 @@ fn run_c(name: &str, c: &str, expected_exit: i32) {
             String::from_utf8_lossy(&build.stderr)
         );
         let run = std::process::Command::new(&exe).output().unwrap();
-        assert_eq!(run.status.code(), Some(expected_exit), "{exe:?}: {run:?}");
+        check(&run);
     }
 }
 
@@ -889,6 +895,191 @@ fn a_range_across_the_gap_is_unreachable_after_both_side_ranges() {
         vec![(
             "unreachable `match` arm".to_string(),
             "'\\u{D7FF}'..='\\u{E000}'".to_string()
+        )]
+    );
+}
+
+const CAST_PROGRAM: &str = r#"
+fn conv(v: u32) -> char { return v as char; }
+fn widen(b: u8) -> char { return b as char; }
+fn main() -> i32 {
+    if (conv(0) as u32 != 0) { return 1; }
+    if (conv(0xD7FF) as u32 != 0xD7FF) { return 2; }
+    if (conv(0xE000) as u32 != 0xE000) { return 3; }
+    if (conv(0x10FFFF) as u32 != 0x10FFFF) { return 4; }
+    if (65 as char != 'A') { return 5; }
+    if (0x3042 as char != 'あ') { return 6; }
+    if (b'A' as char != 'A') { return 7; }
+    if ('あ' as u32 != 0x3042) { return 8; }
+    if (widen(255) as u32 != 255) { return 9; }
+    let c = '😀';
+    if ((c as u32) as char != c) { return 10; }
+    let n: u32 = 0x1F600;
+    if ((n as char) as u32 != n) { return 11; }
+    if (0x10FFFF as char != '\u{10FFFF}') { return 12; }
+    return 0;
+}
+"#;
+
+#[test]
+fn char_and_integer_casts_round_trip_in_both_profiles() {
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        let c = emit(CAST_PROGRAM, profile);
+        assert!(
+            c.contains("static inline u32 cytlus_cast_u32_to_char(u32 cytlus_value) {"),
+            "{c}"
+        );
+        assert!(
+            c.contains("if (cytlus_value > (u32)0x10FFFF || (cytlus_value >= (u32)0xD800 && cytlus_value <= (u32)0xDFFF)) { cytlus_trap(); }"),
+            "{c}"
+        );
+        assert!(c.contains("(u32)b"), "{c}");
+        run_c(&format!("casts_{index}"), &format!("{c}{HELPERS}"), 0);
+    }
+}
+
+#[test]
+fn char_helper_order_is_deterministic_next_to_integer_casts() {
+    let source = "fn f(a: i64, b: u32, c: u8) -> i32 { let x = a as i32; let y = b as char; let z = c as char; let w = b as u8; if (y == z) { return x + w as i32; } return 0; }";
+    let first = emit(source, TargetProfile::Hosted);
+    let reordered = emit(
+        "fn f(a: i64, b: u32, c: u8) -> i32 { let w = b as u8; let y = b as char; let x = a as i32; let z = c as char; if (y == z) { return x + w as i32; } return 0; }",
+        TargetProfile::Hosted,
+    );
+    let helpers = |c: &str| -> Vec<String> {
+        c.lines()
+            .filter(|line| line.starts_with("static inline") && line.contains("cytlus_cast_"))
+            .map(str::to_string)
+            .collect()
+    };
+    assert_eq!(helpers(&first), helpers(&reordered));
+    assert_eq!(helpers(&first).len(), 4, "{first}");
+    assert!(first.contains("cytlus_trap"), "{first}");
+}
+
+#[test]
+fn a_runtime_u32_outside_the_scalar_values_stops_the_program() {
+    for value in ["0xD800", "0xDFFF", "0x110000", "0xFFFFFFFF"] {
+        let source = format!(
+            "fn conv(v: u32) -> char {{ return v as char; }}\nfn main() -> i32 {{ let c = conv({value}); if (c == 'a') {{ return 1; }} return 7; }}"
+        );
+        for (index, profile) in PROFILES.into_iter().enumerate() {
+            let c = emit(&source, profile);
+            assert!(c.contains("cytlus_trap();"), "{c}");
+            let hosted = profile == TargetProfile::Hosted;
+            let c = if hosted { c } else { format!("{c}{HELPERS}") };
+            run_c_checked(&format!("char_trap_{value}_{index}"), &c, |run| {
+                let code = run.status.code();
+                if hosted {
+                    // abort の終了コードは処理系で異なるので、正常終了と到達マーカーでないことだけを見る
+                    assert!(code != Some(0) && code != Some(7), "{run:?}");
+                } else {
+                    assert_eq!(code, Some(99), "{run:?}");
+                }
+            });
+        }
+    }
+}
+
+#[test]
+fn constant_casts_to_char_outside_the_scalar_values_are_compile_errors() {
+    for (cast, value) in [
+        ("0xD800 as char", "55296"),
+        ("0xDFFF as char", "57343"),
+        ("0x110000 as char", "1114112"),
+        ("0xD800u32 as char", "55296"),
+    ] {
+        let source = format!("fn f() -> char {{ return {cast}; }}");
+        assert_eq!(
+            program_diagnostics(&source),
+            vec![(format!("`{value}` is not a valid `char`"), cast.to_string())],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_negative_literal_cast_to_char_reports_that_it_does_not_fit_u32() {
+    for (cast, value) in [("-1 as char", "-1"), ("-65 as char", "-65")] {
+        assert_eq!(
+            program_diagnostics(&format!("fn f() -> char {{ return {cast}; }}")),
+            vec![(format!("`{value}` does not fit in `u32`"), cast.to_string())]
+        );
+    }
+    let source = "fn main() -> i32 { if (-0 as char != 0 as char) { return 1; } if (-0 as char as u32 != 0) { return 2; } return 0; }";
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        let c = format!("{}{HELPERS}", emit(source, profile));
+        run_c(&format!("neg_zero_{index}"), &c, 0);
+    }
+}
+
+#[test]
+fn every_other_char_cast_is_an_unsupported_conversion() {
+    for (body, from, to, text) in [
+        ("let c = 'a'; return c as u8;", "char", "u8", "c as u8"),
+        ("let c = 'a'; return c as i32;", "char", "i32", "c as i32"),
+        ("let c = 'a'; return c as u64;", "char", "u64", "c as u64"),
+        (
+            "let c = 'a'; return c as char;",
+            "char",
+            "char",
+            "c as char",
+        ),
+        (
+            "let n: u16 = 65; return n as char;",
+            "u16",
+            "char",
+            "n as char",
+        ),
+        (
+            "let n: i32 = 65; return n as char;",
+            "i32",
+            "char",
+            "n as char",
+        ),
+        (
+            "let n: u64 = 65; return n as char;",
+            "u64",
+            "char",
+            "n as char",
+        ),
+        (
+            "let n: i8 = 65; return n as char;",
+            "i8",
+            "char",
+            "n as char",
+        ),
+        ("return 65u16 as char;", "u16", "char", "65u16 as char"),
+        ("return 65i32 as char;", "i32", "char", "65i32 as char"),
+    ] {
+        let source = format!(
+            "fn f() -> {} {{ {body} }}",
+            if to == "char" { "char" } else { to }
+        );
+        assert_eq!(
+            program_diagnostics(&source),
+            vec![(
+                format!("a conversion from `{from}` to `{to}` is unsupported"),
+                text.to_string()
+            )],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn the_literal_expectation_does_not_reach_non_literal_operands() {
+    // 括弧は構文木に残らないので、リテラルとして扱われて成立する
+    emit(
+        "fn f() -> char { return (65) as char; }",
+        TargetProfile::Hosted,
+    );
+    let source = "fn f() -> char { let n = 1 + 65; return n as char; }";
+    assert_eq!(
+        program_diagnostics(source),
+        vec![(
+            "a conversion from `i32` to `char` is unsupported".to_string(),
+            "n as char".to_string()
         )]
     );
 }

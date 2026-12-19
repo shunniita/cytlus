@@ -2931,7 +2931,8 @@ pub(crate) fn integer_name(ty: &ResolvedType) -> String {
             format!("{}{bits}", if *signed { 'i' } else { 'u' })
         }
         ResolvedType::CInt(kind) => kind.cytlus_name().to_string(),
-        _ => unreachable!("a cast plan holds only integer or C integer types"),
+        ResolvedType::Char => "char".to_string(),
+        _ => unreachable!("a cast plan holds only integer, C integer or char types"),
     }
 }
 

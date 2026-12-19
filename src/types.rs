@@ -362,9 +362,9 @@ pub enum IntegerEmission {
 /// 意味解析と生成の双方から見える必要があるため、依存方向上の共有点であるこの層に置きます。
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct CastPlan {
-    /// 変換元。固定幅整数型またはCの整数型に限ります。
+    /// 変換元。固定幅整数型またはCの整数型に限ります。`char` は `char as u32` の変換元だけです。
     pub source: ResolvedType,
-    /// 変換先。固定幅整数型またはCの整数型に限ります。
+    /// 変換先。固定幅整数型またはCの整数型に限ります。`char` は `u8 as char` と `u32 as char` の変換先だけです。
     pub target: ResolvedType,
 }
 
@@ -409,6 +409,27 @@ impl CastPlan {
             (ResolvedType::CInt(source), ResolvedType::CInt(target)) => source != target,
             (ResolvedType::CInt(_), ResolvedType::Int { .. })
             | (ResolvedType::Int { .. }, ResolvedType::CInt(_)) => true,
+            (
+                ResolvedType::Int {
+                    width: IntWidth::W32,
+                    signed: false,
+                },
+                ResolvedType::Char,
+            ) => true,
+            (
+                ResolvedType::Int {
+                    width: IntWidth::W8,
+                    signed: false,
+                },
+                ResolvedType::Char,
+            )
+            | (
+                ResolvedType::Char,
+                ResolvedType::Int {
+                    width: IntWidth::W32,
+                    signed: false,
+                },
+            ) => false,
             _ => panic!("a cast plan requires integer or C integer source and target types"),
         }
     }

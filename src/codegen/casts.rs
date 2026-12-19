@@ -97,13 +97,22 @@ fn cast_c_type(ty: &ResolvedType) -> String {
     match ty {
         ResolvedType::Int { .. } => integer_name(ty),
         ResolvedType::CInt(kind) => kind.c_spelling().to_string(),
-        _ => unreachable!("a cast plan holds only integer or C integer types"),
+        ResolvedType::Char => "u32".to_string(),
+        _ => unreachable!("a cast plan holds only integer, C integer or char types"),
     }
+}
+
+/// `u32 as char` の検査です。スカラー値でない範囲（上限超過とサロゲート）を停止させます。
+/// 定数は変換元の型へ明示キャストし、符号の混在による警告を出しません。
+fn char_cast_check(value: &str) -> String {
+    format!("{value} > (u32)0x10FFFF || ({value} >= (u32)0xD800 && {value} <= (u32)0xDFFF)")
 }
 
 pub(super) fn cast_condition(plan: &CastPlan, value: &str) -> Option<String> {
     plan.needs_check().then(|| {
-        if plan.source.is_c_int() || plan.target.is_c_int() {
+        if plan.target == ResolvedType::Char {
+            char_cast_check(value)
+        } else if plan.source.is_c_int() || plan.target.is_c_int() {
             c_int_cast_check(&plan.source, &plan.target, value)
         } else {
             range_checks(&plan.source, &plan.target, value).join(" || ")
@@ -128,7 +137,10 @@ pub(super) fn cast_helper(plan: &CastPlan, name: &str, value: &str, trap: Option
     )];
     if plan.needs_check() {
         let trap = trap.expect("a checked conversion requires the trap entry");
-        if matches!(
+        if plan.target == ResolvedType::Char {
+            let check = char_cast_check(value);
+            lines.push(format!("    if ({check}) {{ {trap}(); }}"));
+        } else if matches!(
             (&plan.source, &plan.target),
             (ResolvedType::Int { .. }, ResolvedType::Int { .. })
         ) {
