@@ -262,6 +262,9 @@ fn check_syntax(
             | Expression::QualifiedName { .. }
             | Expression::TraitFunction { .. }
             | Expression::AssociatedFunction { .. } => {}
+            Expression::CharLiteral { .. } => {
+                diagnostics.push(Diagnostic::new(super::CHAR_UNSUPPORTED, expression.span()))
+            }
             Expression::Prefix {
                 operator, right, ..
             } if matches!(operator.as_str(), "-" | "!" | "~") => pending.push(right),

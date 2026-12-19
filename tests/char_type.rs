@@ -466,3 +466,120 @@ fn deeply_nested_char_calls_spill_through_the_call_sequence() {
         );
     }
 }
+
+fn program_diagnostics(source: &str) -> Vec<(String, String)> {
+    let mut files = cytlus::modules::InMemoryModuleSource::new();
+    files.add_file("main.cyt", source);
+    let mut seen = Vec::new();
+    for profile in PROFILES {
+        let plain = cytlus::compile_program("main.cyt", &files, profile)
+            .expect_err("the program must not generate C");
+        let with_header = cytlus::compile_program_with_header("main.cyt", &files, profile)
+            .expect_err("the program must not generate a header");
+        let summarize = |failure: &cytlus::ProgramFailure| {
+            failure
+                .diagnostics
+                .iter()
+                .map(|d| {
+                    (
+                        d.message.clone(),
+                        source[d.span.start..d.span.end].to_string(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(summarize(&plain), summarize(&with_header), "{source}");
+        seen = summarize(&plain);
+    }
+    seen
+}
+
+const CONST_CHAR: &str = "constant evaluation does not support `char`";
+const EXTERNAL: &str = "external function types must be fixed-width integers, C integer types, f32, f64, bool or `#[repr(C)]` structs (Unit is allowed only as a return type)";
+const EXPORTED: &str = "exported function types must be fixed-width integers, C integer types, f32, f64, bool or `#[repr(C)]` structs (Unit is allowed only as a return type)";
+const REPR_C_FIELD: &str = "`#[repr(C)]` struct fields must be fixed-width integers, f32, f64, bool or `#[repr(C)]` structs";
+
+#[test]
+fn constant_evaluation_rejects_char_types_and_literals() {
+    for (source, expected) in [
+        ("const C: char = 'a';", vec![(CONST_CHAR, "char")]),
+        ("const N: i32 = 'a';", vec![(CONST_CHAR, "'a'")]),
+        (
+            "const B: bool = 'a' < 'b';",
+            vec![(CONST_CHAR, "'a'"), (CONST_CHAR, "'b'")],
+        ),
+        (
+            "const fn f(c: char) -> i32 { return 1; }",
+            vec![(CONST_CHAR, "char")],
+        ),
+        (
+            "const fn f() -> char { return 1; }",
+            vec![(CONST_CHAR, "char"), ("expected `char`, found `i32`", "1")],
+        ),
+        (
+            "const fn f() -> bool { return 'a' == 'b'; }",
+            vec![(CONST_CHAR, "'a'"), (CONST_CHAR, "'b'")],
+        ),
+    ] {
+        let expected: Vec<(String, String)> = expected
+            .into_iter()
+            .map(|(m, t)| (m.to_string(), t.to_string()))
+            .collect();
+        assert_eq!(program_diagnostics(source), expected, "{source}");
+    }
+}
+
+#[test]
+fn the_c_boundary_rejects_char_without_reaching_the_header() {
+    for (source, expected) in [
+        ("extern \"C\" fn f(c: char);", vec![(EXTERNAL, "char")]),
+        ("extern \"C\" fn f() -> char;", vec![(EXTERNAL, "char")]),
+        ("#[export] fn f(c: char) {}", vec![(EXPORTED, "char")]),
+        (
+            "#[export] fn f() -> char { return 'a'; }",
+            vec![(EXPORTED, "char")],
+        ),
+        (
+            "#[repr(C)] struct S { c: char }",
+            vec![(REPR_C_FIELD, "char")],
+        ),
+        (
+            "#[repr(C)] struct S { c: [char; 2] }",
+            vec![(REPR_C_FIELD, "[char; 2]")],
+        ),
+        (
+            "extern \"C\" fn f(c: &[char]);",
+            vec![
+                (
+                    "slice parameter `c` of an external C function needs a length parameter marked `#[length_of(c)]`",
+                    "&[char]",
+                ),
+                (
+                    "external C slice elements must be fixed-width integers or `c_char`",
+                    "&[char]",
+                ),
+            ],
+        ),
+        (
+            "extern \"C\" fn f(c: std.Option<char>);",
+            vec![(
+                "generic types cannot be used in external function types at the external C boundary",
+                "std.Option<char>",
+            )],
+        ),
+        (
+            "extern \"C\" fn f(c: (char, i32));",
+            vec![(EXTERNAL, "(char, i32)")],
+        ),
+        (
+            "#[export] fn f(c: [char; 2]) {}",
+            vec![(EXPORTED, "[char; 2]")],
+        ),
+    ] {
+        let expected: Vec<(String, String)> = expected
+            .into_iter()
+            .map(|(m, t)| (m.to_string(), t.to_string()))
+            .collect();
+        assert_eq!(program_diagnostics(source), expected, "{source}");
+    }
+}
