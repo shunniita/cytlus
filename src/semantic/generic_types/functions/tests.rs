@@ -83,7 +83,7 @@ fn declaration_names_and_opaque_constructors_are_checked() {
         (
             "enum E { V } fn f<E>(e: E) { match (e) { _ => {} } }",
             "e",
-            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `E`",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `E`",
         ),
     ] {
         rejects(source, site, message);
@@ -253,7 +253,7 @@ fn opaque_values_cannot_supply_concrete_categories() {
         (
             "match (x) { _ => {} }",
             "x",
-            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `T`",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `T`",
         ),
     ] {
         let source = format!("fn f<T>(x: T) {{ {body} }}");

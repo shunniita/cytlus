@@ -50,6 +50,7 @@ impl Parser {
                 }
             }
             TokenType::Minus | TokenType::Int(_) => self.parse_integer_pattern()?,
+            TokenType::Char(_) => self.parse_char_pattern()?,
             TokenType::Float { .. } => Pattern::Float {
                 minus: None,
                 token: self.cur_token.clone(),
@@ -100,7 +101,10 @@ impl Parser {
                 return Err(self.reject_at_pattern(next));
             }
             TokenType::DotDot | TokenType::DotDotEq => {
-                let message = if matches!(pattern, Pattern::IntegerRange { .. }) {
+                let message = if matches!(
+                    pattern,
+                    Pattern::IntegerRange { .. } | Pattern::CharRange { .. }
+                ) {
                     "a range pattern cannot have more than two endpoints"
                 } else {
                     "expected an integer literal before the range operator"
@@ -136,6 +140,38 @@ impl Parser {
             last,
             endpoint,
         })
+    }
+
+    fn parse_char_pattern(&mut self) -> PResult<Pattern> {
+        let start = self.cur_token.span;
+        let TokenType::Char(first) = self.cur_token.token_type else {
+            unreachable!("the caller checked for a character literal");
+        };
+        let endpoint = match self.peek_token.token_type {
+            TokenType::DotDot => RangeEnd::Exclusive,
+            TokenType::DotDotEq => RangeEnd::Inclusive,
+            _ => {
+                return Ok(Pattern::Char {
+                    value: first,
+                    span: start,
+                });
+            }
+        };
+        self.next_token();
+        self.next_token();
+        match self.cur_token.token_type {
+            TokenType::Char(last) => Ok(Pattern::CharRange {
+                first,
+                last,
+                endpoint,
+                span: Span::new(start.start, self.cur_token.span.end),
+            }),
+            TokenType::Invalid(_) => Err(ParseAbort::Reported),
+            _ => Err(pattern_error(
+                "expected a character literal after the range operator",
+                self.cur_token.span,
+            )),
+        }
     }
 
     fn parse_integer_pattern_literal(&mut self, expected: &str) -> PResult<IntegerPatternLiteral> {

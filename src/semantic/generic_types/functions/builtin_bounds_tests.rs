@@ -867,7 +867,7 @@ fn copy_guarantees_preserve_type_formation_and_concreteness_restrictions() {
         (
             "fn unused<T: Copy>(item: T) { match (item) { _ => {} } }",
             "item",
-            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `T`",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `T`",
         ),
         (
             "fn unused<T: Copy>(items: &[T]) {}",

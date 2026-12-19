@@ -229,7 +229,7 @@ fn opaque_match_scrutinee_is_diagnosed_at_declaration_only() {
         check_generic_function_declarations(&parse(source), None),
         [
             Diagnostic::new(
-                "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `E`",
+                "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `E`",
                 Span::new(scrutinee, scrutinee + 1),
             ),
             Diagnostic::new(

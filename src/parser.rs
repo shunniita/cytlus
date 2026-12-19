@@ -1331,6 +1331,7 @@ impl Parser {
                 | TokenType::True
                 | TokenType::False
                 | TokenType::String(_)
+                | TokenType::Char(_)
                 | TokenType::BitAnd
                 | TokenType::And
                 | TokenType::BitOr
@@ -2906,6 +2907,7 @@ impl Parser {
             | TokenType::True
             | TokenType::False
             | TokenType::String(_)
+            | TokenType::Char(_)
             | TokenType::LBracket
             | TokenType::BitAnd
             | TokenType::And => true,

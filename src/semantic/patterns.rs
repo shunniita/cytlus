@@ -176,6 +176,43 @@ impl<'pat> PatternChecker<'_, '_, 'pat> {
                     }
                 }
             }
+            Pattern::Char { value, .. } => {
+                let ty = ty?;
+                if *ty == ResolvedType::Char {
+                    Some(ResolvedPattern::Integer {
+                        value: i128::from(u32::from(*value)),
+                        ty: ResolvedType::Char,
+                    })
+                } else {
+                    self.report_shape("a character literal pattern", ty, span);
+                    None
+                }
+            }
+            Pattern::CharRange {
+                first,
+                last,
+                endpoint,
+                ..
+            } => {
+                let ty = ty?;
+                if *ty != ResolvedType::Char {
+                    self.report_shape("a character range pattern", ty, span);
+                    return None;
+                }
+                let limit =
+                    i128::from(u32::from(*last)) + i128::from(*endpoint == RangeEnd::Inclusive);
+                let first = i128::from(u32::from(*first));
+                if first >= limit {
+                    self.cx
+                        .diagnostics
+                        .push(Diagnostic::new("empty character range pattern", span));
+                    return None;
+                }
+                Some(ResolvedPattern::IntegerRange {
+                    interval: IntegerInterval { first, limit },
+                    ty: ResolvedType::Char,
+                })
+            }
             // Reported up front by `report_float_literals`, which also reaches recovery paths.
             Pattern::Float { .. } => None,
             Pattern::String { value, .. } => {
@@ -804,6 +841,8 @@ fn report_float_literals(pattern: &Pattern, diagnostics: &mut Vec<Diagnostic>) {
         | Pattern::Binding(_)
         | Pattern::Integer { .. }
         | Pattern::IntegerRange { .. }
+        | Pattern::Char { .. }
+        | Pattern::CharRange { .. }
         | Pattern::Bool { .. }
         | Pattern::String { .. } => {}
     }
@@ -811,9 +850,11 @@ fn report_float_literals(pattern: &Pattern, diagnostics: &mut Vec<Diagnostic>) {
 
 pub(super) fn pattern_span(pattern: &Pattern) -> Span {
     match pattern {
-        Pattern::Wildcard(span) | Pattern::Bool { span, .. } | Pattern::String { span, .. } => {
-            *span
-        }
+        Pattern::Wildcard(span)
+        | Pattern::Bool { span, .. }
+        | Pattern::String { span, .. }
+        | Pattern::Char { span, .. }
+        | Pattern::CharRange { span, .. } => *span,
         Pattern::Binding(ident) => ident.token.span,
         Pattern::Variant {
             type_name, close, ..
@@ -863,6 +904,8 @@ fn collect_let_binding_identifiers<'a>(pattern: &'a Pattern, idents: &mut Vec<&'
         Pattern::Wildcard(_)
         | Pattern::Integer { .. }
         | Pattern::IntegerRange { .. }
+        | Pattern::Char { .. }
+        | Pattern::CharRange { .. }
         | Pattern::Float { .. }
         | Pattern::Bool { .. }
         | Pattern::String { .. } => {}
@@ -2219,7 +2262,7 @@ mod tests {
         rejects(
             "fn unit() {} fn f() { match (unit()) { _ => {} } }",
             "unit()",
-            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `Unit`",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `Unit`",
         );
 
         for ty in ["(i32, bool)", "i32", "bool", "str", "f32", "f64"] {
@@ -2243,7 +2286,7 @@ mod tests {
         rejects(
             "fn unit() {} fn f() { let y = match (unit()) { x => true } + 1; }",
             "unit()",
-            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `Unit`",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `Unit`",
         );
     }
 

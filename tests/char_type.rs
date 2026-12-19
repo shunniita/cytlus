@@ -583,3 +583,221 @@ fn the_c_boundary_rejects_char_without_reaching_the_header() {
         assert_eq!(program_diagnostics(source), expected, "{source}");
     }
 }
+
+const PATTERN_PROGRAM: &str = r#"
+import std;
+struct Pair { a: char, b: i32 }
+enum Slot { Full(char), Empty }
+fn class(c: char) -> i32 {
+    return match (c) {
+        '0'..='9' => 1,
+        'a'..'z' | 'A'..='Z' => 2,
+        'z' => 3,
+        '\u{D7FF}'..='\u{E000}' => 4,
+        '\u{10000}'..='\u{10FFFF}' => 5,
+        _ => 6,
+    };
+}
+fn lower_only(c: char) -> i32 {
+    return match (c) { 'a'..='z' => 1, _ => 0 };
+}
+fn all_ranges(c: char) -> i32 {
+    return match (c) { '\u{0}'..='\u{D7FF}' => 1, '\u{E000}'..='\u{10FFFF}' => 2 };
+}
+fn guarded(c: char, on: bool) -> i32 {
+    return match (c) { 'x' if on => 1, 'x' => 2, 'a'..='f' if on => 3, _ => 4 };
+}
+fn slot(s: Slot) -> i32 {
+    return match (s) { Slot::Full('a'..='m') => 1, Slot::Full(_) => 2, Slot::Empty() => 3 };
+}
+fn pair(p: Pair) -> i32 {
+    return match (p) { Pair { a: 'q', b: 1 } => 1, Pair { a: 'a'..'q', .. } => 2, _ => 3 };
+}
+fn tuple(t: (char, bool)) -> i32 {
+    return match (t) { ('a' | 'b', true) => 1, ('c'..='e', _) => 2, (_, false) => 3, (_, true) => 4 };
+}
+fn array(a: [char; 2]) -> i32 {
+    return match (a) { ['a', 'b'] => 1, ['a', _] => 2, [_, 'z'] => 3, _ => 4 };
+}
+fn opt(o: std.Option<char>) -> i32 {
+    return match (o) { std.Option::Some('\u{80}'..='\u{10FFFF}') => 1, _ => 0 };
+}
+fn main() -> i32 {
+    if (class('5') != 1 || class('b') != 2 || class('Q') != 2 || class('z') != 3) { return 1; }
+    if (class('\u{D7FF}') != 4 || class('\u{E000}') != 4 || class('\u{E001}') != 6) { return 2; }
+    if (class('\u{10000}') != 5 || class('\u{10FFFF}') != 5 || class('!') != 6) { return 3; }
+    if (lower_only('a') != 1 || lower_only('z') != 1 || lower_only('`') != 0 || lower_only('{') != 0) { return 4; }
+    if (all_ranges('\u{D7FF}') != 1 || all_ranges('\u{E000}') != 2 || all_ranges('\0') != 1) { return 5; }
+    if (guarded('x', true) != 1 || guarded('x', false) != 2 || guarded('c', true) != 3 || guarded('c', false) != 4) { return 6; }
+    if (slot(Slot::Full('m')) != 1 || slot(Slot::Full('n')) != 2 || slot(Slot::Empty()) != 3) { return 7; }
+    if (pair(Pair { a: 'q', b: 1 }) != 1 || pair(Pair { a: 'p', b: 9 }) != 2 || pair(Pair { a: 'q', b: 2 }) != 3) { return 8; }
+    if (tuple(('b', true)) != 1 || tuple(('d', false)) != 2 || tuple(('x', false)) != 3 || tuple(('x', true)) != 4) { return 9; }
+    if (array(['a', 'b']) != 1 || array(['a', 'c']) != 2 || array(['c', 'z']) != 3 || array(['c', 'd']) != 4) { return 10; }
+    if (opt(std.Option::<char>::Some('\u{80}')) != 1 || opt(std.Option::<char>::Some('a')) != 0) { return 11; }
+    let 'a'..='z' | 'A'..='Z' = 'k' else { return 12; };
+    let ('y', 'x') = ('y', 'x') else { return 13; };
+    return 0;
+}
+"#;
+
+#[test]
+fn char_patterns_branch_correctly_in_every_position_in_both_profiles() {
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        run_c(
+            &format!("patterns_{index}"),
+            &emit(PATTERN_PROGRAM, profile),
+            0,
+        );
+    }
+}
+
+#[test]
+fn a_failing_char_let_else_runs_the_else_block() {
+    let source = r#"fn main() -> i32 {
+        let c = 'A';
+        let 'a'..='z' = c else { return 7; };
+        return 0;
+    }"#;
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        run_c(&format!("let_else_{index}"), &emit(source, profile), 7);
+    }
+}
+
+#[test]
+fn char_matches_lower_to_u32_comparisons() {
+    let source = "fn f(c: char) -> i32 { return match (c) { 'a' => 1, 'b'..='z' => 2, '\\u{10000}'..'\\u{10FFFF}' => 3, _ => 0 }; } fn main() -> i32 { return f('a'); }";
+    let c = emit(source, TargetProfile::Hosted);
+    for expected in ["== 97", ">= 98", "< 1114111"] {
+        assert!(c.contains(expected), "missing {expected}\n{c}");
+    }
+}
+
+#[test]
+fn char_ranges_cover_the_scalar_domain_exactly() {
+    for source in [
+        "fn f(c: char) -> i32 { return match (c) { '\\u{0}'..='\\u{10FFFF}' => 1 }; }",
+        "fn f(c: char) -> i32 { return match (c) { '\\u{0}'..='\\u{D7FF}' => 1, '\\u{E000}'..='\\u{10FFFF}' => 2 }; }",
+    ] {
+        emit(source, TargetProfile::Hosted);
+    }
+    let source = "fn f(c: char) -> i32 { return match (c) { '\\u{0}'..='\\u{D7FF}' => 1, '\\u{E000}'..='\\u{10FFFF}' => 2, '\\u{D7FF}'..='\\u{E000}' => 3 }; }";
+    assert_eq!(
+        program_diagnostics(source),
+        vec![(
+            "unreachable `match` arm".to_string(),
+            "'\\u{D7FF}'..='\\u{E000}'".to_string()
+        )]
+    );
+    let source = "fn f(c: char) -> i32 { return match (c) { '\\u{0}'..='\\u{D7FF}' => 1 }; }";
+    assert_eq!(messages(source).len(), 1);
+}
+
+#[test]
+fn char_pattern_shape_mismatches_are_rejected_in_both_directions() {
+    let char_fn = |pattern: &str| {
+        format!("fn f(c: char) -> i32 {{ return match (c) {{ {pattern} => 1, _ => 2 }}; }}")
+    };
+    let other_fn = |ty: &str, pattern: &str| {
+        format!("fn f(c: {ty}) -> i32 {{ return match (c) {{ {pattern} => 1, _ => 2 }}; }}")
+    };
+    for (source, snippet, message) in [
+        (
+            char_fn("65"),
+            "65",
+            "an integer literal pattern cannot match `char`",
+        ),
+        (
+            char_fn("b'A'"),
+            "b'A'",
+            "an integer literal pattern cannot match `char`",
+        ),
+        (
+            char_fn("0..10"),
+            "0..10",
+            "an integer range pattern cannot match `char`",
+        ),
+        (
+            char_fn("\"a\""),
+            "\"a\"",
+            "a string literal pattern cannot match `char`",
+        ),
+        (
+            other_fn("i32", "'a'"),
+            "'a'",
+            "a character literal pattern cannot match `i32`",
+        ),
+        (
+            other_fn("u8", "'a'..='z'"),
+            "'a'..='z'",
+            "a character range pattern cannot match `u8`",
+        ),
+        (
+            other_fn("str", "'a'"),
+            "'a'",
+            "a character literal pattern cannot match `str`",
+        ),
+        (
+            other_fn("bool", "'a'"),
+            "'a'",
+            "a character literal pattern cannot match `bool`",
+        ),
+        (
+            char_fn("'z'..='a'"),
+            "'z'..='a'",
+            "empty character range pattern",
+        ),
+        (
+            char_fn("'a'..'a'"),
+            "'a'..'a'",
+            "empty character range pattern",
+        ),
+        (
+            char_fn("'\\u{1F600}'..='\\u{1F5FF}'"),
+            "'\\u{1F600}'..='\\u{1F5FF}'",
+            "empty character range pattern",
+        ),
+    ] {
+        assert_eq!(
+            program_diagnostics(&source),
+            vec![(message.to_string(), snippet.to_string())],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn malformed_char_range_patterns_are_parse_errors() {
+    for (source, snippet, message) in [
+        (
+            "fn f(c: char) { match (c) { 'a'..5 => {}, _ => {} } }",
+            "5",
+            "expected a character literal after the range operator",
+        ),
+        (
+            "fn f(c: char) { match (c) { 'a'..'b'..'c' => {}, _ => {} } }",
+            "..",
+            "a range pattern cannot have more than two endpoints",
+        ),
+        (
+            "fn f(c: char) { match (c) { 1..'b' => {}, _ => {} } }",
+            "'b'",
+            "expected an integer literal after the range operator",
+        ),
+    ] {
+        assert_eq!(
+            program_diagnostics(source),
+            vec![(message.to_string(), snippet.to_string())],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn char_is_a_valid_match_subject_but_other_types_keep_the_rejection() {
+    let source = "fn f(c: char) -> i32 { return match (c) { _ => 1 }; }";
+    emit(source, TargetProfile::Hosted);
+    assert_eq!(
+        messages("fn f(u: Unit) -> i32 { return match (u) { _ => 1 }; }"),
+        vec!["`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `Unit`".to_string()]
+    );
+}

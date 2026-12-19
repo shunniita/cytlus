@@ -177,6 +177,16 @@ pub enum Pattern {
         last: IntegerPatternLiteral,
         endpoint: RangeEnd,
     },
+    Char {
+        value: char,
+        span: Span,
+    },
+    CharRange {
+        first: char,
+        last: char,
+        endpoint: RangeEnd,
+        span: Span,
+    },
     Float {
         minus: Option<Span>,
         token: Token,
@@ -195,9 +205,11 @@ pub enum Pattern {
 impl Pattern {
     pub fn span(&self) -> Span {
         match self {
-            Pattern::Wildcard(span) | Pattern::Bool { span, .. } | Pattern::String { span, .. } => {
-                *span
-            }
+            Pattern::Wildcard(span)
+            | Pattern::Bool { span, .. }
+            | Pattern::String { span, .. }
+            | Pattern::Char { span, .. }
+            | Pattern::CharRange { span, .. } => *span,
             Pattern::Binding(ident) => ident.token.span,
             Pattern::Variant {
                 type_name, close, ..

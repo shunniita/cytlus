@@ -176,6 +176,8 @@ impl Search<'_> {
             | Pattern::Binding(_)
             | Pattern::Integer { .. }
             | Pattern::IntegerRange { .. }
+            | Pattern::Char { .. }
+            | Pattern::CharRange { .. }
             | Pattern::Float { .. }
             | Pattern::Bool { .. }
             | Pattern::String { .. } => false,
