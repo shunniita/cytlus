@@ -100,14 +100,14 @@ flowchart LR
 | `src/semantic/moves.rs` | `Char` をコピーできる型に分類する |
 | `src/semantic/patterns.rs` | 文字の pattern と範囲の解決、型の不一致の診断 |
 | `src/semantic/patterns/coverage.rs` | 値域の関数による網羅性検査と反例探索 |
-| `src/semantic/patterns/coverage/diagnostics.rs` | `char` の反例を文字リテラルで表示する |
+| `src/semantic/patterns/coverage/diagnostics.rs` | 表示専用の `Constructor::Char` を文字リテラルで表示する |
 | `src/semantic/const_eval.rs` ほか定数評価の入口 | `char` の型と文字リテラルを、未対応の診断で拒否する |
 
 ### C 生成と実行時
 
 | ファイル | 担当 |
 |---|---|
-| `src/codegen.rs` | 文字リテラルの出力、`c_base_type` の `Char`、退避（`call_stage`・`TypedScalar`）の `Char`、変換の生成 |
+| `src/codegen.rs` | 文字リテラルの出力（同じ値の `u32` の整数リテラルと同じく `emit_integer` で出し、`'A'` と `65u32` の生成 C を一致させる）、`c_base_type` の `Char`、退避（`call_stage`・`TypedScalar`）の `Char`、変換の生成 |
 | `src/codegen/casts.rs` | `u32 → char` の検査付き補助関数 |
 | `src/codegen/tagged_unions.rs` | pattern の照合で値域の関数を使う |
 | `src/cnames.rs` | 配列などの C 型名の候補 `char`、変換の補助関数名 |
@@ -182,8 +182,9 @@ impl ResolvedType {
 - 解決: 照合の位置の型が `Char` のときだけ受け付け、`ResolvedPattern::Integer { value, ty: Char }` と、型を持つ範囲 `ResolvedPattern::IntegerRange { interval, ty }` にする。整数の範囲 pattern は `width`・`signed` を `ty` から求めるように変える。`|`、入れ子、`let`・`let else`、ガードは既存の構造がそのまま扱う（5.2）。
 - 型の不一致（5.6）: 文字の pattern を `Char` 以外に、整数・バイトリテラル・文字列の pattern を `Char` に照合した場合は、既存の ``{shape} cannot match `{ty}` `` で拒否する。
 - 空の範囲（5.5）: 既存と同じく、始点が半開区間の終点以上なら ``empty character range pattern`` で拒否する。サロゲートは文字リテラルで書けないため、両端が有効で中身がない範囲は起こらない。
-- 網羅性（5.3、5.4）: 範囲は値域の各区間との共通部分として扱う。代表値と反例は値域の区間からだけ選ぶため、サロゲートを要求しない。`'\u{0}'..='\u{10FFFF}'` は全区間を覆う。
-- 反例の表示: `char` の値は印字可能な ASCII なら `'a'`、それ以外は `'\u{XXXX}'`（大文字16進、4桁以上）とする。診断文の形式は整数と同じ（``non-exhaustive `match`: `'\u{80}'` is not covered``）。
+- 網羅性（5.3、5.4）: `useful_integer_interval` に渡す区間は、`Wild` の腕でも範囲 pattern（`IntegerRange`）の腕でも、値域の各区間との共通部分に分けてから渡す。代表値と反例は値域の区間からだけ選ぶため、サロゲートを要求せず、サロゲートを代表値に選んで到達不能な腕を見逃すこともない。`'\u{0}'..='\u{10FFFF}'` は全区間を覆う。`'\u{0}'..='\u{D7FF}'` と `'\u{E000}'..='\u{10FFFF}'` の後に置いた `'\u{D7FF}'..='\u{E000}'` は到達不能と判定する。
+- 反例の区別: 照合と特殊化では文字も `Constructor::Integer` を使う。反例を組み立てる箇所（`missing_integer` と、列の整数の値から反例を作る箇所）は列の型を受け取り、`Char` の列では表示専用の `Constructor::Char(u32)` を作る。これにより `(char, i32)` や `Option<char>` の中でも文字と整数を区別して表示する。
+- 反例の表示: `char` の値は、`'` と `\` を除く印字可能な ASCII なら `'a'`、`'` は `'\''`、`\` は `'\\'`、それ以外は `'\u{80}'` の形（大文字16進、先頭のゼロを付けない最小の桁数）とする。診断文の形式は整数と同じ（``non-exhaustive `match`: `'\u{80}'` is not covered``）。
 - 照合の生成: 既存の整数の照合（`==`、`>=`・`<`）をそのまま使う。区間の端が値域の端と同じなら比較を省く既存の規則は、`char` では `u32` の値域を基準にする。
 
 ### 5. 整数との変換（6.1〜6.7）
@@ -197,7 +198,7 @@ impl ResolvedType {
 
 - `type_cast` は、変換先が `char` で、変換元が接尾辞のない整数リテラル（単項 `-` 付きを含む）のときだけ、変換元を `u32` の期待で型付けする（6.3）。負のリテラルは `u32` に収まらないという既存の診断になる。
 - 定数の範囲検査（6.4）は既存の `eval_integer_const` を使い、範囲外なら `` `{value}` is not a valid `char` `` と診断する。
-- `CastPlan` に文字の形を加える。補助関数を出すのは `u32 → char` だけで、本体は `if (v > 0x10FFFF || (v >= 0xD800 && v <= 0xDFFF)) { trap(); } return v;`。補助関数を使うときは停止の入口を必要として記録する（6.5）。
+- `CastPlan` に文字の形を加える。補助関数を出すのは `u32 → char` だけで、本体は `if (v > (u32)0x10FFFF || (v >= (u32)0xD800 && v <= (u32)0xDFFF)) { trap(); } return v;`。比較の定数には、既存の `range_checks` と同じく変換元の型の明示キャストを付け、符号の混在の警告を出さない。補助関数を使うときは停止の入口を必要として記録する（6.5）。
 - `std.char_from_u32`（6.6）は std に Cytlus で書く。範囲を確かめてから `n as char` を呼ぶため停止しない。
 
 ```cytlus
@@ -249,8 +250,8 @@ pub fn char_from_u32(n: u32) -> Option<char> {
 | 4.2 | 既存の型の一致検査 | `char` と `u32`・`str` の比較の拒否 |
 | 4.3 | `is_numeric` から除外 | 各演算子・複合代入の拒否 |
 | 5.1、5.2 | pattern の構文と解決 | 範囲、`|`、タプル・enum の中、`let else`、ガード |
-| 5.3 | 値域、範囲との共通部分 | サロゲートをまたぐ範囲、全範囲の網羅 |
-| 5.4 | 値域、反例の表示 | 欠けた値ごとの反例の文 |
+| 5.3 | 値域、範囲との共通部分 | サロゲートをまたぐ範囲、全範囲の網羅、2区間で覆った後のまたぐ範囲の到達不能 |
+| 5.4 | 値域、反例の表示 | 欠けた値ごとの反例の文、`'\''`・`'\\'`・`'\u{80}'`、`(char, i32)`・`Option<char>` の中の反例 |
 | 5.5 | 範囲の解決 | 逆順の範囲 |
 | 5.6 | 型の不一致の診断 | 双方向の取り違え |
 | 6.1〜6.3 | `type_cast`、`CastPlan` | 往復、`65 as char`、`0x3042 as char`、`b'A' as char` |
