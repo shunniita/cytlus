@@ -1875,13 +1875,17 @@ impl BinaryKind {
     /// オペランドとして受理する型かを返します。
     fn accepts(self, ty: &ResolvedType) -> bool {
         match self {
-            BinaryKind::Arithmetic | BinaryKind::Ordering => ty.is_numeric(),
+            BinaryKind::Arithmetic => ty.is_numeric(),
+            BinaryKind::Ordering => ty.is_numeric() || *ty == ResolvedType::Char,
             BinaryKind::Remainder | BinaryKind::Shift | BinaryKind::Bitwise => ty.is_integer(),
             BinaryKind::Equality => {
                 ty.is_numeric()
                     || matches!(
                         ty,
-                        ResolvedType::Bool | ResolvedType::Str | ResolvedType::Unit
+                        ResolvedType::Bool
+                            | ResolvedType::Str
+                            | ResolvedType::Unit
+                            | ResolvedType::Char
                     )
             }
             BinaryKind::Logical => *ty == ResolvedType::Bool,

@@ -111,3 +111,261 @@ fn a_field_named_char_keeps_its_existing_c_keyword_diagnostic() {
         ["`char` is a C keyword and cannot be used as a field name"]
     );
 }
+
+fn run_c(name: &str, c: &str, expected_exit: i32) {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("char_type_e2e");
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = dir.join(format!("{name}.c"));
+    std::fs::write(&source, c).unwrap();
+    for compiler in ["gcc", "clang"] {
+        let exe = dir.join(format!("{name}_{compiler}.exe"));
+        let build = std::process::Command::new(compiler)
+            .args([
+                "-std=c99",
+                "-pedantic-errors",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+            ])
+            .arg(&source)
+            .arg("-o")
+            .arg(&exe)
+            .output()
+            .unwrap_or_else(|error| panic!("failed to run {compiler}: {error}"));
+        assert!(
+            build.status.success() && build.stderr.is_empty(),
+            "{compiler}: {}\n{c}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let run = std::process::Command::new(&exe).output().unwrap();
+        assert_eq!(run.status.code(), Some(expected_exit), "{exe:?}: {run:?}");
+    }
+}
+
+/// 各検査が失敗したとき、その番号を終了コードにするプログラムを作る。
+fn checks_program(checks: &[&str]) -> String {
+    let mut body = String::new();
+    for (index, check) in checks.iter().enumerate() {
+        body.push_str(&format!("if (!({check})) {{ return {}; }}\n", index + 1));
+    }
+    format!("fn main() -> i32 {{\n{body}return 0;\n}}")
+}
+
+#[test]
+fn the_six_comparisons_order_chars_by_scalar_value_at_run_time() {
+    let mut checks = Vec::new();
+    for (a, b) in [
+        ("'\\0'", "'A'"),
+        ("'A'", "'B'"),
+        ("'\\u{FFFF}'", "'\\u{10000}'"),
+        ("'\\u{D7FF}'", "'\\u{E000}'"),
+        ("'\\u{10FFFE}'", "'\\u{10FFFF}'"),
+        ("'A'", "'あ'"),
+    ] {
+        for (op, forward, backward) in [
+            ("<", true, false),
+            ("<=", true, false),
+            (">", false, true),
+            (">=", false, true),
+            ("==", false, false),
+            ("!=", true, true),
+        ] {
+            for (x, y, expected) in [
+                (a, b, forward),
+                (b, a, backward),
+                (a, a, matches!(op, "<=" | ">=" | "==")),
+            ] {
+                checks.push(if expected {
+                    format!("{x} {op} {y}")
+                } else {
+                    format!("!({x} {op} {y})")
+                });
+            }
+        }
+    }
+    let checks: Vec<&str> = checks.iter().map(String::as_str).collect();
+    let source = checks_program(&checks);
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        let c = emit(&source, profile);
+        assert!(!c.contains("cytlus_str_eq"), "{c}");
+        run_c(&format!("scalar_order_{index}"), &c, 0);
+    }
+}
+
+#[test]
+fn char_literal_values_are_revalidated_through_u32_comparison() {
+    let source = r#"fn main() -> i32 {
+        let a: char = 'A';
+        let nul: char = '\0';
+        let top: char = '\u{10FFFF}';
+        let smile: char = '😀';
+        if (a == 'A' && nul == '\0' && top == '\u{10FFFF}' && smile == '\u{1F600}') {
+            return 0;
+        }
+        return 1;
+    }"#;
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        run_c(
+            &format!("literal_values_{index}"),
+            &emit(source, profile),
+            0,
+        );
+    }
+}
+
+#[test]
+fn builtin_bounds_accept_char_in_generic_functions() {
+    let source = r#"fn lesser<T: Copy + Ord>(a: T, b: T) -> T { if (a < b) { return a; } return b; }
+        fn same<T: Copy + Eq>(a: T, b: T) -> bool { return a == b; }
+        fn main() -> i32 {
+            if (lesser::<char>('B', 'A') != 'A') { return 1; }
+            if (!same::<char>('\u{10FFFF}', '\u{10FFFF}')) { return 2; }
+            if (std.min::<char>('\u{10000}', '\u{FFFF}') != '\u{FFFF}') { return 3; }
+            if (std.max::<char>('\u{10000}', '\u{FFFF}') != '\u{10000}') { return 4; }
+            if (std.clamp::<char>('z', 'a', 'f') != 'f') { return 5; }
+            if (std.clamp::<char>('\0', 'a', 'f') != 'a') { return 6; }
+            return 0;
+        }"#;
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        run_c(
+            &format!("generic_bounds_{index}"),
+            &emit(source, profile),
+            0,
+        );
+    }
+}
+
+#[test]
+fn operators_other_than_comparison_reject_char() {
+    for (source, message, text) in [
+        (
+            "fn f(c: char) -> char { return -c; }",
+            "unary `-` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return !c; }",
+            "`!` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return ~c; }",
+            "`~` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c + c; }",
+            "`+` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c - c; }",
+            "`-` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c * c; }",
+            "`*` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c / c; }",
+            "`/` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c % c; }",
+            "`%` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c & c; }",
+            "`&` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c | c; }",
+            "`|` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c ^ c; }",
+            "`^` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c << c; }",
+            "`<<` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> char { return c >> 1u32; }",
+            "`>>` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> bool { return c && c; }",
+            "`&&` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) -> bool { return c || c; }",
+            "`||` does not accept `char`",
+            "c",
+        ),
+        (
+            "fn f(c: char) { let mut d = c; d += c; }",
+            "`+` does not accept `char`",
+            "d",
+        ),
+        (
+            "fn f(c: char) { let mut d = c; d -= 1u32; }",
+            "`-` does not accept `char`",
+            "d",
+        ),
+        (
+            "fn f(c: char) { let mut d = c; d <<= 1u32; }",
+            "`<<` does not accept `char`",
+            "d",
+        ),
+        (
+            "fn f(c: char) { let mut d = c; d |= c; }",
+            "`|` does not accept `char`",
+            "d",
+        ),
+        (
+            "fn f(c: char, n: u32) -> bool { return c == n; }",
+            "expected `char`, found `u32`",
+            "==",
+        ),
+        (
+            "fn f(c: char, n: u32) -> bool { return n < c; }",
+            "expected `u32`, found `char`",
+            "<",
+        ),
+        (
+            "fn f(c: char, s: str) -> bool { return c == s; }",
+            "expected `char`, found `str`",
+            "==",
+        ),
+        (
+            "fn f(c: char) -> bool { return c == 65; }",
+            "expected `char`, found `i32`",
+            "==",
+        ),
+    ] {
+        let failure = compile(CompileInput {
+            source_name: "char.cyt",
+            source,
+        })
+        .expect_err("the program must not generate C");
+        let first = &failure.diagnostics[0];
+        assert!(
+            failure.diagnostics.iter().all(|d| d.message == message),
+            "{source}: {:?}",
+            failure.diagnostics
+        );
+        let found = &source[first.span.start..first.span.end];
+        assert_eq!(found, text, "{source}: {first:?}");
+    }
+}
