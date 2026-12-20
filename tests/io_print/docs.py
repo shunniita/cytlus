@@ -20,8 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCUMENTS = [ROOT / "docs/LANGUAGE_SPEC.md", ROOT / "docs/TRAITS.md"]
 HELLO = ROOT / "examples/hello.cyt"
 HELLO_EXAMPLE = "io-hello"
-EXPECTED_ACCEPTED_EXAMPLES = 15
-EXPECTED_REJECTED_EXAMPLES = 4
+EXPECTED_ACCEPTED_EXAMPLES = 17
+EXPECTED_REJECTED_EXAMPLES = 9
 NATIVE = b"\r\n" if os.name == "nt" else b"\n"
 MARKER = re.compile(r"^<!-- io-example: ([a-z0-9-]+)( --freestanding)? -->\n```cytlus\n(.*?)^```$", re.M | re.S)
 EXIT = re.compile(r"\n\n終了コードは([0-9]+)です。")
@@ -124,7 +124,7 @@ def main(out=None):
     accepted = sum(1 for example in examples if "exit" in example)
     require(accepted == EXPECTED_ACCEPTED_EXAMPLES and
             len(results) == EXPECTED_ACCEPTED_EXAMPLES + EXPECTED_REJECTED_EXAMPLES,
-            "expected 15 accepted and 4 rejected examples")
+            "expected 17 accepted and 9 rejected examples")
     (out / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"PASS io docs: {accepted} accepted examples, {accepted * len(matrix.configurations())} executions; "
           f"{len(examples) - accepted} rejected examples; {HELLO.name} matches {HELLO_EXAMPLE}; logs: {out}")
