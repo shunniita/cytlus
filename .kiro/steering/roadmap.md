@@ -38,6 +38,27 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 - move型は自動では破棄されない。所有する文字列の解放を `defer` で書く形にするか、別の仕組みにするかを `allocator` と `owned-string` の設計で決める
 - 確保・解放の関数は allocator を通して呼び出す。関数ポインターの一般化は Phase 6 に先送りしているため、`allocator` の設計で、既存の trait・無名関数・外部C関数のどれで表すかを決める
 
+### 技術的負債（2026-12-21 棚卸し）
+
+`char-type` までに見つかった7件。どれも先に直す合意はなく、`str-operations` に関わる条件と、別に扱う改善に分けて記録する。
+
+`str-operations` の要件・設計で扱う条件:
+
+| 件 | 現状 | 扱い |
+|---|---|---|
+| `impl` メソッドの C 名 | `cytlus_impl_fn_N` の番号は std の全 `impl` メソッドの宣言順で決まり、`docs/TRAITS.md` の診断例は `io.cyt` の行番号を引用する | std に `impl` を足すときは既存ファイルの末尾に置く。並べ替えるなら生成 C の比較と `tests/run_docs.py` を再実行する（[char-type 設計](../specs/char-type/design.md)） |
+| 非公開関数の外部リンケージ | std の非汎用関数（例: `char_from_u32`）も、export していない利用者の関数も、`static` も接頭辞もない外部名で出力される。同名の関数を定義する別の C ファイルとリンクすると多重定義になる（2026-12-21 に gcc で再現）。`c-target-name-safety` の改名は、同じ翻訳単位から見える名前だけを対象にする | `str-operations` で std の非汎用関数を増やす前に、内部リンケージにするか接頭辞を付けるかを決める。利用者の関数にも及ぶため、std だけの規則にするかを合わせて判断する |
+| std の閉包のたどり方 | `BundledStd::omit_unused_functions` は修飾なしの呼び出しだけをたどる。仮引数は除外するが、std の関数と同名の局所変数や無名関数の仮引数を呼ぶと、不要な関数を残す | std ではその書き方をしない。std の中で修飾付きの呼び出し・メソッド・合成する補助関数からの参照を入れるなら、たどり方を見直す（[char-type 設計](../specs/char-type/design.md)） |
+
+別に扱う改善:
+
+| 件 | 現状 | 当面の運用 |
+|---|---|---|
+| 停止先の実行確認 | `tests/freestanding/run_matrix.ps1` は標準検証にも CI にも入っていない | 停止処理を変えたら手動で実行する。CI への追加を検討する |
+| 浮動小数の書式の試験 | `tests/io_print/test_suite_float.py` は Linux CI だけで実行され、標準検証に入っていない | 文書の例を変えたら `python3 -B tests/io_print/test_suite_float.py` も実行する |
+| `unit_type_arguments` の断続的な失敗 | Windows で os error 5 になったとの報告がある。原因は未確定 | 再発したら失敗ログ・パス・同時に動いていた処理を残し、ファイルロックと出力先の競合を切り分ける |
+| io-input の locale 群 | WSL Ubuntu に C・C.utf8・POSIX しかなく、16構成とも未実行 | 実行するときは専用ディレクトリを `LOCPATH` に指定して `localedef --no-archive -i de_DE -f UTF-8` で作り、小数点がカンマになることを確かめる。`str` の比較をバイト単位にするなら `str-operations` には関わらない |
+
 ## v0.2 標準入出力
 
 2026-12-12にshunniitaが決定した。v0.2 では、Cのラッパーなしで標準入力・標準出力・標準エラーを使えるようにする。ヒープを使わず、読み込みは呼び出し側のバッファへ書き込む。
