@@ -26,6 +26,7 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 | 順 | 仕様 | 範囲 |
 |---|---|---|
 | 1 | `char-type` | `char` 型と文字リテラル `'a'`、エスケープ、比較、`match` の pattern、`u32` との相互変換（範囲外は失敗）、`io` での出力 |
+| 1.5 | `c-internal-linkage` | `main` と `#[export]` 以外の定義済み関数を内部リンケージで出力し、到達しない関数は root module のものも生成Cから除く（2026-12-21 に shunniita が `str-operations` の前に入れると決定。[要件](../specs/c-internal-linkage/requirements.md)） |
 | 2 | `str-operations` | 文字境界を検査する `str` の部分文字列、文字単位の走査、`&[u8]` からUTF-8を検査して `str` を得る変換、辞書順の比較 |
 | 3 | `allocator` | allocator の型と確保・解放の契約、hosted用の同梱 allocator、固定領域から確保する allocator |
 | 4 | `owned-string` | 所有する文字列型。allocator から確保して伸ばし、追加・`str` としての読み出し・解放を行う |
@@ -47,7 +48,7 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 | 件 | 現状 | 扱い |
 |---|---|---|
 | `impl` メソッドの C 名 | `cytlus_impl_fn_N` の番号は std の全 `impl` メソッドの宣言順で決まり、`docs/TRAITS.md` の診断例は `io.cyt` の行番号を引用する | std に `impl` を足すときは既存ファイルの末尾に置く。並べ替えるなら生成 C の比較と `tests/run_docs.py` を再実行する（[char-type 設計](../specs/char-type/design.md)） |
-| 非公開関数の外部リンケージ | std の非汎用関数（例: `char_from_u32`）も、export していない利用者の関数も、`static` も接頭辞もない外部名で出力される。同名の関数を定義する別の C ファイルとリンクすると多重定義になる（2026-12-21 に gcc で再現）。`c-target-name-safety` の改名は、同じ翻訳単位から見える名前だけを対象にする | `str-operations` で std の非汎用関数を増やす前に、内部リンケージにするか接頭辞を付けるかを決める。利用者の関数にも及ぶため、std だけの規則にするかを合わせて判断する |
+| 非公開関数の外部リンケージ | std の非汎用関数（例: `char_from_u32`）も、export していない利用者の関数も、`static` も接頭辞もない外部名で出力される。同名の関数を定義する別の C ファイルとリンクすると多重定義になる（2026-12-21 に gcc で再現）。`c-target-name-safety` の改名は、同じ翻訳単位から見える名前だけを対象にする | 2026-12-21 に決定: std に限らず内部リンケージにする。`c-internal-linkage` として `str-operations` の前に独立して行う |
 | std の閉包のたどり方 | `BundledStd::omit_unused_functions` は修飾なしの呼び出しだけをたどる。仮引数は除外するが、std の関数と同名の局所変数や無名関数の仮引数を呼ぶと、不要な関数を残す | std ではその書き方をしない。std の中で修飾付きの呼び出し・メソッド・合成する補助関数からの参照を入れるなら、たどり方を見直す（[char-type 設計](../specs/char-type/design.md)） |
 
 別に扱う改善:
