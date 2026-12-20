@@ -116,7 +116,7 @@
   - _Depends: 2.1, 6.2_
   - _Requirements: 7.3, 7.4, 7.5_
 
-- [ ] 7. 実行して確かめる
+- [x] 7. 実行して確かめる
 - [x] 7.1 出力のバイト列と freestanding の停止を既存の手順で確かめる
   - 既存の E2E は hosted で、非0の終了だけを停止と判定し、出力のバイト列を比べない。新しい手順は作らず、既存の手順に `char` の事例を加える: freestanding の停止は `tests/freestanding/run_matrix.ps1`（handler のリンク、終了コード42と印の確認）、出力のバイト列は `tests/io_print/verify_bytes.py`。
   - 文字の出力の書き込み失敗と flush 失敗を、既存の `tests/io_print/verify_failures.py` に `char` の事例として加え、`io.Error::Write()` と `io.Error::Flush()` が返ることを確かめる（6.2 のゲートレビューの指摘）。
@@ -127,7 +127,7 @@
   - 2026-12-20 追記: 出力（`io.print`・`%c`）の E2E 事例は置かない。freestanding の検証（`run_matrix.ps1`）が E2E の全事例を freestanding で変換し、freestanding では `io` を使えないため（既存の E2E にも `io` を使う事例はない）。出力のバイト列と失敗は 7.1 の `verify_bytes.py`・`verify_failures.py` で確かめる。
   - 新しい事例が gcc・clang の C99〜C23 × O0・O2 と MSVC で通り、snapshot の期待 C の末尾改行の検査を通る。
   - _Requirements: 1.8, 4.1, 5.1, 5.2, 5.3, 6.1, 6.2, 6.3, 6.5, 6.6, 7.1, 7.3, 7.4_
-- [ ] 7.3 開始版との生成物を比較する
+- [x] 7.3 開始版との生成物を比較する
   - タスク1で保存した全入力を実装版でコンパイルし、比較器で生成 C・診断・終了状態を比べる。
   - 生成 C が全入力で一致し、診断の差分がタスク1の意図した差分の一覧と一致することが、比較の記録で確かめられる。
   - _Requirements: 8.1_
