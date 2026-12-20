@@ -1,0 +1,25 @@
+// expect: 0
+// char の変換: char as u32、u8 as char、整数リテラル as char、範囲内の u32 as char（定数と実行時の値）
+fn code(c: char) -> u32 { return c as u32; }
+fn widen(b: u8) -> char { return b as char; }
+fn runtime(v: u32) -> char { return v as char; }
+
+fn main() -> i32 {
+    if 'A' as u32 != 65 { return 1; }
+    if code('あ') != 12354 { return 2; }
+    if code('\u{10FFFF}') != 1114111 { return 3; }
+    if code('\0') != 0 { return 4; }
+    if widen(65) != 'A' { return 5; }
+    if widen(255) != 'ÿ' { return 6; }
+    if widen(0) != '\0' { return 7; }
+    if 65 as char != 'A' { return 8; }
+    if 12354 as char != 'あ' { return 9; }
+    if 1114111 as char != '\u{10FFFF}' { return 10; }
+    if runtime(0) != '\0' { return 11; }
+    if runtime(55295) != '\u{D7FF}' { return 12; }
+    if runtime(57344) != '\u{E000}' { return 13; }
+    if runtime(1114111) != '\u{10FFFF}' { return 14; }
+    let wide: u32 = 128512;
+    if wide as char != '😀' { return 15; }
+    return 0;
+}

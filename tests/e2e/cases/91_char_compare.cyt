@@ -1,0 +1,24 @@
+// expect: 0
+// char の比較: 同値・順序・符号なし u32 の順序と一致する境界（BMP の上端、補助面、最大値）
+fn lt(a: char, b: char) -> bool { return a < b; }
+
+fn main() -> i32 {
+    let a: char = 'a';
+    let b: char = 'b';
+    if !(a < b) { return 1; }
+    if !(a <= a) { return 2; }
+    if !(b > a) { return 3; }
+    if !(b >= b) { return 4; }
+    if a == b { return 5; }
+    if !(a != b) { return 6; }
+    if !(lt('\u{D7FF}', '\u{E000}')) { return 7; }
+    if !(lt('\u{FFFF}', '\u{10000}')) { return 8; }
+    if !(lt('\u{10FFFF}' , '\u{10FFFF}') == false) { return 9; }
+    if !('\u{10FFFF}' > 'あ') { return 10; }
+    if !('あ' > 'z') { return 11; }
+    if '\0' != '\u{0}' { return 12; }
+    if !('\0' < ' ') { return 13; }
+    if '\n' != '\u{A}' { return 14; }
+    if '\'' != '\u{27}' { return 15; }
+    return 0;
+}

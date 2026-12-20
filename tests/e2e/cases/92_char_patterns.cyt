@@ -1,0 +1,57 @@
+// expect: 0
+// char の pattern: リテラル・範囲（半開と閉）・`|`・入れ子・let else・guard・値域の穴をまたぐ範囲
+import std;
+struct Pair { a: char, b: i32 }
+enum Slot { Full(char), Empty }
+
+fn literal(c: char) -> i32 {
+    return match (c) { 'x' => 1, 'あ' => 2, '😀' => 3, '\0' => 4, _ => 0 };
+}
+fn class(c: char) -> i32 {
+    return match (c) {
+        '0'..='9' => 1,
+        'a'..'z' | 'A'..='Z' => 2,
+        'z' => 3,
+        '\u{D7FF}'..='\u{E000}' => 4,
+        '\u{10000}'..='\u{10FFFF}' => 5,
+        _ => 6,
+    };
+}
+fn exhaustive(c: char) -> i32 {
+    return match (c) { '\u{0}'..='\u{D7FF}' => 1, '\u{E000}'..='\u{10FFFF}' => 2 };
+}
+fn guarded(c: char, on: bool) -> i32 {
+    return match (c) { 'x' if on => 1, 'x' => 2, 'a'..='f' if on => 3, _ => 4 };
+}
+fn slot(s: Slot) -> i32 {
+    return match (s) { Slot::Full('a'..='m') => 1, Slot::Full(_) => 2, Slot::Empty() => 3 };
+}
+fn pair(p: Pair) -> i32 {
+    return match (p) { Pair { a: 'q', b: 1 } => 1, Pair { a: 'a'..'q', .. } => 2, _ => 3 };
+}
+fn tuple(t: (char, bool)) -> i32 {
+    return match (t) { ('a' | 'b', true) => 1, ('c'..='e', _) => 2, (_, false) => 3, (_, true) => 4 };
+}
+fn opt(o: std.Option<char>) -> i32 {
+    return match (o) { std.Option::Some('\u{80}'..='\u{10FFFF}') => 1, std.Option::Some(_) => 2, std.Option::None() => 3 };
+}
+fn first_lower(c: char) -> i32 {
+    let 'a'..='z' | 'A'..='Z' = c else { return 7; };
+    return 0;
+}
+
+fn main() -> i32 {
+    if literal('x') != 1 || literal('あ') != 2 || literal('😀') != 3 || literal('\0') != 4 || literal('y') != 0 { return 1; }
+    if class('5') != 1 || class('b') != 2 || class('Q') != 2 || class('z') != 3 { return 2; }
+    if class('\u{D7FF}') != 4 || class('\u{E000}') != 4 || class('\u{E001}') != 6 { return 3; }
+    if class('\u{10000}') != 5 || class('\u{10FFFF}') != 5 || class('!') != 6 { return 4; }
+    if exhaustive('\u{D7FF}') != 1 || exhaustive('\u{E000}') != 2 || exhaustive('\0') != 1 { return 5; }
+    if guarded('x', true) != 1 || guarded('x', false) != 2 || guarded('c', true) != 3 || guarded('c', false) != 4 { return 6; }
+    if slot(Slot::Full('m')) != 1 || slot(Slot::Full('n')) != 2 || slot(Slot::Empty()) != 3 { return 7; }
+    if pair(Pair { a: 'q', b: 1 }) != 1 || pair(Pair { a: 'p', b: 9 }) != 2 || pair(Pair { a: 'q', b: 2 }) != 3 { return 8; }
+    if tuple(('b', true)) != 1 || tuple(('d', false)) != 2 || tuple(('x', false)) != 3 || tuple(('x', true)) != 4 { return 9; }
+    if opt(std.Option::<char>::Some('\u{80}')) != 1 || opt(std.Option::<char>::Some('a')) != 2 || opt(std.Option::<char>::None()) != 3 { return 10; }
+    if first_lower('k') != 0 || first_lower('K') != 0 || first_lower('5') != 7 || first_lower('あ') != 7 { return 11; }
+    let ('y', 'x') = ('y', 'x') else { return 12; };
+    return 0;
+}

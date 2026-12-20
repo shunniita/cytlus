@@ -122,8 +122,9 @@
   - 文字の出力の書き込み失敗と flush 失敗を、既存の `tests/io_print/verify_failures.py` に `char` の事例として加え、`io.Error::Write()` と `io.Error::Flush()` が返ることを確かめる（6.2 のゲートレビューの指摘）。
   - 加えた事例で、停止する入力と停止しない入力、既知の出力を、両手順が成功と失敗として正しく判定する。
   - _Requirements: 1.8, 6.5, 7.1, 7.3_
-- [ ] 7.2 E2E と snapshot を加える
+- [x] 7.2 E2E と snapshot を加える
   - 比較・pattern・変換・`std.char_from_u32`・出力・`%c` を使う事例を E2E に加え、終了コードを固定し、snapshot で生成 C を固定する。出力のバイト列と、`u32 → char` の実行時の停止（hosted は `abort()`、freestanding は `cytlus_trap_handler`）は 7.1 の手順で確かめる。
+  - 2026-12-20 追記: 出力（`io.print`・`%c`）の E2E 事例は置かない。freestanding の検証（`run_matrix.ps1`）が E2E の全事例を freestanding で変換し、freestanding では `io` を使えないため（既存の E2E にも `io` を使う事例はない）。出力のバイト列と失敗は 7.1 の `verify_bytes.py`・`verify_failures.py` で確かめる。
   - 新しい事例が gcc・clang の C99〜C23 × O0・O2 と MSVC で通り、snapshot の期待 C の末尾改行の検査を通る。
   - _Requirements: 1.8, 4.1, 5.1, 5.2, 5.3, 6.1, 6.2, 6.3, 6.5, 6.6, 7.1, 7.3, 7.4_
 - [ ] 7.3 開始版との生成物を比較する
