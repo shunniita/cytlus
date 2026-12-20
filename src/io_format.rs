@@ -269,6 +269,7 @@ pub(crate) fn parameter_type(conversion: Conversion) -> &'static str {
         Decimal | Integer => "i64",
         Unsigned | Hex | UpperHex | Octal => "u64",
         Str => "str",
+        Char => "char",
         Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral => "f64",
     }
 }

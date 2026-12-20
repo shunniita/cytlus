@@ -40,6 +40,7 @@ pub(crate) enum Conversion {
     UpperHex,
     Octal,
     Str,
+    Char,
     Fixed,
     UpperFixed,
     Exponent,
@@ -150,6 +151,7 @@ impl Parser<'_> {
         }
         let flag_end = self.pos;
         let width = self.number("width")?;
+        let precision_start = self.pos;
         let precision = if self.peek() == Some(b'.') {
             self.pos += 1;
             Some(self.number("precision")?.unwrap_or(0))
@@ -175,6 +177,12 @@ impl Parser<'_> {
             return Err(Diagnostic::new(
                 format!("flag `{flag}` is not allowed with `%{}`", char::from(byte)),
                 Span::new(index, index + 1),
+            ));
+        }
+        if conversion == Conversion::Char && precision.is_some() {
+            return Err(Diagnostic::new(
+                "precision is not allowed with `%c`",
+                Span::new(precision_start, self.pos),
             ));
         }
         self.pos += 1;
@@ -220,7 +228,7 @@ impl Parser<'_> {
                     Span::new(start, start + 1 + usize::from(doubled)),
                 )
             }
-            b'c' | b'p' | b'n' | b'a' | b'A' => Diagnostic::new(
+            b'p' | b'n' | b'a' | b'A' => Diagnostic::new(
                 format!("unsupported format conversion `%{}`", char::from(byte)),
                 span,
             ),
@@ -261,6 +269,7 @@ impl Conversion {
             Self::UpperHex => 'X',
             Self::Octal => 'o',
             Self::Str => 's',
+            Self::Char => 'c',
             Self::Fixed => 'f',
             Self::UpperFixed => 'F',
             Self::Exponent => 'e',
@@ -273,9 +282,9 @@ impl Conversion {
     fn accepts(self, flag: u8) -> bool {
         use Conversion::*;
         match flag {
-            b'#' => !matches!(self, Decimal | Integer | Unsigned | Str),
-            b'0' => self != Str,
-            b'+' | b' ' => !matches!(self, Unsigned | Hex | UpperHex | Octal | Str),
+            b'#' => !matches!(self, Decimal | Integer | Unsigned | Str | Char),
+            b'0' => !matches!(self, Str | Char),
+            b'+' | b' ' => !matches!(self, Unsigned | Hex | UpperHex | Octal | Str | Char),
             _ => true,
         }
     }
@@ -289,6 +298,7 @@ impl Conversion {
             b'X' => Some(Self::UpperHex),
             b'o' => Some(Self::Octal),
             b's' => Some(Self::Str),
+            b'c' => Some(Self::Char),
             b'f' => Some(Self::Fixed),
             b'F' => Some(Self::UpperFixed),
             b'e' => Some(Self::Exponent),
@@ -428,7 +438,7 @@ mod tests {
         check_error("%q", "unknown format conversion `q`", 2, 3);
         check_error("x%", "incomplete format conversion", 2, 3);
         check_error("%-12.", "incomplete format conversion", 1, 6);
-        for c in "cpnaA".chars() {
+        for c in "pnaA".chars() {
             check_error(
                 &format!("%{c}"),
                 &format!("unsupported format conversion `%{c}`"),
@@ -436,6 +446,25 @@ mod tests {
                 3,
             );
         }
+    }
+
+    #[test]
+    fn char_accepts_only_the_left_flag_and_a_width() {
+        let spec = single("%-5c");
+        assert_eq!(spec.conversion, Conversion::Char);
+        assert_eq!(spec.flags, Flags::LEFT);
+        assert_eq!(spec.width, Some(5));
+        assert_eq!(spec.precision, None);
+        for (flag, at) in [('+', 1), (' ', 1), ('#', 1), ('0', 1)] {
+            check_error(
+                &format!("%{flag}c"),
+                &format!("flag `{flag}` is not allowed with `%c`"),
+                at + 1,
+                at + 2,
+            );
+        }
+        check_error("%.1c", "precision is not allowed with `%c`", 2, 4);
+        check_error("%5.c", "precision is not allowed with `%c`", 3, 4);
     }
 
     #[test]

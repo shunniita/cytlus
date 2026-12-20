@@ -69,6 +69,7 @@ impl CodeGenerator<'_> {
             ("format_stream", "cytlus_io_fmt_drain", &io.fmt_drain),
             ("format_int", "cytlus_io_fmt_int", &io.fmt_int),
             ("format_text", "cytlus_io_fmt_text", &io.fmt_text),
+            ("format_char", "cytlus_io_fmt_char", &io.fmt_char),
             ("format_float", "cytlus_io_fmt_float", &io.fmt_float),
         ];
         let replacements: Vec<_> = helpers
@@ -259,6 +260,10 @@ impl CodeGenerator<'_> {
                     names.len
                 ))
             }
+            Char => Some(format!(
+                "{}(&sink, {argument}, {flags}, {width});",
+                io.fmt_char.as_ref()?
+            )),
             Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral => {
                 Some(format!(
                     "{}(&sink, {argument}, '{symbol}', {options});",

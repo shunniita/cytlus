@@ -33,6 +33,7 @@ pub(crate) struct IoNames {
     pub fmt_drain: Option<String>,
     pub fmt_int: Option<String>,
     pub fmt_text: Option<String>,
+    pub fmt_char: Option<String>,
     pub fmt_float: Option<String>,
     pub fmt_float_aux: Vec<(&'static str, String)>,
     pub float_digits_aux: Vec<(&'static str, String)>,
@@ -112,6 +113,7 @@ impl IoNames {
             fmt_drain: helper(needs.format_stream, "cytlus_io_fmt_drain"),
             fmt_int: helper(needs.format_int, "cytlus_io_fmt_int"),
             fmt_text: helper(needs.format_text, "cytlus_io_fmt_text"),
+            fmt_char: helper(needs.format_char, "cytlus_io_fmt_char"),
             fmt_float: helper(needs.format_float, "cytlus_io_fmt_float"),
             fmt_float_aux: if needs.format_float {
                 [

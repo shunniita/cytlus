@@ -4986,7 +4986,8 @@ fn type_format_value(
                 signed == actual
             }
             (ResolvedType::Float(_), ResolvedType::Float(_))
-            | (ResolvedType::Str, ResolvedType::Str) => true,
+            | (ResolvedType::Str, ResolvedType::Str)
+            | (ResolvedType::Char, ResolvedType::Char) => true,
             _ => false,
         };
         if accepted {
@@ -4999,6 +5000,7 @@ fn type_format_value(
         ResolvedType::Int { signed: false, .. } => "an unsigned integer",
         ResolvedType::Float(_) => "a floating-point number",
         ResolvedType::Str => "a string",
+        ResolvedType::Char => "a character",
         _ => unreachable!("validated format parameter"),
     };
     let symbol = conversion.symbol();
