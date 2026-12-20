@@ -117,7 +117,7 @@
   - _Requirements: 7.3, 7.4, 7.5_
 
 - [ ] 7. 実行して確かめる
-- [ ] 7.1 出力のバイト列と freestanding の停止を既存の手順で確かめる
+- [x] 7.1 出力のバイト列と freestanding の停止を既存の手順で確かめる
   - 既存の E2E は hosted で、非0の終了だけを停止と判定し、出力のバイト列を比べない。新しい手順は作らず、既存の手順に `char` の事例を加える: freestanding の停止は `tests/freestanding/run_matrix.ps1`（handler のリンク、終了コード42と印の確認）、出力のバイト列は `tests/io_print/verify_bytes.py`。
   - 文字の出力の書き込み失敗と flush 失敗を、既存の `tests/io_print/verify_failures.py` に `char` の事例として加え、`io.Error::Write()` と `io.Error::Flush()` が返ることを確かめる（6.2 のゲートレビューの指摘）。
   - 加えた事例で、停止する入力と停止しない入力、既知の出力を、両手順が成功と失敗として正しく判定する。

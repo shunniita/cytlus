@@ -100,7 +100,9 @@ foreach ($compiler in @('gcc', 'clang')) {
 
 # 入力と生成Cのhash
 $hashes = [ordered]@{ revision = $rev.StdoutText.Trim(); cytlusc = (Get-FileHash -LiteralPath $CytlusExe -Algorithm SHA256).Hash }
-$caseNames = @('trap_fail', 'trap_ok', 'nonreturn_fail', 'nonreturn_control')
+$trapFailCases = @('trap_fail', 'char_trap_surrogate', 'char_trap_range')
+$trapOkCases = @('trap_ok', 'char_trap_ok')
+$caseNames = $trapFailCases + $trapOkCases + @('nonreturn_fail', 'nonreturn_control')
 foreach ($relative in @('tests/freestanding/run_matrix.ps1', 'tests/freestanding/handler.c',
         'tests/freestanding/returning_handler.c', 'tests/e2e/c23_reserved_name_probe.h',
         'tests/test_support/CapturedCommand.psm1', 'tests/test_support/CargoArtifact.psm1') +
@@ -160,7 +162,7 @@ foreach ($compiler in $Compilers.Keys) {
 $gen = "$LogDirectory/generated"
 foreach ($case in $caseNames) {
     foreach ($mode in @('freestanding', 'hosted')) {
-        if ($mode -eq 'hosted' -and $case -ne 'trap_fail') { continue }
+        if ($mode -eq 'hosted' -and $case -cnotin $trapFailCases) { continue }
         $flagArgs = @(if ($mode -eq 'freestanding') { '--freestanding' })
         $t = Invoke-Logged "transpile-$mode-$case" $CytlusExe ($flagArgs + @("$ProjectRoot/tests/freestanding/cases/$case.cyt")) "$LogDirectory/transpile"
         $ok = (Test-Completed $t) -and $t.StderrText.Length -eq 0
@@ -207,38 +209,44 @@ foreach ($compiler in $Compilers.Keys) {
             $handler = "$ProjectRoot/tests/freestanding/handler.c"
             $returning = "$ProjectRoot/tests/freestanding/returning_handler.c"
 
-            # hostedの実行: abortで非0終了、stderrは比較しない
-            $hostedExe = Build-Exe $compiler $std $opt $dir 'hosted-trap_fail' "$gen/hosted_trap_fail.c" $recordOnly $false
-            $hostedOut = $null
-            if ($hostedExe) {
-                $hr = Invoke-Logged 'hosted-trap_fail-run' $hostedExe @() $dir 5000
-                if ((Test-Started $hr) -and -not $hr.TimedOut -and $hr.ExitCode -ne 0 -and (Get-Out $hr) -ceq "10`n20`n") { $hostedOut = Get-Out $hr }
-            }
+            foreach ($case in $trapFailCases) {
+                $label = if ($case -ceq 'trap_fail') { 'trap-fail' } else { "$case-trap-fail" }
+                # hostedの実行: abortで非0終了、stderrは比較しない
+                $hostedExe = Build-Exe $compiler $std $opt $dir "hosted-$case" "$gen/hosted_$case.c" $recordOnly $false
+                $hostedOut = $null
+                if ($hostedExe) {
+                    $hr = Invoke-Logged "hosted-$case-run" $hostedExe @() $dir 5000
+                    if ((Test-Started $hr) -and -not $hr.TimedOut -and $hr.ExitCode -ne 0 -and (Get-Out $hr) -ceq "10`n20`n") { $hostedOut = Get-Out $hr }
+                }
 
-            # 2: 失敗するcase(handler: 42 + 印1回 + hostedと同じ失敗前の記録)
-            $variants = @(@{ label = 'trap-fail'; handler = $handler; control = $false })
-            if ($NegativeControl) { $variants += @{ label = 'negative-trap-fail'; handler = $negativeHandler; control = $true } }
-            foreach ($v in $variants) {
-                $exe = if ($null -ne $hostedOut) { Build-Exe $compiler $std $opt $dir $v.label "$gen/freestanding_trap_fail.c" $v.handler $true } else { $null }
-                $r = if ($exe) { Invoke-Logged "$($v.label)-run" $exe @() $dir 5000 } else { $null }
-                $out = if ($r) { Get-Out $r } else { '' }
-                $markers = ([regex]::Matches($out, [regex]::Escape($Marker))).Count
-                $check = $r -and (Test-Started $r) -and -not $r.TimedOut -and $r.ExitCode -eq 42 -and $markers -eq 1 -and $out -ceq ($hostedOut + "$Marker`n")
-                $detail = "hosted_built=$($null -ne $hostedOut) exit=$(if ($r) { $r.ExitCode }) markers=$markers"
-                if ($v.control) {
-                    # 印を欠く以外は一致している(exit 42・hostedと同じ記録)ときだけ、検査が正しく失敗したとみなす
-                    $onlyMarkerMissing = $r -and (Test-Started $r) -and $r.ExitCode -eq 42 -and $out -ceq $hostedOut
-                    Add-Observation "$config/$($v.label)" (-not $check -and $onlyMarkerMissing) "control must fail the check: $detail"
-                } else {
-                    Add-Observation "$config/$($v.label)" $check $detail
+                # 2: 失敗するcase(handler: 42 + 印1回 + hostedと同じ失敗前の記録)
+                $variants = @(@{ label = $label; handler = $handler; control = $false })
+                if ($NegativeControl) { $variants += @{ label = "negative-$label"; handler = $negativeHandler; control = $true } }
+                foreach ($v in $variants) {
+                    $exe = if ($null -ne $hostedOut) { Build-Exe $compiler $std $opt $dir $v.label "$gen/freestanding_$case.c" $v.handler $true } else { $null }
+                    $r = if ($exe) { Invoke-Logged "$($v.label)-run" $exe @() $dir 5000 } else { $null }
+                    $out = if ($r) { Get-Out $r } else { '' }
+                    $markers = ([regex]::Matches($out, [regex]::Escape($Marker))).Count
+                    $check = $r -and (Test-Started $r) -and -not $r.TimedOut -and $r.ExitCode -eq 42 -and $markers -eq 1 -and $out -ceq ($hostedOut + "$Marker`n")
+                    $detail = "hosted_built=$($null -ne $hostedOut) exit=$(if ($r) { $r.ExitCode }) markers=$markers"
+                    if ($v.control) {
+                        # 印を欠く以外は一致している(exit 42・hostedと同じ記録)ときだけ、検査が正しく失敗したとみなす
+                        $onlyMarkerMissing = $r -and (Test-Started $r) -and $r.ExitCode -eq 42 -and $out -ceq $hostedOut
+                        Add-Observation "$config/$($v.label)" (-not $check -and $onlyMarkerMissing) "control must fail the check: $detail"
+                    } else {
+                        Add-Observation "$config/$($v.label)" $check $detail
+                    }
                 }
             }
 
-            # 2: 失敗しないcase(handlerなし)
-            $exe = Build-Exe $compiler $std $opt $dir 'trap-ok' "$gen/freestanding_trap_ok.c" $handler $true
-            $r = if ($exe) { Invoke-Logged 'trap-ok-run' $exe @() $dir 5000 } else { $null }
-            $ok = $r -and (Test-Started $r) -and -not $r.TimedOut -and $r.ExitCode -eq 0 -and (Get-Out $r) -ceq "10`n20`n30`n"
-            Add-Observation "$config/trap-ok" $ok "exit=$(if ($r) { $r.ExitCode })"
+            foreach ($okCase in $trapOkCases) {
+                $label = if ($okCase -ceq 'trap_ok') { 'trap-ok' } else { "$okCase" }
+                # 2: 失敗しないcase(handlerなし)
+                $exe = Build-Exe $compiler $std $opt $dir $label "$gen/freestanding_$okCase.c" $handler $true
+                $r = if ($exe) { Invoke-Logged "$label-run" $exe @() $dir 5000 } else { $null }
+                $ok = $r -and (Test-Started $r) -and -not $r.TimedOut -and $r.ExitCode -eq 0 -and (Get-Out $r) -ceq "10`n20`n30`n"
+                Add-Observation "$config/$label" $ok "exit=$(if ($r) { $r.ExitCode })"
+            }
 
             # 3: 戻るhandlerは2000msでTimedOut、出力は"1"と印だけ
             $exe = Build-Exe $compiler $std $opt $dir 'nonreturn' "$gen/freestanding_nonreturn_fail.c" $returning $true
@@ -258,7 +266,7 @@ foreach ($compiler in $Compilers.Keys) {
 
 Write-Summary
 $syntaxCount = @($Summary | Where-Object { $_.name -like 'syntax/*' }).Count
-$runExpected = 16 * $(if ($NegativeControl) { 5 } else { 4 })
+$runExpected = 16 * ($trapFailCases.Count * $(if ($NegativeControl) { 2 } else { 1 }) + $trapOkCases.Count + 2)
 $runObserved = @($Summary | Where-Object { $_.name -match '^(gcc|clang)-c\d+-O\d/' }).Count
 if ($syntaxInputs.Count -eq 0 -or $syntaxCount -ne $syntaxInputs.Count * 8) { $Failures.Add("expected $($syntaxInputs.Count * 8) syntax observations, got $syntaxCount") }
 if ($runObserved -ne $runExpected) { $Failures.Add("expected $runExpected run observations, got $runObserved") }

@@ -27,6 +27,8 @@ fn probe{suffix}(mode: i32) -> std.Result<Unit, io.Error> {{
     }} else if mode == 2 {{
         let bad: [u8; 2] = [65, 255];
         io.{prefix}println_bytes(&bad, io.Newline::Lf())?;
+    }} else if mode == 4 {{
+        io.{prefix}print('あ')?;
     }} else {{
         io.{prefix}flush()?;
     }}
@@ -153,6 +155,10 @@ def cases(windows):
     yield "implicit-second", (0, 0, 2, 1 if windows else 2, 2), 3, b"body" if windows else b"body\n"
     yield "explicit-ok", (3, 0, 0, 0, 1), 0, b"pending"
     yield "explicit-failure", (3, 0, 1, 0, 1), 3, b"pending"
+    # A character is one write of its whole UTF-8 sequence, like a string.
+    yield "char-write", (4, 1, 0, 1, int(windows)), 2, b""
+    yield "char-ok", (4, 0, 0, 1, 1), 0, "あ".encode()
+    yield "char-implicit-flush", (4, 0, 1, int(not windows), 1), 3, b"" if windows else "あ".encode()
 
 
 def check(exe, execute, trap):
@@ -176,7 +182,7 @@ def check(exe, execute, trap):
 
 def verify(directory, full, trap):
     return matrix.verify(directory, lambda exe, execute: check(exe, execute, trap),
-                         4 if trap else 20, full)
+                         4 if trap else 26, full)
 
 
 def run_checks(directory, full):

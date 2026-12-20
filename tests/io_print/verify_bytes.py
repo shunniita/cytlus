@@ -25,6 +25,7 @@ fn code(r: std.Result<Unit, io.Error>) -> i32 {
     };
 }
 """
+CASES = 770
 DRIVER = """#include <stdlib.h>
 #include "generated.c"
 int main(int argc, char **argv) {
@@ -48,6 +49,41 @@ def values():
     yield "japanese", "", '"日本語"', "日本語".encode()
     yield "nul", "", r'"a\0b"', b"a\0b"
     yield "empty", "", '""', b""
+    for name, literal, text in (("A", "'A'", "A"), ("e-acute", "'é'", "é"), ("hiragana", "'あ'", "あ"),
+                                ("emoji", "'😀'", "😀"), ("nul", r"'\0'", "\0")):
+        yield "char-" + name, "", literal, text.encode()
+
+
+def sprintf_body(fmt, args, data):
+    return f"""let mut b: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0];
+        let n = match (io.sprintf(&mut b[0..8], "{fmt}", {args})) {{
+            std.Result::Ok(c) => c,
+            std.Result::Err(_) => -1i64,
+        }};
+        if n != {len(data)} {{ return 4; }}
+        return code(io.print_bytes(&b[0..{len(data)}]));"""
+
+
+# Widths count bytes, so padding after a multi-byte character is shorter than its column width.
+PRINTF_CASES = (
+    ("printf-chars", r"""return code(io.printf("%c|%c|%c|%c", 'A', 'あ', '😀', '\0'));""",
+     "A|あ|😀|\0".encode()),
+    ("printf-width", r"""return code(io.printf("%-5c|%5c|%5c|%2c|%-2c|%d%c", 'x', 'y', 'あ', 'あ', 'あ', 7, 'z'));""",
+     "x    |    y|  あ|あ|あ|7z".encode()),
+    ("sprintf-left", sprintf_body("%c%-5c%c", r"""'A', 'あ', '\0'""", "Aあ  \0".encode()),
+     "Aあ  \0".encode()),
+    ("sprintf-right", sprintf_body("%5c|%2c", "'😀', 'x'", " 😀| x".encode()), " 😀| x".encode()),
+)
+
+# The generated program contains only the %c conversion, so no other format section can mask a missing one.
+ONLY_C_SOURCE = PRELUDE + r"""#[export] fn onlyC() -> i32 {
+    return code(io.printf("%-4c|%c|%3c|%c", 'あ', 'A', '😀', '\0'));
+}
+"""
+ONLY_C_DRIVER = """#include "generated.c"
+int main(void) { return onlyC(); }
+"""
+ONLY_C_EXPECTED = "あ |A|😀|\0".encode()
 
 
 def sequence(*calls):
@@ -91,6 +127,8 @@ def expected(native):
         for call, nl in byte_modes(native):
             data = fixture.expected_stdout_no_nl if nl is None else fixture.expected_with_newline(nl)
             yield f"{call}-{fixture.id}", int(not fixture.valid), data
+    for name, _, data in PRINTF_CASES:
+        yield "io." + name, 0, data
 
 
 def exports(source):
@@ -117,6 +155,9 @@ def exports(source):
         }}""")
         for mode in range(len(modes)):
             yield f"fixture{index}({mode})"
+    for index, (_, body, _) in enumerate(PRINTF_CASES):
+        source.append(f"#[export] fn printf{index}() -> i32 {{ {body} }}")
+        yield f"printf{index}()"
 
 
 def generate(directory):
@@ -138,9 +179,16 @@ def check(exe, execute):
         if actual != (status, *streams):
             raise RuntimeError(f"{name}: expected {(status, *streams)!r}, got {actual!r}")
         count += 1
-    if count != 756:
-        raise RuntimeError(f"expected 756 cases, got {count}")
+    if count != CASES:
+        raise RuntimeError(f"expected {CASES} cases, got {count}")
     print(f"PASS {count} cases", flush=True)
+
+
+def check_only_c(exe, execute):
+    proc = execute([exe], label="only-c", timeout=10)
+    if (proc.returncode, proc.stdout, proc.stderr) != (0, ONLY_C_EXPECTED, b""):
+        raise RuntimeError(f"only-c: got {(proc.returncode, proc.stdout, proc.stderr)!r}")
+    print("PASS only-c 1 case", flush=True)
 
 
 def verify(directory, full):
@@ -148,7 +196,13 @@ def verify(directory, full):
     if errors or len(ALL_CASES) != 82 or sum(c.valid for c in ALL_CASES) != 20:
         raise RuntimeError(f"expected 20 valid and 62 invalid fixtures: {errors}")
     generate(directory)
-    return matrix.verify(directory, check, 756, full)
+    only_c = directory / "only-c"
+    only_c.mkdir()
+    (only_c / "only_c.cyt").write_bytes(ONLY_C_SOURCE.encode())
+    (only_c / "driver.c").write_bytes(ONLY_C_DRIVER.encode())
+    matrix.transpile(only_c, runtime.run.build_cytlusc(), "only_c.cyt")
+    matrix.verify(only_c, check_only_c, 1, full)
+    return matrix.verify(directory, check, CASES, full)
 
 
 if __name__ == "__main__":

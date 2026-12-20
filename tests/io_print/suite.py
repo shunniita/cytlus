@@ -29,7 +29,7 @@ def native(root):
                                generate_locale=os.name != "nt" and "WSL_DISTRO_NAME" in os.environ)
     docs.main(root / "docs")
     # Require all independent stage reports, including both failure drivers.
-    stages = {"bytes": 756, "traits": 39, "failures/inject": 20, "failures/trap": 4,
+    stages = {"bytes": 770, "bytes/only-c": 1, "traits": 39, "failures/inject": 26, "failures/trap": 4,
               "interop": 40 if os.name == "nt" else 4, "float": 68, "float-locale": 4}
     for name, cases in stages.items():
         matrix.validate(json.loads((root / name / "results.json").read_text(encoding="utf-8")), cases)

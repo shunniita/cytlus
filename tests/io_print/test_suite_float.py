@@ -36,14 +36,19 @@ class FloatSuiteTests(unittest.TestCase):
                 examples[-1]["configurations"].pop(next(iter(examples[-1]["configurations"])))
             (directory / "results.json").write_text(json.dumps(examples), encoding="utf-8")
         def failures(directory, full):
-            for name, count in (("inject", 20), ("trap", 4)):
+            for name, count in (("inject", 26), ("trap", 4)):
                 child = directory / name
                 child.mkdir()
                 stage(name, count)(child)
+        def bytes_stage(directory, full):
+            stage("bytes", 770)(directory)
+            child = directory / "only-c"
+            child.mkdir()
+            stage("only-c", 1)(child)
         temp_root = Path.home() / "AI-Temp/work"
         temp_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=temp_root) as tmp:
-            with patch.object(suite.verify_bytes, "verify", stage("bytes", 756)), \
+            with patch.object(suite.verify_bytes, "verify", bytes_stage), \
                  patch.object(suite.verify_traits, "verify", stage("traits", 39)), \
                  patch.object(suite.verify_os_interop, "verify", stage("interop", 40 if suite.os.name == "nt" else 4)), \
                  patch.object(suite.verify_float, "verify", stage("float", 68)), \
