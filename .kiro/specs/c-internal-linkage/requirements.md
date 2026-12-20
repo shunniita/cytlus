@@ -1,6 +1,6 @@
 # Requirements Document
 
-本書は要件の草案で、利用者の承認を受けていない。正式承認済みの `module-reachability` の保持規則を改訂し、既存の利用者の C とのリンクに影響するため、設計へ進む前に利用者の承認を受ける。
+2026-12-21 に shunniita が `67a9c80` の版を承認した。Neon（Gemini）と Astra（Codex）の独立レビューを2巡受け、2巡目の指摘を反映した版を Astra が GO と判定した。設計では、保持が変わる入力で生成名の違いを正規化し、保持する関数の本体もできるだけ比較する方法を検討する（Astra の申し送り）。
 
 ## Project Description (Input)
 **困っている人:** Cytlus の生成 C を、ほかの C ファイルと一緒にリンクする利用者。
