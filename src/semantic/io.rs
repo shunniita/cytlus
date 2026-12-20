@@ -14,6 +14,7 @@ pub enum IoLeaf {
     F32,
     F64,
     Bool,
+    Char,
     Text,
     Bytes,
     Line,
@@ -35,7 +36,7 @@ pub(super) struct IoBindings {
     error_enum: EnumId,
     sprintf_error: Option<EnumId>,
     pub(super) format_targets: HashMap<String, FunctionId>,
-    leaves: [(FunctionId, IoLeaf); 9],
+    leaves: [(FunctionId, IoLeaf); 10],
     input: Option<InputBindings>,
     /// 公開関数・非公開の空行転送先・転送する引数個数の組。
     empty_lines: [(FunctionId, FunctionId, usize); 4],
@@ -214,6 +215,7 @@ impl IoBindings {
             leaf(IoLeaf::F32)?,
             leaf(IoLeaf::F64)?,
             leaf(IoLeaf::Bool)?,
+            leaf(IoLeaf::Char)?,
             leaf(IoLeaf::Text)?,
             leaf(IoLeaf::Bytes)?,
             leaf(IoLeaf::Line)?,
@@ -352,6 +354,7 @@ impl IoLeaf {
             Self::F32 => ("leaf_f32", value(ResolvedType::Float(FloatWidth::F32))),
             Self::F64 => ("leaf_f64", value(ResolvedType::Float(FloatWidth::F64))),
             Self::Bool => ("leaf_bool", value(ResolvedType::Bool)),
+            Self::Char => ("leaf_char", value(ResolvedType::Char)),
             Self::Text => ("leaf_text", value(ResolvedType::Str)),
             Self::Bytes => (
                 "leaf_bytes",

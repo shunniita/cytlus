@@ -59,6 +59,8 @@ impl CodeGenerator<'_> {
             ("float_digits", &io.float_digits),
             ("write_f32", &io.write_f32),
             ("write_f64", &io.write_f64),
+            ("encode_utf8", &io.encode_utf8),
+            ("write_char", &io.write_char),
         ];
         let formats = [
             ("format_core", "cytlus_io_fmt_sink", &io.fmt_sink),
@@ -169,6 +171,7 @@ impl CodeGenerator<'_> {
             IoLeaf::F32 => format!("{}({stream}, {})", io.write_f32.as_ref()?, input?),
             IoLeaf::F64 => format!("{}({stream}, {})", io.write_f64.as_ref()?, input?),
             IoLeaf::Bool => format!("{}({stream}, {})", io.write_bool.as_ref()?, input?),
+            IoLeaf::Char => format!("{}({stream}, {})", io.write_char.as_ref()?, input?),
             IoLeaf::Text => {
                 let names = self.names.strings()?;
                 input?;

@@ -104,7 +104,7 @@
   - _Boundary: io 実行時コード_
   - _Depends: 1.2_
   - _Requirements: 7.1, 7.3, 7.4_
-- [ ] 6.2 `io.Print` を `char` に実装する
+- [x] 6.2 `io.Print` を `char` に実装する
   - `io` に文字の出力の雛形と `impl Print for char` を加え、雛形を実行時の文字の出力に置き換える。leaf の数を固定している箇所（`IoBindings` と `tests/io_print.rs`）を更新し、到達性に文字の出力の需要を加える。生成器のセクション表（`src/codegen/io.rs`）と C 名（`src/cnames/io.rs`）に文字の出力と符号化を加え、文字の出力が符号化を必要とする依存を記録する。
   - 4つの出力関数とその `_with`・`_ref` 版、`io.Print` の境界を持つ汎用関数に `char` を渡すと、UTF-8 の1〜4バイトが書かれ、成功と失敗が既存の規則で返る。`char` を出力しないプログラムには新しいセクションが出ない。freestanding では `io` を使えない。タスク1の io の互換性の入力で関数の C 名が開始版と一致する。
   - _Depends: 3.3, 6.1_
@@ -119,6 +119,7 @@
 - [ ] 7. 実行して確かめる
 - [ ] 7.1 出力のバイト列と freestanding の停止を既存の手順で確かめる
   - 既存の E2E は hosted で、非0の終了だけを停止と判定し、出力のバイト列を比べない。新しい手順は作らず、既存の手順に `char` の事例を加える: freestanding の停止は `tests/freestanding/run_matrix.ps1`（handler のリンク、終了コード42と印の確認）、出力のバイト列は `tests/io_print/verify_bytes.py`。
+  - 文字の出力の書き込み失敗と flush 失敗を、既存の `tests/io_print/verify_failures.py` に `char` の事例として加え、`io.Error::Write()` と `io.Error::Flush()` が返ることを確かめる（6.2 のゲートレビューの指摘）。
   - 加えた事例で、停止する入力と停止しない入力、既知の出力を、両手順が成功と失敗として正しく判定する。
   - _Requirements: 1.8, 6.5, 7.1, 7.3_
 - [ ] 7.2 E2E と snapshot を加える

@@ -13,6 +13,8 @@ pub struct IoRuntimeNeeds {
     pub bool_fmt: bool,
     pub f32_fmt: bool,
     pub f64_fmt: bool,
+    pub char_fmt: bool,
+    pub encode_utf8: bool,
     pub utf8_validate: bool,
     pub newline: bool,
     pub write_bytes: bool,
@@ -43,6 +45,10 @@ impl IoRuntimeNeeds {
             IoLeaf::F32 => self.f32_fmt = true,
             IoLeaf::F64 => self.f64_fmt = true,
             IoLeaf::Bool => self.bool_fmt = true,
+            IoLeaf::Char => {
+                self.char_fmt = true;
+                self.encode_utf8 = true;
+            }
             IoLeaf::Text => {}
             IoLeaf::Read | IoLeaf::ReadLine => {
                 self.read_byte = true;

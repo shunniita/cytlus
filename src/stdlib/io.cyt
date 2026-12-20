@@ -229,3 +229,16 @@ impl Print for f64 {
         return leaf_f64(value, dest);
     }
 }
+
+// Placed last: earlier items keep their line numbers and impl numbering, which generated C and diagnostics expose.
+fn leaf_char(value: char, dest: Stream) -> std.Result<Unit, Error> {
+    value;
+    dest;
+    return std.Result::<Unit, Error>::Err(Error::Write());
+}
+
+impl Print for char {
+    fn write(value: &Self, dest: Stream) -> std.Result<Unit, Error> {
+        return leaf_char(value, dest);
+    }
+}
