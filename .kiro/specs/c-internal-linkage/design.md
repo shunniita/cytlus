@@ -80,9 +80,9 @@ Rust の既存のコンパイラと、試験の PowerShell・Python 3。新し�
 |---|---|---|
 | `src/validated.rs` | 変更 | `is_public_main(id)` を足す。`is_instance`・`is_impl` の隣に置く |
 | `src/entry_point.rs` | 変更 | `plan_entry_point` の `main` の判定を `is_public_main` に置き換える。試験の `KeepSet::All` を直す |
-| `src/reachability.rs` | 変更 | 関数の起点の条件を変える。`KeepSet::All` を、関数は新しい起点で選び、関数以外の宣言は旧 `All` と同じく全部を残す形に置き換え、`with_required_selection` を削除する。古い注釈（349行目）と試験を直す |
+| `src/reachability.rs` | 変更 | 関数の起点の条件を変える。`KeepSet::All` を、関数は新しい起点で選び関数以外の宣言は印に従って全部残す形に置き換え、`with_required_selection` を削除する。`pub fn compute(validated)` は CLI の経路の印で動く形のまま残し、入口を指定する `pub(crate) fn compute_for_entry(validated, keep_all_non_functions: bool)` を足す。古い注釈（349行目）と試験を直す |
 | `src/lib.rs` | 変更 | 入口ごとの旧 `All` の条件（CLI の経路と `compile_with_profile`）を求めて `KeepSet::compute` に渡す（198-202・239-243） |
-| `src/codegen.rs` | 変更 | リンケージの条件（1163-1171）を置き換える。`CodeGenerator::new`・`with_profile`（515）・`with_keep_set`（557）の `KeepSet::All` と `with_required_selection` を `KeepSet::compute` に直す |
+| `src/codegen.rs` | 変更 | リンケージの条件（1163-1171）を置き換える。`CodeGenerator::new`・`with_profile`（515）・`with_keep_set`（560）の `KeepSet::All` と `with_required_selection` を `KeepSet::compute` に直す |
 | `src/cnames.rs` | 変更 | 試験用の `CNames::build`（365）の `KeepSet::All` を直す。採番は変えない |
 
 ### 試験と比較基準
@@ -99,6 +99,7 @@ Rust の既存のコンパイラと、試験の PowerShell・Python 3。新し�
 | 上記以外の実行試験 | 確認 | 名前の検索では、連結・マクロ・動的に組み立てた呼び出しを見落とす。コンパイラの変更後に `tests/arith/run_arith.ps1` を含む全実行試験を走らせ、リンクに失敗したものを同じ方針で移行する |
 | `tests/c_internal_linkage/freeze_baseline.py` | 新規 | パッチを当てた `9808ecd` の `cytlusc` で、入力ごとの比較基準・到達性の事実・期待する保持・参照出力（生成 C・header・stderr・終了コード）を一度だけ凍結する |
 | `tests/c_internal_linkage/baseline.patch` | 新規 | 比較基準の worktree にだけ当てる。到達性の事実の書き出しと、外から与えた保持する関数での生成（参照出力）を加える。環境変数がなければ生成を変えない |
+| `tests/c_internal_linkage_entry.rs` | 新規 | ライブラリの入口（`compile_with_profile`）で、旧 `All` の条件が CLI と違う入力の結果を参照出力と比べる |
 | `tests/c_internal_linkage/compat.py` | 新規 | 現在の `cytlusc` の結果を参照出力と比べ、要件 3.1–3.5 と 3.8 を入力ごとに判定する。自己試験を持つ |
 | `tests/c_internal_linkage/compat/inventory.json.gz` | 新規 | 凍結した比較基準。入力の `.cyt` と C の本文も含める |
 | `tests/c_internal_linkage/compat/inputs/*.cyt` | 新規 | 本仕様で加える入力（要件 6.3・6.5・6.6 の各事例） |
@@ -133,8 +134,8 @@ impl ValidatedProgram {
 - 関数の起点を「`function.export.is_some() || validated.is_public_main(id)`」にする（`reachability.rs:157`）。具体化と impl のメソッドは従来どおり起点にしない。
 - 到達の辺は変えない。保持する関数の本体と、その中の無名関数の本体（`facts.children`）の直接の呼び出しと、callback として外部関数に渡す関数をたどる（`reachability.rs:181-215`）。
 - 関数は `import` の有無と profile によらず同じ起点で選ぶ（2.4、2.5）。`KeepSet::compute` は「関数以外の宣言を全部残すか」の印を引数で受け取り、`lib.rs` が入口ごとの旧 `All` の条件から印を決めて渡す。`with_required_selection` は削除する。
-- 関数以外の宣言の選択は変えない。比較基準で `KeepSet::All` になっていた入力では、旧 `All` と同じく、struct・enum・不透明な型（`extern "C" type`）・外部関数と、配列・tuple・slice・`str` の型定義（`uses_str` を含む）をすべて残す。比較基準で `All` になる条件は入口ごとに違うので、それぞれをそのまま移す。CLI の経路は `reachability.rs:141-149`（literal の本体・具体化・import・impl・汎用の struct や enum がない入力）、ライブラリの `compile_with_profile`（`lib.rs:198-202`）は「import も具体化もなく、`with_required_selection` が `compute` に上げない（callable も impl もない）入力」で、汎用の struct・enum があっても `All` になる。両方の入口で、同じ入力を比較基準と比べる試験を置く（Astra の例: `extern "C" type spare; struct Box<T> { value: T } fn main() {}`）。そうでない入力では従来の `Selected` の規則（root の外部関数と root の型引数のない struct・enum を起点にする。163-167、226-243）を使う。`KeepSet` は変種 `All` をなくし、この区別を「関数以外の宣言を全部残すか」の印として持つ。旧 `All` の条件を満たし、`extern "C" type spare;` のように使わない不透明な型だけを持つ入力で、前方宣言 `struct spare;` が比較基準どおり残ることを試験する（Astra の確認）。
-- 関数から決まる問い合わせ（helper・`io_needs`・`uses_c_int`・無名関数）は、どちらの入力でも保持する関数から決める。型定義を残すときは、その型が参照する型（`cytlus_array_str_1` が参照する `str` など）も残し、未定義の型が出ないようにする。旧 `All` の入力では、使わない関数だけが必要としていた型定義も比較基準どおり残る。要件 2.7 は出力しないものへの参照を禁じるだけなので、型を残すことはこれに反しない。保持が変わらない入力では、旧 `All` が全関数から決めた結果と一致する。`KeepSet` のすべての問い合わせを棚卸しし、どちらに属するかを実装のタスクで表にする。
+- 関数以外の宣言の選択は変えない。比較基準で `KeepSet::All` になっていた入力では、旧 `All` と同じく、struct・enum・不透明な型（`extern "C" type`）・外部関数と、配列・tuple・slice・`str` の型定義（`uses_str` を含む）をすべて残す。比較基準で `All` になる条件は入口ごとに違うので、それぞれをそのまま移す。CLI の経路は `reachability.rs:141-149`（literal の本体・具体化・import・impl・汎用の struct や enum がない入力）、ライブラリの `compile_with_profile`（`lib.rs:198-202`）は「import も具体化もなく、かつ CLI の条件を満たすか callable も impl もない入力」（`!module_input && !has_instances && (cli_all || (!has_callables && impls.is_empty()))`）で、汎用の struct・enum があっても、`fn(...)` の引数型だけがあっても `All` になり得る（Neon の例: `extern "C" type spare; fn take(cb: fn(i32) -> i32) {} fn main() {}`）。両方の入口で、同じ入力を比較基準と比べる試験を置く（Astra の例: `extern "C" type spare; struct Box<T> { value: T } fn main() {}`）。そうでない入力では従来の `Selected` の規則（root の外部関数と root の型引数のない struct・enum を起点にする。163-167、226-243）を使う。`KeepSet` は変種 `All` をなくし、この区別を「関数以外の宣言を全部残すか」の印として持つ。旧 `All` の条件を満たし、`extern "C" type spare;` のように使わない不透明な型だけを持つ入力で、前方宣言 `struct spare;` が比較基準どおり残ることを試験する（Astra の確認）。
+- `KeepSet` の9つの問い合わせの振り分けは次のとおり。`keeps_function`・`keeps_body`・`keeps_function_site`・`keeps_site`・`io_needs`・`nullable_opaque_returns` は常に保持する関数から答える（`uses_c_int`・helper・停止の入口・callback の入口・外部関数の長さの検査はこれらを通して決まる）。`keeps_type`・`keeps_extern`・`uses_str` は、印があれば常に真、なければ従来の `Selected` の計算で答える。`PlanLedger`（`codegen/sequencing.rs:34` の `KeepSet::All`）は保持する関数の本体だけを対象に直す。型定義を残すときは、その型が参照する型（`cytlus_array_str_1` が参照する `str` など）も残し、未定義の型が出ないようにする。旧 `All` の入力では、使わない関数だけが必要としていた型定義も比較基準どおり残る。要件 2.7 は出力しないものへの参照を禁じるだけなので、型を残すことはこれに反しない。保持が変わらない入力では、旧 `All` が全関数から決めた結果と一致する。`KeepSet` のすべての問い合わせを棚卸しし、どちらに属するかを実装のタスクで表にする。
 - 公開関数がなければ関数の起点は空になり、関数は1つも出力されない（2.6）。意味解析はこれより前に終わるので、使わない関数の誤りもこれまでどおり報告される（2.3）。
 - helper・停止の入口・型定義・外部関数の prototype は既存の規則で保持する関数から決まるので、使わない関数だけが必要としていたものは出力されない（旧 `All` の入力で全部残す関数以外の宣言を除く）（2.7、4.1、4.3）。
 
@@ -177,8 +178,8 @@ let linkage = if external { "" } else { "static " };
 
 `tests/c_internal_linkage/baseline.patch` を `target/wt-cil-baseline`（`9808ecd` の worktree）にだけ当てて build する。パッチは次の2つの環境変数を読む。どちらも指定しなければ、パッチのない `cytlusc` と同じに動く。
 
-- `CYTLUS_DUMP_FACTS=<path>`: 意味解析の後、定義済み関数ごとに、ID・C 名・module・`#[export]` の有無・公開の `main` かどうか・具体化か・impl のメソッドか・比較基準の保持集合に入っていたか（`keep_set.keeps_function(id)`）と、関数の間の辺（本体と無名関数の本体の直接の呼び出し、callback として渡す関数。`reachability.rs:181-215` と同じ取り出し方）を JSON で書く。
-- `CYTLUS_KEEP_FUNCTIONS=<path>`: ファイルに列挙した関数 ID だけを保持する関数として C を生成する。関数以外の選択は、比較基準のその入口の規則のまま、保持する関数から決める（`Selected` の入口では起点を指定の集合に置き換え、本体・callback・外部関数・型の閉包・io の需要は既存の計算をそのまま使う。`All` の入口では `keeps_function` と `keeps_body` を指定の集合に限り、`keeps_type`・`keeps_extern`・`uses_str` は旧 `All` の値のまま返す。`keeps_body` を限らないと、除いた関数の本体から `c_int`（`validated.rs:635-664`）や helper（`codegen.rs:658-694`）の需要が残る）。参照出力の生成時には、実際の保持集合と、定義済み関数ごとの最終の C 名・既存のリンケージ・整形済みの prototype と定義の先頭行も書き出す。入口の計画・C 名の割り当て・生成・header・`plan_limits_names` の診断は、この保持集合でそのまま動く。
+- `CYTLUS_DUMP_FACTS=<path>`: 保持集合の計算の直後、入口の計画より前（`lib.rs:202` の後）に書く。入口の計画で拒否する入力（条件付きの衝突）でも事実が出る。定義済み関数ごとに、ID・module・owner・名前・`#[export]` の有無・具体化か・impl のメソッドか・比較基準の保持集合に入っていたか（生の属性だけを書き、公開の `main` の判定は Python で行う。判定の二重実装を増やさないため）（`keep_set.keeps_function(id)`）と、関数の間の辺（本体と無名関数の本体の直接の呼び出し、callback として渡す関数。`reachability.rs:181-215` と同じ取り出し方）を JSON で書く。
+- `CYTLUS_KEEP_FUNCTIONS=<path>`: ファイルに列挙した関数 ID だけを保持する関数として C を生成する。関数以外の選択は、比較基準のその入口の規則のまま、保持する関数から決める（`Selected` の入口では起点を指定の集合に置き換え、本体・callback・外部関数・型の閉包・io の需要は既存の計算をそのまま使う。`All` の入口では `keeps_function` と `keeps_body` を指定の集合に限り、`keeps_type`・`keeps_extern`・`uses_str` は旧 `All` の値のまま返す。`keeps_body` を限らないと、除いた関数の本体から `c_int`（`validated.rs:635-664`）や helper（`codegen.rs:658-694`）の需要が残る）。参照出力の生成時には、C 名の割り当ての後（`lib.rs:212` の後）で、実際の保持集合と、定義済み関数ごとの最終の C 名・既存のリンケージ（`is_instance || is_impl || is_entry_body || checked_shift` なら `static`）・`format_signature_with_type` が作る1行の prototype と定義の先頭行も書き出す。`Selected` の入口では、列挙していない定義済み関数を到達の計算が足したら `assert!` で止める。`CYTLUS_LIBRARY_ENTRY=1` のときは CLI の代わりに `compile_with_profile` を通す（ライブラリの入口の比較に使う。新しいコンパイラ側は同じ入力を Rust の統合試験 `tests/c_internal_linkage_entry.rs` で参照出力と比べる）。入口の計画・C 名の割り当て・生成・header・`plan_limits_names` の診断は、この保持集合でそのまま動く。
 
 パッチは比較基準の保持集合の問い合わせを外から制限するだけにとどめ、生成のコードは変えない。
 
@@ -201,12 +202,14 @@ let linkage = if external { "" } else { "static " };
 
 1. **受理と診断（3.1、3.2）**: 保持の計算より前で拒否した入力は、比較基準と終了コード・stderr が一致し C が空であること。それ以外は、終了コードと stderr が参照出力とバイト単位で一致すること。拒否した入力では生成 C が空であること。参照出力の受理・診断が比較基準と違う入力は、`intended_changes` に人が確かめた印があること。
 2. **公開関数（1.1–1.4、1.6）**: 現在の C で `static` のない関数の定義が、事実の `#[export]` 関数と公開の `main`（freestanding はその名前、hosted は C の `int main(void)`）にちょうど一致すること。
-3. **生成 C と header（3.3–3.5）**: 参照出力の生成時に書き出した関数の情報から、既存のリンケージを持たない（`static` も `extern` も付かない）非公開の定義済み関数を選び、整形済みの prototype と定義の先頭行に完全一致する行をそれぞれちょうど1つ探して先頭に `static ` を補う。見つからない・2つ以上ある場合は失敗にする。既に `static` の関数（具体化・impl のメソッド・hosted の入口の本体・検査付きシフト）と `extern` の行は変えない。補った結果が、現在の生成 C とバイト単位で一致すること。header は参照出力とバイト単位で一致すること。
+3. **生成 C と header（3.3–3.5）**: 参照出力の生成時に書き出した関数の情報から、既存のリンケージを持たない（`static` も `extern` も付かない）非公開の定義済み関数を選び、整形済みの prototype と定義の先頭行に完全一致する行をそれぞれちょうど1つ探して先頭に `static ` を補う。見つからない・2つ以上ある場合は失敗にし、補った行の数が「既存のリンケージを持たない非公開の保持する関数の数×2」と一致することを確かめる。既に `static` の関数（具体化・impl のメソッド・hosted の入口の本体・検査付きシフト）と `extern` の行は変えない。補った結果が、現在の生成 C とバイト単位で一致すること。header は参照出力とバイト単位で一致すること。
 4. **新たに受理した入力（3.8）**: 比較基準が拒否し参照出力が受理した入力も、3 の比較を行う。build と実行は `run_link.ps1` が確かめる。
 5. **自己試験**:
    - 需要の消失: 使わない関数の中だけに `c_int` の変換・境界検査・io の読み書きがある入力（旧 `All` の入口と `Selected` の入口の両方）で、参照出力と現在の出力のどちらからも、その需要による include・helper・改名が消えていることを、参照出力とは別に文字列で確かめる（両方が同じように取り残す誤りを検出するため）。
    - 期待する保持の計算: 手で求めた辺と保持の集合を持つ小さな入力（自己再帰・相互再帰・無名関数の本体からだけ呼ぶ関数・callback としてだけ使う関数・関数と同名の局所変数・旧規則でも出力しなかった非 root の関数）で、事実と Python の到達計算が一致すること。
    - パッチ: 環境変数なしの結果がパッチのない `cytlusc` と全入力で一致すること。`CYTLUS_KEEP_FUNCTIONS` に比較基準の保持集合をそのまま渡した結果も比較基準と一致すること。
+   - `static` の補い: 複数語の戻り値（`unsigned long long`・`struct Tag *`）、関数ポインターの仮引数、既に `static` の検査付きシフト・具体化・callback の入口、io の leaf を置き換えた関数を含む入力で、補う行と件数が正しいこと。
+   - 旧 `All` の入口の共通誤り: 使わない関数だけが `c_int`・検査・文字列の演算・callback・評価の計画を使う入力を、`run_link.ps1` で `-Werror=unused-function` を付けて build・リンクする。ライブラリの入口でも、パッチなしの比較基準との一致を確かめる。
    - 比較器: 現在の出力を改ざんした写し（関数を1つ残す・消す、`static` を外す・余分に付ける、本体の1文字を変える、診断を1つ消す、拒否した入力に C を混ぜる）をすべて拒否し、改ざんしない写しを受理すること。
 
 完了時に、本機能の版で同じ形式の一覧（生成 C・header・stderr・事実）を作り、後続の仕様の比較基準として保存する（6.10）。
