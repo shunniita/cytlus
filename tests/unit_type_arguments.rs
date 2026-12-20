@@ -214,7 +214,7 @@ fn nested_unit_branches_leave_the_diagnostic_to_the_consumer() {
             &format!("fn u() {{}} fn main() {{ match ({input}) {{ _ => 0 }}; }}"),
             &[(
                 input,
-                "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `Unit`",
+                "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `Unit`",
             )],
         );
     }
@@ -1230,7 +1230,7 @@ fn unit_literal_errors_point_to_the_relevant_syntax() {
         "fn main() { match (()) { _ => 0 }; }",
         &[(
             "()",
-            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `Unit`",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `Unit`",
         )],
     );
     rejects(

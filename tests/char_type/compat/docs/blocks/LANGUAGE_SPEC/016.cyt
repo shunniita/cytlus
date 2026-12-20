@@ -1,0 +1,10 @@
+fn main() -> i32 {
+    let product: std.Option<u8> = checked_mul(100, 3);
+    return match(product) {
+        std.Option::Some(_) => 1,
+        std.Option::None() => match(checked_mul(6, 7)) {
+            std.Option::Some(value) => value,
+            std.Option::None() => 2
+        }
+    };
+}

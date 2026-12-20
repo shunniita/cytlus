@@ -1,0 +1,55 @@
+struct Counter {
+    value: i32,
+}
+
+fn bump(r: &mut i32) {
+    r += 1;
+}
+
+fn index_fn(count: &mut i32) -> i32 {
+    count += 1;
+    return 1;
+}
+
+fn main() -> i32 {
+    let mut a: i32 = 10;
+    a += 5;
+    a -= 3;
+    a *= 2;
+    a /= 4;
+    a %= 4;
+    a |= 8;
+    a &= 11;
+    a ^= 6;
+    a <<= 2;
+    a >>= 1;
+
+    let mut f: f64 = 1.5;
+    f += 2.5;
+    f -= 1.0;
+    f *= 3.0;
+    f /= 2.0;
+
+    let mut c = Counter { value: 10 };
+    c.value += 5;
+    bump(&mut c.value);
+
+    (a) += 1;
+
+    let mut arr: [i32; 3] = [10, 20, 30];
+    let mut eval_count: i32 = 0;
+    arr[index_fn(&mut eval_count)] += 5;
+
+    let mut sum: i32 = 0;
+    for (let mut i: i32 = 0; i < 4; i += 1) {
+        sum += i;
+    }
+
+    if a != 25 { return 1; }
+    if f < 4.49 || f > 4.51 { return 2; }
+    if c.value != 16 { return 3; }
+    if arr[1] != 25 || eval_count != 1 { return 4; }
+    if sum != 6 { return 5; }
+
+    return 0;
+}

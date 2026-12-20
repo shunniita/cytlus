@@ -1,0 +1,15 @@
+#[move] struct Handle { n: i32 }
+struct Packet { handle: Handle }
+struct Copy { n: i32 }
+fn relay(value: Handle) -> Handle { return value; }
+fn consume(packet: Packet) -> i32 { return packet.handle.n; }
+fn main() -> i32 {
+    let original = Copy { n: 2 };
+    let copied = original;
+    let mut x = Handle { n: 3 };
+    let packet = Packet { handle: relay(x) };
+    x = Handle { n: 4 };
+    x = x;
+    if consume(packet) + x.n + original.n + copied.n != 11 { return 1; }
+    return 0;
+}

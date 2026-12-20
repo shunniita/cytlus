@@ -1,0 +1,13 @@
+const COLUMNS: i32 = 3;
+
+struct Row<T> { values: [T; COLUMNS] }
+
+fn row<T>(values: [T; COLUMNS]) -> Row<T> {
+    return Row::<T> { values: values };
+}
+
+fn main() -> i32 {
+    let readings: [i32; 1 + 2] = [4, 8, 9];
+    let sample = row::<i32>(readings);
+    return sample.values[0] + sample.values[2];
+}

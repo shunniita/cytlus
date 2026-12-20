@@ -1,0 +1,8 @@
+fn main() -> i32 {
+    let mut value: i32 = 40;
+    let mut limit: i32 = 50;
+    std.swap(&mut value, &mut limit);
+    let bounded = std.clamp::<i32>(value, 0, 42);
+    let input = std.Option::<i32>::Some(bounded);
+    return std.unwrap_or(input, 0);
+}

@@ -1,0 +1,13 @@
+fn in_stock(count: std.Option<i32>) -> std.Option<bool> {
+    let n = count?;
+    return std.Option::<bool>::Some(n > 0);
+}
+
+fn main() -> i32 {
+    let count = std.Option::<i32>::Some(3);
+    return match(in_stock(count)) {
+        std.Option::Some(true) => 0,
+        std.Option::Some(false) => 1,
+        std.Option::None() => 2
+    };
+}

@@ -178,6 +178,8 @@ pub(crate) fn prepare(program: &Program) -> ConstPreparation {
     result
 }
 
+pub(super) const CHAR_UNSUPPORTED: &str = "constant evaluation does not support `char`";
+
 pub(super) fn scalar_type(
     syntax: &TypeSyntax,
     context: &str,
@@ -194,6 +196,10 @@ pub(super) fn scalar_type(
     {
         if ty.is_integer() || ty == ResolvedType::Bool {
             return Some(ty);
+        }
+        if ty == ResolvedType::Char {
+            diagnostics.push(Diagnostic::new(CHAR_UNSUPPORTED, syntax.span()));
+            return None;
         }
         if let ResolvedType::CInt(kind) = ty {
             diagnostics.push(super::c_int_position_diagnostic(

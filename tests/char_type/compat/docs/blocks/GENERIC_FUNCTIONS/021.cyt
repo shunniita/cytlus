@@ -1,0 +1,9 @@
+fn id<T>(value: T) -> T { return value; }
+fn row<T>(values: [T; 2]) -> [T; 2] { return values; }
+fn main() -> i32 {
+    let values = row::<i32>([40, 2]);
+    let value: u8 = id::<u8>(1);
+    let b = true;
+    let bounded = std.min::<u8>(value, if b { 1 } else { 2 });
+    return values[0] + values[1] + (bounded as i32) - 1;
+}

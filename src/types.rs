@@ -362,9 +362,9 @@ pub enum IntegerEmission {
 /// 意味解析と生成の双方から見える必要があるため、依存方向上の共有点であるこの層に置きます。
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct CastPlan {
-    /// 変換元。固定幅整数型またはCの整数型に限ります。
+    /// 変換元。固定幅整数型またはCの整数型に限ります。`char` は `char as u32` の変換元だけです。
     pub source: ResolvedType,
-    /// 変換先。固定幅整数型またはCの整数型に限ります。
+    /// 変換先。固定幅整数型またはCの整数型に限ります。`char` は `u8 as char` と `u32 as char` の変換先だけです。
     pub target: ResolvedType,
 }
 
@@ -409,6 +409,27 @@ impl CastPlan {
             (ResolvedType::CInt(source), ResolvedType::CInt(target)) => source != target,
             (ResolvedType::CInt(_), ResolvedType::Int { .. })
             | (ResolvedType::Int { .. }, ResolvedType::CInt(_)) => true,
+            (
+                ResolvedType::Int {
+                    width: IntWidth::W32,
+                    signed: false,
+                },
+                ResolvedType::Char,
+            ) => true,
+            (
+                ResolvedType::Int {
+                    width: IntWidth::W8,
+                    signed: false,
+                },
+                ResolvedType::Char,
+            )
+            | (
+                ResolvedType::Char,
+                ResolvedType::Int {
+                    width: IntWidth::W32,
+                    signed: false,
+                },
+            ) => false,
             _ => panic!("a cast plan requires integer or C integer source and target types"),
         }
     }
@@ -775,8 +796,7 @@ pub enum ResolvedPattern {
     },
     IntegerRange {
         interval: IntegerInterval,
-        width: IntWidth,
-        signed: bool,
+        ty: ResolvedType,
     },
     Bool(bool),
     String(std::sync::Arc<str>),
@@ -1145,6 +1165,8 @@ pub enum ResolvedType {
     Float(FloatWidth),
     /// 不変のUTF-8テキスト。値は静的storageのbyte列と長さの組です。
     Str,
+    /// Unicodeスカラー値。数値型ではありません。
+    Char,
     Struct(StructId),
     Enum(EnumId),
     OpaqueParameter {
@@ -1180,6 +1202,24 @@ pub enum TypeDefinition {
 }
 
 impl ResolvedType {
+    /// 値が取りうる区間の列。整数は1区間、`char` はサロゲートを除く2区間、それ以外は `None`。
+    pub(crate) fn scalar_domain(&self) -> Option<Vec<IntegerInterval>> {
+        match *self {
+            Self::Int { width, signed } => Some(vec![IntegerInterval::domain(width, signed)]),
+            Self::Char => Some(vec![
+                IntegerInterval {
+                    first: 0,
+                    limit: 0xD800,
+                },
+                IntegerInterval {
+                    first: 0xE000,
+                    limit: 0x11_0000,
+                },
+            ]),
+            _ => None,
+        }
+    }
+
     /// 整数型であるかを返します。演算子の受理領域と明示変換の判定が共有します。
     pub fn is_integer(&self) -> bool {
         matches!(self, ResolvedType::Int { .. })

@@ -1,0 +1,5 @@
+trait Score { fn score(x: Self) -> i32; }
+fn score_shared<T: Score>(x: &T) -> i32 {
+    return Score::<T>::score(x);
+}
+fn main() {}

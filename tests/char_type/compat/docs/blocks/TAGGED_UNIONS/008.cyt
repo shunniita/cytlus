@@ -1,0 +1,8 @@
+import answer;
+fn main() -> i32 {
+    let first: i32 = answer.evaluate(answer.Answer::Yes(41));
+    return match (answer.Answer::No()) {
+        answer.Answer::Yes(value) => value,
+        answer.Answer::No() => first,
+    };
+}

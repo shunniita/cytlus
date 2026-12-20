@@ -1,0 +1,14 @@
+#[move]
+struct Resource { id: i32 }
+
+fn consume(r: Resource) {}
+
+fn main() -> i32 {
+    let r = Resource { id: 1 };
+    while (true) {
+        consume(r);
+        break;
+    }
+    consume(r);
+    return 0;
+}

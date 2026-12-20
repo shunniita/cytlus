@@ -321,12 +321,13 @@ fn io_print_local_errors_are_identical_with_and_without_candidate() {
 
 const BUNDLED_IO: &str = include_str!("../src/stdlib/io.cyt");
 
-const IO_LEAVES: [(&str, &str); 9] = [
+const IO_LEAVES: [(&str, &str); 10] = [
     ("leaf_signed", "1, s"),
     ("leaf_unsigned", "1, s"),
     ("leaf_f32", "1.5, s"),
     ("leaf_f64", "1.5, s"),
     ("leaf_bool", "true, s"),
+    ("leaf_char", "'a', s"),
     ("leaf_text", "\"x\", s"),
     ("leaf_bytes", "&buf, s"),
     ("leaf_line", "io.Newline::Lf(), s"),
@@ -501,6 +502,7 @@ fn io_print_classifies_only_checked_bundled_ids() {
         ("leaf_f32", IoLeaf::F32),
         ("leaf_f64", IoLeaf::F64),
         ("leaf_bool", IoLeaf::Bool),
+        ("leaf_char", IoLeaf::Char),
         ("leaf_text", IoLeaf::Text),
         ("leaf_bytes", IoLeaf::Bytes),
         ("leaf_line", IoLeaf::Line),
@@ -577,7 +579,7 @@ fn io_print_checked_instances_and_empty_lines_never_emit_placeholders() {
     }
 }
 
-const RUNTIME_HELPERS: [&str; 10] = [
+const RUNTIME_HELPERS: [&str; 12] = [
     "cytlus_io_write_bytes",
     "cytlus_io_flush",
     "cytlus_io_write_unsigned",
@@ -588,6 +590,8 @@ const RUNTIME_HELPERS: [&str; 10] = [
     "cytlus_io_float_digits",
     "cytlus_io_write_f32",
     "cytlus_io_write_f64",
+    "cytlus_io_encode_utf8",
+    "cytlus_io_write_char",
 ];
 
 fn assert_runtime_sections(c: &str, needs: &IoRuntimeNeeds) {
@@ -602,6 +606,8 @@ fn assert_runtime_sections(c: &str, needs: &IoRuntimeNeeds) {
         needs.f32_fmt || needs.f64_fmt,
         needs.f32_fmt,
         needs.f64_fmt,
+        needs.encode_utf8,
+        needs.char_fmt,
     ];
     for (helper, wanted) in RUNTIME_HELPERS.into_iter().zip(wanted) {
         assert_eq!(c.contains(&format!("{helper}(")), wanted, "{helper}\n{c}");
@@ -715,6 +721,46 @@ fn io_print_each_leaf_runs_with_only_its_runtime() {
 }
 
 #[test]
+fn io_print_char_writes_utf8_bytes_through_every_output_function() {
+    let native: &[u8] = if cfg!(windows) { b"\r\n" } else { b"\n" };
+    for literal in ["'A'", "'\u{e9}'", "'\u{3042}'", "'\u{1f600}'", "'\\0'"] {
+        let ch = literal.trim_matches('\'');
+        let bytes = if ch == "\\0" {
+            vec![0]
+        } else {
+            ch.as_bytes().to_vec()
+        };
+        let root = format!(
+            "{RUN_PRELUDE}fn show<T: io.Print>(x: T) -> i32 {{ return code(io.print(x)); }}
+fn main() -> i32 {{
+    let c: char = {literal};
+    let lf = io.Newline::Lf();
+    let r = code(io.print(c)) + code(io.println(c)) + code(io.println_with(c, lf))
+        + code(io.print_ref(&c)) + code(io.println_ref(&c, lf)) + show::<char>(c);
+    let e = code(io.eprint(c)) + code(io.eprintln(c)) + code(io.eprintln_with(c, lf))
+        + code(io.eprint_ref(&c)) + code(io.eprintln_ref(&c, lf));
+    return r + e;
+}}"
+        );
+        let files = sources(&[("main.cyt", &root)]);
+        let c = compile_program_with_test_io("main.cyt", &files, TargetProfile::Hosted, BUNDLED_IO)
+            .unwrap_or_else(|failure| panic!("{literal}: {:?}", messages(&failure.diagnostics)));
+        assert_runtime_sections(&c, &reached(&root).1);
+        let with = |tail: &[&[u8]]| {
+            let mut out = Vec::new();
+            for part in tail {
+                out.extend_from_slice(&bytes);
+                out.extend_from_slice(part);
+            }
+            out
+        };
+        let stdout = with(&[b"", native, b"\n", b"", b"\n", b""]);
+        let stderr = with(&[b"", native, b"\n", b"", b"\n"]);
+        assert_eq!(run_generated(&c), (0, stdout, stderr), "{literal}");
+    }
+}
+
+#[test]
 fn io_print_unused_io_import_matches_output_without_it() {
     let main = "#[export] fn add(a: i32, b: i32) -> i32 { return a + b; }
 fn main() -> i32 { return add(1, 2); }";
@@ -816,6 +862,15 @@ fn io_print_runtime_needs_follow_direct_empty_line_and_trait_paths() {
             vec![IoLeaf::Bool],
             IoRuntimeNeeds {
                 bool_fmt: true,
+                ..write
+            },
+        ),
+        (
+            "io.print('a');",
+            vec![IoLeaf::Char],
+            IoRuntimeNeeds {
+                char_fmt: true,
+                encode_utf8: true,
                 ..write
             },
         ),
@@ -939,6 +994,7 @@ fn io_print_every_builtin_type_by_value_borrow_and_generic_wrapper() {
         ("u32", "32"),
         ("u64", "64"),
         ("bool", "true"),
+        ("char", "'a'"),
         ("str", "\"text\""),
     ];
     let mut body = String::new();

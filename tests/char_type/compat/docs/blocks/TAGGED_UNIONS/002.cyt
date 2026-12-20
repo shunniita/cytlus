@@ -1,0 +1,1 @@
+fn main() { let r = std.Result::<Unit, i32>::Ok(); }

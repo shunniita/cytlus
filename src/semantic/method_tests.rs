@@ -1160,6 +1160,7 @@ fn method_propagation_orders_receiver_places_and_explicit_arguments() {
             fn put(c: &mut Self, n: i32) { c.n = n; }
         }
         fn effect() -> i32 { return 1; }
+        fn generic<T>(value: T) -> T { return value; }
         fn test(ro: [Cell; 2], slice: &mut [Cell], pos: i32,
                 idx: std.Result<i32, u8>, arg: std.Result<i32, u8>) -> std.Result<i32, u8> {
             let mut rw: [Cell; 2] = [Cell { n: 0 }, Cell { n: 0 }];

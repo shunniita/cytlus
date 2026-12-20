@@ -1,0 +1,45 @@
+extern "C" fn record(value: i32);
+
+#[move]
+struct Handle { id: i32 }
+
+fn acquire() -> Handle {
+    record(10);
+    return Handle { id: 7 };
+}
+
+fn close(h: Handle) { record(20 + h.id); }
+
+fn proc(fail: bool) -> std.Result<Handle, i32> {
+    let h = acquire();
+    errdefer close(h);
+    if fail { return std.Result::<Handle, i32>::Err(9); }
+    return std.Result::<Handle, i32>::Ok(h);
+}
+
+fn finish(h: Handle) -> i32 {
+    record(30);
+    let id = h.id;
+    close(h);
+    return id;
+}
+
+fn other_success() -> std.Result<i32, i32> {
+    let h = acquire();
+    errdefer close(h);
+    return std.Result::<i32, i32>::Ok(42);
+}
+
+#[export]
+fn run_example(mode: i32) -> i32 {
+    if mode == 2 {
+        return match(other_success()) {
+            std.Result::Ok(value) => value,
+            std.Result::Err(code) => -code
+        };
+    }
+    return match(proc(mode != 0)) {
+        std.Result::Ok(h) => finish(h),
+        std.Result::Err(code) => -code
+    };
+}

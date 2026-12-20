@@ -441,7 +441,8 @@ impl ReferenceTable {
             | Expression::FloatLiteral { .. }
             | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
-            | Expression::StringLiteral { .. } => {}
+            | Expression::StringLiteral { .. }
+            | Expression::CharLiteral { .. } => {}
         }
     }
 }

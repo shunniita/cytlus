@@ -1,0 +1,1 @@
+struct Box<T = i32> { field: T }

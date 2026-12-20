@@ -1,0 +1,5 @@
+fn keep(xs: &mut [i32]) { let saved = xs; }
+fn main() {
+    let mut a: [i32; 2] = [4, 7];
+    keep(&mut a);
+}

@@ -59,6 +59,8 @@ impl CodeGenerator<'_> {
             ("float_digits", &io.float_digits),
             ("write_f32", &io.write_f32),
             ("write_f64", &io.write_f64),
+            ("encode_utf8", &io.encode_utf8),
+            ("write_char", &io.write_char),
         ];
         let formats = [
             ("format_core", "cytlus_io_fmt_sink", &io.fmt_sink),
@@ -67,6 +69,7 @@ impl CodeGenerator<'_> {
             ("format_stream", "cytlus_io_fmt_drain", &io.fmt_drain),
             ("format_int", "cytlus_io_fmt_int", &io.fmt_int),
             ("format_text", "cytlus_io_fmt_text", &io.fmt_text),
+            ("format_char", "cytlus_io_fmt_char", &io.fmt_char),
             ("format_float", "cytlus_io_fmt_float", &io.fmt_float),
         ];
         let replacements: Vec<_> = helpers
@@ -169,6 +172,7 @@ impl CodeGenerator<'_> {
             IoLeaf::F32 => format!("{}({stream}, {})", io.write_f32.as_ref()?, input?),
             IoLeaf::F64 => format!("{}({stream}, {})", io.write_f64.as_ref()?, input?),
             IoLeaf::Bool => format!("{}({stream}, {})", io.write_bool.as_ref()?, input?),
+            IoLeaf::Char => format!("{}({stream}, {})", io.write_char.as_ref()?, input?),
             IoLeaf::Text => {
                 let names = self.names.strings()?;
                 input?;
@@ -256,6 +260,10 @@ impl CodeGenerator<'_> {
                     names.len
                 ))
             }
+            Char => Some(format!(
+                "{}(&sink, {argument}, {flags}, {width});",
+                io.fmt_char.as_ref()?
+            )),
             Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral => {
                 Some(format!(
                     "{}(&sink, {argument}, '{symbol}', {options});",

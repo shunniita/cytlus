@@ -1,0 +1,14 @@
+fn last(xs: &[i32]) -> i32 {
+    let n: i64 = xs.len;
+    return xs[n - 1];
+}
+fn relay(xs: &[i32]) -> i32 {
+    return last(&xs);
+}
+fn main() -> i32 {
+    let mut a: [i32; 2] = [4, 7];
+    let b: [i32; 3] = [2, 3, 5];
+    let total = relay(&a) + relay(&b);
+    a[0] = 9;
+    return total + a[0] - 21;
+}

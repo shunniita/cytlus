@@ -1,0 +1,16 @@
+import east;
+import west;
+
+pub struct Point { x: i32 }
+
+impl Point {
+    pub fn unused(point: &Self) -> i32 { return point.x; }
+}
+
+fn value() -> i32 { return 3; }
+
+fn main() -> i32 {
+    let east_point = east.make();
+    let west_point = west.make();
+    return east_point.value() + east_point.value() + west_point.value() + value();
+}

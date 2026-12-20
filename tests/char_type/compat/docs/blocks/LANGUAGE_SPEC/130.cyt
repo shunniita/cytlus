@@ -1,0 +1,5 @@
+fn inspect(xs: &mut [i32], first: &i32) {}
+fn main() {
+    let mut a: [i32; 2] = [4, 7];
+    inspect(&mut a, &a[0]);
+}

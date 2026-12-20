@@ -1,0 +1,3 @@
+defer close(fd);
+defer if (opened) { close(fd); }
+defer { a(); b(); }

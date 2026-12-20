@@ -1,0 +1,9 @@
+fn reading() -> (i32, bool) {
+    return (42, true);
+}
+
+fn main() -> i32 {
+    let p = reading();
+    if p.1 { return p.0; }
+    return 0;
+}

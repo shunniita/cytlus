@@ -1,0 +1,10 @@
+fn row<T: Copy>(values: [T; 2], seed: T) -> [T; 2] {
+    return [values[0], seed];
+}
+fn main() -> i32 {
+    let values: [i32; 2] = [40, 99];
+    let inferred = row(values, 2);
+    let literal = row([40, 99], 2i32);
+    let explicit = row::<i32>([40, 99], 2);
+    return inferred[0] + literal[1] + explicit[1] - 2;
+}

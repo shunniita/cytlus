@@ -1,0 +1,20 @@
+import io;
+
+fn code(result: std.Result<Unit, io.Error>) -> i32 {
+    return match (result) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(e) => match (e) {
+            io.Error::InvalidUtf8() => 1,
+            io.Error::Write() => 2,
+            io.Error::Flush() => 3,
+        },
+    };
+}
+
+fn main() -> i32 {
+    let text: [u8; 6] = [227, 129, 130, 227, 129, 132];
+    if code(io.println_bytes(&text[0..3], io.Newline::Native())) != 0 {
+        return 10;
+    }
+    return code(io.print_bytes(&text[3..5]));
+}

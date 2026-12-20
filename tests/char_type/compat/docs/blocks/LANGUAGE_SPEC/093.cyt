@@ -1,0 +1,22 @@
+extern "C" fn record(value: i32);
+
+fn process(flag: bool) -> i32 {
+    let mut x: i32 = 10;
+    defer record(1);
+    defer record(2);
+    defer x = 99; // 戻り値の評価後に実行されるため、戻り値には影響しません
+
+    if (flag) {
+        defer record(3); // ifブロックを抜けるときに実行されます
+        record(4);
+    }
+
+    record(5);
+    return x; // 戻り値10が確定した後に外側のdeferが逆順で実行されます
+}
+
+fn main() -> i32 {
+    let result = process(true);
+    record(result);
+    return 0;
+}

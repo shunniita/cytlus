@@ -1,0 +1,2 @@
+enum Answer { Value(i32), End }
+fn main() -> i32 { let answer: Answer = Answer::Value(); return 0; }

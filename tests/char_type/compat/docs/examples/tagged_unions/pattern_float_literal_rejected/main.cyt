@@ -1,0 +1,4 @@
+fn main() -> i32 {
+    let x: f64 = 0.5;
+    return match (x) { 0.5 => 1, _ => 2 };
+}

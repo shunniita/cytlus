@@ -1,0 +1,8 @@
+#[move] struct Handle { n: i32 }
+fn consume(value: Handle) {}
+fn main() -> i32 {
+    let x = Handle { n: 1 };
+    consume(x);
+    x = Handle { n: 2 };
+    return 0;
+}

@@ -24,7 +24,7 @@ fn load(
     }
     let (mut loaded, std) = crate::modules::load_for_compilation("main.cyt", &sources).unwrap();
     let (checked, formats) = std
-        .map(|std| crate::synthesize_helpers(&mut loaded, std))
+        .map(|std| crate::attach_helpers(&mut loaded, std))
         .unzip();
     (loaded, checked, formats)
 }
@@ -691,7 +691,7 @@ fn check_provisional(root: &str, domain: &str) -> (AnalyzedBodies, Vec<Diagnosti
     let mut loaded = pass.loaded;
     let (checked, formats) = pass
         .bundled_std
-        .map(|std| crate::synthesize_helpers(&mut loaded, std))
+        .map(|std| crate::attach_helpers(&mut loaded, std))
         .unzip();
     check_declarations(
         &loaded.program,

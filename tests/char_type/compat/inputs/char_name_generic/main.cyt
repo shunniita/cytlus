@@ -1,0 +1,5 @@
+fn id<char>(x: char) -> char { return x; }
+
+fn main() -> i32 {
+    return id::<i32>(0);
+}

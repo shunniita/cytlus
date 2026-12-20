@@ -1,0 +1,5 @@
+enum E { Hit(i32), Miss }
+fn main() -> i32 {
+    let E::Hit(x) = E::Hit(x) else { return 0; };
+    return 0;
+}

@@ -1,0 +1,19 @@
+import io;
+
+struct Pair { a: i32, b: i32 }
+
+impl io.Print for Pair {
+    fn write(p: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        io.print_ref(&p.a)?;
+        io.write_str(",", dest)?;
+        return io.Print::<i32>::write(&p.b, dest);
+    }
+}
+
+fn main() -> i32 {
+    let p = Pair { a: 1, b: 2 };
+    return match (io.print_ref(&p)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}

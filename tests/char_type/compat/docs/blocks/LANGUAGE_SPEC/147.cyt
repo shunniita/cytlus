@@ -1,0 +1,26 @@
+import io;
+
+#[move]
+struct Item { n: i32 }
+
+impl io.Print for Item {
+    fn write(item: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        io.write_str("Item#", dest)?;
+        return io.Print::<i32>::write(&item.n, dest);
+    }
+}
+
+fn show() -> std.Result<Unit, io.Error> {
+    let item = Item { n: 7 };
+    io.print_ref(&item)?;
+    io.print(" ")?;
+    io.println_ref(&item, io.Newline::Native())?;
+    return io.println(item);
+}
+
+fn main() -> i32 {
+    return match (show()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}

@@ -1,0 +1,18 @@
+fn write(fail: bool) -> std.Result<Unit, i32> {
+    if fail { return std.Result::<Unit, i32>::Err(7); }
+    return std.Result::<Unit, i32>::Ok(());
+}
+fn run(n: &mut i32, fail: bool) -> std.Result<Unit, i32> {
+    defer { n += 1; }
+    write(fail)?;
+    n += 10;
+    return write(false);
+}
+fn main() -> i32 {
+    let mut n = 0;
+    let first = run(&mut n, false);
+    let u = match (first) { std.Result::Ok(x) => x, std.Result::Err(_) => () };
+    u;
+    let second = run(&mut n, true);
+    return match (second) { std.Result::Ok(_) => 0, std.Result::Err(e) => n + e };
+}

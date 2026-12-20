@@ -1,0 +1,12 @@
+struct Reading { value: i32, valid: bool }
+
+fn score(reading: Reading) -> i32 {
+    return match (reading) {
+        Reading { valid: true, value: n } => n,
+        Reading { valid: false, value: _ } => 0,
+    };
+}
+
+fn main() -> i32 {
+    return score(Reading { value: 42, valid: true });
+}

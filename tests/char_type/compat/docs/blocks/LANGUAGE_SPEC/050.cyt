@@ -1,0 +1,26 @@
+struct Pair { left: i32, right: i32 }
+fn read(value: &i32) -> i32 { return value; }
+fn write(value: &mut i32, replacement: i32) { value = replacement; }
+fn read_parameter(value: i32) -> i32 { return read(&value); }
+fn sum(first: &i32, second: &i32) -> i32 { return first + second; }
+fn copy_field(destination: &mut i32, source: &i32) { destination = source; }
+fn forward(value: &mut i32) -> i32 {
+    write(&mut value, 7);
+    return read(&value);
+}
+fn main() -> i32 {
+    let mut number = 1;
+    let result = forward(&mut number);
+    let copy = read(&number);
+    write(&mut number, 9);
+    if result != 7 { return 1; }
+    if copy != 7 { return 2; }
+    if number != 9 { return 3; }
+    if read_parameter(number) != 9 { return 4; }
+    if sum(&number, &number) != 18 { return 5; }
+    let mut pair = Pair { left: 1, right: 9 };
+    copy_field(&mut pair.left, &pair.right);
+    if pair.left != 9 { return 6; }
+    if pair.right != 9 { return 7; }
+    return 0;
+}

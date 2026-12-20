@@ -1,0 +1,7 @@
+enum E { Item }
+
+impl E {
+    fn Item(e: Self) {}
+}
+
+fn main() {}

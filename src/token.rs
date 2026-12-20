@@ -22,6 +22,45 @@ pub enum LexErrorKind {
     UnknownStringEscape(char),
     InvalidByteLiteral(ByteLiteralProblem),
     UnterminatedByteLiteral,
+    InvalidCharLiteral(CharLiteralProblem),
+    UnterminatedCharLiteral,
+    /// 文字列リテラル中の不正な `\u{...}`。
+    InvalidUnicodeEscape(UnicodeEscapeProblem),
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum UnicodeEscapeProblem {
+    MissingOpenBrace,
+    Empty,
+    TooManyDigits,
+    NotHex,
+    MissingCloseBrace,
+    /// 診断文へ書かれた値をそのまま示すため、値を持つ。
+    Surrogate(u32),
+    TooLarge(u32),
+}
+
+impl UnicodeEscapeProblem {
+    fn message(&self) -> String {
+        let reason = match self {
+            Self::MissingOpenBrace => "expected `{` after `\\u`",
+            Self::Empty => "expected 1 to 6 hex digits between `{` and `}`",
+            Self::TooManyDigits => "more than 6 hex digits",
+            Self::NotHex => "contains a character that is not a hex digit",
+            Self::MissingCloseBrace => "expected a closing `}`",
+            Self::Surrogate(value) => {
+                return format!(
+                    "invalid unicode escape `\\u{{{value:X}}}`: surrogate code points are not characters"
+                );
+            }
+            Self::TooLarge(value) => {
+                return format!(
+                    "invalid unicode escape `\\u{{{value:X}}}`: the maximum code point is U+10FFFF"
+                );
+            }
+        };
+        format!("invalid unicode escape: {reason}")
+    }
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -41,6 +80,29 @@ impl ByteLiteralProblem {
             Self::TooLong => "more than one character".into(),
             Self::NotPrintable => "non-printable ASCII character".into(),
             Self::NotAscii => "non-ASCII character".into(),
+            Self::UnescapedQuote => "unescaped single quote".into(),
+            Self::UnknownEscape(ch) => format!("unknown escape `\\{}`", ch.escape_default()),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum CharLiteralProblem {
+    Empty,
+    /// 2つ以上のスカラー値。結合文字を後ろに付けた `é` も含む。
+    TooLong,
+    /// U+0000〜U+001F と U+007F をそのまま書いた。
+    Control,
+    UnescapedQuote,
+    UnknownEscape(char),
+}
+
+impl CharLiteralProblem {
+    fn message(&self) -> String {
+        match self {
+            Self::Empty => "empty character literal".into(),
+            Self::TooLong => "more than one character".into(),
+            Self::Control => "control character must be escaped".into(),
             Self::UnescapedQuote => "unescaped single quote".into(),
             Self::UnknownEscape(ch) => format!("unknown escape `\\{}`", ch.escape_default()),
         }
@@ -77,6 +139,14 @@ impl LexErrorKind {
             LexErrorKind::UnterminatedByteLiteral => {
                 "unterminated byte literal: expected a closing `'` on the same line".into()
             }
+            LexErrorKind::InvalidCharLiteral(problem) => format!(
+                r#"invalid character literal: {}; write one character or one of \n \r \t \\ \' \" \0 \u{{...}}"#,
+                problem.message()
+            ),
+            LexErrorKind::UnterminatedCharLiteral => {
+                "unterminated character literal: expected a closing `'` on the same line".into()
+            }
+            LexErrorKind::InvalidUnicodeEscape(problem) => problem.message(),
         }
     }
 }
@@ -105,6 +175,8 @@ pub enum TokenType {
     },
     /// 文字列リテラル
     String(String),
+    /// 文字リテラル
+    Char(char),
 
     // Operators
     Question,

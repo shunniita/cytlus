@@ -19,6 +19,8 @@ STRICT = ["-Wall", "-Wextra", "-Wpedantic", "-Wunused", "-Werror"]
 WINDOWS_MOCK = SOURCE.with_name("test_runtime_windows.c")
 EXPECTED_WRITE = (b"a\x00b\n", b"e\r\n")
 FORMAT = SOURCE.with_name("test_runtime_format.c")
+CHAR = SOURCE.with_name("test_runtime_char.c")
+CHAR_CODEPOINTS = [0, 0x7F, 0x80, 0x7FF, 0x800, 0xFFFF, 0x10000, 0x10FFFF]
 FORMAT_VALUES = [
     0, -128, 127, -32768, 32767, -2**31, 2**31 - 1, -2**63, 2**63 - 1,
     0, 255, 65535, 2**32 - 1, 2**64 - 1,
@@ -136,6 +138,12 @@ def verify(directory):
         subprocess.run(["wsl", "-e", *fmt] if platform == "wsl" else fmt, cwd=directory, env=env, check=True, timeout=180)
         wanted = expected_format(b"\r\n" if platform == "windows" else b"\n")
         expect(execute(platform, [exe], directory), (0, wanted, wanted), "format")
+        count += 1
+        chars = [path(CHAR) if arg == path(SOURCE) else arg for arg in command]
+        print(subprocess.list2cmdline(chars), flush=True)
+        subprocess.run(["wsl", "-e", *chars] if platform == "wsl" else chars, cwd=directory, env=env, check=True, timeout=180)
+        wanted = b"".join(chr(cp).encode() + b"\n" for cp in CHAR_CODEPOINTS)
+        expect(execute(platform, [exe], directory), (0, wanted, wanted), "char")
         count += 1
         verify_utf8(platform, command, env, exe, directory)
         count += len(ALL_CASES) + 1

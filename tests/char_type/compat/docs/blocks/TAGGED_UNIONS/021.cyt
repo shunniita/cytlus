@@ -1,0 +1,6 @@
+fn main() -> i32 {
+    return match ((true, 0, 42)) {
+        (true, .., value) => value,
+        _ => 1,
+    };
+}

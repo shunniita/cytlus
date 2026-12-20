@@ -565,6 +565,7 @@ fn render_type<'a, 'b>(
         ResolvedType::CInt(kind) => kind.cytlus_name().to_string(),
         ResolvedType::Float(width) => float_type_name(*width).to_string(),
         ResolvedType::Str => "str".to_string(),
+        ResolvedType::Char => "char".to_string(),
         ResolvedType::Enum(_) | ResolvedType::Struct(_) => {
             let id = match ty {
                 ResolvedType::Enum(id) => NamedTypeId::Enum(*id),
@@ -1053,6 +1054,9 @@ pub(crate) fn type_literal_expression(
 /// 変換先の型はオペランドへ伝播させません。伝播させると `-1 as u8` の `-1` が `u8` として
 /// 型付けされ、「符号なし整数への単項マイナス」という別の誤りに化けます。オペランドを
 /// 独立に型付けしてから変換するので、`-1 as u8` は範囲外の変換として報告されます。
+/// 例外は変換先が `char` の接尾辞なし整数リテラルで、`65 as char` が成立するよう `u32` を
+/// 伝播させます。単項マイナス付きは伝播させると同じ誤りへ化けるので、値で判定します。
+/// 負なら `-1 as u32` と同じ範囲外の診断、`-0` は 0 として受け付けます。
 ///
 /// 診断の位置はすべて変換式の全体です。変換の可否は変換元と変換先の組で決まるので、
 /// 片方だけを指しても書き手はどちらを直せばよいか分かりません。
@@ -1072,16 +1076,35 @@ fn type_cast(
     let invalid_storage = cx
         .move_kinds
         .check_aggregate_storage(target, &resolved, cx.diagnostics);
-    let source = operand_type(operand, None, cx);
+    // 接尾辞のないリテラルだけを u32 として型付けし、`65 as char` を i32 の変換にしない
+    let unsuffixed_literal =
+        resolved == ResolvedType::Char && is_unsuffixed_integer_literal(operand);
+    let negated = matches!(operand, Expression::Prefix { .. });
+    let supply = (unsuffixed_literal && !negated).then_some(ResolvedType::Int {
+        width: IntWidth::W32,
+        signed: false,
+    });
+    let source = operand_type(operand, supply.as_ref(), cx);
     if invalid_storage {
         return TypeResult::Poisoned;
     }
-    let (Some(source), false) = (source, resolved.contains_unknown()) else {
+    let (Some(mut source), false) = (source, resolved.contains_unknown()) else {
         return TypeResult::Poisoned;
     };
+    if unsuffixed_literal && negated {
+        let value = eval_integer_const(operand).expect("a negated integer literal is a constant");
+        if value < 0 {
+            cx.report(format!("`{value}` does not fit in `u32`"), cast);
+            return TypeResult::Poisoned;
+        }
+        source = ResolvedType::Int {
+            width: IntWidth::W32,
+            signed: false,
+        };
+    }
 
-    let is_castable_integer = |ty: &ResolvedType| ty.is_integer() || ty.is_c_int();
-    if !is_castable_integer(&source) || !is_castable_integer(&resolved) {
+    let castable = conversion_is_supported(&source, &resolved);
+    if !castable {
         let from = cx.show(&source);
         let to = cx.show(&resolved);
         cx.report(
@@ -1115,11 +1138,42 @@ fn type_cast(
                 return TypeResult::Poisoned;
             }
         }
-        _ => unreachable!("an integer or C integer type is `Int` or `CInt`"),
+        ResolvedType::Char => {
+            if let Some(value) = eval_integer_const(operand)
+                && !is_scalar_value(value)
+            {
+                cx.report(format!("`{value}` is not a valid `char`"), cast);
+                return TypeResult::Poisoned;
+            }
+        }
+        _ => unreachable!("an integer, C integer or char type is accepted here"),
     }
 
     cx.casts.record(cast, source, resolved.clone());
     TypeResult::Known(resolved)
+}
+
+/// 整数どうしに加え、`char` は `c as u32`・`u8 as char`・`u32 as char` だけを受け付けます。
+fn conversion_is_supported(source: &ResolvedType, target: &ResolvedType) -> bool {
+    let fixed = |ty: &ResolvedType, bits| matches!(ty, ResolvedType::Int { width, signed: false } if width.bits() == bits);
+    match (source, target) {
+        (ResolvedType::Char, target) => fixed(target, 32),
+        (source, ResolvedType::Char) => fixed(source, 8) || fixed(source, 32),
+        (source, target) => {
+            (source.is_integer() || source.is_c_int()) && (target.is_integer() || target.is_c_int())
+        }
+    }
+}
+
+fn is_unsuffixed_integer_literal(expr: &Expression) -> bool {
+    matches!(
+        innermost_numeric_literal(expr),
+        Some(Expression::IntegerLiteral { token, .. }) if integer_suffix_of(token).is_none()
+    )
+}
+
+fn is_scalar_value(value: i128) -> bool {
+    (0..=0x10FFFF).contains(&value) && !(0xD800..=0xDFFF).contains(&value)
 }
 
 fn eval_c_int_cast_const(operand: &Expression, cx: &TypingContext<'_>) -> Option<i128> {
@@ -1326,7 +1380,8 @@ fn integer_order(ty: &ResolvedType) -> (u8, u8) {
             (u8::from(!*signed), bits)
         }
         ResolvedType::CInt(kind) => (2, *kind as u8),
-        _ => unreachable!("a cast plan holds only integer or C integer types"),
+        ResolvedType::Char => (3, 0),
+        _ => unreachable!("a cast plan holds only integer, C integer or char types"),
     }
 }
 
@@ -1874,13 +1929,17 @@ impl BinaryKind {
     /// オペランドとして受理する型かを返します。
     fn accepts(self, ty: &ResolvedType) -> bool {
         match self {
-            BinaryKind::Arithmetic | BinaryKind::Ordering => ty.is_numeric(),
+            BinaryKind::Arithmetic => ty.is_numeric(),
+            BinaryKind::Ordering => ty.is_numeric() || *ty == ResolvedType::Char,
             BinaryKind::Remainder | BinaryKind::Shift | BinaryKind::Bitwise => ty.is_integer(),
             BinaryKind::Equality => {
                 ty.is_numeric()
                     || matches!(
                         ty,
-                        ResolvedType::Bool | ResolvedType::Str | ResolvedType::Unit
+                        ResolvedType::Bool
+                            | ResolvedType::Str
+                            | ResolvedType::Unit
+                            | ResolvedType::Char
                     )
             }
             BinaryKind::Logical => *ty == ResolvedType::Bool,
@@ -2104,6 +2163,7 @@ fn type_expression_inner(
         } => super::tagged_unions::type_constructor(expr.span(), type_name, variant, arguments, cx),
         Expression::UnitLiteral { .. } => TypeResult::Known(ResolvedType::Unit),
         Expression::Boolean { .. } => TypeResult::Known(ResolvedType::Bool),
+        Expression::CharLiteral { .. } => TypeResult::Known(ResolvedType::Char),
         Expression::StringLiteral { .. } => {
             cx.strings.literal_seen = true;
             TypeResult::Known(ResolvedType::Str)
@@ -4926,7 +4986,8 @@ fn type_format_value(
                 signed == actual
             }
             (ResolvedType::Float(_), ResolvedType::Float(_))
-            | (ResolvedType::Str, ResolvedType::Str) => true,
+            | (ResolvedType::Str, ResolvedType::Str)
+            | (ResolvedType::Char, ResolvedType::Char) => true,
             _ => false,
         };
         if accepted {
@@ -4939,6 +5000,7 @@ fn type_format_value(
         ResolvedType::Int { signed: false, .. } => "an unsigned integer",
         ResolvedType::Float(_) => "a floating-point number",
         ResolvedType::Str => "a string",
+        ResolvedType::Char => "a character",
         _ => unreachable!("validated format parameter"),
     };
     let symbol = conversion.symbol();

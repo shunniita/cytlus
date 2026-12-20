@@ -1,0 +1,26 @@
+const fn brighten(level: u8, step: u8) -> u8 {
+    return saturating_add(level, step);
+}
+
+const fn dim(level: u8, step: u8) -> u8 {
+    return saturating_sub(level, step);
+}
+
+const fn calibrate(raw: i8, offset: i8) -> i8 {
+    return saturating_add(raw, offset);
+}
+
+const START_LEVEL: u8 = brighten(250, 10);
+const START_SENSOR: i8 = calibrate(-125, -10);
+const SAMPLE_COUNT: i32 = saturating_add(2, 1);
+
+fn main() -> i32 {
+    let level: u8 = brighten(200, 10);
+    let dimmed: u8 = dim(3, 7);
+    let low: i8 = calibrate(-125, -10);
+    let high: i8 = saturating_sub(124i8, -10);
+    let samples: [i8; SAMPLE_COUNT] = [low, 0, high];
+    if START_LEVEL != 255u8 || level != 210u8 || dimmed != 0u8 { return 1; }
+    if START_SENSOR != -128i8 || samples[0] != -128i8 || samples[2] != 127i8 { return 2; }
+    return 0;
+}

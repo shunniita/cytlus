@@ -1,0 +1,10 @@
+fn main() -> i32 {
+    let zero: std.Option<i32> = checked_div(84, 0);
+    return match(zero) {
+        std.Option::Some(_) => 1,
+        std.Option::None() => match(checked_div(85, 2)) {
+            std.Option::Some(quotient) => quotient,
+            std.Option::None() => 2
+        }
+    };
+}

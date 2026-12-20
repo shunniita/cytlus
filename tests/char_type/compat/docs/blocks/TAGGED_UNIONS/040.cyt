@@ -1,0 +1,4 @@
+enum Pair { Both(i32, i32), Empty }
+fn main() -> i32 {
+    return match (Pair::Both(1, 2)) { Pair::Both(x, x) => x, Pair::Empty() => 0 };
+}

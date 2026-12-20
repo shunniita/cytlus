@@ -447,6 +447,7 @@ fn intrinsic_sensitive(expression: &Expression, model: &super::SemanticModel) ->
         | Expression::UnitLiteral { .. }
         | Expression::Boolean { .. }
         | Expression::StringLiteral { .. }
+        | Expression::CharLiteral { .. }
         | Expression::QualifiedName { .. }
         | Expression::TraitFunction { .. }
         | Expression::AssociatedFunction { .. } => false,
@@ -953,6 +954,7 @@ impl EvaluationPlanner<'_> {
             | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
             | Expression::StringLiteral { .. }
+            | Expression::CharLiteral { .. }
             | Expression::QualifiedName { .. }
             | Expression::TraitFunction { .. }
             | Expression::AssociatedFunction { .. } => false,
@@ -1492,6 +1494,7 @@ pub(super) fn walk_node_pruned<'a>(
             | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
             | Expression::StringLiteral { .. }
+            | Expression::CharLiteral { .. }
             | Expression::QualifiedName { .. }
             | Expression::TraitFunction { .. }
             | Expression::AssociatedFunction { .. } => {}
@@ -1668,6 +1671,7 @@ fn assert_value_type(ty: &ResolvedType) {
         | ResolvedType::CInt(_)
         | ResolvedType::Float(_)
         | ResolvedType::Str
+        | ResolvedType::Char
         | ResolvedType::Struct(_)
         | ResolvedType::Enum(_) => {}
     }

@@ -1,0 +1,5 @@
+struct Point { x: i32 }
+
+fn main() -> i32 {
+    return match (Point { x: 42 }) { Point { x: n, x: n } => n };
+}

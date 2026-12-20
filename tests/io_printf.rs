@@ -109,7 +109,7 @@ fn malformed_conversions_and_escaped_source_positions() {
             "format length modifiers are not supported",
         );
     }
-    for c in "cpnaA".chars() {
+    for c in "pnaA".chars() {
         rejects_format(
             &format!("%|{c}|"),
             &format!("unsupported format conversion `%{c}`"),
@@ -118,8 +118,27 @@ fn malformed_conversions_and_escaped_source_positions() {
 }
 
 #[test]
+fn char_conversion_rejects_extra_flags_and_precision_at_their_positions() {
+    for flag in ['+', ' ', '#', '0'] {
+        rejects_format(
+            &format!("%|{flag}|c"),
+            &format!("flag `{flag}` is not allowed with `%c`"),
+        );
+    }
+    rejects_format("%|.1|c", "precision is not allowed with `%c`");
+    rejects_format("%-5|.|c", "precision is not allowed with `%c`");
+    rejects_format(r"\u{3042}%|+|c", "flag `+` is not allowed with `%c`");
+    rejects_format(r"\u{3042}%5|.1|c", "precision is not allowed with `%c`");
+}
+
+#[test]
 fn incompatible_flags_and_field_limits() {
-    for (flag, conversions) in [('#', "dius"), ('0', "s"), ('+', "uxXos"), (' ', "uxXos")] {
+    for (flag, conversions) in [
+        ('#', "diusc"),
+        ('0', "sc"),
+        ('+', "uxXosc"),
+        (' ', "uxXosc"),
+    ] {
         for c in conversions.chars() {
             rejects_format(
                 &format!("%-|{flag}|{c}"),
@@ -143,6 +162,9 @@ fn mismatched_values_name_the_conversion_and_actual_type() {
         ("di", "1u32", "a signed integer", "u32"),
         ("uxXo", "1i16", "an unsigned integer", "i16"),
         ("s", "&b", "a string", "&[u8]"),
+        ("c", "1u32", "a character", "u32"),
+        ("s", "'a'", "a string", "char"),
+        ("d", "'a'", "a signed integer", "char"),
         ("fFeEgG", "true", "a floating-point number", "bool"),
         ("d", "&x", "a signed integer", "&i32"),
     ] {
@@ -268,6 +290,77 @@ fn run(program: &str, driver: &str, exit: i32, stdout: &[u8], stderr: &[u8]) {
             "{compiler} {program}\n{result:?}"
         );
     }
+}
+
+#[test]
+fn printf_writes_characters_as_utf8_with_byte_width_padding() {
+    let expected = [
+        &b"A|"[..],
+        "あ|".as_bytes(),
+        "😀|".as_bytes(),
+        b"\0|",
+        b"x    |",
+        b"    y|",
+        "  あ|".as_bytes(),
+        "あ|".as_bytes(),
+        "あ|".as_bytes(),
+        b"7z",
+    ]
+    .concat();
+    run(
+        r#"
+fn main() -> i32 {
+    return code(io.printf("%c|%c|%c|%c|%-5c|%5c|%5c|%2c|%-2c|%d%c",
+                          'A', 'あ', '😀', '\0', 'x', 'y', 'あ', 'あ', 'あ', 7, 'z'));
+}
+"#,
+        GENERATED,
+        0,
+        &expected,
+        b"",
+    );
+}
+
+#[test]
+fn sprintf_writes_characters_and_leaves_the_buffer_untouched_when_too_small() {
+    run(
+        r#"
+fn main() -> i32 {
+    let mut a: [u8; 6] = [9, 9, 9, 9, 9, 9];
+    let n = match (io.sprintf(&mut a[0..6], "%c%c%c", 'A', 'あ', '\0')) {
+        std.Result::Ok(count) => count,
+        std.Result::Err(_) => -1i64,
+    };
+    if n != 5 || a[0] != 65 || a[1] != 227 || a[2] != 129 || a[3] != 130 || a[4] != 0 || a[5] != 9 {
+        return 10;
+    }
+    let mut b: [u8; 4] = [9, 9, 9, 9];
+    let first = match (io.sprintf(&mut b[0..2], "%c", 'あ')) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+    let second = match (io.sprintf(&mut b[0..3], "A%c", '😀')) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+    let third = match (io.sprintf(&mut b[0..3], "%4c", 'x')) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+    if first != 1 || second != 1 || third != 1 {
+        return 11;
+    }
+    if b[0] != 9 || b[1] != 9 || b[2] != 9 || b[3] != 9 {
+        return 12;
+    }
+    return 0;
+}
+"#,
+        GENERATED,
+        0,
+        b"",
+        b"",
+    );
 }
 
 #[test]

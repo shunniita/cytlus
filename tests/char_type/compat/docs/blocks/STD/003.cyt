@@ -1,0 +1,2 @@
+fn empty<T>() -> std.Option<T> { return std.Option::<T>::None(); }
+fn main() { let value: std.Option<u8> = empty(); }

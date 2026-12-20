@@ -1,0 +1,10 @@
+fn main() -> i32 {
+    let mut items: [i32; 3] = [4, 5, 6];
+    let mut total = 0;
+    for item in items {
+        items[1] = 99;
+        total = total + item;
+    }
+    if total == 15 && items[1] == 99 { return 0; }
+    return 1;
+}

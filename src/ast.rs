@@ -177,6 +177,16 @@ pub enum Pattern {
         last: IntegerPatternLiteral,
         endpoint: RangeEnd,
     },
+    Char {
+        value: char,
+        span: Span,
+    },
+    CharRange {
+        first: char,
+        last: char,
+        endpoint: RangeEnd,
+        span: Span,
+    },
     Float {
         minus: Option<Span>,
         token: Token,
@@ -195,9 +205,11 @@ pub enum Pattern {
 impl Pattern {
     pub fn span(&self) -> Span {
         match self {
-            Pattern::Wildcard(span) | Pattern::Bool { span, .. } | Pattern::String { span, .. } => {
-                *span
-            }
+            Pattern::Wildcard(span)
+            | Pattern::Bool { span, .. }
+            | Pattern::String { span, .. }
+            | Pattern::Char { span, .. }
+            | Pattern::CharRange { span, .. } => *span,
             Pattern::Binding(ident) => ident.token.span,
             Pattern::Variant {
                 type_name, close, ..
@@ -806,6 +818,11 @@ pub enum Expression {
         token: Token,
         value: String,
     },
+    /// 文字リテラル。`value` は復号済みのUnicodeスカラー値です。
+    CharLiteral {
+        token: Token,
+        value: char,
+    },
     /// 構造体リテラル (インスタンス化)
     StructLiteral {
         /// トークン (構造体名に対応するトークン)
@@ -994,7 +1011,8 @@ impl Expression {
             Expression::IntegerLiteral { token, .. }
             | Expression::FloatLiteral { token, .. }
             | Expression::Boolean { token, .. }
-            | Expression::StringLiteral { token, .. } => token.span,
+            | Expression::StringLiteral { token, .. }
+            | Expression::CharLiteral { token, .. } => token.span,
             Expression::StructLiteral {
                 name,
                 module,

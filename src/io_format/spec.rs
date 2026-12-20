@@ -1,4 +1,5 @@
 use crate::diagnostic::{Diagnostic, Span};
+use crate::lexer::decode_escape;
 use crate::token::Token;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -39,6 +40,7 @@ pub(crate) enum Conversion {
     UpperHex,
     Octal,
     Str,
+    Char,
     Fixed,
     UpperFixed,
     Exponent,
@@ -99,12 +101,28 @@ pub(crate) fn parse(
 }
 
 fn source_error(error: Diagnostic, token: &Token) -> Diagnostic {
-    // Only the first error needs a source position. Valid escapes all decode from two bytes to one.
-    let bytes = token.literal.as_bytes();
+    // Only the first error needs a source position, so the raw token is re-decoded per lookup.
+    let chars: Vec<char> = token.literal.chars().collect();
     let offset = |decoded: usize| {
-        let mut raw = 1;
-        for _ in 0..decoded {
-            raw += if bytes[raw] == b'\\' { 2 } else { 1 };
+        let (mut done, mut raw, mut index) = (0, 1, 1);
+        while done < decoded {
+            let (width, raw_bytes, consumed) = if chars[index] == '\\' {
+                let (value, len) = decode_escape(&chars[index + 1..], '"');
+                let bytes = chars[index..=index + len]
+                    .iter()
+                    .map(|c| c.len_utf8())
+                    .sum();
+                (value.map_or(1, char::len_utf8), bytes, 1 + len)
+            } else {
+                (chars[index].len_utf8(), chars[index].len_utf8(), 1)
+            };
+            // A decoded offset inside a multi-byte escape maps to the start of that escape.
+            if done + width > decoded {
+                break;
+            }
+            done += width;
+            raw += raw_bytes;
+            index += consumed;
         }
         token.span.start + raw
     };
@@ -133,6 +151,7 @@ impl Parser<'_> {
         }
         let flag_end = self.pos;
         let width = self.number("width")?;
+        let precision_start = self.pos;
         let precision = if self.peek() == Some(b'.') {
             self.pos += 1;
             Some(self.number("precision")?.unwrap_or(0))
@@ -158,6 +177,12 @@ impl Parser<'_> {
             return Err(Diagnostic::new(
                 format!("flag `{flag}` is not allowed with `%{}`", char::from(byte)),
                 Span::new(index, index + 1),
+            ));
+        }
+        if conversion == Conversion::Char && precision.is_some() {
+            return Err(Diagnostic::new(
+                "precision is not allowed with `%c`",
+                Span::new(precision_start, self.pos),
             ));
         }
         self.pos += 1;
@@ -203,7 +228,7 @@ impl Parser<'_> {
                     Span::new(start, start + 1 + usize::from(doubled)),
                 )
             }
-            b'c' | b'p' | b'n' | b'a' | b'A' => Diagnostic::new(
+            b'p' | b'n' | b'a' | b'A' => Diagnostic::new(
                 format!("unsupported format conversion `%{}`", char::from(byte)),
                 span,
             ),
@@ -244,6 +269,7 @@ impl Conversion {
             Self::UpperHex => 'X',
             Self::Octal => 'o',
             Self::Str => 's',
+            Self::Char => 'c',
             Self::Fixed => 'f',
             Self::UpperFixed => 'F',
             Self::Exponent => 'e',
@@ -256,9 +282,9 @@ impl Conversion {
     fn accepts(self, flag: u8) -> bool {
         use Conversion::*;
         match flag {
-            b'#' => !matches!(self, Decimal | Integer | Unsigned | Str),
-            b'0' => self != Str,
-            b'+' | b' ' => !matches!(self, Unsigned | Hex | UpperHex | Octal | Str),
+            b'#' => !matches!(self, Decimal | Integer | Unsigned | Str | Char),
+            b'0' => !matches!(self, Str | Char),
+            b'+' | b' ' => !matches!(self, Unsigned | Hex | UpperHex | Octal | Str | Char),
             _ => true,
         }
     }
@@ -272,6 +298,7 @@ impl Conversion {
             b'X' => Some(Self::UpperHex),
             b'o' => Some(Self::Octal),
             b's' => Some(Self::Str),
+            b'c' => Some(Self::Char),
             b'f' => Some(Self::Fixed),
             b'F' => Some(Self::UpperFixed),
             b'e' => Some(Self::Exponent),
@@ -411,7 +438,7 @@ mod tests {
         check_error("%q", "unknown format conversion `q`", 2, 3);
         check_error("x%", "incomplete format conversion", 2, 3);
         check_error("%-12.", "incomplete format conversion", 1, 6);
-        for c in "cpnaA".chars() {
+        for c in "pnaA".chars() {
             check_error(
                 &format!("%{c}"),
                 &format!("unsupported format conversion `%{c}`"),
@@ -419,6 +446,25 @@ mod tests {
                 3,
             );
         }
+    }
+
+    #[test]
+    fn char_accepts_only_the_left_flag_and_a_width() {
+        let spec = single("%-5c");
+        assert_eq!(spec.conversion, Conversion::Char);
+        assert_eq!(spec.flags, Flags::LEFT);
+        assert_eq!(spec.width, Some(5));
+        assert_eq!(spec.precision, None);
+        for (flag, at) in [('+', 1), (' ', 1), ('#', 1), ('0', 1)] {
+            check_error(
+                &format!("%{flag}c"),
+                &format!("flag `{flag}` is not allowed with `%c`"),
+                at + 1,
+                at + 2,
+            );
+        }
+        check_error("%.1c", "precision is not allowed with `%c`", 2, 4);
+        check_error("%5.c", "precision is not allowed with `%c`", 3, 4);
     }
 
     #[test]
@@ -508,5 +554,36 @@ mod tests {
         check_error(r"\0%4096d", "format width exceeds 4095", 4, 8);
         check_error(r"\t%界", "unknown format conversion `界`", 4, 7);
         check_error(r"%\n", r"unknown format conversion `\n`", 2, 4);
+    }
+
+    #[test]
+    fn reports_the_source_column_after_unicode_escapes() {
+        for (source, needle) in [
+            ("  \"\\u{3042}%q\"", "q"),
+            ("\"\\u{1F600}\\u{41}é%d%q\"", "q"),
+            ("\"\\u{0}%q\"", "q"),
+        ] {
+            let token = Lexer::with_base(source.to_owned(), 100).next_token();
+            let TokenType::String(value) = &token.token_type else {
+                panic!("{token:?}")
+            };
+            let error = parse(FormatKind::Print, value.as_bytes(), &token).unwrap_err();
+            let offset = source.find(needle).unwrap();
+            assert_eq!(
+                error.span,
+                Span::new(100 + offset, 101 + offset),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_offset_inside_a_decoded_escape_maps_to_the_escape_start() {
+        let source = r#""\u{3042}""#;
+        let token = Lexer::new(source.to_owned()).next_token();
+        let error = source_error(Diagnostic::new("m", Span::new(1, 2)), &token);
+        assert_eq!(error.span, Span::new(1, 1));
+        let error = source_error(Diagnostic::new("m", Span::new(0, 3)), &token);
+        assert_eq!(error.span, Span::new(1, 9));
     }
 }

@@ -1,0 +1,38 @@
+const ENABLE_BIT: u8 = 1u8 << 3;
+const READY_BIT: u8 = 1u8 << 1;
+const CONTROL_MASK: u8 = (ENABLE_BIT | READY_BIT) & (~1u8);
+const BUFFER_BYTES: i32 = 1 << 2;
+const ARITH_SIGN: i8 = -5i8 >> 1;
+const WRAP_SIGN: i8 = 1i8 << 7;
+
+const fn toggle_flags(current: u8, mask: u8) -> u8 {
+    return (current ^ mask) | (CONTROL_MASK >> 1);
+}
+
+const INIT_FLAGS: u8 = toggle_flags(0x0Cu8, READY_BIT);
+
+#[export]
+fn register_init() -> u8 {
+    return INIT_FLAGS;
+}
+
+#[export]
+fn register_step(current: u8, mask: u8) -> u8 {
+    return toggle_flags(current, mask);
+}
+
+#[export]
+fn ring_sum() -> u8 {
+    let ring: [u8; BUFFER_BYTES] = [INIT_FLAGS, 1u8, 2u8, 3u8];
+    return ring[0] + ring[3];
+}
+
+#[export]
+fn signed_arith() -> i8 {
+    return ARITH_SIGN;
+}
+
+#[export]
+fn signed_wrap() -> i8 {
+    return WRAP_SIGN;
+}

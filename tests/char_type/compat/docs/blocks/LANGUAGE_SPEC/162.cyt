@@ -1,0 +1,15 @@
+import geometry;
+
+fn print_and_calc(p: geometry.Point) -> i32 {
+    return geometry.sum_coords(p);
+}
+
+fn main() -> i32 {
+    let p: geometry.Point = geometry.Point { x: 10, y: 32 };
+    let q: geometry.Point = geometry.make_point(1, 2);
+    let total = print_and_calc(p) + geometry.sum_coords(q);
+    if (total == 45) {
+        return 0;
+    }
+    return 1;
+}

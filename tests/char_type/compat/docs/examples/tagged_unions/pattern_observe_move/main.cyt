@@ -1,0 +1,12 @@
+#[move] enum Payload { Reading(i32, bool), Missing }
+enum Message { Data(Payload), Empty }
+
+fn main() -> i32 {
+    let message = Message::Data(Payload::Reading(41, true));
+    let observed = match (&message) {
+        Message::Data(Payload::Reading(n, true)) => n,
+        _ => 0,
+    };
+    let consumed = match (message) { Message::Data(_) => 1, Message::Empty() => 0 };
+    return observed + consumed;
+}

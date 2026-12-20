@@ -744,12 +744,17 @@ impl CodeGenerator<'_> {
                 return;
             }
             ResolvedPattern::Integer { value, .. } => PatternCheck::Integer(*value),
-            ResolvedPattern::IntegerRange {
-                interval,
-                width,
-                signed,
-            } => {
-                let domain = crate::types::IntegerInterval::domain(*width, *signed);
+            ResolvedPattern::IntegerRange { interval, ty } => {
+                // `char` is stored as a `u32`, so its comparisons are skipped against the u32 domain.
+                let domain = match ty {
+                    crate::types::ResolvedType::Int { width, signed } => {
+                        crate::types::IntegerInterval::domain(*width, *signed)
+                    }
+                    _ => crate::types::IntegerInterval {
+                        first: 0,
+                        limit: 1 << 32,
+                    },
+                };
                 for check in [
                     (interval.first > domain.first)
                         .then_some(PatternCheck::IntegerAtLeast(interval.first)),

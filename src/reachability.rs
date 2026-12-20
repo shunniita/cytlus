@@ -13,6 +13,8 @@ pub struct IoRuntimeNeeds {
     pub bool_fmt: bool,
     pub f32_fmt: bool,
     pub f64_fmt: bool,
+    pub char_fmt: bool,
+    pub encode_utf8: bool,
     pub utf8_validate: bool,
     pub newline: bool,
     pub write_bytes: bool,
@@ -23,6 +25,7 @@ pub struct IoRuntimeNeeds {
     pub format_stream: bool,
     pub format_int: bool,
     pub format_text: bool,
+    pub format_char: bool,
     pub format_float: bool,
     pub read_byte: bool,
     pub peek_byte: bool,
@@ -43,6 +46,10 @@ impl IoRuntimeNeeds {
             IoLeaf::F32 => self.f32_fmt = true,
             IoLeaf::F64 => self.f64_fmt = true,
             IoLeaf::Bool => self.bool_fmt = true,
+            IoLeaf::Char => {
+                self.char_fmt = true;
+                self.encode_utf8 = true;
+            }
             IoLeaf::Text => {}
             IoLeaf::Read | IoLeaf::ReadLine => {
                 self.read_byte = true;
@@ -87,6 +94,11 @@ impl IoRuntimeNeeds {
             match spec.conversion {
                 Decimal | Integer | Unsigned | Hex | UpperHex | Octal => self.format_int = true,
                 Str => self.format_text = true,
+                Char => {
+                    self.format_char = true;
+                    self.format_text = true;
+                    self.encode_utf8 = true;
+                }
                 Fixed | UpperFixed | Exponent | UpperExponent | General | UpperGeneral => {
                     self.format_float = true
                 }
@@ -874,6 +886,15 @@ mod tests {
             needs(r#"io.printf("%s", "x");"#),
             IoRuntimeNeeds {
                 format_text: true,
+                ..conversion
+            }
+        );
+        assert_eq!(
+            needs(r#"io.printf("%c", 'a');"#),
+            IoRuntimeNeeds {
+                format_char: true,
+                format_text: true,
+                encode_utf8: true,
                 ..conversion
             }
         );

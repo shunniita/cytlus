@@ -161,15 +161,48 @@ impl<'pat> PatternChecker<'_, '_, 'pat> {
                 endpoint,
             } => {
                 let ty = ty?;
-                let ResolvedType::Int { width, signed } = *ty else {
+                let ResolvedType::Int { .. } = *ty else {
                     self.report_shape("an integer range pattern", ty, span);
                     return None;
                 };
                 match resolve_integer_range(first, last, endpoint, ty) {
                     Ok(interval) => Some(ResolvedPattern::IntegerRange {
                         interval,
-                        width,
-                        signed,
+                        ty: ty.clone(),
+                    }),
+                    Err(diagnostic) => {
+                        self.cx.diagnostics.push(diagnostic);
+                        None
+                    }
+                }
+            }
+            Pattern::Char { value, .. } => {
+                let ty = ty?;
+                if *ty == ResolvedType::Char {
+                    Some(ResolvedPattern::Integer {
+                        value: i128::from(u32::from(*value)),
+                        ty: ResolvedType::Char,
+                    })
+                } else {
+                    self.report_shape("a character literal pattern", ty, span);
+                    None
+                }
+            }
+            Pattern::CharRange {
+                first,
+                last,
+                endpoint,
+                ..
+            } => {
+                let ty = ty?;
+                if *ty != ResolvedType::Char {
+                    self.report_shape("a character range pattern", ty, span);
+                    return None;
+                }
+                match resolve_char_range(*first, *last, endpoint, span) {
+                    Ok(interval) => Some(ResolvedPattern::IntegerRange {
+                        interval,
+                        ty: ResolvedType::Char,
                     }),
                     Err(diagnostic) => {
                         self.cx.diagnostics.push(diagnostic);
@@ -673,6 +706,20 @@ fn resolve_integer_range(
     Ok(IntegerInterval { first: a, limit })
 }
 
+fn resolve_char_range(
+    first: char,
+    last: char,
+    endpoint: &RangeEnd,
+    span: Span,
+) -> Result<IntegerInterval, Diagnostic> {
+    let first = i128::from(u32::from(first));
+    let limit = i128::from(u32::from(last)) + i128::from(*endpoint == RangeEnd::Inclusive);
+    if first >= limit {
+        return Err(Diagnostic::new("empty character range pattern", span));
+    }
+    Ok(IntegerInterval { first, limit })
+}
+
 fn resolve_integer_value(
     token: &Token,
     minus: Option<Span>,
@@ -805,6 +852,8 @@ fn report_float_literals(pattern: &Pattern, diagnostics: &mut Vec<Diagnostic>) {
         | Pattern::Binding(_)
         | Pattern::Integer { .. }
         | Pattern::IntegerRange { .. }
+        | Pattern::Char { .. }
+        | Pattern::CharRange { .. }
         | Pattern::Bool { .. }
         | Pattern::String { .. } => {}
     }
@@ -812,9 +861,11 @@ fn report_float_literals(pattern: &Pattern, diagnostics: &mut Vec<Diagnostic>) {
 
 pub(super) fn pattern_span(pattern: &Pattern) -> Span {
     match pattern {
-        Pattern::Wildcard(span) | Pattern::Bool { span, .. } | Pattern::String { span, .. } => {
-            *span
-        }
+        Pattern::Wildcard(span)
+        | Pattern::Bool { span, .. }
+        | Pattern::String { span, .. }
+        | Pattern::Char { span, .. }
+        | Pattern::CharRange { span, .. } => *span,
         Pattern::Binding(ident) => ident.token.span,
         Pattern::Variant {
             type_name, close, ..
@@ -864,6 +915,8 @@ fn collect_let_binding_identifiers<'a>(pattern: &'a Pattern, idents: &mut Vec<&'
         Pattern::Wildcard(_)
         | Pattern::Integer { .. }
         | Pattern::IntegerRange { .. }
+        | Pattern::Char { .. }
+        | Pattern::CharRange { .. }
         | Pattern::Float { .. }
         | Pattern::Bool { .. }
         | Pattern::String { .. } => {}
@@ -2220,7 +2273,7 @@ mod tests {
         rejects(
             "fn unit() {} fn f() { match (unit()) { _ => {} } }",
             "unit()",
-            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `Unit`",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `Unit`",
         );
 
         for ty in ["(i32, bool)", "i32", "bool", "str", "f32", "f64"] {
@@ -2244,7 +2297,7 @@ mod tests {
         rejects(
             "fn unit() {} fn f() { let y = match (unit()) { x => true } + 1; }",
             "unit()",
-            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `Unit`",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `Unit`",
         );
     }
 

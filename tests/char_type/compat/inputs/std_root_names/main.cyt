@@ -1,0 +1,10 @@
+import std;
+
+fn n() -> i32 { return 3; }
+fn value() -> i32 { return n() + 4; }
+fn char_from_u32(x: u32) -> u32 { return x + 1; }
+
+fn main() -> i32 {
+    let m: i32 = std.min::<i32>(value(), 20);
+    return m + n() + (char_from_u32(1) as i32);
+}

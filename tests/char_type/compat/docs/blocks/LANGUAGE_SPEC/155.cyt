@@ -1,0 +1,10 @@
+import io;
+
+fn main() -> i32 {
+    let text = "-0.0";
+    let std.Result::Ok(value) = io.parse_f32(&text.bytes) else { return 1; };
+    return match (io.print(value)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 2,
+    };
+}

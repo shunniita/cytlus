@@ -1,0 +1,5 @@
+import support;
+
+fn main() -> i32 {
+    return support.Point::read(missing);
+}

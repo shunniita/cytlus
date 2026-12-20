@@ -1,0 +1,18 @@
+import io;
+
+fn emit(data: &[u8]) -> std.Result<Unit, io.Error> {
+    defer io.println("cleanup");
+    errdefer io.println("failed");
+    io.print("body:")?;
+    io.print_bytes(&data)?;
+    return io.println("not reached");
+}
+
+fn main() -> i32 {
+    let broken: [u8; 1] = [255];
+    return match (emit(&broken)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(io.Error::InvalidUtf8()) => 4,
+        std.Result::Err(_) => 5,
+    };
+}

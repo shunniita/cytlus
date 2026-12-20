@@ -347,7 +347,7 @@ fn iterator_syntax_returns_the_final_ast_for_semantic_analysis() {
             "for Pair { first: a, second: b } in cursor"
         );
         let (checked, formats) = std
-            .map(|std| crate::synthesize_helpers(&mut loaded, std))
+            .map(|std| crate::attach_helpers(&mut loaded, std))
             .unzip();
         let result = crate::validated::analyze_program_with_sources(
             &loaded.program,

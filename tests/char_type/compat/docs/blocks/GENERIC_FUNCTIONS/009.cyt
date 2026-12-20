@@ -1,0 +1,13 @@
+fn select<T: Copy + Ord>(scores: [T; 2], minimum: &T) -> T {
+    let first = scores[0];
+    let second = scores[1];
+    if first >= minimum && first != second {
+        return first;
+    }
+    return second;
+}
+
+fn main() -> i32 {
+    let minimum: i32 = 40;
+    return select::<i32>([42, 0], &minimum);
+}

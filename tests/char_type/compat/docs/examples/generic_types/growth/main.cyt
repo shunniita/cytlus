@@ -1,0 +1,2 @@
+struct Grow<T> { value: Grow<[T; 1]> }
+fn take(value: Grow<i32>) {}

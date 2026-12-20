@@ -1,0 +1,14 @@
+// 戻り値なし
+fn greet() {
+    // ...
+}
+
+// 戻り値あり
+fn add(a: i32, b: i32) -> i32 {
+    return a + b;
+}
+
+// パラメータなし
+fn main() -> i32 {
+    return 0;
+}

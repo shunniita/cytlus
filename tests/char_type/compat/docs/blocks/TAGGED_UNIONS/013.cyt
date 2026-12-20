@@ -1,0 +1,10 @@
+fn classify(value: str) -> i32 {
+    return match (value) {
+        "" => 0,
+        "a\0b" => 42,
+        "a" | "a\0c" => 1,
+        _ => 2,
+    };
+}
+
+fn main() -> i32 { return classify("a\0b"); }

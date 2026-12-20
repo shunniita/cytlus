@@ -1,0 +1,6 @@
+fn pair(first: &mut i32, second: &i32) { first = second; }
+fn main() -> i32 {
+    let mut value = 1;
+    pair(&mut value, &value);
+    return 0;
+}

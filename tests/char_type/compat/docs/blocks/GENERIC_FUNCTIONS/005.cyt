@@ -1,0 +1,14 @@
+fn id<T>(x: T) -> T { return x; }
+fn u() {}
+fn unwrap<T>(x: std.Option<T>, fallback: T) -> T {
+    return match (x) { std.Option::Some(v) => v, std.Option::None() => fallback };
+}
+fn same<T: Copy + Eq>(x: T) -> bool { return x == x; }
+fn main() -> i32 {
+    let a = id(());
+    let b = id(u());
+    let c = id::<Unit>(());
+    let d = unwrap(std.Option::<Unit>::Some(a), b);
+    if same(d) && d == c { return 1; }
+    return 0;
+}

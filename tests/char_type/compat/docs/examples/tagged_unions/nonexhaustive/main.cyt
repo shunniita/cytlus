@@ -1,0 +1,2 @@
+enum Choice { A, B }
+fn main() -> i32 { return match (Choice::A()) { Choice::A() => 1 }; }

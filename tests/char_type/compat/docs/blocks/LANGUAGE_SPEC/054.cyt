@@ -1,0 +1,9 @@
+extern "C" fn cbs_read(data: &[u8], #[length_of(data)] length: size_t, first: c_int, expected_length: c_int) -> c_int;
+extern "C" fn cbs_text(text: str, example: c_int) -> c_int;
+
+#[export] fn cbs_run() -> i32 {
+    let letters = "ABC";
+    if cbs_read(&letters.bytes[1..3], b'B' as c_int, 2 as c_int) as i32 != 1 { return 1; }
+    if cbs_text("Cytlus", 0 as c_int) as i32 != 1 { return 2; }
+    return 0;
+}

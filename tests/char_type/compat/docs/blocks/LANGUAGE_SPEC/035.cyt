@@ -1,0 +1,5 @@
+fn main() -> i32 {
+    let o = std.Option::<i32>::None();
+    let std.Option::Some(x) = o else {};
+    return x;
+}

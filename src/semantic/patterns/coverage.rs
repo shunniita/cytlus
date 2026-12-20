@@ -3,13 +3,13 @@ use std::sync::Arc;
 
 use crate::diagnostic::Span;
 use crate::types::{
-    EnumId, EnumSchema, IntWidth, IntegerInterval, MatchSite, NamedTypeId, ResolvedMatchArm,
-    ResolvedPattern, ResolvedType, StructId, StructSchema, VariantId,
+    EnumId, EnumSchema, IntegerInterval, MatchSite, NamedTypeId, ResolvedMatchArm, ResolvedPattern,
+    ResolvedType, StructId, StructSchema, VariantId,
 };
 
 use self::diagnostics::{WitnessScope, coverage_diagnostics, render_witness};
 use super::super::NamedTypeResolver;
-use super::super::typing::{TypingContext, integer_fits};
+use super::super::typing::TypingContext;
 
 mod diagnostics;
 
@@ -129,6 +129,8 @@ enum Constructor {
     Tuple,
     Struct(StructId),
     Integer(i128),
+    // Witness-only: matching and specialization of a char column use `Integer`.
+    Char(u32),
     String(Arc<str>),
 }
 
@@ -580,20 +582,13 @@ impl CoverageChecker<'_> {
             Pattern::Wild if !column.arrays.is_empty() => {
                 self.useful_array(column, None, tail, types)
             }
-            Pattern::IntegerRange(interval) => {
-                self.useful_integer_interval(column, *interval, tail, types)
-            }
-            Pattern::Wild if !column.ranges.is_empty() => {
-                let ResolvedType::Int { width, signed } = *types[0] else {
-                    unreachable!("an integer range must be in an integer column");
-                };
-                self.useful_integer_interval(
-                    column,
-                    IntegerInterval::domain(width, signed),
-                    tail,
-                    types,
-                )
-            }
+            Pattern::IntegerRange(interval) => scalar_domain(types[0])
+                .into_iter()
+                .filter_map(|piece| piece.intersection(*interval))
+                .find_map(|piece| self.useful_integer_interval(column, piece, tail, types)),
+            Pattern::Wild if !column.ranges.is_empty() => scalar_domain(types[0])
+                .into_iter()
+                .find_map(|piece| self.useful_integer_interval(column, piece, tail, types)),
             Pattern::Wild
                 if self.constructor_count(types[0])
                     == Some(column.by_constructor.len() as u128) =>
@@ -698,7 +693,13 @@ impl CoverageChecker<'_> {
             self.useful(&column.specialize(constructor, arity), &query, &field_types)?;
         let mut fields = witness.split_off(witness.len() - arity);
         fields.reverse();
-        witness.push(WitnessPattern::Ctor(constructor.clone(), fields));
+        let constructor = match (constructor, types[0]) {
+            (Constructor::Integer(value), ResolvedType::Char) => {
+                Constructor::Char(u32::try_from(*value).expect("a char value is a scalar value"))
+            }
+            _ => constructor.clone(),
+        };
+        witness.push(WitnessPattern::Ctor(constructor, fields));
         Some(witness)
     }
 
@@ -714,9 +715,10 @@ impl CoverageChecker<'_> {
                 .iter()
                 .map(|variant| Constructor::Variant(id, variant.id))
                 .find(absent),
-            ResolvedType::Int { width, signed } => {
-                Some(Constructor::Integer(missing_integer(column, width, signed)))
-            }
+            ResolvedType::Int { .. } => Some(Constructor::Integer(missing_integer(column, ty))),
+            ResolvedType::Char => Some(Constructor::Char(
+                u32::try_from(missing_integer(column, ty)).expect("a char value is a scalar value"),
+            )),
             ResolvedType::Str => std::iter::once(String::new())
                 .chain((0..=column.by_constructor.len()).map(|n| n.to_string()))
                 .map(|value| Constructor::String(Arc::from(value)))
@@ -744,9 +746,13 @@ impl CoverageChecker<'_> {
                 .iter()
                 .map(|field| &field.ty)
                 .collect(),
-            (Constructor::Bool(_) | Constructor::Integer(_) | Constructor::String(_), _) => {
-                Vec::new()
-            }
+            (
+                Constructor::Bool(_)
+                | Constructor::Integer(_)
+                | Constructor::Char(_)
+                | Constructor::String(_),
+                _,
+            ) => Vec::new(),
             _ => unreachable!("constructor must agree with its resolved type"),
         }
     }
@@ -756,8 +762,12 @@ impl CoverageChecker<'_> {
             ResolvedType::Bool => Some(2),
             ResolvedType::Enum(id) => Some(self.enums[id.0].variants.len() as u128),
             ResolvedType::Tuple(_) | ResolvedType::Struct(_) => Some(1),
-            ResolvedType::Int { width, .. } => Some(1u128 << width.bits()),
-            _ => None,
+            _ => ty.scalar_domain().map(|domain| {
+                domain
+                    .iter()
+                    .map(|piece| (piece.limit - piece.first) as u128)
+                    .sum()
+            }),
         }
     }
 }
@@ -778,11 +788,18 @@ fn project_array<'p>(
         .collect()
 }
 
-fn missing_integer(column: &Column<'_>, width: IntWidth, signed: bool) -> i128 {
-    let fits = |&value: &i128| integer_fits(value, width, signed);
-    (0..)
-        .take_while(fits)
-        .chain((1..).map(|magnitude| -magnitude).take_while(fits))
+fn scalar_domain(ty: &ResolvedType) -> Vec<IntegerInterval> {
+    ty.scalar_domain()
+        .expect("an integer range must be in an integer or char column")
+}
+
+fn missing_integer(column: &Column<'_>, ty: &ResolvedType) -> i128 {
+    // Non-negative values first, then negatives, to keep integer witnesses stable.
+    scalar_domain(ty)
+        .into_iter()
+        .flat_map(|piece| {
+            (piece.first.max(0)..piece.limit).chain((piece.first..piece.limit.min(0)).rev())
+        })
         .find(|&value| {
             !column
                 .by_constructor
@@ -797,7 +814,7 @@ mod tests {
     use crate::ast::{Identifier, Import, ModuleId};
     use crate::diagnostic::SemanticDiagnostic as Diagnostic;
     use crate::token::{Token, TokenType};
-    use crate::types::{ResolvedAlternative, ResolvedPayload, ResolvedVariant};
+    use crate::types::{IntWidth, ResolvedAlternative, ResolvedPayload, ResolvedVariant};
 
     fn analyze_coverage(
         subject: &ResolvedType,
@@ -1439,6 +1456,96 @@ mod tests {
                 Diagnostic::new("unreachable `match` arm", Span::new(60, 65)),
                 Diagnostic::new("unreachable `match` arm", Span::new(70, 77)),
             ],
+        );
+    }
+
+    fn char_range(first: i128, limit: i128) -> ResolvedPattern {
+        ResolvedPattern::IntegerRange {
+            interval: IntegerInterval { first, limit },
+            ty: ResolvedType::Char,
+        }
+    }
+
+    fn char_missing(arms: &[ResolvedMatchArm]) -> Option<i128> {
+        match analyze_coverage(&ResolvedType::Char, arms, &[])
+            .missing?
+            .witness
+        {
+            WitnessPattern::Ctor(Constructor::Char(value), _) => Some(i128::from(value)),
+            other => panic!("unexpected witness {other:?}"),
+        }
+    }
+
+    #[test]
+    fn char_domain_has_two_intervals_and_1112064_values() {
+        assert_eq!(
+            ResolvedType::Char.scalar_domain(),
+            Some(vec![
+                IntegerInterval {
+                    first: 0,
+                    limit: 0xD800
+                },
+                IntegerInterval {
+                    first: 0xE000,
+                    limit: 0x11_0000
+                },
+            ])
+        );
+        let checker = CoverageChecker {
+            subject_type: &ResolvedType::Char,
+            enums: &[],
+            structs: &[],
+        };
+        assert_eq!(
+            checker.constructor_count(&ResolvedType::Char),
+            Some(1_112_064)
+        );
+    }
+
+    #[test]
+    fn char_ranges_on_both_sides_of_the_surrogate_gap_are_exhaustive() {
+        let arms = arms([char_range(0, 0xD800), char_range(0xE000, 0x11_0000)]);
+        assert_eq!(
+            analyze_coverage(&ResolvedType::Char, &arms, &[]),
+            Coverage {
+                missing: None,
+                unreachable: vec![]
+            }
+        );
+    }
+
+    #[test]
+    fn char_missing_values_skip_the_surrogate_gap() {
+        assert_eq!(char_missing(&arms([char_range(0, 0xD800)])), Some(0xE000));
+        assert_eq!(
+            char_missing(&arms([char_range(0, 0x41), char_range(0x42, 0x11_0000)])),
+            Some(0x41)
+        );
+        assert_eq!(char_missing(&arms([char_range(0, 0xE000)])), Some(0xE000));
+    }
+
+    #[test]
+    fn char_range_spanning_the_gap_after_two_covering_ranges_is_unreachable() {
+        let arms = arms([
+            char_range(0, 0xD800),
+            char_range(0xE000, 0x11_0000),
+            char_range(0x41, 0xE100),
+        ]);
+        assert_eq!(
+            analyze_coverage(&ResolvedType::Char, &arms, &[]),
+            Coverage {
+                missing: None,
+                unreachable: vec![Unreachable::Arm(2)]
+            }
+        );
+    }
+
+    #[test]
+    fn char_range_over_one_covered_side_and_the_gap_is_still_useful_when_other_side_is_open() {
+        let arms = arms([char_range(0, 0xD800), char_range(0x41, 0xE100)]);
+        assert_eq!(
+            analyze_coverage(&ResolvedType::Char, &arms, &[]).unreachable,
+            vec![]
         );
     }
 }

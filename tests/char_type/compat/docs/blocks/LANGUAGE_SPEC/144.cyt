@@ -1,0 +1,39 @@
+import io;
+
+fn report() -> std.Result<Unit, io.Error> {
+    let low: i8 = -128;
+    io.print("answer=")?;
+    io.println(42)?;
+    io.print(low)?;
+    io.print(" ")?;
+    io.println(18446744073709551615u64)?;
+    io.println()?;
+    io.println(true)?;
+    let x: f32 = 0.1;
+    let lower: f32 = 1e-5;
+    let large = 1e308;
+    let infinity = large * large;
+    io.println(1.5)?;
+    io.println(x)?;
+    io.println(1.0)?;
+    io.println(lower)?;
+    io.println(1e-6)?;
+    io.println(1000000000000000.0)?;
+    io.println(1e16)?;
+    io.println(1e21)?;
+    io.println(1.5e-7)?;
+    io.println(0.0)?;
+    io.println(-0.0)?;
+    io.println(infinity)?;
+    io.println(-infinity)?;
+    io.println(infinity - infinity)?;
+    io.eprintln("done")?;
+    return io.flush();
+}
+
+fn main() -> i32 {
+    return match (report()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}

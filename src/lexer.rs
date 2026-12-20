@@ -3,7 +3,10 @@ use crate::numeric::{
     IntegerLiteralParseError, IntegerRadix, ParsedIntegerLiteral, parse_integer_literal,
     split_float_suffix, strip_integer_suffix,
 };
-use crate::token::{self, ByteLiteralProblem, LexErrorKind, Token, TokenType};
+use crate::token::{
+    self, ByteLiteralProblem, CharLiteralProblem, LexErrorKind, Token, TokenType,
+    UnicodeEscapeProblem,
+};
 
 /// ソースコードを入力として受け取り、トークン列に変換する字句解析器 (Lexer)
 ///
@@ -160,6 +163,7 @@ impl Lexer {
             ']' => self.single(TokenType::RBracket),
             '"' => return self.read_string(start),
             'b' if self.peek_char() == '\'' => return self.read_byte_literal(start),
+            '\'' => return self.read_char_literal(start),
             c if is_letter(c) => {
                 let literal = self.read_identifier();
                 return Token {
@@ -261,12 +265,12 @@ impl Lexer {
 
     /// 文字列リテラルを閉じの `"` まで読み、エスケープを復号した値を返します。
     ///
-    /// 未知のエスケープを見つけても閉じまで読み進めます。途中で止めると残りの本文を
+    /// 不正なエスケープを見つけても閉じまで読み進めます。途中で止めると残りの本文を
     /// 字句として読み、診断が連鎖するためです。
     fn read_string(&mut self, start: usize) -> Token {
         let position = self.position;
         let mut value = String::new();
-        let mut unknown_escape = None;
+        let mut first_error = None;
         self.read_char();
         loop {
             if self.at_eof() || self.ch == '\n' || self.ch == '\r' {
@@ -279,21 +283,13 @@ impl Lexer {
             match self.ch {
                 '"' => break,
                 '\\' => {
-                    let escape_start = self.byte_pos;
-                    self.read_char();
-                    if self.at_eof() || self.ch == '\n' || self.ch == '\r' {
+                    let Some((decoded, span)) = self.read_escape('"') else {
                         continue;
-                    }
-                    match self.ch {
-                        'n' => value.push('\n'),
-                        'r' => value.push('\r'),
-                        't' => value.push('\t'),
-                        '\\' => value.push('\\'),
-                        '"' => value.push('"'),
-                        '0' => value.push('\0'),
-                        other => {
-                            let end = self.byte_pos + other.len_utf8();
-                            unknown_escape.get_or_insert((other, Span::new(escape_start, end)));
+                    };
+                    match decoded {
+                        Ok(ch) => value.push(ch),
+                        Err(error) => {
+                            first_error.get_or_insert((error, span));
                         }
                     }
                 }
@@ -304,9 +300,9 @@ impl Lexer {
         self.read_char();
 
         let literal = self.input[position..self.position].iter().collect();
-        match unknown_escape {
-            Some((escape, span)) => Token {
-                token_type: TokenType::Invalid(LexErrorKind::UnknownStringEscape(escape)),
+        match first_error {
+            Some((error, span)) => Token {
+                token_type: TokenType::Invalid(error.into_lex_error()),
                 literal,
                 span,
             },
@@ -316,6 +312,28 @@ impl Lexer {
                 span: Span::new(start, self.byte_pos),
             },
         }
+    }
+
+    /// `\` から1つのエスケープを解読し、`\` を含む範囲を返します。行末かEOFなら `None`。
+    ///
+    /// 読み進めるのはエスケープの最後の1文字の手前までです。最後の1文字は呼び出し側の
+    /// ループ末尾の `read_char` が進めます。
+    fn read_escape(&mut self, quote: char) -> Option<(Result<char, EscapeError>, Span)> {
+        let escape_start = self.byte_pos;
+        self.read_char();
+        if self.at_eof() || matches!(self.ch, '\n' | '\r') {
+            return None;
+        }
+        let (decoded, len) = decode_escape(&self.input[self.position..], quote);
+        let end = self.byte_pos
+            + self.input[self.position..self.position + len]
+                .iter()
+                .map(|c| c.len_utf8())
+                .sum::<usize>();
+        for _ in 1..len {
+            self.read_char();
+        }
+        Some((decoded, Span::new(escape_start, end)))
     }
 
     fn read_byte_literal(&mut self, start: usize) -> Token {
@@ -349,6 +367,91 @@ impl Lexer {
             token_type,
             literal: self.input[position..self.position].iter().collect(),
             span: Span::new(start, self.byte_pos),
+        }
+    }
+
+    /// 閉じの `'` か行末まで読み、誤りがあっても字句全体を1つの `Invalid` にします。
+    /// 途中で止めると残りを字句として読み、診断が連鎖するためです。
+    fn read_char_literal(&mut self, start: usize) -> Token {
+        let position = self.position;
+        self.read_char();
+        let content = self.position;
+        let mut value = None;
+        let mut count = 0usize;
+        // `\u{...}` の誤りだけは、リテラル全体ではなくエスケープを指す。
+        let mut first_error: Option<(LexErrorKind, Option<Span>)> = None;
+        let token_type = loop {
+            if self.at_eof() || matches!(self.ch, '\n' | '\r') {
+                first_error = None;
+                break TokenType::Invalid(LexErrorKind::UnterminatedCharLiteral);
+            }
+            match self.ch {
+                '\'' => {
+                    if count == 0 && first_error.is_none() {
+                        let problem = if self.position == content && self.peek_char() == '\'' {
+                            self.read_char();
+                            CharLiteralProblem::UnescapedQuote
+                        } else {
+                            CharLiteralProblem::Empty
+                        };
+                        first_error = Some((LexErrorKind::InvalidCharLiteral(problem), None));
+                    } else if count > 1 {
+                        first_error.get_or_insert((
+                            LexErrorKind::InvalidCharLiteral(CharLiteralProblem::TooLong),
+                            None,
+                        ));
+                    }
+                    self.read_char();
+                    break match (&first_error, value) {
+                        (Some((error, _)), _) => TokenType::Invalid(error.clone()),
+                        (None, Some(ch)) => TokenType::Char(ch),
+                        (None, None) => unreachable!("an empty literal records an error"),
+                    };
+                }
+                '\\' => {
+                    let Some((decoded, span)) = self.read_escape('\'') else {
+                        continue;
+                    };
+                    match decoded {
+                        Ok(ch) => {
+                            value = Some(ch);
+                            count += 1;
+                        }
+                        Err(EscapeError::Unknown(ch)) => {
+                            first_error.get_or_insert((
+                                LexErrorKind::InvalidCharLiteral(
+                                    CharLiteralProblem::UnknownEscape(ch),
+                                ),
+                                None,
+                            ));
+                        }
+                        Err(error) => {
+                            first_error.get_or_insert((error.into_lex_error(), Some(span)));
+                        }
+                    }
+                }
+                ch => {
+                    if ch.is_ascii_control() {
+                        first_error.get_or_insert((
+                            LexErrorKind::InvalidCharLiteral(CharLiteralProblem::Control),
+                            None,
+                        ));
+                    }
+                    value = Some(ch);
+                    count += 1;
+                }
+            }
+            self.read_char();
+        };
+
+        let span = match &first_error {
+            Some((_, Some(span))) => *span,
+            _ => Span::new(start, self.byte_pos),
+        };
+        Token {
+            token_type,
+            literal: self.input[position..self.position].iter().collect(),
+            span,
         }
     }
 
@@ -523,6 +626,82 @@ fn is_letter(ch: char) -> bool {
     ch.is_alphabetic() || ch == '_'
 }
 
+/// `\` の後ろの文字列 `rest` から1つのエスケープを解読し、値と読んだ文字数を返します。
+///
+/// `quote` は囲む引用符です。`\'` は `'` で囲むときだけ受け付けます。
+/// 誤りでも読んだ文字数を返すのは、診断の範囲と読み進める位置をここで決めるためです。
+pub(crate) fn decode_escape(rest: &[char], quote: char) -> (Result<char, EscapeError>, usize) {
+    let first = rest.first().copied().unwrap_or('\0');
+    let simple = match first {
+        'n' => '\n',
+        'r' => '\r',
+        't' => '\t',
+        '\\' => '\\',
+        '"' => '"',
+        '0' => '\0',
+        '\'' if quote == '\'' => '\'',
+        'u' => {
+            let (decoded, len) = decode_unicode_escape(&rest[1..], quote);
+            return (decoded, len + 1);
+        }
+        other => return (Err(EscapeError::Unknown(other)), 1),
+    };
+    (Ok(simple), 1)
+}
+
+/// `\u` の直後から `{...}` を解読します。
+fn decode_unicode_escape(rest: &[char], quote: char) -> (Result<char, EscapeError>, usize) {
+    let fail = |problem| Err(EscapeError::Unicode(problem));
+    if rest.first() != Some(&'{') {
+        return (fail(UnicodeEscapeProblem::MissingOpenBrace), 0);
+    }
+    let body = &rest[1..];
+    let inner_len = body
+        .iter()
+        .take_while(|&&c| !matches!(c, '}' | '\\' | '\n' | '\r') && c != quote)
+        .count();
+    if body.get(inner_len) != Some(&'}') {
+        return (fail(UnicodeEscapeProblem::MissingCloseBrace), 1 + inner_len);
+    }
+    let len = inner_len + 2;
+    let inner = &body[..inner_len];
+    if inner.is_empty() {
+        return (fail(UnicodeEscapeProblem::Empty), len);
+    }
+    if !inner.iter().all(char::is_ascii_hexdigit) {
+        return (fail(UnicodeEscapeProblem::NotHex), len);
+    }
+    if inner.len() > 6 {
+        return (fail(UnicodeEscapeProblem::TooManyDigits), len);
+    }
+    let value = u32::from_str_radix(&inner.iter().collect::<String>(), 16)
+        .expect("1 to 6 hex digits fit in u32");
+    let problem = if (0xD800..=0xDFFF).contains(&value) {
+        UnicodeEscapeProblem::Surrogate(value)
+    } else {
+        UnicodeEscapeProblem::TooLarge(value)
+    };
+    (
+        char::from_u32(value).ok_or(EscapeError::Unicode(problem)),
+        len,
+    )
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum EscapeError {
+    Unknown(char),
+    Unicode(UnicodeEscapeProblem),
+}
+
+impl EscapeError {
+    fn into_lex_error(self) -> LexErrorKind {
+        match self {
+            Self::Unknown(ch) => LexErrorKind::UnknownStringEscape(ch),
+            Self::Unicode(problem) => LexErrorKind::InvalidUnicodeEscape(problem),
+        }
+    }
+}
+
 fn decode_byte_literal(content: &[char]) -> Result<u8, ByteLiteralProblem> {
     match content {
         [] => Err(ByteLiteralProblem::Empty),
@@ -657,8 +836,169 @@ mod tests {
         }
         assert_eq!(
             lexer.next_token().token_type,
-            TokenType::Invalid(LexErrorKind::UnknownCharacter('\''))
+            TokenType::Invalid(LexErrorKind::UnterminatedCharLiteral)
         );
+    }
+
+    fn lex_one(source: &str) -> (Token, Lexer) {
+        let mut lexer = Lexer::new(source.to_string());
+        (lexer.next_token(), lexer)
+    }
+
+    #[test]
+    fn char_literals_hold_one_scalar_value() {
+        let cases = [
+            ("'a'", 'a'),
+            ("'あ'", 'あ'),
+            ("'😀'", '😀'),
+            (r"'\n'", '\n'),
+            (r"'\r'", '\r'),
+            (r"'\t'", '\t'),
+            (r"'\\'", '\\'),
+            (r"'\''", '\''),
+            (r#"'\"'"#, '"'),
+            (r"'\0'", '\0'),
+            (r"'\u{41}'", 'A'),
+            (r"'\u{1F600}'", '😀'),
+            ("'\"'", '"'),
+        ];
+        for (source, expected) in cases {
+            let (token, mut lexer) = lex_one(source);
+            assert_eq!(token.token_type, TokenType::Char(expected), "{source}");
+            assert_eq!(token.literal, source);
+            assert_eq!(token.span, Span::new(0, source.len()));
+            assert_eq!(lexer.next_token().token_type, TokenType::Eof);
+        }
+    }
+
+    #[test]
+    fn char_literal_errors_cover_the_whole_literal_and_recover() {
+        let cases = [
+            ("''", CharLiteralProblem::Empty, "empty character literal"),
+            (
+                "'ab'",
+                CharLiteralProblem::TooLong,
+                "more than one character",
+            ),
+            (
+                "'e\u{301}'",
+                CharLiteralProblem::TooLong,
+                "more than one character",
+            ),
+            (
+                "'\0'",
+                CharLiteralProblem::Control,
+                "control character must be escaped",
+            ),
+            (
+                "'\t'",
+                CharLiteralProblem::Control,
+                "control character must be escaped",
+            ),
+            (
+                "'\u{7f}'",
+                CharLiteralProblem::Control,
+                "control character must be escaped",
+            ),
+            (
+                "'''",
+                CharLiteralProblem::UnescapedQuote,
+                "unescaped single quote",
+            ),
+            (
+                r"'\q'",
+                CharLiteralProblem::UnknownEscape('q'),
+                r"unknown escape `\q`",
+            ),
+        ];
+        for (literal, problem, reason) in cases {
+            let (token, mut lexer) = lex_one(&format!("{literal};"));
+            assert_eq!(token.literal, literal);
+            assert_eq!(token.span, Span::new(0, literal.len()), "{literal}");
+            let TokenType::Invalid(kind) = token.token_type else {
+                panic!("{literal}");
+            };
+            assert_eq!(kind, LexErrorKind::InvalidCharLiteral(problem), "{literal}");
+            assert!(
+                kind.message()
+                    .starts_with(&format!("invalid character literal: {reason}; ")),
+                "{}",
+                kind.message()
+            );
+            assert_eq!(lexer.next_token().token_type, TokenType::Semicolon);
+        }
+        assert_eq!(
+            LexErrorKind::InvalidCharLiteral(CharLiteralProblem::TooLong).message(),
+            r#"invalid character literal: more than one character; write one character or one of \n \r \t \\ \' \" \0 \u{...}"#
+        );
+    }
+
+    #[test]
+    fn char_literal_unicode_escape_errors_point_at_the_escape() {
+        let cases = [
+            (r"'\u41'", UnicodeEscapeProblem::MissingOpenBrace, (1, 3)),
+            (r"'\u{}'", UnicodeEscapeProblem::Empty, (1, 5)),
+            (
+                r"'\u{1234567}'",
+                UnicodeEscapeProblem::TooManyDigits,
+                (1, 12),
+            ),
+            (r"'\u{12G}'", UnicodeEscapeProblem::NotHex, (1, 8)),
+            (r"'\u{41'", UnicodeEscapeProblem::MissingCloseBrace, (1, 6)),
+            (
+                r"'\u{D800}'",
+                UnicodeEscapeProblem::Surrogate(0xD800),
+                (1, 9),
+            ),
+            (
+                r"'\u{110000}'",
+                UnicodeEscapeProblem::TooLarge(0x110000),
+                (1, 11),
+            ),
+        ];
+        for (literal, problem, (from, to)) in cases {
+            let (token, mut lexer) = lex_one(&format!("{literal};"));
+            assert_eq!(token.literal, literal);
+            assert_eq!(token.span, Span::new(from, to), "{literal}");
+            assert_eq!(
+                token.token_type,
+                TokenType::Invalid(LexErrorKind::InvalidUnicodeEscape(problem)),
+                "{literal}"
+            );
+            assert_eq!(lexer.next_token().token_type, TokenType::Semicolon);
+        }
+    }
+
+    #[test]
+    fn unterminated_char_literal_ends_at_line_break_or_eof() {
+        for (literal, rest) in [("'a", "\n;"), (r"'\", "\r\n;"), ("'", ""), ("'ab", "")] {
+            let (token, mut lexer) = lex_one(&format!("{literal}{rest}"));
+            assert_eq!(token.literal, literal);
+            assert_eq!(token.span, Span::new(0, literal.len()));
+            assert_eq!(
+                token.token_type,
+                TokenType::Invalid(LexErrorKind::UnterminatedCharLiteral)
+            );
+            let next = if rest.is_empty() {
+                TokenType::Eof
+            } else {
+                TokenType::Semicolon
+            };
+            assert_eq!(lexer.next_token().token_type, next);
+        }
+        assert_eq!(
+            LexErrorKind::UnterminatedCharLiteral.message(),
+            "unterminated character literal: expected a closing `'` on the same line"
+        );
+    }
+
+    #[test]
+    fn byte_and_char_literals_are_told_apart() {
+        let mut lexer = Lexer::new("b'b' 'b' ab'b'".into());
+        assert!(matches!(lexer.next_token().token_type, TokenType::Int(_)));
+        assert_eq!(lexer.next_token().token_type, TokenType::Char('b'));
+        assert_eq!(lexer.next_token().token_type, TokenType::Ident("ab".into()));
+        assert_eq!(lexer.next_token().token_type, TokenType::Char('b'));
     }
 
     fn lex_types_and_literals(source: &str) -> Vec<(TokenType, String)> {
@@ -1381,5 +1721,139 @@ mod tests {
             };
             assert_eq!(actual, value, "{source}");
         }
+    }
+
+    #[test]
+    fn unicode_escapes_in_strings_decode_to_utf8_and_keep_embedded_nul() {
+        for (source, expected) in [
+            (r#""\u{41}""#, "A"),
+            (r#""\u{3042}""#, "あ"),
+            (r#""\u{1F600}""#, "😀"),
+            (r#""\u{1f600}x""#, "😀x"),
+            (r#""\u{10FFFF}""#, "\u{10FFFF}"),
+            (r#""\u{000041}""#, "A"),
+            (r#""a\u{0}b""#, "a\0b"),
+        ] {
+            let mut lexer = Lexer::new(source.to_owned());
+            let token = lexer.next_token();
+            assert_eq!(
+                token.token_type,
+                TokenType::String(expected.to_owned()),
+                "{source}"
+            );
+            assert_eq!(token.literal, source);
+            assert_eq!(token.span, Span::new(0, source.len()));
+            assert_eq!(lexer.next_token().token_type, TokenType::Eof);
+        }
+        assert_eq!(
+            Lexer::new(r#""\u{0}""#.to_owned()).next_token().token_type,
+            TokenType::String("\0".to_owned())
+        );
+    }
+
+    #[test]
+    fn invalid_unicode_escapes_report_the_designed_range_and_recover() {
+        use UnicodeEscapeProblem::*;
+        // MissingCloseBrace は直後の `b` も読んだ所に含める。
+        // (escape, problem, 診断の範囲 (escape 内のバイト範囲), message)
+        for (escape, problem, range, message) in [
+            (
+                r"\u41",
+                MissingOpenBrace,
+                (0, 2),
+                "invalid unicode escape: expected `{` after `\\u`",
+            ),
+            (
+                r"\u{}",
+                Empty,
+                (0, 4),
+                "invalid unicode escape: expected 1 to 6 hex digits between `{` and `}`",
+            ),
+            (
+                r"\u{1234567}",
+                TooManyDigits,
+                (0, 11),
+                "invalid unicode escape: more than 6 hex digits",
+            ),
+            (
+                r"\u{12G}",
+                NotHex,
+                (0, 7),
+                "invalid unicode escape: contains a character that is not a hex digit",
+            ),
+            (
+                r"\u{41",
+                MissingCloseBrace,
+                (0, 6),
+                "invalid unicode escape: expected a closing `}`",
+            ),
+            (
+                r"\u{D800}",
+                Surrogate(0xD800),
+                (0, 8),
+                "invalid unicode escape `\\u{D800}`: surrogate code points are not characters",
+            ),
+            (
+                r"\u{110000}",
+                TooLarge(0x11_0000),
+                (0, 10),
+                "invalid unicode escape `\\u{110000}`: the maximum code point is U+10FFFF",
+            ),
+        ] {
+            let source = format!("\"a{escape}b\" ;");
+            let mut lexer = Lexer::new(source.clone());
+            let token = lexer.next_token();
+            assert_eq!(
+                token.token_type,
+                TokenType::Invalid(LexErrorKind::InvalidUnicodeEscape(problem)),
+                "{escape}"
+            );
+            assert_eq!(token.span, Span::new(2 + range.0, 2 + range.1), "{escape}");
+            let TokenType::Invalid(kind) = token.token_type else {
+                unreachable!()
+            };
+            assert_eq!(kind.message(), message);
+            assert_eq!(token.literal, &source[..source.len() - 2], "{escape}");
+            assert_eq!(
+                lexer.next_token().token_type,
+                TokenType::Semicolon,
+                "{escape}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_missing_close_brace_stops_before_the_closing_quote() {
+        let mut lexer = Lexer::new(r#""\u{41" ;"#.to_owned());
+        let token = lexer.next_token();
+        assert_eq!(token.span, Span::new(1, 6));
+        assert_eq!(
+            token.token_type,
+            TokenType::Invalid(LexErrorKind::InvalidUnicodeEscape(
+                UnicodeEscapeProblem::MissingCloseBrace
+            ))
+        );
+        assert_eq!(lexer.next_token().token_type, TokenType::Semicolon);
+    }
+
+    #[test]
+    fn byte_literals_keep_their_diagnostics_for_unicode_escapes() {
+        let mut lexer = Lexer::new(r"b'\u{41}';".to_owned());
+        let token = lexer.next_token();
+        assert_eq!(
+            token.token_type,
+            TokenType::Invalid(LexErrorKind::InvalidByteLiteral(
+                ByteLiteralProblem::TooLong
+            ))
+        );
+        assert_eq!(token.span, Span::new(0, 9));
+        assert_eq!(lexer.next_token().token_type, TokenType::Semicolon);
+        let token = Lexer::new(String::from("b'\\u'")).next_token();
+        assert_eq!(
+            token.token_type,
+            TokenType::Invalid(LexErrorKind::InvalidByteLiteral(
+                ByteLiteralProblem::UnknownEscape('u')
+            ))
+        );
     }
 }

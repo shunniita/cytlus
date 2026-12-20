@@ -1,0 +1,8 @@
+#[move]
+struct Owned { value: i32 }
+
+fn accept<T: Copy>(value: T) {}
+
+fn main() {
+    accept::<Owned>(Owned { value: 42 });
+}

@@ -1,0 +1,6 @@
+fn keep(xs: &[i32]) { let saved = xs; }
+fn main() -> i32 {
+    let a: [i32; 2] = [4, 7];
+    keep(&a);
+    return 0;
+}

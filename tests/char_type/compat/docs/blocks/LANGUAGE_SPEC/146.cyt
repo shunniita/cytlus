@@ -1,0 +1,15 @@
+import io;
+
+fn lines() -> std.Result<Unit, io.Error> {
+    io.println_with("a", io.Newline::Lf())?;
+    io.println_with("b", io.Newline::CrLf())?;
+    io.print("c\nd")?;
+    return io.println_with(io.Newline::Lf());
+}
+
+fn main() -> i32 {
+    return match (lines()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}

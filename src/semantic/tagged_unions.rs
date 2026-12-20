@@ -550,6 +550,7 @@ fn check_match_subject(scrutinee: &Expression, cx: &mut TypingContext<'_>) -> Ma
             | ResolvedType::Struct(_)
             | ResolvedType::Array { .. }
             | ResolvedType::Int { .. }
+            | ResolvedType::Char
             | ResolvedType::Float(_)
             | ResolvedType::Bool
             | ResolvedType::Str,
@@ -557,7 +558,7 @@ fn check_match_subject(scrutinee: &Expression, cx: &mut TypingContext<'_>) -> Ma
         ) => None,
         (_, MatchMode::Observe) => Some("an observed `match` subject must be an enum"),
         _ => Some(
-            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`",
+            "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`",
         ),
     };
     if let Some(error) = error {

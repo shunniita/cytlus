@@ -1,0 +1,2 @@
+fn note() {}
+fn main() -> i32 { return if true { note(); 12 } else { 8 }; }

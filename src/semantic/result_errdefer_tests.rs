@@ -12,7 +12,7 @@ fn analyze_loaded_instances(
     standard: Option<crate::modules::BundledStd>,
 ) -> Result<FunctionInstances, Vec<crate::diagnostic::Diagnostic>> {
     let (checked, formats) = standard
-        .map(|std| crate::synthesize_helpers(loaded, std))
+        .map(|std| crate::attach_helpers(loaded, std))
         .unzip();
     analyze_function_instances_with_sources(
         &loaded.program,

@@ -1,0 +1,17 @@
+#[repr(C)]
+struct Point { x: i32, y: i32 }
+
+#[repr(C)]
+struct Segment { start: Point, end: Point, visible: bool }
+
+extern "C" fn c_reverse(s: Segment) -> Segment;
+
+#[export]
+fn shift(p: Point, dx: i32) -> Point {
+    return Point { x: p.x + dx, y: p.y };
+}
+
+#[export]
+fn reversed(s: Segment) -> Segment {
+    return c_reverse(s);
+}

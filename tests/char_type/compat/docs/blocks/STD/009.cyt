@@ -1,0 +1,5 @@
+fn main() -> i32 {
+    let mut value: i32 = 1;
+    std.swap::<i32>(&mut value, &mut value);
+    return value;
+}

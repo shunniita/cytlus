@@ -1,0 +1,18 @@
+#[move]
+struct Owned { value: i32 }
+
+fn unwrap_or<T>(option: std.Option<T>, fallback: T) -> T {
+    return match(option) {
+        std.Option::Some(value) => value,
+        std.Option::None() => fallback
+    };
+}
+
+fn main() -> i32 {
+    let n = unwrap_or::<i32>(std.Option::<i32>::None(), 2);
+    let owned = unwrap_or::<Owned>(
+        std.Option::<Owned>::Some(Owned { value: 40 }),
+        Owned { value: 99 }
+    );
+    return n + owned.value;
+}

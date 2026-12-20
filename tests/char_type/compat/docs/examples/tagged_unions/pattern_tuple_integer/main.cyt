@@ -1,0 +1,11 @@
+fn score(pair: (i32, bool)) -> i32 {
+    return match (pair) {
+        (-1 | 0, true) => 20,
+        (n, false) => n,
+        (_, true) => 0,
+    };
+}
+
+fn main() -> i32 {
+    return score((-1, true)) + score((22, false));
+}

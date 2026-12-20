@@ -7,6 +7,9 @@
  * write_unsigned and the format_* sections; <stdbool.h> for write_bool.
  * parse_float requires <stdint.h> and size_t; parse_f32 and parse_f64
  * require that common section first. Their guards are outside extracted sections.
+ * encode_utf8 requires <stdint.h> and size_t. write_char requires encode_utf8 and
+ * write_bytes. format_char requires encode_utf8, format_text and the sections
+ * format_text needs. Neither writer validates the scalar value.
  * Parse return codes: 0 Ok, 1 Invalid, 2 OutOfRange; only Ok writes out.
  *
  * Return codes: 0 Ok, 1 InvalidUtf8, 2 Write, 3 Flush, 4 format length overflow.
@@ -429,6 +432,43 @@ static int cytlus_io_write_f64(int cytlus_io_stream, double cytlus_io_value) {
 /* cytlus-io:end write_f64 */
 #endif
 
+#ifdef CYTLUS_IO_ENCODE_UTF8
+/* cytlus-io:begin encode_utf8 */
+static size_t cytlus_io_encode_utf8(uint32_t value, unsigned char out[4]) {
+    if (value < 0x80) {
+        out[0] = (unsigned char)value;
+        return 1;
+    }
+    if (value < 0x800) {
+        out[0] = (unsigned char)(0xc0 | (value >> 6));
+        out[1] = (unsigned char)(0x80 | (value & 0x3f));
+        return 2;
+    }
+    if (value < 0x10000) {
+        out[0] = (unsigned char)(0xe0 | (value >> 12));
+        out[1] = (unsigned char)(0x80 | ((value >> 6) & 0x3f));
+        out[2] = (unsigned char)(0x80 | (value & 0x3f));
+        return 3;
+    }
+    out[0] = (unsigned char)(0xf0 | ((value >> 18) & 0x07));
+    out[1] = (unsigned char)(0x80 | ((value >> 12) & 0x3f));
+    out[2] = (unsigned char)(0x80 | ((value >> 6) & 0x3f));
+    out[3] = (unsigned char)(0x80 | (value & 0x3f));
+    return 4;
+}
+/* cytlus-io:end encode_utf8 */
+#endif
+
+#ifdef CYTLUS_IO_WRITE_CHAR
+/* cytlus-io:begin write_char */
+static int cytlus_io_write_char(int cytlus_io_stream, uint32_t cytlus_io_value) {
+    unsigned char cytlus_io_bytes[4];
+    size_t cytlus_io_len = cytlus_io_encode_utf8(cytlus_io_value, cytlus_io_bytes);
+    return cytlus_io_write_bytes(cytlus_io_stream, cytlus_io_bytes, cytlus_io_len);
+}
+/* cytlus-io:end write_char */
+#endif
+
 #ifdef CYTLUS_IO_FORMAT_CORE
 /* cytlus-io:begin format_core */
 typedef struct cytlus_io_fmt_sink {
@@ -571,6 +611,16 @@ static void cytlus_io_fmt_text(cytlus_io_fmt_sink *sink, const unsigned char *s,
     if (flags & left) cytlus_io_fmt_pad(sink, ' ', spaces);
 }
 /* cytlus-io:end format_text */
+#endif
+
+#ifdef CYTLUS_IO_FORMAT_CHAR
+/* cytlus-io:begin format_char */
+static void cytlus_io_fmt_char(cytlus_io_fmt_sink *sink, uint32_t value, unsigned flags, size_t width) {
+    unsigned char bytes[4];
+    size_t len = cytlus_io_encode_utf8(value, bytes);
+    cytlus_io_fmt_text(sink, bytes, len, flags, width, -1);
+}
+/* cytlus-io:end format_char */
 #endif
 
 #ifdef CYTLUS_IO_FORMAT_FLOAT

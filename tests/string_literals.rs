@@ -122,7 +122,7 @@ fn call_results_are_stored_before_the_index_or_the_other_operand_is_evaluated() 
 
 #[test]
 fn an_unknown_escape_is_reported_at_the_escape_and_the_next_function_survives() {
-    for (escape, kept) in [(r"\q", "kept"), (r"\x41", "kept"), (r"\u{41}", "kept")] {
+    for (escape, kept) in [(r"\q", "kept"), (r"\x41", "kept")] {
         let source = format!(
             "fn bad() -> i32 {{ let s = \"a{escape}b\"; return 0; }} fn {kept}() -> i32 {{ return 7; }}"
         );
@@ -414,4 +414,16 @@ fn compiler_string_names_avoid_user_names() {
     assert!(c.contains("static bool cytlus_str_eq_0("), "{c}");
     assert!(c.contains("i32 cytlus_str(i32 cytlus_len)"), "{c}");
     assert!(c.contains("i32 cytlus_str_eq(i32 cytlus_bytes)"), "{c}");
+}
+
+#[test]
+fn a_unicode_escape_is_emitted_as_utf8_bytes_and_a_bad_one_is_reported_at_the_escape() {
+    let c = emit("fn n() -> i32 { let s = \"\\u{3042}\\u{0}\"; return 0; }");
+    literal_in(&c, r"\343\201\202\000", 4);
+    rejects(
+        "fn bad() -> i32 { let s = \"a\\u{D800}b\"; return 0; }",
+        "surrogate code points are not characters",
+        "\\u{D800}",
+        "\\u{D800}",
+    );
 }

@@ -1055,6 +1055,7 @@ fn impl_type(
                 | ResolvedType::Struct(_)
                 | ResolvedType::Enum(_)
                 | ResolvedType::Bool
+                | ResolvedType::Char
                 | ResolvedType::Int { .. }
                 | ResolvedType::Float(_)
         ) {

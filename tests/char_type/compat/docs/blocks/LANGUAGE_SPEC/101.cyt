@@ -1,0 +1,3 @@
+let p = Point { x: 10, y: 20 };
+let x_val = p.x;
+let y_val = p.y;

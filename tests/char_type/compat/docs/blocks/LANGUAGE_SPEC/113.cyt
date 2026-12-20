@@ -1,0 +1,11 @@
+#[move] struct Handle { n: i32 }
+fn consume(value: Handle) {}
+fn invalid(count: i32) {
+    let x = Handle { n: 3 };
+    let mut i = 0;
+    while i < count {
+        consume(x);
+        i = i + 1;
+    }
+}
+fn main() -> i32 { invalid(2); return 0; }

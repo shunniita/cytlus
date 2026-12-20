@@ -1,0 +1,6 @@
+fn main() -> i32 {
+    let sum: f64 = 0.1 + 0.2;
+    if sum == 0.3 { return 1; }
+    if !std.approx_eq::<f64>(sum, 0.3, 1e-9) { return 2; }
+    return 42;
+}

@@ -1,0 +1,9 @@
+fn tick(n: &mut i32) { n += 1; return; }
+fn keep(x: Unit) -> Unit { return x; }
+fn main() -> i32 {
+    let mut n = 0;
+    let x = if true { keep(()) } else { tick(&mut n) };
+    let pair = (x, tick(&mut n));
+    if pair.0 == pair.1 { return n; }
+    return 9;
+}

@@ -846,7 +846,7 @@ pub(crate) fn analyze_loaded(
     bundled: Option<crate::modules::BundledStd>,
 ) -> Result<ValidatedProgram<'_>, Vec<Diagnostic>> {
     let (checked, formats) = bundled
-        .map(|std| crate::synthesize_helpers(loaded, std))
+        .map(|std| crate::attach_helpers(loaded, std))
         .unzip();
     analyze_program_with_sources(
         &loaded.program,
@@ -1193,6 +1193,48 @@ fn probe(text: str) -> std.Option<u8> {
         );
         let (mut loaded, standard) = load_for_compilation("main.cyt", &modules).unwrap();
         analyze_loaded(&mut loaded, standard).unwrap();
+    }
+
+    #[test]
+    fn every_bundled_std_function_passes_semantic_analysis() {
+        use crate::modules::{InMemoryModuleSource, load_for_compilation};
+        let mut modules = InMemoryModuleSource::new();
+        modules.add_file(
+            "main.cyt",
+            "import std; fn main() { let _ = std.Option::<i32>::None(); }",
+        );
+        let (mut loaded, standard) = load_for_compilation("main.cyt", &modules).unwrap();
+        let standard = standard.unwrap();
+        // 省略を通さず、参照されない同梱関数も解析する
+        let (checked, formats) = crate::synthesize_helpers(&mut loaded, standard);
+        let declared = |program: &crate::ast::Program| -> Vec<String> {
+            program
+                .functions
+                .iter()
+                .filter(|function| function.module == standard.module)
+                .map(|function| function.name.value.clone())
+                .collect()
+        };
+        let mut parser = crate::parser::Parser::new(crate::lexer::Lexer::new(
+            include_str!("stdlib/std.cyt").to_owned(),
+        ));
+        let source = parser.parse_program();
+        assert!(parser.diagnostics.is_empty());
+        let expected: Vec<String> = source
+            .functions
+            .iter()
+            .map(|function| function.name.value.clone())
+            .collect();
+        assert!(!expected.is_empty());
+        assert_eq!(declared(&loaded.program), expected);
+        analyze_program_with_sources(
+            &loaded.program,
+            Some(checked),
+            None,
+            Some(&loaded.sources),
+            Some(&formats),
+        )
+        .unwrap();
     }
 
     #[test]

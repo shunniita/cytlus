@@ -1,0 +1,8 @@
+import io;
+
+fn main() -> i32 {
+    return match (io.println("Hello, world!")) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}

@@ -176,6 +176,8 @@ impl Search<'_> {
             | Pattern::Binding(_)
             | Pattern::Integer { .. }
             | Pattern::IntegerRange { .. }
+            | Pattern::Char { .. }
+            | Pattern::CharRange { .. }
             | Pattern::Float { .. }
             | Pattern::Bool { .. }
             | Pattern::String { .. } => false,
@@ -289,7 +291,8 @@ impl Search<'_> {
             | Expression::FloatLiteral { .. }
             | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
-            | Expression::StringLiteral { .. } => false,
+            | Expression::StringLiteral { .. }
+            | Expression::CharLiteral { .. } => false,
             Expression::QualifiedName { module, name } => {
                 self.qualified(&module.value, &name.value)
             }

@@ -1,0 +1,7 @@
+import std;
+
+extern "C" type cia_counter;
+extern "C" fn cia_counter_new(initial: c_int) -> std.Option<cia_counter>;
+extern "C" fn cia_counter_add(counter: &mut cia_counter, delta: c_int) -> c_int;
+extern "C" fn cia_counter_get(counter: &cia_counter) -> c_int;
+extern "C" fn cia_counter_free(counter: cia_counter);

@@ -1,0 +1,28 @@
+import io;
+
+fn label(buf: &mut [u8], id: u16) -> std.Result<i64, io.SprintfError> {
+    return io.sprintf(&mut buf, "item-%04x", id);
+}
+
+fn main() -> i32 {
+    let mut wide: [u8; 12] = [46, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46];
+    let mut narrow: [u8; 8] = [46, 46, 46, 46, 46, 46, 46, 46];
+    let n = match (label(&mut wide, 10)) {
+        std.Result::Ok(count) => count,
+        std.Result::Err(_) => -1i64,
+    };
+    let full = match (label(&mut narrow, 10)) {
+        std.Result::Ok(_) => false,
+        std.Result::Err(io.SprintfError::BufferTooSmall()) => true,
+    };
+    if n != 9 || !full {
+        return 1;
+    }
+    return match (io.println_bytes(&wide, io.Newline::Native())) {
+        std.Result::Ok(_) => match (io.println_bytes(&narrow, io.Newline::Native())) {
+            std.Result::Ok(_) => 0,
+            std.Result::Err(_) => 3,
+        },
+        std.Result::Err(_) => 2,
+    };
+}

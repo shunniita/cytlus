@@ -1,0 +1,9 @@
+import io;
+
+fn main() -> i32 {
+    let count = 1 as c_int;
+    return match (io.print(count)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}

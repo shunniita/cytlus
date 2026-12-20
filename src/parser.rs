@@ -1331,6 +1331,7 @@ impl Parser {
                 | TokenType::True
                 | TokenType::False
                 | TokenType::String(_)
+                | TokenType::Char(_)
                 | TokenType::BitAnd
                 | TokenType::And
                 | TokenType::BitOr
@@ -2000,6 +2001,10 @@ impl Parser {
             TokenType::String(value) => Ok(Expression::StringLiteral {
                 token: self.cur_token.clone(),
                 value: value.clone(),
+            }),
+            TokenType::Char(value) => Ok(Expression::CharLiteral {
+                token: self.cur_token.clone(),
+                value: *value,
             }),
             TokenType::BitAnd => {
                 let token = self.cur_token.clone();
@@ -2902,6 +2907,7 @@ impl Parser {
             | TokenType::True
             | TokenType::False
             | TokenType::String(_)
+            | TokenType::Char(_)
             | TokenType::LBracket
             | TokenType::BitAnd
             | TokenType::And => true,

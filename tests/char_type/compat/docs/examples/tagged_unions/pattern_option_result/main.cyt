@@ -1,0 +1,15 @@
+fn score(r: std.Option<std.Result<i32, bool>>) -> i32 {
+    return match (r) {
+        std.Option::Some(std.Result::Ok(0)) => 1,
+        std.Option::Some(std.Result::Ok(n)) => n,
+        std.Option::Some(std.Result::Err(_)) | std.Option::None() => 0,
+    };
+}
+
+fn ok(n: i32) -> std.Option<std.Result<i32, bool>> {
+    return std.Option::<std.Result<i32, bool>>::Some(std.Result::<i32, bool>::Ok(n));
+}
+
+fn main() -> i32 {
+    return score(ok(41)) + score(ok(0));
+}

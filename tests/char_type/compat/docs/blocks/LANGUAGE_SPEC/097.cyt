@@ -1,0 +1,10 @@
+#[move] struct Handle { id: i32 }
+fn close(h: Handle) {}
+fn invalid(fail: bool) -> std.Result<Handle, i32> {
+    let h = Handle { id: 7 };
+    if fail {
+        errdefer close(h);
+        return std.Result::<Handle, i32>::Err(9);
+    }
+    return std.Result::<Handle, i32>::Ok(h);
+}

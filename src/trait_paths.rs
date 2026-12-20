@@ -244,7 +244,8 @@ impl<F: FnMut(&mut Expression)> ConstructorWalker<F> {
             | Expression::FloatLiteral { .. }
             | Expression::UnitLiteral { .. }
             | Expression::Boolean { .. }
-            | Expression::StringLiteral { .. } => {}
+            | Expression::StringLiteral { .. }
+            | Expression::CharLiteral { .. } => {}
         }
     }
 

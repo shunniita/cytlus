@@ -1,0 +1,29 @@
+// expect: 0
+// std.char_from_u32: スカラー値の両端と、サロゲート・範囲外の None
+import std;
+
+fn check(v: u32) -> i32 {
+    return match (std.char_from_u32(v)) {
+        std.Option::Some(c) => if c as u32 == v { 1 } else { 99 },
+        std.Option::None() => 0,
+    };
+}
+
+fn main() -> i32 {
+    if check(0) != 1 { return 1; }
+    if check(65) != 1 { return 2; }
+    if check(55295) != 1 { return 3; }
+    if check(55296) != 0 { return 4; }
+    if check(56319) != 0 { return 5; }
+    if check(57343) != 0 { return 6; }
+    if check(57344) != 1 { return 7; }
+    if check(1114111) != 1 { return 8; }
+    if check(1114112) != 0 { return 9; }
+    if check(4294967295) != 0 { return 10; }
+    let ok: char = match (std.char_from_u32(12354)) {
+        std.Option::Some(c) => c,
+        std.Option::None() => '?',
+    };
+    if ok != 'あ' { return 11; }
+    return 0;
+}

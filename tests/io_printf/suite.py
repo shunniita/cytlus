@@ -25,7 +25,7 @@ import verify_compat
 HERE = Path(__file__).resolve().parent
 LOCALE = "de-DE" if os.name == "nt" else "de_DE.UTF-8"
 TOTAL = 18 if os.name == "nt" else 16
-CASES = {"sink": 8, "int-text": 83163, "float": 24220, "codegen": 20,
+CASES = {"sink": 8, "int-text": 83163 + 8 * 4 + 4 * 4 + 1, "float": 24220, "codegen": 20,
          "formats": 97944, "boundaries": 24, "compat": 4}
 
 

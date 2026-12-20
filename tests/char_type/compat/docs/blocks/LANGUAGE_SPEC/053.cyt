@@ -1,0 +1,2 @@
+extern "C" fn c_i32(value: i32) -> i32;
+extern "C" fn c_ping();

@@ -1,0 +1,5 @@
+let first = arr[0];
+let last = arr[4];
+
+let mut scores: [i32; 3] = [0, 0, 0];
+scores[0] = 100;

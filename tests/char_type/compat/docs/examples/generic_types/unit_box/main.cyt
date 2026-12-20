@@ -1,0 +1,7 @@
+struct Box<T> { value: T }
+fn main() -> i32 {
+    let cell = Box::<Unit> { value: () };
+    let copy: Box<Unit> = cell;
+    if cell.value == copy.value { return 1; }
+    return 0;
+}

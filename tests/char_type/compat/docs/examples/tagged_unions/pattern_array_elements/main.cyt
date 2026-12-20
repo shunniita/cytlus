@@ -1,0 +1,10 @@
+fn select(values: [i32; 2]) -> i32 {
+    return match (values) {
+        [0, value] => value,
+        [value, _] => value,
+    };
+}
+
+fn main() -> i32 {
+    return select([0, 42]);
+}

@@ -1,0 +1,9 @@
+import mylib;
+
+fn main() -> i32 {
+    let result = mylib.used_fn(41);
+    if (result == 42) {
+        return 0;
+    }
+    return 1;
+}

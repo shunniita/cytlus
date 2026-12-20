@@ -1,0 +1,9 @@
+import io;
+
+fn main() -> i32 {
+    let count: u32 = 3;
+    return match (io.printf("%d items", count)) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}

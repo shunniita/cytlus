@@ -1,0 +1,51 @@
+import io;
+
+struct Point { name: [u8; 1], x: i32, y: i32 }
+enum Color { Red, Blue }
+
+impl io.Print for Point {
+    fn write(p: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        io.write_bytes(&p.name, dest)?;
+        io.write_str("(", dest)?;
+        io.Print::<i32>::write(&p.x, dest)?;
+        io.write_str(", ", dest)?;
+        io.Print::<i32>::write(&p.y, dest)?;
+        return io.write_str(")", dest);
+    }
+}
+
+impl io.Print for Color {
+    fn write(c: &Self, dest: io.Stream) -> std.Result<Unit, io.Error> {
+        return match (c) {
+            Color::Red() => io.write_str("red", dest),
+            Color::Blue() => io.write_str("blue", dest),
+        };
+    }
+}
+
+fn labeled<T: io.Print>(label: str, x: &T) -> std.Result<Unit, io.Error> {
+    io.print(label)?;
+    io.Print::<T>::write(&x, io.Stream::Out())?;
+    return io.println();
+}
+
+fn show() -> std.Result<Unit, io.Error> {
+    let p = Point { name: [65], x: 3, y: -4 };
+    let c = Color::Blue();
+    let n: u8 = 255;
+    labeled("point=", &p)?;
+    labeled("color=", &c)?;
+    labeled("count=", &n)?;
+    let fraction: f32 = 0.1;
+    let whole: f64 = 1.0;
+    labeled("fraction=", &fraction)?;
+    labeled("whole=", &whole)?;
+    return io.eprintln(p);
+}
+
+fn main() -> i32 {
+    return match (show()) {
+        std.Result::Ok(_) => 0,
+        std.Result::Err(_) => 1,
+    };
+}

@@ -1,0 +1,19 @@
+fn lookup(key: i32) -> std.Result<std.Option<i32>, i32> {
+    if key < 0 { return std.Result::<std.Option<i32>, i32>::Err(2); }
+    if key == 0 {
+        return std.Result::<std.Option<i32>, i32>::Ok(std.Option::<i32>::Some(39));
+    }
+    return std.Result::<std.Option<i32>, i32>::Ok(std.Option::<i32>::None());
+}
+
+fn score(key: i32) -> i32 {
+    return match(lookup(key)) {
+        std.Result::Ok(value) => match(value) {
+            std.Option::Some(n) => n,
+            std.Option::None() => 1
+        },
+        std.Result::Err(code) => code
+    };
+}
+
+fn main() -> i32 { return score(0) + score(1) + score(-1); }

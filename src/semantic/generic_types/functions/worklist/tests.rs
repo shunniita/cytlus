@@ -229,7 +229,7 @@ fn opaque_match_scrutinee_is_diagnosed_at_declaration_only() {
         check_generic_function_declarations(&parse(source), None),
         [
             Diagnostic::new(
-                "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `bool`, `str`, `f32`, or `f64`, found `E`",
+                "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `E`",
                 Span::new(scrutinee, scrutinee + 1),
             ),
             Diagnostic::new(
@@ -831,11 +831,15 @@ fn invalid_unit_position_stops_before_reserving_a_shared_instance() {
 }
 
 fn load_reference_program(source: &str) -> Program {
-    use crate::modules::{InMemoryModuleSource, load_program};
+    use crate::modules::{InMemoryModuleSource, load_for_compilation};
 
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", source);
-    load_program("main.cyt", &sources).unwrap().program
+    let (mut loaded, std) = load_for_compilation("main.cyt", &sources).unwrap();
+    if let Some(std) = std {
+        std.omit_unused_functions(&mut loaded.program);
+    }
+    loaded.program
 }
 
 fn reference_position_errors(
