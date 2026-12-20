@@ -30,7 +30,7 @@
 - `tests/snapshot/expected/*.c`（136件）のほぼすべてに、外部リンケージの定義済み関数がある。
 - `tests/reachability.rs:297-383` は `tests/reachability/baseline/*.c`（`9077957` の出力、30件）と単位ごとに一致を比べる。
 - Rust の試験で、`static` のない prototype や「使わない root の関数が残る」ことを確かめている箇所が、`tests/*.rs` に約30ファイル、`src/**` に約13ファイルある（例: `tests/c_export_functions.rs:692-726`、`src/codegen/c_callbacks.rs:85-93`）。
-- 試験用の C ファイルが export していない関数を名前で呼ぶ例: `tests/e2e/cases/export_names.c:17`（`ordinary_visible`）。名前の一致から候補として、`tests/float/numeric_harness.c`、`tests/float/literals_harness.c`、`tests/arithmetic_bounds/matrix/float_values_driver.c`、`tests/evaluation_order/order_harness.c`、`tests/readonly_array_slices/harness.c`、`tests/references/harness.c`、`tests/array_value/stack_reference.c`、`tests/compound_assignment/observed_cleanup.c`、`tests/generic_functions/codegen_order_driver.c`（未確認）。
+- 試験用の C ファイルが export していない関数を名前で呼ぶもの（設計レビューで確定）: `tests/e2e/cases/export_names.c:17`、`tests/float/{numeric,literals}` のハーネス（runner が生成 C に連結する）、`tests/float/stop_harness.c`（マクロ `##` で名前を組み立てる）、`tests/evaluation_order/order_harness.c`（`run_order.ps1` は `static` のない定義を正規表現で探す）、`tests/readonly_array_slices/harness.c`、`tests/references/harness.c`、`tests/arithmetic_bounds/matrix/float_values_driver.c`、`tests/generic_functions/codegen_order_driver.c`、`tests/compound_assignment/observed_cleanup.c`。`tests/array_value/stack_reference.c` は独立の参照実装で対象外。名前の検索では連結・マクロ・動的な組み立てを見落とすため、変更後に全実行試験を走らせて確かめる。
 - `char-type` の互換比較（`tests/char_type/compat.py`）は、1,174入力×2 profile の終了コード・stdout の SHA-256・stderr を凍結した一覧と比べる。生成 C は全文を持たない。入力の `.cyt` は `79a00d5` の SHA-256 で固定しているため、入力ファイルを直すと照合が崩れる。
 - `tests/e2e/run_e2e.ps1` はすでに `-Werror=unused-function` を含む警告を誤りとして build し、`<case>.c` があれば一緒にリンクする（194-217）。`tests/e2e/compare_baseline.ps1` は2つの `cytlusc` の終了コードと stdout を2構成で比べる。
 
@@ -39,11 +39,11 @@
 | 判断 | 採用 | 理由 |
 |---|---|---|
 | 公開の `main` の判定 | `ValidatedProgram::is_public_main` を足し、`plan_entry_point` もこれを使う | 到達性・C 生成・入口の計画が同じ述語を使い、判定がずれない |
-| 関数の保持の起点 | `#[export]` と公開の `main` だけ。`KeepSet::All` と `with_required_selection` を削除 | 「全部を残す」経路が残ると、`import` のない入力でだけ使わない `static` 関数が出る |
+| 関数の保持の起点 | `#[export]` と公開の `main` だけ。`KeepSet::All` は、関数を新しい起点で選び関数以外の宣言を全部残す印に置き換え、`with_required_selection` を削除 | 「全部を残す」経路が関数に残ると、`import` のない入力でだけ使わない `static` 関数が出る。関数以外まで `Selected` にすると、使わない不透明な型の前方宣言が消え、保持が変わらない入力の出力が変わる（Astra の確認） |
 | リンケージ | `format_signature_with_type` の条件を「外部関数・`#[export]`・hosted 以外の公開の `main` だけ外部、それ以外の定義済み関数は `static`」に置き換える | 既存の `static` の4条件を包含し、1か所で決まる |
 | 保持集合に依存する名前 | 採番を変えない | 比較基準と全入力で同じ綴りにするには旧版の保持集合を二重に持つ必要があり、要件 3.4–3.5 で変化を許した |
 | 互換比較 | `9808ecd` の生成 C・header・stderr の全文を一度だけ凍結し、新しい `tests/c_internal_linkage/compat.py` で比べる | 生成 C のハッシュでは差分の中身を検査できない。全文は gzip で約1 MB |
-| 保持が変わる入力の判定 | 比較基準の C の文面から関数の呼び出し関係を作り、公開関数から到達する関数を求めて新しい出力と比べる | コンパイラ自身の保持集合を使わない独立の判定にする |
+| 保持が変わる入力の判定 | 比較基準の C を字句解析して関数の参照関係を作り、全入力の期待する保持を凍結時に求める。分岐もこの期待で決める | コンパイラ自身の保持集合を使わない独立の判定にする。出力から分岐を決めると、使わない関数を全部残す実装が通る（Astra の指摘） |
 
 ## 単純化
 
