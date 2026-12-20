@@ -22,7 +22,7 @@ fn load(
         sources.add_file(file, text);
     }
     let (mut loaded, std) = crate::modules::load_for_compilation("main.cyt", &sources).unwrap();
-    let checked = crate::synthesize_helpers(&mut loaded, std.unwrap());
+    let checked = crate::attach_helpers(&mut loaded, std.unwrap());
     (loaded, checked)
 }
 

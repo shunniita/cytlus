@@ -23,6 +23,7 @@
 - `char` の比較演算の許可、組み込み境界 `Copy`・`Eq`・`Ord` の判定、汎用型引数・`impl` の対象・`match` の対象への追加。
 - 文字の pattern とその範囲、`char` の値域（2区間）に基づく網羅性検査と反例の表示。
 - `c as u32`・`b as char`・`n as char` の型検査と生成、`std.char_from_u32`。
+- 参照されない std の関数を意味解析の前に関数単位で省くこと（`std.char_from_u32` を足しても、それを参照しないプログラムの生成 C を変えないため）。
 - `io.Print for char`、`%c` の書式検査と生成、両者が共有する UTF-8 符号化の実行時コード。
 - 書式文字列の診断位置の計算を `\u{...}` に対応させること。
 
@@ -45,6 +46,7 @@
 - `char` の C での表現を `u32` 以外に変えた場合は、生成 C、配列・タプルの C 型名、`std.min::<char>` などの具体化名を再検証する。
 - 値域の関数を変えた場合は、整数の網羅性と範囲 pattern の既存試験を再実行する。
 - 字句解析の共通エスケープを変えた場合は、文字列リテラル・書式文字列の診断位置・バイトリテラルの診断を再検証する。
+- std の関数を省く規則（起点の検出と閉包のたどり方）を変えた場合は、std を使う全事例の生成 C と、std の全関数の意味解析の試験を再検証する。std の関数の中から別の std の関数を修飾付きやメソッド形式で呼ぶ形、std への `impl` のメソッド、合成する補助関数からの std の関数の呼び出しを導入する場合は、閉包のたどり方を見直す（いまの閉包は関数の所有者を見ず、修飾なしの呼び出しだけをたどる）。std の関数の中で、std の関数と同じ名前の局所変数や無名関数の仮引数を呼ぶ形を書く場合も、閉包の束縛の扱いを局所変数まで広げる。
 - 後続の `str-operations` は、本仕様の `char` の値域・UTF-8 符号化・`\u{...}` の規則に依存する。これらを変えた場合は再検証が要る。
 
 ## Architecture
@@ -82,7 +84,7 @@ flowchart LR
 | ファイル | 担当 |
 |---|---|
 | `src/token.rs` | `TokenType::Char(char)`、`LexErrorKind` に `InvalidCharLiteral(CharLiteralProblem)`・`UnterminatedCharLiteral`・`InvalidUnicodeEscape(UnicodeEscapeProblem)` を加え、診断文を定める |
-| `src/lexer.rs` | `'` から始まる `read_char_literal`、文字列と文字に共通のエスケープ解読 `read_escape`。`read_string` を共通解読に切り替える |
+| `src/lexer.rs` | `'` から始まる `read_char_literal`、文字列と文字に共通のエスケープ解読（純粋関数 `decode_escape(rest, quote)` と、それを呼ぶ字句解析器のメソッド `read_escape(quote)`）。`read_string` を共通解読に切り替える |
 | `src/ast.rs` | `Expression::CharLiteral { token, value: char }`、`Pattern::Char`・`Pattern::CharRange` |
 | `src/parser.rs` | 式の文字リテラル。値・pattern の開始トークンの2つの一覧（`matches!` の列挙）に `TokenType::Char` を加える |
 | `src/parser/patterns.rs` | 文字の pattern と範囲 pattern の構文 |
@@ -111,13 +113,16 @@ flowchart LR
 | `src/codegen/casts.rs` | `u32 → char` の検査付き補助関数 |
 | `src/codegen/tagged_unions.rs` | pattern の照合で値域の関数を使う |
 | `src/cnames.rs` | 配列などの C 型名の候補 `char`、変換の補助関数名 |
-| `src/stdlib/std.cyt` | `pub fn char_from_u32(n: u32) -> Option<char>` |
+| `src/stdlib/std.cyt` | `pub fn char_from_u32(value: u32) -> Option<char>` |
+| `src/modules.rs` | 参照されない std の関数を関数単位で省く `BundledStd::omit_unused_functions` |
+| `src/validated.rs` | std の全関数を意味解析にかける単体試験 |
+| 意味解析の単体試験の読み込み（6ファイルの7か所と `worklist/tests.rs`） | 本番と同じく省く処理を通す読み込み経路に揃える |
 | `src/stdlib/io.cyt` | `leaf_char` の雛形と `impl Print for char` |
 | `src/semantic/io.rs` | `IoLeaf::Char` と署名 |
 | `src/reachability.rs` | `IoRuntimeNeeds` に文字の出力と `%c` の需要を加える |
 | `src/cnames/io.rs` | 追加する実行時関数の C 名 |
 | `src/codegen/io.rs` | `leaf_char` の本体と `%c` の部品の生成 |
-| `src/codegen/io_runtime.c` | `encode_utf8`、`write_char`、`fmt_char` の各セクション |
+| `src/codegen/io_runtime.c` | `encode_utf8`、`write_char`、`format_char`（関数 `cytlus_io_fmt_char`）の各セクション |
 | `src/io_format/spec.rs` | `Conversion::Char`、フラグと精度の検査、`%c` の拒否の削除、診断位置の計算 |
 | `src/io_format.rs` | `%c` の値の型 `char` |
 
@@ -169,7 +174,7 @@ flowchart LR
 ```rust
 impl ResolvedType {
     /// 整数は1区間、char は [0, 0xD800) と [0xE000, 0x110000) の2区間。その他は None。
-    pub fn scalar_domain(&self) -> Option<&'static [IntegerInterval]>;
+    pub(crate) fn scalar_domain(&self) -> Option<Vec<IntegerInterval>>;
 }
 ```
 
@@ -210,18 +215,24 @@ pub fn char_from_u32(value: u32) -> Option<char> {
 }
 ```
 
-- C 名の割り当ては、生成しない関数も含め、ほかのモジュールの仮引数名と局所変数名を集めて root の宣言との衝突を避ける。std に新しい名前を持ち込むと、`char` を使わない既存のプログラムでも root の関数が `cytlus_` 付きに改名されうる（8.1）。このため、仮引数には既存の std がすでに使っている `value` を使い、局所変数は置かない。関数名 `char_from_u32` は、root の宣言が先に名前を得るため、root の同名の関数を改名しない。
+- 参照されない std の関数を、意味解析の前に関数単位で省く（2026-12-20 に設計を変更。利用者が確認）。
+  - 背景: 既存の std の関数はすべて汎用関数で、使われるまで具体化と名前の割り当てに加わらない（宣言の本体の型検査は受ける）。初めての非汎用関数 `char_from_u32` を足すと、`char` を使わないプログラムでも、その仮引数名が root の同名の関数を `cytlus_` 付きに改名させ、戻り値の `Option<char>` の具体化が汎用 enum の C 名の番号をずらした（8.1 に反する）。以前の `omit_unused_functions` は「std の関数が1つも参照されなければ全部を省く」だけだった。
+  - 変更: `src/modules.rs` の `BundledStd::omit_unused_functions` は、std 以外の関数本体から `std.f` の形で参照される std の関数を起点に、残した std の関数の本体が修飾なしで呼ぶ std の関数をたどって閉包を作り、それ以外の std の関数を省く。閉包でたどるのは呼び出しの位置にある修飾なしの名前（`f(..)`・`f::<T>(..)`）だけで、その関数の仮引数と同じ名前はたどらない（仮引数名に反応して別の関数を残すと、その関数の名前が利用者の C 名を変えるため）。局所変数や無名関数の仮引数に std の関数と同じ名前を付けて呼ぶ std の関数は、その名前の関数も残してしまう。いまの std にその形はなく、std にその形を書かないことを規則とする（再検証の条件に挙げる）。型（`Option`・`Result`）は省かない。後から合成する補助関数と宣言（`io_input` の入力宣言、`checked_operations`、`io_format`）は std の型だけを使い、std の関数を呼ばない。
+  - 効果: 参照されない std の関数は、解析・具体化・C 名の割り当て・出力のどこにも現れない。以後 std に関数を足しても、それを参照しないプログラムの生成 C は変わらない。
+  - 試験の読み込み経路: 補助関数の合成（`synthesize_helpers`）を直接呼んで省く処理を通らなかった試験の読み込み（6ファイルの7か所）を、本番の `attach_helpers`（省いてから合成する）に揃える。`worklist/tests.rs` は合成を伴わない読み込みなので、省く処理だけを加える。`load_program` を使う既存の試験は、従来どおり std 全体を読み込む。
+  - std 全体の検証: 参照されない関数は解析されなくなるため、省く前の std の全関数を意味解析へかける単体試験を `src/validated.rs` に置く。汎用関数は具体化されなくても宣言の本体が型検査されるので、この試験で全関数を確かめられる。
+  - 仮引数名は、既存の std の汎用関数と揃えて `value` とする（省く処理が入る前の対策として決めた名前で、省く処理の後は必須ではない）。
 
 ### 6. 出力（7.1〜7.6）
 
 - `io.cyt` に `fn leaf_char(value: char, dest: Stream) -> std.Result<Unit, Error>` の雛形と `impl Print for char` を加える。`IoLeaf::Char` は既存の `leaf_bool` と同じく実行時関数の呼び出しに置き換える（7.1、7.2）。
-- 実行時コードに次の3セクションを加える。`write_char` と `fmt_char` は `encode_utf8` に依存する。
+- 実行時コードに次の3セクションを加える。`write_char` と `format_char` は `encode_utf8` に依存する。
 
 | セクション | 契約 |
 |---|---|
 | `encode_utf8` | `size_t cytlus_io_encode_utf8(u32 value, unsigned char out[4])`。有効なスカラー値を1〜4バイトに符号化し、バイト数を返す |
 | `write_char` | 符号化したバイト列を既存の `write_bytes` で書く。戻り値の意味は `write_bytes` と同じ。UTF-8 検査は行わない |
-| `fmt_char` | 符号化したバイト列を既存の `fmt_text` に精度なし（`-1`）で渡す。幅はバイト数で、長い文字は切り詰めない（7.3、7.4） |
+| `format_char` | 符号化したバイト列を既存の `fmt_text` に精度なし（`-1`）で渡す。幅はバイト数で、長い文字は切り詰めない（7.3、7.4） |
 
 - 到達性: `IoRuntimeNeeds` に文字の出力と `%c` の需要を加え、使ったときだけ各セクションを出す。
 - 書式（7.3〜7.5）: `Conversion::Char`（`c`）を加え、`accepts` は `-` だけを許す。`%c` に精度があれば、精度の位置を示して ``precision is not allowed with `%c` `` と診断する。`invalid_conversion` から `c` を除く。値の型は `char` で、`char` 以外を対応させた場合と、`%s` などに `char` を対応させた場合は既存の型の診断になる。
@@ -262,7 +273,7 @@ pub fn char_from_u32(value: u32) -> Option<char> {
 | 6.6 | `std.char_from_u32` | 境界値（0、0xD7FF、0xD800、0xDFFF、0xE000、0x10FFFF、0x110000）、停止しないこと |
 | 6.7 | 既存の変換の拒否 | `c as u8`、`c as i64`、`5i64 as char`、`c as bool` |
 | 7.1、7.2 | `leaf_char`、`write_char` | 1〜4バイトの文字、汎用関数経由、各出力関数 |
-| 7.3、7.4 | `fmt_char`、`Conversion::Char` | `'\0'`、`%-5c`、`%2c` に `'あ'`、`sprintf` |
+| 7.3、7.4 | `format_char`、`Conversion::Char` | `'\0'`、`%-5c`、`%2c` に `'あ'`、`sprintf` |
 | 7.5 | 書式の検査、診断位置 | `%+c`・`%.1c`・`%c` に `u32`・`%s` に `char`、`\u{...}` を含む書式での位置 |
 | 7.6 | 既存の規則 | freestanding での `import io` の拒否 |
 | 8.1 | 全体 | 開始版との生成 C の比較、名前 `char` の拒否 |

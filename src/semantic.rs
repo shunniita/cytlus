@@ -1173,7 +1173,7 @@ fn check_loaded_declarations(
     bundled: Option<crate::modules::BundledStd>,
 ) -> (AnalyzedBodies, Vec<Diagnostic>, Option<CheckedOperations>) {
     let (checked, formats) = bundled
-        .map(|std| crate::synthesize_helpers(loaded, std))
+        .map(|std| crate::attach_helpers(loaded, std))
         .unzip();
     let preparation = const_eval::prepare(&loaded.program);
     assert!(

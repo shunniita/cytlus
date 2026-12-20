@@ -831,11 +831,15 @@ fn invalid_unit_position_stops_before_reserving_a_shared_instance() {
 }
 
 fn load_reference_program(source: &str) -> Program {
-    use crate::modules::{InMemoryModuleSource, load_program};
+    use crate::modules::{InMemoryModuleSource, load_for_compilation};
 
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", source);
-    load_program("main.cyt", &sources).unwrap().program
+    let (mut loaded, std) = load_for_compilation("main.cyt", &sources).unwrap();
+    if let Some(std) = std {
+        std.omit_unused_functions(&mut loaded.program);
+    }
+    loaded.program
 }
 
 fn reference_position_errors(

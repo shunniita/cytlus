@@ -266,42 +266,80 @@ pub struct LoadedProgram {
 pub(crate) struct BundledStd {
     pub(crate) module: ModuleId,
     pub(crate) next_module: ModuleId,
-    functions_referenced: bool,
 }
 
 impl BundledStd {
     pub(crate) fn omit_unused_functions(self, program: &mut Program) {
-        // 関数の参照がない import によって、利用側の解析経路が変わるのを防ぐ
-        if !self.functions_referenced {
-            program.functions.retain(|f| f.module != self.module);
-        }
-    }
-}
-
-fn bundled_functions_referenced(programs: &[Program], module: ModuleId) -> bool {
-    let names: HashSet<_> = programs[module.0]
-        .functions
-        .iter()
-        .map(|function| function.name.value.as_str())
-        .collect();
-    programs.iter().any(|program| {
-        let Some(import) = program
-            .imports
-            .iter()
-            .find(|import| import.target_module == module)
-        else {
-            return false;
-        };
-        // 定数式からは const 関数だけを呼べるため、同梱の通常関数は本体から参照される
-        program
+        // 到達しない同梱関数が、利用側の解析・インスタンス化・C 名の割り当てを変えるのを防ぐ
+        let std = self.module;
+        let names: HashSet<&str> = program
             .functions
             .iter()
-            .flat_map(|function| crate::semantic::dependency_expressions(&function.body))
-            .any(|expression| {
-                matches!(expression, Expression::QualifiedName { module, name }
-                    if module.value == import.name.value && names.contains(name.value.as_str()))
-            })
-    })
+            .filter(|function| function.module == std)
+            .map(|function| function.name.value.as_str())
+            .collect();
+        let references = |function: &crate::ast::FunctionDef| -> Vec<String> {
+            let import = program
+                .imports
+                .iter()
+                .find(|import| import.module == function.module && import.target_module == std)
+                .map(|import| import.name.value.as_str());
+            let mut parameters = Vec::new();
+            for parameter in &function.params {
+                parameter
+                    .pattern
+                    .collect_binding_identifiers(&mut parameters);
+            }
+            // 定数式からは const 関数だけを呼べるため、同梱の通常関数は本体から参照される
+            crate::semantic::dependency_expressions(&function.body)
+                .into_iter()
+                .filter_map(|expression| match expression {
+                    Expression::QualifiedName { module, name }
+                        if Some(module.value.as_str()) == import =>
+                    {
+                        Some(name.value.as_str())
+                    }
+                    // shortcut: 局所 let・関数リテラル引数と同名の呼び出しは束縛判定せず、その名前の std 関数を残す。
+                    // 残った関数の名前は利用者の C 名を変えうるため、std にこの形を書かない（設計の再検証条件）。
+                    // 引数と同名の識別子は値として使われても関数参照ではない。
+                    Expression::Call {
+                        function: callee, ..
+                    } if function.module == std => match callee.as_ref() {
+                        Expression::Identifier(name)
+                            if !parameters.iter().any(|bound| bound.value == name.value) =>
+                        {
+                            Some(name.value.as_str())
+                        }
+                        _ => None,
+                    },
+                    _ => None,
+                })
+                .filter(|name| names.contains(name))
+                .map(str::to_owned)
+                .collect()
+        };
+        let mut pending: Vec<String> = program
+            .functions
+            .iter()
+            .filter(|function| function.module != std)
+            .flat_map(references)
+            .collect();
+        let mut kept = HashSet::new();
+        while let Some(name) = pending.pop() {
+            if kept.insert(name.clone()) {
+                pending.extend(
+                    program
+                        .functions
+                        .iter()
+                        .filter(|function| function.module == std && function.name.value == name)
+                        .flat_map(references),
+                );
+            }
+        }
+        program
+            .functions
+            .retain(|function| function.module != std || kept.contains(&function.name.value));
+    }
 }
 
 struct ActiveModule {
@@ -706,7 +744,6 @@ impl<'a> Loader<'a> {
         Some(BundledStd {
             module,
             next_module: ModuleId(self.programs.len()),
-            functions_referenced: bundled_functions_referenced(&self.programs, module),
         })
     }
 
@@ -1631,6 +1668,84 @@ pub enum Result<T, E> { Ok(T), Err(E) }\n"
         assert_eq!(
             FsModuleSource.module_display_path(dir, "std.cyt"),
             "q:std.cyt"
+        );
+    }
+
+    fn omit_std(std_source: &str, user_source: &str) -> Vec<String> {
+        let parse = |source: &str, module| {
+            let mut parser = Parser::new(Lexer::new(source.to_owned()));
+            let mut program = parser.parse_program();
+            assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+            for function in &mut program.functions {
+                function.module = module;
+            }
+            program
+        };
+        let (user, std) = (ModuleId(1), ModuleId(0));
+        let mut program = parse(std_source, std);
+        program.functions.extend(parse(user_source, user).functions);
+        let name = Identifier {
+            token: Token {
+                token_type: TokenType::Ident("std".to_owned()),
+                literal: "std".to_owned(),
+                span: Span::new(0, 0),
+            },
+            value: "std".to_owned(),
+        };
+        program.imports.push(Import {
+            name,
+            module: user,
+            target_module: std,
+        });
+        BundledStd {
+            module: std,
+            next_module: ModuleId(2),
+        }
+        .omit_unused_functions(&mut program);
+        let mut kept: Vec<String> = program
+            .functions
+            .iter()
+            .filter(|function| function.module == std)
+            .map(|function| function.name.value.clone())
+            .collect();
+        kept.sort();
+        kept
+    }
+
+    #[test]
+    fn omission_follows_calls_from_generic_std_functions_to_plain_ones() {
+        let std = "pub fn generic<T>(x: T) -> i32 { return leaf(); }\n\
+                   fn leaf() -> i32 { return 1; }\n\
+                   pub fn unused() -> i32 { return 2; }";
+        assert_eq!(
+            omit_std(std, "fn main() { std.generic::<i32>(0); }"),
+            ["generic", "leaf"]
+        );
+    }
+
+    #[test]
+    fn omission_keeps_std_functions_referenced_from_non_root_modules() {
+        let std = "pub fn used() -> i32 { return 1; }\npub fn unused() -> i32 { return 2; }";
+        assert_eq!(omit_std(std, "fn helper() { std.used(); }"), ["used"]);
+    }
+
+    #[test]
+    fn omission_ignores_std_parameters_named_like_std_functions() {
+        let std = "pub fn min(a: i32, b: i32) -> i32 { return a; }\n\
+                   pub fn a(victim: i32) -> i32 { return victim; }";
+        assert_eq!(omit_std(std, "fn main() { std.min(1, 2); }"), ["min"]);
+    }
+
+    #[test]
+    fn omission_ignores_called_std_parameters_named_like_std_functions() {
+        let std = "pub fn callback(a: fn() -> i32) -> i32 { return a(); }\n\
+                   pub fn a(victim: i32) -> i32 { return victim; }";
+        assert_eq!(
+            omit_std(
+                std,
+                "fn one() -> i32 { return 1; } fn main() { std.callback(one); }"
+            ),
+            ["callback"]
         );
     }
 }

@@ -1,7 +1,7 @@
 {
   "feature_name": "char-type",
   "created_at": "2026-12-19T00:00:00+09:00",
-  "updated_at": "2026-12-19T00:00:00+09:00",
+  "updated_at": "2026-12-20T00:00:00+09:00",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
@@ -21,9 +21,9 @@
       "approved": true,
       "approval_kind": "human",
       "human_reviewed": true,
-      "authorization_basis": "2026-12-19 利用者がNeonとAstraのレビュー反映後の設計を承認し、タスク作成を指示。同日、タスクのレビューで判明した記述の誤り1か所（TypedScalar は定数評価用で退避の対象外）を訂正し、ハッシュを更新。同日、要件1.5の訂正に合わせて field の名前の記述を更新",
+      "authorization_basis": "2026-12-19 利用者がNeonとAstraのレビュー反映後の設計を承認し、タスク作成を指示。同日、タスクのレビューで判明した記述の誤り1か所（TypedScalar は定数評価用で退避の対象外）を訂正し、ハッシュを更新。同日、要件1.5の訂正に合わせて field の名前の記述を更新。2026-12-20、参照されない std の関数を関数単位で省く設計の変更を、試作の結果に基づき利用者が承認（「それで進めてみて」）。Opus のゲートレビューと Astra のレビューの指摘を反映し、ハッシュを更新",
       "artifact_path": "design.md",
-      "artifact_sha256": "f625b465476091378d7b316c991064334b7c035b022895c139942348e4cf3c11",
+      "artifact_sha256": "faadc1d3ab3bc0e75c845b8114975d736b6568eebcbdc2715d45e2510edfe22c",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
       "approved_at": "2026-12-19"
     },
@@ -32,9 +32,9 @@
       "approved": true,
       "approval_kind": "human",
       "human_reviewed": true,
-      "authorization_basis": "2026-12-19 利用者がOpusの2回のレビューとAstraのレビューを反映したタスクを承認し、実装の開始を指示",
+      "authorization_basis": "2026-12-19 利用者がOpusの2回のレビューとAstraのレビューを反映したタスクを承認し、実装の開始を指示。2026-12-20、上記の設計の変更に合わせてタスク 5.2 を追加し、旧 5.2 を 5.3 に繰り下げ（利用者が承認）。ハッシュを更新",
       "artifact_path": "tasks.md",
-      "artifact_sha256": "7e95675e7a0a720a9d88204039f502b17817d856005a569cb6cc6dede319d17c",
+      "artifact_sha256": "1f44d4517e729e2210c47d1919df2c68195fdca97e65781d5fdc1ff68822e1d7",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
       "approved_at": "2026-12-19"
     }
