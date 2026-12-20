@@ -1,6 +1,6 @@
 # 標準ライブラリ
 
-同梱の `std` は、値の比較と交換、`Option`・`Result` の判定と変換に使う関数を提供します。これらの関数は hosted と freestanding の両方で使えます。列挙型と列挙子の書き方は[言語仕様の標準OptionとResult](LANGUAGE_SPEC.md#標準optionとresult)を参照してください。
+同梱の `std` は、値の比較と交換、`Option`・`Result` の判定と変換、`u32` から `char` への変換に使う関数を提供します。これらの関数は hosted と freestanding の両方で使えます。列挙型と列挙子の書き方は[言語仕様の標準OptionとResult](LANGUAGE_SPEC.md#標準optionとresult)を参照してください。
 
 ## 読み込みと呼び出し
 
@@ -209,6 +209,30 @@ error: overlapping reference arguments are not allowed when either is mutable
 これらの関数には引数を値で渡します。引数がmove型なら所有権が関数へ移り、渡した値やペイロードが戻り値に使われない場合も、呼び出し元ではその引数を再利用できません。
 
 実引数は左から右へ一度ずつ評価されます。前の引数の評価が正常に終わったときだけ次の引数を評価し、すべての引数の評価が終わってから関数本体を実行します。最初の引数が `Some` でも、`unwrap_or` の `fallback` や `ok_or` の `error` は評価されます。
+
+## 文字への変換
+
+`std.char_from_u32(value)` は `u32` の `value` を `char` に変換し、`std.Option<char>` で返します。`value` が有効なUnicodeスカラー値なら、その文字を包んだ `std.Option::Some` を返します。サロゲート（U+D800〜U+DFFF）と U+10FFFF 超では `std.Option::None()` を返します。この関数は停止しません。
+
+範囲外なら実行を停止する変換が必要なときは `value as char` を使います。[文字と整数の変換](LANGUAGE_SPEC.md#文字と整数の変換)を参照してください。
+
+次の例は、`0x3042`（`あ`）と `0x41`（`A`）を `Some` として、`0xD800` と `0x110000` を `None()` として受け取ります。
+
+<!-- traits-example: std-core-char-from-u32 -->
+```cytlus
+fn classify(value: u32) -> i32 {
+    return match (std.char_from_u32(value)) {
+        std.Option::Some(c) => if (c == 'あ') { 1 } else { 2 },
+        std.Option::None() => 0,
+    };
+}
+
+fn main() -> i32 {
+    return classify(0x3042) + classify(0x41) * 10 + classify(0xD800) + classify(0x110000);
+}
+```
+
+終了コードは21です。
 
 ## 絶対値
 
