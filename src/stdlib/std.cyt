@@ -81,3 +81,10 @@ pub fn ok<T, E>(value: Result<T, E>) -> Option<T> {
         Result::Err(_) => Option::<T>::None(),
     };
 }
+
+pub fn char_from_u32(value: u32) -> Option<char> {
+    if value <= 0x10FFFF && (value < 0xD800 || value > 0xDFFF) {
+        return Option::<char>::Some(value as char);
+    }
+    return Option::<char>::None();
+}

@@ -1083,3 +1083,42 @@ fn the_literal_expectation_does_not_reach_non_literal_operands() {
         )]
     );
 }
+
+const FROM_U32_PROGRAM: &str = r#"
+fn probe(value: u32) -> i32 {
+    return match (std.char_from_u32(value)) {
+        std.Option::Some(c) => if (c as u32 == value) { 1 } else { 9 },
+        std.Option::None() => 0,
+    };
+}
+fn main() -> i32 {
+    let mut n: u32 = 0;
+    if (probe(n) != 1) { return 1; }
+    n = 0xD7FF;
+    if (probe(n) != 1) { return 2; }
+    n = 0xD800;
+    if (probe(n) != 0) { return 3; }
+    n = 0xDFFF;
+    if (probe(n) != 0) { return 4; }
+    n = 0xE000;
+    if (probe(n) != 1) { return 5; }
+    n = 0x10FFFF;
+    if (probe(n) != 1) { return 6; }
+    n = 0x110000;
+    if (probe(n) != 0) { return 7; }
+    n = 0xFFFFFFFF;
+    if (probe(n) != 0) { return 8; }
+    return 0;
+}
+"#;
+
+#[test]
+fn std_char_from_u32_checks_the_scalar_range_without_trapping() {
+    for (index, profile) in PROFILES.into_iter().enumerate() {
+        run_c(
+            &format!("from_u32_{index}"),
+            &format!("{}{HELPERS}", emit(FROM_U32_PROGRAM, profile)),
+            0,
+        );
+    }
+}
