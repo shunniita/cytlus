@@ -1,0 +1,140 @@
+# c-internal-linkage 実装計画
+
+[要件](requirements.md)と[設計](design.md)に従う。各小項目は1〜3時間を目安とし、番号順に進める。並行できるのは `(P)` を付けた項目だけで、共有ビルド（`target/`）と重い検証は直列に行う。担当ファイルは設計の File Structure Plan に従う。
+
+タスク1（比較基準の凍結）は、コンパイラと既存の入力を変える前に終える。完了条件は段階で変わる。タスク1は各項目に書いた確認を通す。2.x は変更したモジュールの単体試験と `cargo build`、`cargo clippy --all-targets -- -D warnings` を通す（使わない関数や `static` のない出力を前提にした既存の試験は 3.1・3.2 で直すので、2.x の時点では失敗してよい）。3.1 以降は `cargo fmt --check` と `cargo test --all-targets`、3.2 以降は snapshot、3.4 以降は `compat.py` の全件成功も通す。変更した関数の複雑度は cccc で変更前後を確かめる。実行したコマンド、対象の版、構成、終了コード、ログを残す。
+
+- [ ] 1. 比較基準を固定する
+- [ ] 1.1 追加の入力を作る
+  - `tests/c_internal_linkage/compat/inputs/` に、要件 6.3・6.5・6.6 の事例を `.cyt` で置く: `import` のない単一ファイルの呼ばれない root の関数、到達できない自己再帰と相互再帰、呼ばれない `#[export]` 関数、`#[callback]` としてだけ使う関数、無名関数の本体からだけ呼ぶ関数、`main` も `#[export]` もない正常な入力と誤りを含む入力の対、freestanding の `main`、使わない関数が先にあり保持する関数と別の具体化・無名関数・callback・slice・io・条件付きの標準ヘッダの名前を使う入力、条件付きの衝突がすべて消える入力と一部だけ消える入力、旧 `All` の入口の例（`extern "C" type spare;`、`struct Box<T>`、`fn take(cb: fn(i32) -> i32)`）、使わない関数の中だけに `c_int`・検査・文字列の演算・callback・評価の計画・io がある入力、callable の番号が入れ替わる入力（`fn dead(f: fn(i32) -> i32) {}` と、`main` で `let b = fn() -> i32 { return 1; }; let a = fn(x: i32) -> i32 { return x; }; return a(b());`）。
+  - 要件 6.5 の入力のうち header を C 側で include して呼ぶ事例は、呼び出し側の C を `compat/inputs/<入力>.c` に置く（1.3 の凍結と 4.2 の試験が同じ C を使う）。
+  - 各入力の先頭のコメントに、確かめる要件の番号と期待（残る関数・消える関数・受理か拒否か）を書く。
+  - 一覧の入力がすべて揃い、`9808ecd` の `cytlusc`（src は現在と同じ）で、比較基準として期待どおり受理または拒否される。
+  - _Requirements: 6.3, 6.5, 6.6_
+- [ ] 1.2 比較基準のパッチと比較基準のバイナリを用意する
+  - `target/wt-cil-baseline` に `9808ecd` の worktree を作り、`tests/c_internal_linkage/baseline.patch` を書く。`CYTLUS_DUMP_FACTS`（入口の計画より前に生の属性・辺・比較基準の保持）、`CYTLUS_KEEP_FUNCTIONS`（`Selected` の入口は起点の差し替えと未列挙の関数の `assert!`、`All` の入口は `keeps_function`・`keeps_body` だけを制限）、参照出力の保持集合の書き出し（入口の計画より前）と、受理したときの保持する関数の最終の C 名・既存のリンケージ・1行のシグネチャの書き出し（`c_base_type` で整形）、`CYTLUS_LIBRARY_ENTRY=1` で `compile_with_profile` を通す経路を加える。
+  - パッチを当てる前の worktree で `compile_with_profile` を呼んで結果をファイルに書く小さな Rust の試験 `tests/c_internal_linkage/baseline_library_entry.rs` を用意する（worktree の `tests/` に写して実行する）。
+  - Windows と WSL Ubuntu で、パッチを当てた比較基準の `cytlusc` を build し、パスと SHA-256 を記録する。
+  - 環境変数なしの結果がパッチなしの `cytlusc` と一致すること、`CYTLUS_KEEP_FUNCTIONS` に比較基準の保持集合をそのまま渡した結果も比較基準と一致すること、`CYTLUS_LIBRARY_ENTRY=1` の結果がパッチなしの worktree の `compile_with_profile` と一致することを、1.1 の入力と既存の E2E の入力で確かめられる。
+  - _Requirements: 6.6, 6.7_
+  - _Depends: 1.1_
+- [ ] 1.3 凍結器で比較基準と参照出力を保存する
+  - `tests/c_internal_linkage/freeze_baseline.py` を書く。`char-type` の1,174入力（`git show 9808ecd:<path>`）と 1.1 の入力について、hosted と freestanding で、比較基準・事実・Python で求めた期待する保持・参照出力（終了コード・stderr・生成 C・header・関数の情報）を `compat/inventory.json.gz` に保存する。保持の計算より前の拒否は比較基準だけを記録する。
+  - 旧 `All` の条件が入口ごとに違う入力は、`CYTLUS_LIBRARY_ENTRY=1` の参照出力を gzip しない固定ファイル（`compat/library_entry/<入力>.<profile>.{c,json}`）にも書く（Rust の試験は外部のクレートなしで読むため）。
+  - 要件 6.5 の入力は、比較基準の生成 C を gcc で build・実行した終了コードと stdout も固定ファイル（`compat/runtime/<入力>.json`）に書く（CI で比較基準のバイナリなしに比べるため）。
+  - 凍結時に、受理した入力の生成 C の SHA-256 が `char-type` の一覧と一致すること、参照出力の実際の保持集合が期待する保持と完全に一致すること、保持が変わらない入力で参照出力が比較基準と一致することを確かめる。受理・診断が比較基準と違う入力を `intended_changes` に列挙し、1件ずつ確かめた印を付ける。
+  - 手で求めた辺と保持の集合を持つ小さな入力（自己再帰・相互再帰・無名関数の本体からだけ呼ぶ関数・callback としてだけ使う関数・関数と同名の局所変数・旧規則でも出力しなかった非 root の関数）で、Python の到達計算が手計算と一致する。
+  - 一覧に作成元の版・パッチと `cytlusc` の SHA-256・保持が変わる入力の件数が記録され、同じ版で再実行すると一致する。
+  - _Requirements: 3.1, 3.2, 6.6, 6.7_
+  - _Depends: 1.2_
+- [ ] 1.4 比較器を用意する
+  - `tests/c_internal_linkage/compat.py` を書く。設計の判定1〜4（受理と診断、公開関数、`static` を補った参照出力との生成 C と header のバイト一致、新たに受理した入力）を入力ごとに行い、失敗は path・profile・判定・最初に食い違った行とともに報告して終了コード1で終わる。
+  - 自己試験で、`static` の補い（複数語の戻り値、`struct Tag *`、関数ポインターの仮引数、既に `static` の検査付きシフト・具体化・callback の入口、io の leaf を置き換えた関数）と件数の検証、改ざんした写し（関数を1つ残す・消す、`static` を外す・余分に付ける、本体の1文字を変える、診断を1つ消す、拒否した入力に C を混ぜる）の拒否、改ざんしない写しの受理が確かめられる。
+  - 需要の消失の検査を加える。使わない関数の中だけに `c_int`・境界検査・io がある入力（旧 `All` と `Selected` の両方の入口）で、参照出力と現在の出力のどちらからも、その需要による include・helper・改名が消えていることを、参照出力とは別に文字列で確かめる。
+  - 変更前の `cytlusc` では、保持が変わる入力と `static` を補う入力で失敗し、それ以外の判定は動くことを確かめる。
+  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.8, 6.6, 6.7_
+  - _Depends: 1.3_
+
+- [ ] 2. コンパイラを変える
+- [ ] 2.1 公開の `main` の判定を共通にする
+  - `src/validated.rs` に `is_public_main` を足し、`src/entry_point.rs` の `plan_entry_point` の `main` の判定をこれに置き換える。
+  - 単体試験で、root のトップレベルの `main`、非 root の関数、impl のメソッド、汎用関数の具体化、外部関数の真偽が確かめられ、既存の入口の試験が変わらず通る。
+  - _Requirements: 1.3, 1.4_
+  - _Depends: 1.4_
+- [ ] 2.2 保持集合の起点と問い合わせを変える
+  - `src/reachability.rs` の関数の起点を `#[export]` と公開の `main` にし、`KeepSet::All` を「関数以外の宣言を全部残す」印に置き換え、`with_required_selection` を削除する。`pub fn compute(validated)` は CLI の経路の印で残し、`pub(crate) fn compute_for_entry(validated, keep_all_non_functions)` を足す。9つの問い合わせを設計の振り分けどおりに答える。`reachability.rs` 自身の試験と古い注釈（349行目）を直す。ビルドを通すため、`KeepSet::All`・`with_required_selection` の参照箇所（`lib.rs`・`codegen.rs`・`codegen/sequencing.rs`・`cnames.rs`・各試験）を新しい API に機械的に置き換える（印は仮に `false` を渡す）。
+  - 9つの問い合わせとその答え方（保持する関数から／印に従う）の表を、`reachability.rs` の試験の注釈か検証の記録に残す。
+  - 単体試験で、使わない root の関数の除外、自己再帰と相互再帰、無名関数の本体と callback からの到達、公開関数がない入力で関数が空になること、印があるとき型・外部関数・不透明な型・`uses_str` が全部残ることが確かめられる。
+  - _Requirements: 2.1, 2.2, 2.3, 2.6, 2.7, 4.1, 4.3_
+  - _Depends: 2.1_
+- [ ] 2.3 入口と生成器を新しい保持集合につなぐ
+  - `src/lib.rs` が入口ごと（CLI の経路と `compile_with_profile`）の旧 `All` の条件から正しい印を決めて `compute_for_entry` に渡す。`codegen/sequencing.rs` の `PlanLedger` を保持する関数の本体だけに直す。2.2 で仮の印にした試験用の生成器（`codegen.rs` の `new`・`with_profile`・`with_keep_set`、`cnames.rs` の `CNames::build`）と、旧 `All` を前提にした `entry_point.rs`・`validated.rs`・`codegen/*.rs` の試験を直す。
+  - 単体試験で、`import` の有無と profile によらず同じ規則で関数を選ぶこと、旧 `All` の入口で `struct spare;` と型定義が残ること（CLI と `compile_with_profile` の両方。`struct Box<T>` と `fn take(cb: fn(i32) -> i32)` の入力を含む）が確かめられる。
+  - _Requirements: 2.4, 2.5, 3.3_
+  - _Depends: 2.2_
+- [ ] 2.4 非公開関数を内部リンケージにする
+  - `src/codegen.rs` の `format_signature_with_type` の条件を設計どおりに置き換える。
+  - 単体試験で、非公開関数（通常関数・`pub fn`・std の非汎用関数・`#[callback]` 関数）の prototype と定義が `static`、`#[export]` と外部関数と freestanding の `main` が従来どおり、hosted の `cytlus_entry_body` が `static` で C の `int main(void)` が外部であることが確かめられる。
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
+  - _Depends: 2.3_
+
+- [ ] 3. 既存の試験を移行する
+- [ ] 3.1 Rust の試験を新しい規則に直す
+  - `src/**` と `tests/*.rs` の、`static` のない prototype や使わない root の関数が残ることを前提にした確認を直す。`tests/c_export_functions.rs` の `unused_ordinary` は「出力されない」に改める。`tests/reachability.rs` は比較基準の単位に `static` を補って比べ、新しい出力にない関数をケースごとに列挙して確かめる。
+  - `cargo test --all-targets` が通り、直した確認の一覧（ファイルと理由）が記録される。
+  - _Requirements: 2.2, 3.3_
+  - _Depends: 2.4_
+- [ ] 3.2 snapshot を作り直す
+  - `pwsh tests/snapshot/run_snapshot.ps1 -Update` で `tests/snapshot/expected/*.c` を作り直し、差分が `compat.py` の結果（`static` の追加と、保持が変わる入力の除外）と一致することを確かめる。
+  - snapshot の試験が通り、`static` の追加以外の差分がある snapshot が列挙されて、すべて保持が変わる入力に当たる。
+  - _Requirements: 3.3, 3.4_
+  - _Depends: 3.1_
+- [ ] 3.3 非公開関数を呼ぶ試験用 C を移行する（その1）
+  - `tests/e2e/cases/export_names.{cyt,c}`（同名の関数は置かない）、`tests/float/{numeric,literals,stop}.cyt` と runner・`stop_harness.c`、`tests/evaluation_order/` の一式（`run_order.ps1` の正規表現と `static` の検査を含む）を、`#[export]` の付与か `#[export]` 関数で包む形に直す。`stop.cyt` の未使用の `abort`・`exit` の意図を確かめ、停止試験の計装と負例が働き続けることを確かめる。
+  - 対象の runner がすべて成功し、停止試験の負例が従来どおり失敗を検出する。
+  - _Requirements: 5.8_
+  - _Depends: 3.2_
+- [ ] 3.4 非公開関数を呼ぶ試験用 C を移行する（その2）と全実行試験の確認
+  - `tests/readonly_array_slices/harness.c`、`tests/references/harness.c`、`tests/arithmetic_bounds/matrix/float_values_driver.c`、`tests/generic_functions/codegen_order_driver.c`、`tests/compound_assignment/observed_cleanup.c` と対応する `.cyt` を同じ方針で直す。
+  - `tests/arith/run_arith.ps1` を含む全実行試験を走らせ、リンクに失敗したものを同じ方針で移行する。
+  - 全実行試験と `compat.py` が成功し、移行したファイルと方法（`#[export]` の付与か、包む関数か）の一覧が記録される。
+  - _Requirements: 5.8_
+  - _Depends: 3.3_
+
+- [ ] 4. 新しい試験を加える
+- [ ] 4.1 リンクと停止の試験を作る
+  - `tests/c_internal_linkage/run_link.ps1` と `link/*.{cyt,c}` を作る。gcc と clang、hosted と freestanding で、同名の関数との共存（要件 6.1）、`#[export]` と freestanding の `main` の外部からの呼び出しと hosted の `main` の起動（6.2）、外部実装と `cytlus_trap_handler` を省いたリンク（6.4）、保持する関数の検査が失敗する入力が hosted では異常終了し freestanding では handler を呼んで停止すること（3.7）を確かめる。
+  - Windows と WSL Ubuntu で成功し、同名の関数を `static` でなくした生成 C ではリンクが失敗することを負例で確かめられる。
+  - _Requirements: 1.5, 3.7, 4.1, 4.2, 4.3, 6.1, 6.2, 6.4_
+  - _Depends: 2.4_
+- [ ] 4.2 新たに受理する入力と両版の実行比較を加える
+  - `run_link.ps1` に、新たに受理する入力の build と実行（3.8）、要件 6.5 の入力を現在の `cytlusc` で build・実行し 1.3 で固定した比較基準の終了コードと stdout と比べる試験（header を C 側で include する事例を含む）、旧 `All` の入口で使わない関数だけが需要を持つ入力の `-Werror=unused-function` での build を加える。
+  - Windows と WSL Ubuntu で成功し、固定した stdout を1文字変えると失敗する。
+  - _Requirements: 3.6, 3.8, 6.5_
+  - _Depends: 4.1_
+- [ ] 4.3 CI に組み込む
+  - `.github/workflows/ci.yml` の Ubuntu のジョブで `run_link.ps1` を実行する。比較基準のバイナリは使わない（4.2 は固定したファイルと比べる）。
+  - `ci.yml` の該当の手順と同じコマンドが WSL Ubuntu で成功する。CI での成功は PR の段階（6.2 の後）で確かめる。
+  - _Requirements: 6.1, 6.2, 6.4, 6.5_
+  - _Depends: 4.2_
+- [ ] 4.4 ライブラリの入口の比較試験を作る
+  - `tests/c_internal_linkage_entry.rs` で、旧 `All` の条件が CLI と違う入力を `compile_with_profile` に通し、1.3 で固定した `compat/library_entry/` の参照出力と `static` を補って一致することを確かめる。
+  - 試験が通り、`fn take(cb: fn(i32) -> i32)` と `struct Box<T>` の入力で `struct spare;` が残る。
+  - _Requirements: 3.3_
+  - _Depends: 2.4, 1.3_
+- [ ] 4.5 E2E を16構成で比べる
+  - `tests/e2e/compare_baseline.ps1` を、構成を引数で選べる形にし、警告の設定を `run_e2e.ps1` に揃える（`-pedantic-errors`・`-Werror=unused-label`・C23 の `-include tests/e2e/c23_reserved_name_probe.h`）。比較基準には 1.2 で build した WSL の比較基準の `cytlusc`（環境変数なし）を使う。
+  - WSL Ubuntu の CI 名の gcc・clang で、比較基準と現在の `cytlusc` の16構成の終了コードと stdout が全ケースで一致する。
+  - _Requirements: 3.6, 6.8_
+  - _Depends: 4.4_
+
+- [ ] 5. 文書を更新する
+- [ ] 5.1 言語仕様を更新する (P)
+  - `docs/LANGUAGE_SPEC.md` の 1557・1838・2040・5199・5205-5216・5263 付近を新しい規則に直し、リンケージと移行の節を足す。内容は要件 5.1–5.11 のとおり。
+  - `python3 -B tests/run_docs.py` が通り、要件 5.1–5.11 の各項目に対応する段落を列挙できる。
+  - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11_
+  - _Boundary: docs/LANGUAGE_SPEC.md_
+  - _Depends: 2.4_
+- [ ] 5.2 README と steering を更新する (P)
+  - `README.md`・`README.ja.md` の到達性の説明と、`.kiro/steering/tech.md` の 145・149行目を新しい規則に直す。
+  - 文書検査が通り、root の関数が常に残るという記述が残っていない。文書検査が5.1と同じ検査を共有して干渉する場合は、5.1の後に直列で行う。
+  - _Requirements: 5.1, 5.4_
+  - _Boundary: README.md, README.ja.md, .kiro/steering/tech.md_
+  - _Depends: 2.4_
+
+- [ ] 6. 検証して記録する
+- [ ] 6.1 互換比較と実行の比較を全入力で行う
+  - `compat.py` を全入力で実行し、保持が変わる入力の件数、`intended_changes` の件数、新たに受理した入力の一覧を記録する。`compat/inputs` の各入力について、先頭のコメントの期待（残る関数・消える関数）と現在の生成 C を照合する。4.1・4.2・4.5 の結果を合わせて記録する。
+  - `compat.py` が全入力で成功し、`compat/inputs` の期待がすべて満たされる。
+  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 6.3, 6.5, 6.6, 6.7, 6.8_
+  - _Depends: 4.5, 5.1, 5.2_
+- [ ] 6.2 標準検証と文書検査を通して記録する
+  - Windows と WSL Ubuntu で `tests/run_compact.ps1` と `tests/run_docs.py` を成功させ、`.kiro/specs/c-internal-linkage/verification.md` に、対象の版・compiler の版・完全な command・終了コード・各構成の結果と、要件ごとの確認箇所を記録する。
+  - 両環境の全段が成功し、検証の記録が要件の全 ID を覆う。
+  - _Requirements: 6.9_
+  - _Depends: 6.1_
+- [ ] 6.3 後続の比較基準を保存する
+  - 本機能の版で、1.3 と同じ形式の一覧（生成 C・header・stderr・事実）を作って保存し、`.kiro/steering/roadmap.md` の 1.5 の状態と負債 #2 の記録を更新する。
+  - 一覧が保存され、同じ版で再実行すると一致する。
+  - _Requirements: 6.10_
+  - _Depends: 6.2_
