@@ -24,8 +24,9 @@ class FloatSuiteTests(unittest.TestCase):
             return check
         def docs(directory):
             directory.mkdir()
-            examples = [{"rejected": True}] * 4 + [{"configurations": {"-".join(c): 1
-                for c in matrix.configurations()}} for _ in range(15)]
+            examples = [{"rejected": True}] * suite.docs.EXPECTED_REJECTED_EXAMPLES + [
+                {"configurations": {"-".join(c): 1 for c in matrix.configurations()}}
+                for _ in range(suite.docs.EXPECTED_ACCEPTED_EXAMPLES)]
             if fault == ("docs", "rejected"):
                 examples[0] = examples[-1]
             if fault == ("docs", "extra"):
