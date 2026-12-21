@@ -11,7 +11,7 @@
   - 各入力の先頭のコメントに、確かめる要件の番号と期待（残る関数・消える関数・受理か拒否か）を書く。
   - 一覧の入力がすべて揃い、`9808ecd` の `cytlusc`（src は現在と同じ）で、比較基準として期待どおり受理または拒否される。
   - _Requirements: 6.3, 6.5, 6.6_
-- [ ] 1.2 比較基準のパッチと比較基準のバイナリを用意する
+- [x] 1.2 比較基準のパッチと比較基準のバイナリを用意する
   - `target/wt-cil-baseline` に `9808ecd` の worktree を作り、`tests/c_internal_linkage/baseline.patch` を書く。`CYTLUS_DUMP_FACTS`（入口の計画より前に生の属性・辺・比較基準の保持）、`CYTLUS_KEEP_FUNCTIONS`（`Selected` の入口は起点の差し替えと未列挙の関数の `assert!`、`All` の入口は `keeps_function`・`keeps_body` だけを制限）、参照出力の保持集合の書き出し（入口の計画より前）と、受理したときの保持する関数の最終の C 名・既存のリンケージ・1行のシグネチャの書き出し（`c_base_type` で整形）、`CYTLUS_LIBRARY_ENTRY=1` で `compile_with_profile` を通す経路を加える。
   - パッチを当てる前の worktree で `compile_with_profile` を呼んで結果をファイルに書く小さな Rust の試験 `tests/c_internal_linkage/baseline_library_entry.rs` を用意する（worktree の `tests/` に写して実行する）。
   - Windows と WSL Ubuntu で、パッチを当てた比較基準の `cytlusc` を build し、パスと SHA-256 を記録する。
