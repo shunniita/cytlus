@@ -46,7 +46,7 @@ typedef struct cytlus_slice_0 {
 
 // Function Prototypes
 static i32 cytlus_entry_body(void);
-cytlus_generic_enum_0 find(cytlus_slice_0 data, u8 needle);
+static cytlus_generic_enum_0 find(cytlus_slice_0 data, u8 needle);
 
 static i32 cytlus_entry_body(void) {
     i32 cytlus_temp0;
@@ -82,7 +82,7 @@ static i32 cytlus_entry_body(void) {
     return cytlus_temp0;
 }
 
-cytlus_generic_enum_0 find(cytlus_slice_0 data, u8 needle) {
+static cytlus_generic_enum_0 find(cytlus_slice_0 data, u8 needle) {
     i64 cytlus_temp10;
     i64 cytlus_temp11;
     i64 cytlus_temp12;

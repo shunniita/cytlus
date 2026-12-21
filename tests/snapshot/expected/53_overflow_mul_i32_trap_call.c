@@ -32,10 +32,10 @@ static inline i32 cytlus_checked_mul_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 overflow_mul(void);
+static i32 overflow_mul(void);
 static i32 cytlus_entry_body(void);
 
-i32 overflow_mul(void) {
+static i32 overflow_mul(void) {
     i32 cytlus_temp0;
 
     const i32 a = 2147483647;

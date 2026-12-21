@@ -27,10 +27,10 @@ static inline i32 cytlus_checked_shr_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 shift_right(i32 value, i32 count);
+static i32 shift_right(i32 value, i32 count);
 static i32 cytlus_entry_body(void);
 
-i32 shift_right(i32 value, i32 count) {
+static i32 shift_right(i32 value, i32 count) {
     i32 cytlus_temp0;
 
     return cytlus_temp0 = value, cytlus_checked_shr_i32(cytlus_temp0, count);

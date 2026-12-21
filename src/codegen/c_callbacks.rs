@@ -68,7 +68,7 @@ mod tests {
             extern "C" fn install(cb: fn(c_int) -> c_int);
             #[callback] fn handler(value: c_int) -> c_int { return value; }
             #[callback] fn unused(value: c_int) -> c_int { return value; }
-            fn caller() { install(handler); install(handler); }
+            #[export] fn caller() { install(handler); install(handler); }
         "#;
         let mut parser = Parser::new(Lexer::new(source.to_owned()));
         let program = parser.parse_program();
@@ -86,7 +86,8 @@ mod tests {
         assert!(c.contains(entry), "{c}");
         assert_eq!(c.matches("static int cytlus_callback_").count(), 1, "{c}");
         assert!(c.find("int handler(int value);").unwrap() < c.find(entry).unwrap());
-        assert!(c.contains("int unused(int value);"));
+        assert!(c.contains("static int handler(int value);"), "{c}");
+        assert!(!c.contains("unused"), "{c}");
         assert!(
             c.contains("int handler(int value) {\n    return value;\n}"),
             "{c}"
@@ -133,7 +134,7 @@ mod tests {
                 #[repr(C)] struct Packet {{ flag: bool, value: f64 }}
                 extern "C" fn install(cb: fn({cytlus}) -> {cytlus});
                 #[callback] fn handler(value: {cytlus}) -> {cytlus} {{ return value; }}
-                fn caller() {{ install(handler); }}
+                #[export] fn caller() {{ install(handler); }}
             "#
             );
             let program = parse(&source);
@@ -156,7 +157,7 @@ mod tests {
             r#"
             extern "C" fn install(cb: fn() -> Unit);
             #[callback] fn handler() {}
-            fn caller() { install(handler); }
+            #[export] fn caller() { install(handler); }
         "#,
         );
         let validated = validate_program(&program).unwrap();
@@ -199,7 +200,7 @@ mod tests {
                     {declaration}
                     extern "C" fn install(cb: fn({callback_parameters}) -> c_int, #[callback_data(cb)] state: &mut {ty});
                     #[callback] fn handler({parameters}) -> c_int {{ return value; }}
-                    fn caller() {{ let mut state: {ty} = {value}; install(handler, &mut state); }}
+                    #[export] fn caller() {{ let mut state: {ty} = {value}; install(handler, &mut state); }}
                 "#
                 );
                 let program = parse(&source);
@@ -215,7 +216,8 @@ mod tests {
             extern "C" type Handle;
             extern "C" fn install(cb: fn(&mut Handle) -> Unit, #[callback_data(cb)] state: &mut Handle);
             #[callback] fn handler(state: &mut Handle) {}
-            fn caller(state: &mut Handle) { install(handler, &mut state); }
+            extern "C" fn open() -> Handle;
+            #[export] fn caller() { let mut state: Handle = open(); install(handler, &mut state); }
         "#,
         );
         let validated = validate_program(&program).unwrap();
@@ -232,8 +234,8 @@ mod tests {
             r#"
             extern "C" fn install(cb: fn(i32) -> i32);
             #[callback] fn abs(cytlus_callback_argument: i32) -> i32 { return cytlus_callback_argument; }
-            fn cytlus_callback_0() {}
-            fn caller() { install(abs); }
+            #[export] fn cytlus_callback_0() {}
+            #[export] fn caller() { install(abs); }
         "#,
         );
         let validated = validate_program(&program).unwrap();
@@ -293,6 +295,13 @@ mod tests {
                 };
                 assert_eq!(function.name.value, "handler");
             }
+            // The flag keeps every non-function declaration but selects functions from the
+            // roots, so the unused callback must not gain an entry.
+            let mut generator =
+                generator.with_keep_set(KeepSet::compute_for_entry(&validated, true));
+            generator.output.clear();
+            generator.generate_declarations();
+            assert_eq!(generator.names.callback_entries().len(), expected, "{call}");
         }
     }
 
@@ -321,5 +330,22 @@ mod tests {
         let mut generator = generator.with_keep_set(KeepSet::compute(&validated));
         generator.generate_declarations();
         assert_eq!(generator.names.callback_entries().len(), 1);
+        let selected_names: Vec<_> = generator
+            .names
+            .callback_entries()
+            .iter()
+            .map(|(_, n)| n.function.clone())
+            .collect();
+        let mut generator = generator.with_keep_set(KeepSet::compute_for_entry(&validated, true));
+        generator.output.clear();
+        generator.generate_declarations();
+        assert_eq!(generator.names.callback_entries().len(), 1);
+        assert!(selected_names.iter().all(|name| {
+            generator
+                .names
+                .callback_entries()
+                .iter()
+                .any(|(_, n)| n.function == *name)
+        }));
     }
 }

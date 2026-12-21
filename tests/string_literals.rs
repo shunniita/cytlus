@@ -355,7 +355,8 @@ fn programs_without_strings_have_no_string_support() {
 
 #[test]
 fn helpers_appear_only_for_the_operations_a_program_uses() {
-    let declared_only = emit("fn keep(s: str) -> str { return s; }");
+    let declared_only =
+        emit("fn keep(s: str) -> str { return s; } fn main() -> i32 { keep(\"x\"); return 0; }");
     assert!(
         declared_only.contains("// String Support"),
         "{declared_only}"
@@ -368,7 +369,9 @@ fn helpers_appear_only_for_the_operations_a_program_uses() {
     assert!(!declared_only.contains("cytlus_str_at_"), "{declared_only}");
     assert!(!declared_only.contains("cytlus_trap"), "{declared_only}");
 
-    let compared = emit(r#"fn same(s: str) -> bool { return s != "x"; }"#);
+    let compared = emit(
+        r#"fn same(s: str) -> bool { return s != "x"; } fn main() -> i32 { same("y"); return 0; }"#,
+    );
     assert!(
         compared.contains("static bool cytlus_str_eq("),
         "{compared}"
@@ -379,7 +382,9 @@ fn helpers_appear_only_for_the_operations_a_program_uses() {
     );
     assert!(!compared.contains("cytlus_str_at_"), "{compared}");
 
-    let signed = emit("fn at(s: str, i: i8) -> u8 { return s[i]; }");
+    let signed = emit(
+        "fn at(s: str, i: i8) -> u8 { return s[i]; } fn main() -> i32 { at(\"y\", 0); return 0; }",
+    );
     assert!(signed.contains("static u8 cytlus_str_at_i64("), "{signed}");
     assert!(!signed.contains("cytlus_str_at_u64"), "{signed}");
     assert!(
@@ -388,14 +393,18 @@ fn helpers_appear_only_for_the_operations_a_program_uses() {
     );
     assert!(signed.contains("cytlus_trap();"), "{signed}");
 
-    let unsigned = emit("fn at(s: str, i: u16) -> u8 { return s[i]; }");
+    let unsigned = emit(
+        "fn at(s: str, i: u16) -> u8 { return s[i]; } fn main() -> i32 { at(\"y\", 0); return 0; }",
+    );
     assert!(
         unsigned.contains("static u8 cytlus_str_at_u64("),
         "{unsigned}"
     );
     assert!(!unsigned.contains("cytlus_str_at_i64"), "{unsigned}");
 
-    let length = emit("fn size(s: str) -> i64 { return s.len; }");
+    let length = emit(
+        "fn size(s: str) -> i64 { return s.len; } fn main() -> i32 { size(\"y\"); return 0; }",
+    );
     assert!(length.contains("return s.cytlus_len;"), "{length}");
 }
 
@@ -418,7 +427,7 @@ fn compiler_string_names_avoid_user_names() {
 
 #[test]
 fn a_unicode_escape_is_emitted_as_utf8_bytes_and_a_bad_one_is_reported_at_the_escape() {
-    let c = emit("fn n() -> i32 { let s = \"\\u{3042}\\u{0}\"; return 0; }");
+    let c = emit("#[export] fn n() -> i32 { let s = \"\\u{3042}\\u{0}\"; return 0; }");
     literal_in(&c, r"\343\201\202\000", 4);
     rejects(
         "fn bad() -> i32 { let s = \"a\\u{D800}b\"; return 0; }",

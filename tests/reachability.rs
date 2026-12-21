@@ -3,6 +3,9 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+#[path = "test_support/internal_linkage.rs"]
+mod internal_linkage;
+
 #[derive(Debug, PartialEq)]
 enum Json {
     Object(BTreeMap<String, Json>),
@@ -248,15 +251,14 @@ fn c_units(source: &str) -> Vec<&str> {
     units
 }
 
-fn assert_units_unchanged(baseline: &str, output: &str, context: &str) {
-    let expected = c_units(baseline);
+fn assert_units_unchanged(expected: &[impl AsRef<str>], output: &str, context: &str) {
     let actual = c_units(output);
     assert!(!actual.is_empty(), "{context}: no C units");
-    let mut remaining = expected.as_slice();
+    let mut remaining = expected;
     for unit in actual {
         let index = remaining
             .iter()
-            .position(|candidate| *candidate == unit)
+            .position(|candidate| candidate.as_ref() == unit)
             .unwrap_or_else(|| panic!("{context}: changed, added or reordered unit:\n{unit}"));
         remaining = &remaining[index + 1..];
     }
@@ -361,7 +363,15 @@ fn manifest_preserves_acceptance_diagnostics_and_c_units() {
             let raw = cytlus::codegen::CodeGenerator::with_profile(&validated, profile)
                 .with_keep_set(cytlus::reachability::KeepSet::compute(&validated))
                 .generate();
-            assert_units_unchanged(std::str::from_utf8(&baseline).unwrap(), &raw, &context);
+            // The frozen baseline predates internal linkage: non-public functions get `static`
+            // and the functions the new rules drop are listed per case.
+            let baseline = std::str::from_utf8(&baseline).unwrap();
+            let expected = internal_linkage::with_internal_linkage(
+                &c_units(baseline),
+                &internal_linkage::linkage_of(text(entry, "case")),
+                profile == cytlus::TargetProfile::Freestanding,
+            );
+            assert_units_unchanged(&expected, &raw, &context);
             assert_eq!(
                 output.stdout,
                 expected_public_c(&raw, profile).as_bytes(),
@@ -404,17 +414,58 @@ fn extractor_keeps_complete_units_and_bytes() {
         [declaration, prototype, helper, definition]
     );
     assert_units_unchanged(
-        &source,
+        &c_units(&source),
         &format!("// Prototypes\n{prototype}\n{definition}"),
         "whole-unit removal",
     );
 }
 
 #[test]
+fn baseline_functions_gain_static_unless_public_and_dropped_ones_are_removed() {
+    let baseline = [
+        "i32 main(void);\n",
+        "i32 helper(void);\n",
+        "i32 gone(void);\n",
+        "static void cytlus_trap(void) { abort(); }\n",
+        "i32 helper(void) {\n    return 1;\n}\n",
+        "i32 gone(void) {\n    return 2;\n}\n",
+        "extern i32 outside(void);\n",
+        "typedef struct S {\n    i32 x;\n} S;\n",
+    ];
+    let linkage = internal_linkage::Linkage {
+        public: &["main"],
+        dropped: &["gone"],
+        dropped_freestanding: &[],
+    };
+    assert_eq!(
+        internal_linkage::with_internal_linkage(&baseline, &linkage, false),
+        [
+            baseline[0],
+            "static i32 helper(void);\n",
+            baseline[3],
+            "static i32 helper(void) {\n    return 1;\n}\n",
+            baseline[6],
+            baseline[7],
+        ]
+    );
+}
+
+#[test]
+#[should_panic(expected = "the baseline has no unit named missing")]
+fn a_dropped_function_must_exist_in_the_baseline() {
+    let linkage = internal_linkage::Linkage {
+        public: &[],
+        dropped: &["missing"],
+        dropped_freestanding: &[],
+    };
+    internal_linkage::with_internal_linkage(&["i32 a(void);\n"], &linkage, false);
+}
+
+#[test]
 #[should_panic(expected = "changed, added or reordered unit")]
 fn comparison_rejects_a_changed_function_body() {
     assert_units_unchanged(
-        "int kept(void) {\n    return 1;\n}\n",
+        &c_units("int kept(void) {\n    return 1;\n}\n"),
         "int kept(void) {\n    return 2;\n}\n",
         "body change",
     );
@@ -424,7 +475,7 @@ fn comparison_rejects_a_changed_function_body() {
 #[should_panic(expected = "changed, added or reordered unit")]
 fn comparison_rejects_reordered_units() {
     assert_units_unchanged(
-        "int a(void);\nint b(void);\n",
+        &c_units("int a(void);\nint b(void);\n"),
         "int b(void);\nint a(void);\n",
         "order",
     );
@@ -434,7 +485,7 @@ fn comparison_rejects_reordered_units() {
 #[should_panic(expected = "changed, added or reordered unit")]
 fn comparison_rejects_duplicate_units() {
     assert_units_unchanged(
-        "int a(void);\n",
+        &c_units("int a(void);\n"),
         "int a(void);\nint a(void);\n",
         "duplicate",
     );

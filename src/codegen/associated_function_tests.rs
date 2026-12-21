@@ -98,6 +98,11 @@ fn type_paths_render_checked_addresses_before_later_operands_and_in_cleanups() {
             errdefer Point::read(&points[slot()], if flag { let x = later() in x } else { 0 }, 0);
             let value = Point::read(&points[slot()], input?, if flag { let x = later() in x } else { 0 });
             return std.Result::<i32, i32>::Ok(value);
+        }
+        fn main() -> i32 {
+            let points: [Point; 1] = [Point { n: 1 }];
+            let result = expanded(&points, std.Result::<i32, i32>::Ok(1), true);
+            return plain(&points);
         }",
     );
     let (mut loaded, bundled) = load_for_compilation("main.cyt", &sources).unwrap();

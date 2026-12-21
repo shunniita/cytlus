@@ -1670,7 +1670,7 @@ fn caller() {
         let mut modules = crate::modules::InMemoryModuleSource::new();
         modules.add_file(
             "root.cyt",
-            "import model; fn take(shared: &[i32], mutable: &mut [i32], again: &mut [i32]) {}",
+            "import model; fn take(shared: &[i32], mutable: &mut [i32], again: &mut [i32]) {} fn main() -> i32 { let a: [i32; 1] = [1]; let mut b: [i32; 1] = [2]; let mut c: [i32; 1] = [3]; take(&a, &mut b, &mut c); return 0; }",
         );
         modules.add_file("model.cyt", "fn unused(xs: &[bool]) {}");
         let loaded = crate::modules::load_program("root.cyt", &modules).unwrap();
@@ -1692,7 +1692,7 @@ fn caller() {
         );
         let keep = crate::reachability::KeepSet::compute(&validated);
         assert!(keep.keeps_type(&shared) && keep.keeps_type(&mutable));
-        let unused = &validated.function_signature(FunctionId(1)).params[0].ty;
+        let unused = &validated.function_signature(FunctionId(2)).params[0].ty;
         assert!(!keep.keeps_type(unused));
         let names = crate::cnames::CNames::build_with_entry_plan(
             &validated,

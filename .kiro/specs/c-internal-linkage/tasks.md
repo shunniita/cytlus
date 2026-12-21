@@ -60,13 +60,14 @@
   - _Depends: 2.3_
 
 - [ ] 3. 既存の試験を移行する
-- [ ] 3.1 Rust の試験を新しい規則に直す
+- [x] 3.1 Rust の試験を新しい規則に直す
   - `src/**` と `tests/*.rs` の、`static` のない prototype や使わない root の関数が残ることを前提にした確認を直す。`tests/c_export_functions.rs` の `unused_ordinary` は「出力されない」に改める。`tests/reachability.rs` は比較基準の単位に `static` を補って比べ、新しい出力にない関数をケースごとに列挙して確かめる。
   - 2.x のレビューで挙がった次の点も直す: `src/codegen/c_callbacks.rs` の2つの試験に `compute_for_entry(&validated, true)` で callback の入口が広がらない確認を戻す（または名前を直す）、`src/lib.rs` の印の注釈を旧 `All` の条件どおりに直す、`selected_for_test` の `extern_canon` の長さ、旧 `All` の入口で型定義（`str` を持つ使わない struct など）が残ることの単体試験。
   - `cargo test --all-targets` が通り、直した確認の一覧（ファイルと理由）が記録される。
+  - 2026-12-21 追記: 新しい規則で成り立たなくなった確認を2件弱めた。`src/codegen/closures.rs` のシグネチャだけで使う集約型の場面（`fn` の仮引数を持つ関数は無名関数を渡す呼び出しでしか保持されない）と、`tests/compile_time_functions_guide.rs` の `choose(` の数（定数からだけ呼ぶ関数は出力されない。文書の更新で注記を検討する）。`compound_assignment`（4件）と `readonly_array_slices`（1件）は試験用 C の移行が要るので 3.4 に回した。
   - _Requirements: 2.2, 3.3_
   - _Depends: 2.4_
-- [ ] 3.2 snapshot を作り直す
+- [x] 3.2 snapshot を作り直す
   - `pwsh tests/snapshot/run_snapshot.ps1 -Update` で `tests/snapshot/expected/*.c` を作り直し、差分が `compat.py` の結果（`static` の追加と、保持が変わる入力の除外）と一致することを確かめる。
   - snapshot の試験が通り、`static` の追加以外の差分がある snapshot が列挙されて、すべて保持が変わる入力に当たる。
   - _Requirements: 3.3, 3.4_

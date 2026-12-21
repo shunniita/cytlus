@@ -25,8 +25,9 @@ fn every_planned_binary_operator_lowers_to_the_comma_form_with_a_single_use_temp
         ("<<", "shl"),
         (">>", "shr"),
     ] {
-        let source =
-            format!("fn f(left: i32, right: i32) -> i32 {{ return left {operator} right; }}");
+        let source = format!(
+            "#[export] fn f(left: i32, right: i32) -> i32 {{ return left {operator} right; }}"
+        );
         let c_code = compile_str(&source).expect("a planned binary operator must still compile");
 
         let expected = format!(
@@ -57,7 +58,7 @@ fn shift_call_operands_are_lowered_left_to_right_exactly_once() {
         let source = format!(
             "fn left() -> i32 {{ return 1; }}\n\
              fn right() -> i32 {{ return 2; }}\n\
-             fn f() -> i32 {{ return left() {operator} right(); }}"
+             #[export] fn f() -> i32 {{ return left() {operator} right(); }}"
         );
         let c_code = compile_str(&source).expect("shift call operands must compile");
         let return_statement = c_code
@@ -89,8 +90,9 @@ fn shift_call_operands_are_lowered_left_to_right_exactly_once() {
 
 #[test]
 fn nested_shifts_lower_inside_out_with_a_distinct_temp_per_stage() {
-    let c_code = compile_str("fn f(a: i32, b: i32, c: i32) -> i32 { return (a << b) >> c; }")
-        .expect("nested shifts must compile");
+    let c_code =
+        compile_str("#[export] fn f(a: i32, b: i32, c: i32) -> i32 { return (a << b) >> c; }")
+            .expect("nested shifts must compile");
     let return_statement = c_code
         .lines()
         .map(str::trim)
@@ -114,7 +116,7 @@ fn nested_shifts_lower_inside_out_with_a_distinct_temp_per_stage() {
 
 #[test]
 fn a_u8_only_shift_emits_required_types_and_helper_before_the_caller() {
-    let c_code = compile_str("fn f(left: u8, right: u8) -> u8 { return left << right; }")
+    let c_code = compile_str("#[export] fn f(left: u8, right: u8) -> u8 { return left << right; }")
         .expect("a u8-only shift must compile");
     let u64_typedef = c_code
         .find("typedef uint64_t u64;")
@@ -136,8 +138,9 @@ fn a_u8_only_shift_emits_required_types_and_helper_before_the_caller() {
 
 #[test]
 fn shift_free_input_does_not_emit_shift_helpers_or_names() {
-    let c_code = compile_str("fn f(left: i32, right: i32) -> i32 { return left + right; }")
-        .expect("existing checked arithmetic must still compile");
+    let c_code =
+        compile_str("#[export] fn f(left: i32, right: i32) -> i32 { return left + right; }")
+            .expect("existing checked arithmetic must still compile");
 
     assert!(
         c_code.contains("return cytlus_temp0 = left, cytlus_checked_add_i32(cytlus_temp0, right);"),
@@ -151,8 +154,9 @@ fn shift_free_input_does_not_emit_shift_helpers_or_names() {
 fn a_nested_planned_operation_lowers_inside_out_with_its_own_temp() {
     // Requirement 5.5: 各段が同じ規則で落ちる。内側の結果は外側の一時変数への
     // 代入式そのものになるので、段ごとに別の一時変数が要る。
-    let c_code = compile_str("fn f(a: i32, b: i32, c: i32) -> i32 { return (a + b) * c; }")
-        .expect("a nested planned operation must compile");
+    let c_code =
+        compile_str("#[export] fn f(a: i32, b: i32, c: i32) -> i32 { return (a + b) * c; }")
+            .expect("a nested planned operation must compile");
 
     assert!(
         c_code.contains(concat!(
@@ -167,7 +171,7 @@ fn a_nested_planned_operation_lowers_inside_out_with_its_own_temp() {
 fn a_planned_unary_minus_is_a_bare_helper_call_with_no_temp() {
     // Requirement 5.4 の裏側: 単項はオペランドが1つなので、関数呼び出しの実引数評価が
     // 単一評価を保証する。一時変数を挟む必要がない。
-    let c_code = compile_str("fn f(v: i32) -> i32 { return -v; }")
+    let c_code = compile_str("#[export] fn f(v: i32) -> i32 { return -v; }")
         .expect("a planned unary minus must compile");
 
     assert!(
@@ -185,11 +189,11 @@ fn float_add_uses_a_helper_and_comparison_keeps_its_operator() {
     // 浮動小数加算は丸めhelper、比較はC演算子を使う。
     for (source, expected) in [
         (
-            "fn f() -> f64 { let x: f64 = 1.0; let y: f64 = 2.0; return x + y; }",
+            "fn f() -> f64 { let x: f64 = 1.0; let y: f64 = 2.0; return x + y; } fn main() -> i32 { let r: f64 = f(); return 0; }",
             "return cytlus_float_add_f64(x, y);",
         ),
         (
-            "fn f(a: i32, b: i32) -> bool { return a > b; }",
+            "#[export] fn f(a: i32, b: i32) -> bool { return a > b; }",
             "return a > b;",
         ),
     ] {
@@ -205,7 +209,7 @@ fn float_add_uses_a_helper_and_comparison_keeps_its_operator() {
 #[test]
 fn a_non_constant_right_operand_is_never_rejected_for_possibly_being_zero() {
     // Requirement 2.4: 非定数の右オペランドは、0 になり得ることを理由にコンパイル時に拒否しない。
-    let c_code = compile_str("fn f(a: i32, b: i32) -> i32 { return a / b; }")
+    let c_code = compile_str("#[export] fn f(a: i32, b: i32) -> i32 { return a / b; }")
         .expect("a non-constant divisor must not be rejected at compile time");
 
     // ヘルパの定義自体は名前を含むため、呼び出し箇所の形まで固定する
@@ -244,7 +248,7 @@ fn a_constant_zero_divisor_produces_exactly_the_existing_diagnostic() {
 fn an_overflowing_integer_constant_expression_is_not_rejected_at_compile_time() {
     // Requirement 6.2: `2147483647 + 1` は整数定数式として静的に判定できるが、
     // 桁あふれの検査はすべて実行時に置くため、これまで受理していた入力を拒否へ変えない。
-    let c_code = compile_str("fn f() -> i32 { return 2147483647 + 1; }")
+    let c_code = compile_str("#[export] fn f() -> i32 { return 2147483647 + 1; }")
         .expect("an overflowing integer constant expression must not be rejected");
 
     // ヘルパの定義自体は名前を含むため、呼び出し箇所の形まで固定する
@@ -260,7 +264,7 @@ fn abort_is_called_exactly_once_even_when_a_user_function_is_named_abort() {
     // 生の `abort(` を部分文字列として数えると、`fn abort() {}` が改名された
     // `cytlus_abort(void)` の宣言・定義を余分に数えてしまう。停止の入口は
     // `cytlus_trap` の本体1か所であることを、単語境界のある形で確かめる。
-    let source = "fn abort() { }\nfn f() -> i32 { return 2147483647 + 1; }\n";
+    let source = "fn abort() { }\n#[export] fn f() -> i32 { abort(); return 2147483647 + 1; }\n";
     let c_code =
         compile_str(source).expect("shadowing the runtime name must not change acceptance");
 

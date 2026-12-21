@@ -27,21 +27,21 @@ static inline i32 cytlus_checked_add_i32_0(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 cytlus_abs_0(i32 value);
-i32 cytlus___abcdefghijklmnopqrst_1_more(void);
+static i32 cytlus_abs_0(i32 value);
+static i32 cytlus___abcdefghijklmnopqrst_1_more(void);
 static i32 cytlus_entry_body(void);
 extern i32 abcdefghijklmnopqrstuvwxyzabcde(i32 value);
 extern i32 cytlus_checked_add_i32(i32 value);
 extern i32 cytlus_abs(i32 value);
 extern i32 cytlus___abcdefghijklmnopqrst_0(i32 value);
 
-i32 cytlus_abs_0(i32 value) {
+static i32 cytlus_abs_0(i32 value) {
     i32 cytlus_temp0;
 
     return cytlus_temp0 = value, cytlus_checked_add_i32_0(cytlus_temp0, 1);
 }
 
-i32 cytlus___abcdefghijklmnopqrst_1_more(void) {
+static i32 cytlus___abcdefghijklmnopqrst_1_more(void) {
     return 3;
 }
 

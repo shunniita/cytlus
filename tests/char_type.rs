@@ -940,10 +940,10 @@ fn char_and_integer_casts_round_trip_in_both_profiles() {
 
 #[test]
 fn char_helper_order_is_deterministic_next_to_integer_casts() {
-    let source = "fn f(a: i64, b: u32, c: u8) -> i32 { let x = a as i32; let y = b as char; let z = c as char; let w = b as u8; if (y == z) { return x + w as i32; } return 0; }";
+    let source = "#[export] fn f(a: i64, b: u32, c: u8) -> i32 { let x = a as i32; let y = b as char; let z = c as char; let w = b as u8; if (y == z) { return x + w as i32; } return 0; }";
     let first = emit(source, TargetProfile::Hosted);
     let reordered = emit(
-        "fn f(a: i64, b: u32, c: u8) -> i32 { let w = b as u8; let y = b as char; let x = a as i32; let z = c as char; if (y == z) { return x + w as i32; } return 0; }",
+        "#[export] fn f(a: i64, b: u32, c: u8) -> i32 { let w = b as u8; let y = b as char; let x = a as i32; let z = c as char; if (y == z) { return x + w as i32; } return 0; }",
         TargetProfile::Hosted,
     );
     let helpers = |c: &str| -> Vec<String> {

@@ -824,7 +824,8 @@ mod tests {
                  }}
                  fn index() -> i32 {{ return 0; }}
                  fn amount() -> i32 {{ return 1; }}
-                 fn get(xs: &[Point; 1]) -> i32 {{ return {call}; }}"
+                 fn get(xs: &[Point; 1]) -> i32 {{ return {call}; }}
+                 fn main() -> i32 {{ let xs: [Point; 1] = [Point {{ x: 1 }}]; return get(&xs); }}"
             );
             let c = crate::compile(crate::CompileInput {
                 source_name: "main.cyt",

@@ -70,117 +70,103 @@ typedef struct ValueBox {
 } ValueBox;
 
 // Function Prototypes
-i32 eo_left(void);
-i32 eo_right(void);
-f32 eo_float_left(void);
-f32 eo_float_right(void);
-f64 eo_double_left(void);
-f64 eo_double_right(void);
-ValueBox eo_box(void);
-cytlus_array_i32_2 eo_array(void);
-i32 eo_three(i32 a, i32 b, i32 c);
-i32 eo_mix(i32 a, ValueBox b, cytlus_array_i32_2 c);
-ValueBox eo_build(i32 a, i32 b);
-i32 eo_arrays(cytlus_array_i32_2 a, cytlus_array_i32_2 b);
-i32 eo_identity(i32 a);
-i32 eo_boom(void);
-i32 eo_spin(void);
-i32 eo_trap_first(void);
-i32 eo_spin_first(void);
-i32 eo_comparisons(void);
-i32 eo_floats(void);
-i32 eo_arguments(void);
-bool eo_short_circuit(bool flag);
+static i32 eo_left(void);
+static i32 eo_right(void);
+static f32 eo_float_left(void);
+static f32 eo_float_right(void);
+static f64 eo_double_left(void);
+static f64 eo_double_right(void);
+static ValueBox eo_box(void);
+static cytlus_array_i32_2 eo_array(void);
+static i32 eo_three(i32 a, i32 b, i32 c);
+static i32 eo_mix(i32 a, ValueBox b, cytlus_array_i32_2 c);
+static ValueBox eo_build(i32 a, i32 b);
+static i32 eo_arrays(cytlus_array_i32_2 a, cytlus_array_i32_2 b);
+static i32 eo_identity(i32 a);
+static i32 eo_boom(void);
+static i32 eo_spin(void);
+static i32 eo_comparisons(void);
+static i32 eo_floats(void);
+static i32 eo_arguments(void);
+static bool eo_short_circuit(bool flag);
 static i32 cytlus_entry_body(void);
 
-i32 eo_left(void) {
+static i32 eo_left(void) {
     return 2;
 }
 
-i32 eo_right(void) {
+static i32 eo_right(void) {
     return 3;
 }
 
-f32 eo_float_left(void) {
+static f32 eo_float_left(void) {
     return 0x800000p-22f;
 }
 
-f32 eo_float_right(void) {
+static f32 eo_float_right(void) {
     return 0xc00000p-22f;
 }
 
-f64 eo_double_left(void) {
+static f64 eo_double_left(void) {
     return 0x10000000000000p-51;
 }
 
-f64 eo_double_right(void) {
+static f64 eo_double_right(void) {
     return 0x18000000000000p-51;
 }
 
-ValueBox eo_box(void) {
+static ValueBox eo_box(void) {
     return (ValueBox){ .value = 7, .array = { { 4, 5 } } };
 }
 
-cytlus_array_i32_2 eo_array(void) {
+static cytlus_array_i32_2 eo_array(void) {
     cytlus_array_i32_2 cytlus_temp0;
 
     return cytlus_temp0.cytlus_items[0] = 6, cytlus_temp0.cytlus_items[1] = 7, cytlus_temp0;
 }
 
-i32 eo_three(i32 a, i32 b, i32 c) {
+static i32 eo_three(i32 a, i32 b, i32 c) {
     i32 cytlus_temp1;
     i32 cytlus_temp2;
 
     return cytlus_temp1 = (cytlus_temp2 = a, cytlus_checked_add_i32(cytlus_temp2, b)), cytlus_checked_add_i32(cytlus_temp1, c);
 }
 
-i32 eo_mix(i32 a, ValueBox b, cytlus_array_i32_2 c) {
+static i32 eo_mix(i32 a, ValueBox b, cytlus_array_i32_2 c) {
     i32 cytlus_temp3;
     i32 cytlus_temp4;
 
     return cytlus_temp3 = (cytlus_temp4 = a, cytlus_checked_add_i32(cytlus_temp4, b.value)), cytlus_checked_add_i32(cytlus_temp3, c.cytlus_items[0]);
 }
 
-ValueBox eo_build(i32 a, i32 b) {
+static ValueBox eo_build(i32 a, i32 b) {
     return (ValueBox){ .value = a, .array = { { a, b } } };
 }
 
-i32 eo_arrays(cytlus_array_i32_2 a, cytlus_array_i32_2 b) {
+static i32 eo_arrays(cytlus_array_i32_2 a, cytlus_array_i32_2 b) {
     i32 cytlus_temp5;
 
     return cytlus_temp5 = a.cytlus_items[0], cytlus_checked_add_i32(cytlus_temp5, b.cytlus_items[1]);
 }
 
-i32 eo_identity(i32 a) {
+static i32 eo_identity(i32 a) {
     return a;
 }
 
-i32 eo_boom(void) {
+static i32 eo_boom(void) {
     i32 cytlus_temp6;
 
     const i32 maximum = 2147483647;
     return cytlus_temp6 = maximum, cytlus_checked_add_i32(cytlus_temp6, 1);
 }
 
-i32 eo_spin(void) {
+static i32 eo_spin(void) {
     while (true) {
     }
     return 0;
 }
 
-i32 eo_trap_first(void) {
-    i32 cytlus_temp8;
-
-    return cytlus_temp8 = eo_boom(), eo_three(cytlus_temp8, eo_spin(), 0);
-}
-
-i32 eo_spin_first(void) {
-    i32 cytlus_temp9;
-
-    return cytlus_temp9 = eo_spin(), eo_three(cytlus_temp9, eo_boom(), 0);
-}
-
-i32 eo_comparisons(void) {
+static i32 eo_comparisons(void) {
     i32 cytlus_temp10;
 
     if (cytlus_temp10 = eo_left(), cytlus_temp10 < eo_right()) {
@@ -207,7 +193,7 @@ i32 eo_comparisons(void) {
     return 0;
 }
 
-i32 eo_floats(void) {
+static i32 eo_floats(void) {
     f32 cytlus_temp11;
     f64 cytlus_temp12;
 
@@ -232,7 +218,7 @@ i32 eo_floats(void) {
     return 0;
 }
 
-i32 eo_arguments(void) {
+static i32 eo_arguments(void) {
     ValueBox cytlus_temp7;
     i32 cytlus_temp13;
     i32 cytlus_temp14;
@@ -255,7 +241,7 @@ i32 eo_arguments(void) {
     return eo_identity(eo_left());
 }
 
-bool eo_short_circuit(bool flag) {
+static bool eo_short_circuit(bool flag) {
     i32 cytlus_temp19;
     i32 cytlus_temp20;
 

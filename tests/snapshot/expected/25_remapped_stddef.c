@@ -56,19 +56,19 @@ typedef struct cytlus_nullptr_t {
 } cytlus_nullptr_t;
 
 // Function Prototypes
-i32 cytlus_offsetof(i32 cytlus_ptrdiff_t, i32 cytlus_wchar_t);
-i32 cytlus_unreachable(i32 n);
+static i32 cytlus_offsetof(i32 cytlus_ptrdiff_t, i32 cytlus_wchar_t);
+static i32 cytlus_unreachable(i32 n);
 int take_stddef_param(i32 cytlus_size_t, size_t n);
 static i32 cytlus_entry_body(void);
 
-i32 cytlus_offsetof(i32 cytlus_ptrdiff_t, i32 cytlus_wchar_t) {
+static i32 cytlus_offsetof(i32 cytlus_ptrdiff_t, i32 cytlus_wchar_t) {
     i32 cytlus_temp0;
 
     const i32 cytlus_size_t = (cytlus_temp0 = cytlus_ptrdiff_t, cytlus_checked_add_i32(cytlus_temp0, cytlus_wchar_t));
     return cytlus_size_t;
 }
 
-i32 cytlus_unreachable(i32 n) {
+static i32 cytlus_unreachable(i32 n) {
     const size_t raw = cytlus_cast_i32_to_size_t(n);
     return cytlus_cast_size_t_to_i32(raw);
 }

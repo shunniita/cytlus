@@ -54,8 +54,8 @@ fn each_bitwise_helper_including_not_is_emitted_exactly_once_before_the_user_fun
     // ユーザー関数の前へ出力する。2箇所で使っても定義は1個。
     for (op_name, body) in HELPER_ONCE_CASES {
         let source = format!(
-            "fn f(left: u8, right: u8) -> u8 {{ return {body}; }}\n\
-             fn g(left: u8, right: u8) -> u8 {{ return {body}; }}\n"
+            "#[export] fn f(left: u8, right: u8) -> u8 {{ return {body}; }}\n\
+             #[export] fn g(left: u8, right: u8) -> u8 {{ return {body}; }}\n"
         );
         let c_code = compile_str(&source);
 
@@ -85,7 +85,7 @@ fn generated_bitwise_source_never_contains_a_raw_c_tilde_outside_comments() {
     // design.md BitwiseHelper: NotはCの`~`ではなく`UINT64_MAX ^`で表す。生成された
     // ユーザーコード・helper本文のどちらにも素の`~`が現れてはならない。
     let c_code = compile_str(
-        "fn f(a: u8, b: i8, c: i32) -> i32 {\n\
+        "#[export] fn f(a: u8, b: i8, c: i32) -> i32 {\n\
              let x: u8 = ~a;\n\
              let y: i8 = ~b;\n\
              let z: i32 = ~c & 255;\n\
@@ -264,7 +264,7 @@ fn logical_operators_still_reject_integers() {
 #[test]
 fn no_value_based_rejection_for_the_signed_minimum_operand() {
     // Requirement 4.3/4.4: `~(-128i8)`は`-(-128i8)`と違い停止も拒否もしない。
-    let c_code = compile_str("fn f() -> i8 { return ~(-128i8); }");
+    let c_code = compile_str("#[export] fn f() -> i8 { return ~(-128i8); }");
     assert!(c_code.contains("cytlus_bitwise_not_i8(-128)"), "{c_code}");
 }
 
@@ -272,7 +272,7 @@ fn no_value_based_rejection_for_the_signed_minimum_operand() {
 fn a_known_shift_count_hidden_behind_bitwise_not_is_accepted_and_keeps_the_existing_shift_helper() {
     // 表の行1: `1i8 << ~-9`は`eval_integer_const`が`~`を越えないためコンパイル時の
     // shift量診断にならず、既存のchecked shift helperが実行時に検査する。
-    let c_code = compile_str("fn f() -> i8 { return 1i8 << ~-9; }");
+    let c_code = compile_str("#[export] fn f() -> i8 { return 1i8 << ~-9; }");
     assert!(
         c_code.contains("cytlus_checked_shl_i8(cytlus_temp0, cytlus_bitwise_not_i8(-9))"),
         "{c_code}"
@@ -290,7 +290,7 @@ fn a_pending_shift_count_hidden_behind_bitwise_not_defers_to_the_runtime_check_a
     // 表の行2: `let x = (1 << ~-9) & 1i8;`。外側の`& 1i8`からi8へ確定しても、shift量の
     // 定数畳み込みは`~`を越えないので実行時検査のままになる。生成された呼出しの`_i8`
     // 接尾辞が、確定がi8へ届いたことの証拠になる。
-    let c_code = compile_str("fn f() -> i8 { let x = (1 << ~-9) & 1i8; return x; }");
+    let c_code = compile_str("#[export] fn f() -> i8 { let x = (1 << ~-9) & 1i8; return x; }");
     assert!(
         c_code.contains("cytlus_checked_shl_i8(cytlus_temp1, cytlus_bitwise_not_i8(-9))"),
         "{c_code}"
@@ -306,12 +306,12 @@ fn a_pending_shift_count_hidden_behind_bitwise_not_defers_to_the_runtime_check_a
 #[test]
 fn zero_divisor_hidden_behind_bitwise_not_is_accepted_and_keeps_the_existing_checked_helper() {
     // 表の行3: `~-1`は0になるため除数0で実行時にtrapするが、コンパイル時には拒否しない。
-    let div_c = compile_str("fn f() -> i32 { return 1 / (~-1); }");
+    let div_c = compile_str("#[export] fn f() -> i32 { return 1 / (~-1); }");
     assert!(
         div_c.contains("cytlus_checked_div_i32(cytlus_temp0, cytlus_bitwise_not_i32(-1))"),
         "{div_c}"
     );
-    let rem_c = compile_str("fn f() -> i32 { return 1 % (~-1); }");
+    let rem_c = compile_str("#[export] fn f() -> i32 { return 1 % (~-1); }");
     assert!(
         rem_c.contains("cytlus_checked_rem_i32(cytlus_temp0, cytlus_bitwise_not_i32(-1))"),
         "{rem_c}"
@@ -332,12 +332,12 @@ fn zero_divisor_hidden_behind_bitwise_not_is_accepted_and_keeps_the_existing_che
 fn bitwise_not_over_zero_is_not_misread_as_unary_minus_and_does_not_trap() {
     // 表の行4: `~`を単項`-`と誤認すると除数を0と事前診断してしまう対照。`~0`は-1であり、
     // 除数0の診断・停止のどちらにもならない。
-    let div_c = compile_str("fn f() -> i32 { return 1 / (~0); }");
+    let div_c = compile_str("#[export] fn f() -> i32 { return 1 / (~0); }");
     assert!(
         div_c.contains("cytlus_checked_div_i32(cytlus_temp0, cytlus_bitwise_not_i32(0))"),
         "{div_c}"
     );
-    let rem_c = compile_str("fn f() -> i32 { return 1 % (~0); }");
+    let rem_c = compile_str("#[export] fn f() -> i32 { return 1 % (~0); }");
     assert!(
         rem_c.contains("cytlus_checked_rem_i32(cytlus_temp0, cytlus_bitwise_not_i32(0))"),
         "{rem_c}"
@@ -347,7 +347,7 @@ fn bitwise_not_over_zero_is_not_misread_as_unary_minus_and_does_not_trap() {
 #[test]
 fn a_cast_value_hidden_behind_bitwise_not_is_accepted_and_keeps_the_existing_cast_helper() {
     // 表の行5: `(~(-129i16)) as i8`は128になり、既存のchecked cast helperが実行時に検査する。
-    let c_code = compile_str("fn f() -> i8 { return (~(-129i16)) as i8; }");
+    let c_code = compile_str("#[export] fn f() -> i8 { return (~(-129i16)) as i8; }");
     assert!(
         c_code.contains("cytlus_cast_i16_to_i8(cytlus_bitwise_not_i16(-129))"),
         "{c_code}"
@@ -365,7 +365,7 @@ fn a_bitwise_and_shift_count_is_accepted_and_its_type_mismatched_pair_is_rejecte
     // Requirement 4.6/4.7: `1i8 << (8 & 15)`はshift量が整数定数式でないため実行時検査へ回って受理し、
     // 既存のshift helperを保つ。`1i8 << (1u8 & 1u8)`はshift量の型がu8で左のi8と異なるため
     // 左右同型の診断で拒否する。
-    let c_code = compile_str("fn f() -> i8 { return 1i8 << (8 & 15); }");
+    let c_code = compile_str("#[export] fn f() -> i8 { return 1i8 << (8 & 15); }");
     assert!(c_code.contains("cytlus_checked_shl_i8("), "{c_code}");
     assert!(c_code.contains("cytlus_bitwise_and_i8("), "{c_code}");
 
@@ -381,7 +381,7 @@ fn existing_checked_arithmetic_still_emits_its_helper_when_mixed_with_bitwise() 
     // Requirement 4.8/4.9: bitwiseと混在してもchecked算術・shiftのhelperと停止は変えない。
     // `needs_trap`はbitwise計画を条件に含めないため（design.md BitwiseLowering）、trapの
     // 有無は混在するchecked算術の有無だけで決まる。
-    let add_after = compile_str("fn f(a: i32, b: i32) -> i32 { return (a & b) + 1; }");
+    let add_after = compile_str("#[export] fn f(a: i32, b: i32) -> i32 { return (a & b) + 1; }");
     assert!(add_after.contains("cytlus_checked_add_i32("), "{add_after}");
     assert!(add_after.contains("cytlus_bitwise_and_i32("), "{add_after}");
     assert!(
@@ -389,7 +389,7 @@ fn existing_checked_arithmetic_still_emits_its_helper_when_mixed_with_bitwise() 
         "checked add after `&` must still gain a trap entry: {add_after}"
     );
 
-    let add_before = compile_str("fn f(a: i32, b: i32) -> i32 { return (a + 1) & b; }");
+    let add_before = compile_str("#[export] fn f(a: i32, b: i32) -> i32 { return (a + 1) & b; }");
     assert!(
         add_before.contains("cytlus_checked_add_i32("),
         "{add_before}"
@@ -413,7 +413,7 @@ fn each_binary_bitwise_operand_is_a_single_call_with_the_left_call_inside_the_co
     // 識別子の再利用では、生成側が誤って式を複製してもテキストは変わらず見分けが付かない。
     for (operator, op_name) in BINARY_OPERATORS {
         let source = format!(
-            "fn l() -> u8 {{ return 1; }}\nfn r() -> u8 {{ return 2; }}\nfn f() -> u8 {{ return l() {operator} r(); }}\n"
+            "fn l() -> u8 {{ return 1; }}\nfn r() -> u8 {{ return 2; }}\n#[export] fn f() -> u8 {{ return l() {operator} r(); }}\n"
         );
         let c_code = compile_str(&source);
 
@@ -439,7 +439,8 @@ fn each_binary_bitwise_operand_is_a_single_call_with_the_left_call_inside_the_co
 fn bitwise_not_operand_is_evaluated_by_exactly_one_call() {
     // design.md BitwiseLowering: 前置は`helper(value)`。二項のcomma形と違い、
     // site用の一時変数を持たない（design.md BitwiseNames）。
-    let c_code = compile_str("fn v() -> u8 { return 3; }\nfn f() -> u8 { return ~v(); }\n");
+    let c_code =
+        compile_str("fn v() -> u8 { return 3; }\n#[export] fn f() -> u8 { return ~v(); }\n");
     assert!(
         c_code.contains("return cytlus_bitwise_not_u8(v());"),
         "{c_code}"
@@ -459,7 +460,8 @@ fn bitwise_not_operand_is_evaluated_by_exactly_one_call() {
 fn nested_bitwise_sites_each_get_their_own_temp_with_no_reuse_in_one_function() {
     // design.md BitwiseNames/BitwiseLowering: 入れ子はsiteごとに別tempを持つ。値では
     // 結合方向を観測できないため（2.15）、生成形の一致で別siteの証拠にする。
-    let right_nested = compile_str("fn f(a: i32, b: i32, c: i32) -> i32 { return a & (b & c); }");
+    let right_nested =
+        compile_str("#[export] fn f(a: i32, b: i32, c: i32) -> i32 { return a & (b & c); }");
     assert!(
         right_nested.contains(
             "return cytlus_temp0 = a, cytlus_bitwise_and_i32(cytlus_temp0, (cytlus_temp1 = b, cytlus_bitwise_and_i32(cytlus_temp1, c)));"
@@ -469,7 +471,8 @@ fn nested_bitwise_sites_each_get_their_own_temp_with_no_reuse_in_one_function() 
     assert!(right_nested.contains("i32 cytlus_temp0;"), "{right_nested}");
     assert!(right_nested.contains("i32 cytlus_temp1;"), "{right_nested}");
 
-    let left_assoc = compile_str("fn f(a: i32, b: i32, c: i32) -> i32 { return (a & b) & c; }");
+    let left_assoc =
+        compile_str("#[export] fn f(a: i32, b: i32, c: i32) -> i32 { return (a & b) & c; }");
     assert!(
         left_assoc.contains(
             "return cytlus_temp0 = (cytlus_temp1 = a, cytlus_bitwise_and_i32(cytlus_temp1, b)), cytlus_bitwise_and_i32(cytlus_temp0, c);"
@@ -479,8 +482,9 @@ fn nested_bitwise_sites_each_get_their_own_temp_with_no_reuse_in_one_function() 
     assert!(left_assoc.contains("i32 cytlus_temp0;"), "{left_assoc}");
     assert!(left_assoc.contains("i32 cytlus_temp1;"), "{left_assoc}");
 
-    let mixed_nest =
-        compile_str("fn f(a: i32, b: i32, c: i32, d: i32) -> i32 { return (a | b) ^ (c & d); }");
+    let mixed_nest = compile_str(
+        "#[export] fn f(a: i32, b: i32, c: i32, d: i32) -> i32 { return (a | b) ^ (c & d); }",
+    );
     assert!(
         mixed_nest.contains(
             "return cytlus_temp0 = (cytlus_temp1 = a, cytlus_bitwise_or_i32(cytlus_temp1, b)), cytlus_bitwise_xor_i32(cytlus_temp0, (cytlus_temp2 = c, cytlus_bitwise_and_i32(cytlus_temp2, d)));"
@@ -509,7 +513,7 @@ fn user_identifiers_that_look_like_generated_bitwise_names_do_not_collide() {
     // design.md BitwiseNames: 既存名の割当て完了後にhelper名群を追加するため、ユーザーの
     // 同名宣言が先に生成Cの名前を取り、実際のhelper・site temp・共有名の側が改名される。
     let c_code = compile_str(
-        "fn cytlus_bitwise_and_i32(a: i32, b: i32) -> i32 {\n\
+        "#[export] fn cytlus_bitwise_and_i32(a: i32, b: i32) -> i32 {\n\
              let cytlus_temp0: i32 = a;\n\
              let cytlus_value: i32 = b;\n\
              let cytlus_bitwise_bits: i32 = a + b;\n\
@@ -555,7 +559,7 @@ fn block_scope_identifiers_that_look_like_fixed_width_typedefs_do_not_collide() 
     // ファイルスコープの`uint32_t`関数名などは既存のcreserved規則で拒否される別経路であり、
     // ここではその規則が及ばないブロックスコープでの衝突回避を検査する）。
     let c_code = compile_str(
-        "fn f(uint8_t: u8, int32_t: u8) -> u8 {\n\
+        "#[export] fn f(uint8_t: u8, int32_t: u8) -> u8 {\n\
              let uint64_t: u8 = uint8_t & int32_t;\n\
              return ~uint64_t;\n\
          }\n",
@@ -597,7 +601,7 @@ fn a_bitwise_only_u8_and_program_emits_exactly_its_own_helper_a_section_and_no_t
     // design.md BitwiseLowering: 使用されたhelperだけを出力する。u8の`&`だけを使う
     // プログラムはAnd/u8だけを持ち、Or/Xor/Notは出力しない。見出しは使用時だけ現れ、
     // `needs_trap`はbitwise計画を条件に含めないためtrapも付かない。
-    let c_code = compile_str("fn f(a: u8, b: u8) -> u8 { return a & b; }");
+    let c_code = compile_str("#[export] fn f(a: u8, b: u8) -> u8 { return a & b; }");
     assert_eq!(
         c_code.matches("static inline").count(),
         1,
@@ -622,7 +626,7 @@ fn a_bitwise_only_u8_and_program_emits_exactly_its_own_helper_a_section_and_no_t
 
     // design.md BitwiseLowering: 空なら見出し・空行も追加しない。同等のbitwiseを
     // 含まないプログラムと比較し、helper節そのものが現れないことを確認する。
-    let without_bitwise = compile_str("fn f(a: u8, b: u8) -> u8 { return a + b; }");
+    let without_bitwise = compile_str("#[export] fn f(a: u8, b: u8) -> u8 { return a + b; }");
     assert!(
         !without_bitwise.contains("// Bitwise Helpers"),
         "{without_bitwise}"
@@ -638,7 +642,7 @@ fn comma_form_is_parenthesized_as_a_function_call_argument() {
     // design.md BitwiseLowering: commaの括弧は呼出し引数に必要なときだけ付く
     // (`AssignmentValue`文脈のComma判定)。
     let c_code = compile_str(
-        "fn g(x: u8) -> u8 { return x; }\nfn f(a: u8, b: u8) -> u8 { return g(a & b); }\n",
+        "fn g(x: u8) -> u8 { return x; }\n#[export] fn f(a: u8, b: u8) -> u8 { return g(a & b); }\n",
     );
     assert!(
         c_code.contains("return g((cytlus_temp0 = a, cytlus_bitwise_and_u8(cytlus_temp0, b)));"),
@@ -649,14 +653,16 @@ fn comma_form_is_parenthesized_as_a_function_call_argument() {
 #[test]
 fn comma_form_is_parenthesized_as_an_assignment_value() {
     // `let`の初期値とプレーンな代入の両方が`AssignmentValue`文脈を通る。
-    let let_form = compile_str("fn f(a: u8, b: u8) -> u8 { let x: u8 = a & b; return x; }");
+    let let_form =
+        compile_str("#[export] fn f(a: u8, b: u8) -> u8 { let x: u8 = a & b; return x; }");
     assert!(
         let_form.contains("u8 x = (cytlus_temp0 = a, cytlus_bitwise_and_u8(cytlus_temp0, b));"),
         "{let_form}"
     );
 
-    let assign_form =
-        compile_str("fn f(a: u8, b: u8) -> u8 { let mut x: u8 = 0; x = a & b; return x; }");
+    let assign_form = compile_str(
+        "#[export] fn f(a: u8, b: u8) -> u8 { let mut x: u8 = 0; x = a & b; return x; }",
+    );
     assert!(
         assign_form.contains("x = (cytlus_temp0 = a, cytlus_bitwise_and_u8(cytlus_temp0, b));"),
         "{assign_form}"
@@ -669,15 +675,16 @@ fn comma_form_keeps_its_grouping_in_if_and_protected_while_conditions() {
     // （`BITWISE-PRECEDENCE`により`&`は`!=`より強く結合する）。条件全体としては、
     // if条件と、恒真while先頭の否定guard内でもbitwise comma式だけを括る。
     // Condition文脈自体はComma形へ二重に括弧を足さない。
-    let if_form =
-        compile_str("fn f(a: u8, b: u8) -> u8 { if ((a & b) != 0) { return 1; } return 0; }");
+    let if_form = compile_str(
+        "#[export] fn f(a: u8, b: u8) -> u8 { if ((a & b) != 0) { return 1; } return 0; }",
+    );
     assert!(
         if_form.contains("if ((cytlus_temp0 = a, cytlus_bitwise_and_u8(cytlus_temp0, b)) != 0) {"),
         "{if_form}"
     );
 
     let while_form = compile_str(
-        "fn f(a: u8, b: u8) -> u8 { let x: u8 = 0; while ((a & b) != x) { return 1; } return 0; }",
+        "#[export] fn f(a: u8, b: u8) -> u8 { let x: u8 = 0; while ((a & b) != x) { return 1; } return 0; }",
     );
     assert!(
         while_form.contains("while (1) {\n        if (!((cytlus_temp0 = a, cytlus_bitwise_and_u8(cytlus_temp0, b)) != x)) {"),
@@ -687,7 +694,7 @@ fn comma_form_keeps_its_grouping_in_if_and_protected_while_conditions() {
 
 #[test]
 fn comma_form_is_parenthesized_as_the_operand_of_another_operator() {
-    let add_operand = compile_str("fn f(a: u8, b: u8) -> u8 { return (a & b) + 1; }");
+    let add_operand = compile_str("#[export] fn f(a: u8, b: u8) -> u8 { return (a & b) + 1; }");
     assert!(
         add_operand.contains(
             "return cytlus_temp0 = (cytlus_temp1 = a, cytlus_bitwise_and_u8(cytlus_temp1, b)), cytlus_checked_add_u8(cytlus_temp0, 1);"
@@ -695,7 +702,7 @@ fn comma_form_is_parenthesized_as_the_operand_of_another_operator() {
         "{add_operand}"
     );
 
-    let eq_operand = compile_str("fn f(a: u8, b: u8) -> bool { return (a & b) == 0; }");
+    let eq_operand = compile_str("#[export] fn f(a: u8, b: u8) -> bool { return (a & b) == 0; }");
     assert!(
         eq_operand
             .contains("return (cytlus_temp0 = a, cytlus_bitwise_and_u8(cytlus_temp0, b)) == 0;"),
@@ -703,7 +710,8 @@ fn comma_form_is_parenthesized_as_the_operand_of_another_operator() {
     );
 
     // Requirement 1.8/2.5系: `==`だけでなく順序比較（`<`）も親に取り得ることを固定する。
-    let lt_operand = compile_str("fn f(a: u8, b: u8, c: u8) -> bool { return (a & b) < c; }");
+    let lt_operand =
+        compile_str("#[export] fn f(a: u8, b: u8, c: u8) -> bool { return (a & b) < c; }");
     assert!(
         lt_operand
             .contains("return (cytlus_temp0 = a, cytlus_bitwise_and_u8(cytlus_temp0, b)) < c;"),
@@ -714,14 +722,15 @@ fn comma_form_is_parenthesized_as_the_operand_of_another_operator() {
 #[test]
 fn comma_form_is_bare_in_return_and_grouped_in_the_bounds_helper_argument() {
     // helperの実引数では、comma式を引数の区切りと区別するために括弧が要る。
-    let return_form = compile_str("fn f(a: u8, b: u8) -> u8 { return a & b; }");
+    let return_form = compile_str("#[export] fn f(a: u8, b: u8) -> u8 { return a & b; }");
     assert!(
         return_form.contains("return cytlus_temp0 = a, cytlus_bitwise_and_u8(cytlus_temp0, b);"),
         "{return_form}"
     );
 
-    let index_form =
-        compile_str("fn f(i: i32) -> i32 { let arr: [i32; 4] = [1, 2, 3, 4]; return arr[i & 3]; }");
+    let index_form = compile_str(
+        "#[export] fn f(i: i32) -> i32 { let arr: [i32; 4] = [1, 2, 3, 4]; return arr[i & 3]; }",
+    );
     assert!(
         index_form.contains(
             "return arr.cytlus_items[cytlus_index_i64((cytlus_temp0 = i, cytlus_bitwise_and_i32(cytlus_temp0, 3)), 4u)];"
@@ -732,7 +741,7 @@ fn comma_form_is_bare_in_return_and_grouped_in_the_bounds_helper_argument() {
     // `~i & 3`もtemp1個で済む。Notは単一引数呼出しでsite用tempを持たないため、
     // commaの左側には`~`のhelper呼出しがそのまま入り、外側の`&`だけがtempを使う。
     let not_index_form = compile_str(
-        "fn f(i: i32) -> i32 { let arr: [i32; 4] = [1, 2, 3, 4]; return arr[~i & 3]; }",
+        "#[export] fn f(i: i32) -> i32 { let arr: [i32; 4] = [1, 2, 3, 4]; return arr[~i & 3]; }",
     );
     assert!(
         not_index_form.contains(

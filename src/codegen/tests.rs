@@ -26,14 +26,29 @@ fn generate_ok(source: &str) -> String {
 #[test]
 fn float_use_matches_widths_in_generated_programs() {
     for (source, expected) in [
-        ("fn f() {}", (false, false)),
-        ("extern \"C\" fn f(x: f32) -> f32;", (true, false)),
-        ("extern \"C\" fn f(x: f64) -> f64;", (false, true)),
-        ("extern \"C\" fn f(x: f32) -> f64;", (true, true)),
-        ("fn f() { if 1.0f32 == 1.0f32 {} }", (true, false)),
-        ("fn f() { if 1.0f64 == 1.0f64 {} }", (false, true)),
+        ("fn main() -> i32 { return 0; }", (false, false)),
         (
-            "fn f() { if 1.0f32 + 2.0f32 == 3.0f32 {} if 1.0f64 * 2.0f64 == 2.0f64 {} }",
+            "extern \"C\" fn f(x: f32) -> f32; fn main() -> i32 { let r: f32 = f(1.0); return 0; }",
+            (true, false),
+        ),
+        (
+            "extern \"C\" fn f(x: f64) -> f64; fn main() -> i32 { let r: f64 = f(1.0); return 0; }",
+            (false, true),
+        ),
+        (
+            "extern \"C\" fn f(x: f32) -> f64; fn main() -> i32 { let r: f64 = f(1.0); return 0; }",
+            (true, true),
+        ),
+        (
+            "fn main() -> i32 { if 1.0f32 == 1.0f32 {} return 0; }",
+            (true, false),
+        ),
+        (
+            "fn main() -> i32 { if 1.0f64 == 1.0f64 {} return 0; }",
+            (false, true),
+        ),
+        (
+            "fn main() -> i32 { if 1.0f32 + 2.0f32 == 3.0f32 {} if 1.0f64 * 2.0f64 == 2.0f64 {} return 0; }",
             (true, true),
         ),
     ] {
@@ -266,7 +281,7 @@ fn parentheses_lowered_comma_uses_the_destination_grammar() {
     let output = generate_ok(concat!(
         "struct Box { value: i32 }",
         "fn id(x: i32) -> i32 { return x; }",
-        "fn f(a: i32, b: i32) -> i32 {",
+        "#[export] fn f(a: i32, b: i32) -> i32 {",
         "let xs: [i32; 1] = [a / b];",
         "let box: Box = Box { value: a / b };",
         "let mut x: i32 = id(a / b); x = a / b;",
@@ -291,6 +306,7 @@ fn parentheses_prefix_and_warning_rules_follow_actual_c_forms() {
         "if a == b { return true; } else if a != b { return false; }",
         "while a < b { return false; }",
         "return - -a < b || (flag && !(a >= b)) || ((a <= b) == flag); }",
+        "fn main() -> i32 { if f(1.0, 2.0, true) { return 1; } return 0; }",
     ));
     for expected in [
         "if (a == b)",
@@ -355,7 +371,7 @@ fn parentheses_contexts_group_assignment_and_postfix_bases() {
 fn parentheses_preserve_existing_array_initializer_acceptance() {
     let output = generate_ok(concat!(
         "struct Arrays { values: [[i32; 1]; 1] }",
-        "fn f() { let arrays: Arrays = Arrays { values: [[3]] }; }",
+        "#[export] fn f() { let arrays: Arrays = Arrays { values: [[3]] }; }",
     ));
     assert!(output.contains(".values = { { { { 3 } } } }"), "{output}");
 }
@@ -369,7 +385,8 @@ fn float_literals_preserve_resolved_bits_in_every_expression_position() {
         "fn use_it() -> bool { let mut a: f32 = 2.6; a = 2.6;",
         "let b: Boxed = Boxed { value: 2.6 };",
         "let mut arr: [f32; 1] = [2.6]; arr[0] = 2.6;",
-        "return identity(2.6) == arr[0] && -a > -2.6; }",
+        "return identity(2.6) == arr[0] && -a > -2.6; }\n",
+        "fn main() -> i32 { let l: f32 = literal(); if use_it() { return 1; } return 0; }",
     );
     let output = generate_ok(source);
     assert_eq!(output, generate_ok(source));
@@ -384,6 +401,7 @@ fn float_literals_use_direct_rounding_and_typed_zero() {
         "fn witness() -> f32 { return 1.000000059604644775390625000001f32; }",
         "fn negzero() -> f32 { return -0.0f32; }",
         "fn zero() -> f64 { return 0.0f64; }",
+        "fn main() -> i32 { let a: f32 = witness(); let b: f32 = negzero(); let c: f64 = zero(); return 0; }",
     ));
     assert!(output.contains("return 0x800001p-23f;"), "{output}");
     assert!(output.contains("return -0x0p+0f;"), "{output}");
@@ -455,7 +473,7 @@ fn nested_signed_i64_minimum_emits_one_portable_c_constant() {
 
 #[test]
 fn omitted_return_type_generates_void_in_prototype_and_definition() {
-    let output = generate_ok("fn no_return_type() {}");
+    let output = generate_ok("#[export] fn no_return_type() {}");
     let signature = "void no_return_type(void)";
 
     assert_eq!(
@@ -629,7 +647,7 @@ fn call_result_accesses_use_local_value_slots_in_every_expression_context() {
         "    return Result { values: [value, value], index: value };\n",
         "}\n",
         "fn take(value: i32) -> i32 { return value; }\n",
-        "fn use(flag: bool) -> i32 {\n",
+        "#[export] fn use(flag: bool) -> i32 {\n",
         "    let values: [i32; 2] = make(1).values;\n",
         "    let nested: i32 = make(make(2).index).index;\n",
         "    let indexed: i32 = make(3).values[make(0).index];\n",
@@ -709,7 +727,7 @@ fn call_result_slot_is_local_to_each_recursive_function_activation() {
 fn array_assignment_builds_literals_before_the_final_write() {
     let output = generate_ok(concat!(
         "struct Point { value: i32 }\n",
-        "fn assign() -> i32 {\n",
+        "#[export] fn assign() -> i32 {\n",
         "    let mut xs: [i32; 2] = [1, 2];\n",
         "    let ys: [i32; 2] = [3, 4];\n",
         "    xs = ys;\n",
@@ -768,7 +786,7 @@ fn array_assignment_composes_dynamic_anchors_and_call_results_once() {
         "fn pick() -> Index { return Index { i: 0 }; }\n",
         "fn other() -> Index { return Index { i: 1 }; }\n",
         "fn make() -> Matrix { return Matrix { grid: [[1, 2], [3, 4]] }; }\n",
-        "fn assign() -> i32 {\n",
+        "#[export] fn assign() -> i32 {\n",
         "    let mut m: [[i32; 2]; 2] = [[0, 0], [0, 0]];\n",
         "    m[pick().i] = make().grid[other().i];\n",
         "    return m[0][0];\n",
@@ -812,7 +830,7 @@ fn array_assignment_confirms_nested_anchors_from_the_root_outward() {
     let output = generate_ok(concat!(
         "fn first() -> i32 { return 0; }\n",
         "fn second() -> i32 { return 1; }\n",
-        "fn assign() -> i32 {\n",
+        "#[export] fn assign() -> i32 {\n",
         "    let mut cube: [[[i32; 2]; 2]; 2] = [[[1, 2], [3, 4]], [[5, 6], [7, 8]]];\n",
         "    let row: [i32; 2] = [9, 10];\n",
         "    cube[first()][second()] = row;\n",
@@ -852,7 +870,7 @@ fn array_assignment_confirms_nested_anchors_from_the_root_outward() {
 fn array_assignment_orders_anchor_literal_assembly_and_write_as_three_stages() {
     let output = generate_ok(concat!(
         "fn choose() -> i32 { return 1; }\n",
-        "fn assign() -> i32 {\n",
+        "#[export] fn assign() -> i32 {\n",
         "    let mut grid: [[i32; 2]; 2] = [[1, 2], [3, 4]];\n",
         "    grid[choose()] = [grid[0][1], grid[0][0]];\n",
         "    return grid[1][0];\n",
@@ -1142,8 +1160,8 @@ fn a_struct_type_is_written_with_its_declared_name() {
 
 #[test]
 fn an_explicit_unit_return_type_generates_void_like_an_omitted_one() {
-    let written = generate_ok("fn done() -> Unit {}");
-    let omitted = generate_ok("fn done() {}");
+    let written = generate_ok("#[export] fn done() -> Unit {}");
+    let omitted = generate_ok("#[export] fn done() {}");
 
     assert!(written.contains("void done(void);"), "{written}");
     assert_eq!(
@@ -1186,7 +1204,8 @@ fn all_four_declaration_positions_come_from_resolved_types() {
         "    let cells: [[u8; 3]; 2] = [[1, 2, 3], [4, 5, 6]];\n",
         "    let moved: Point = p;\n",
         "    return moved;\n",
-        "}\n"
+        "}\n",
+        "fn main() -> i32 { let q: Point = shift(Point { x: 1 }, 2); return 0; }\n"
     );
 
     let output = generate_ok(source);
@@ -1226,7 +1245,7 @@ fn an_unannotated_let_takes_its_type_from_semantic_analysis() {
 fn immutable_local_declarations_of_every_shape_carry_const() {
     let source = concat!(
         "struct Point { x: i32, y: i32 }\n",
-        "fn f() {\n",
+        "#[export] fn f() {\n",
         "    let x: i32 = 0;\n",
         "    let p: Point = Point { x: 1, y: 2 };\n",
         "    let arr: [i32; 3] = [1, 2, 3];\n",
@@ -1255,7 +1274,7 @@ fn immutable_local_declarations_of_every_shape_carry_const() {
 fn mutable_local_declarations_of_every_shape_carry_no_const() {
     let source = concat!(
         "struct Point { x: i32, y: i32 }\n",
-        "fn f() {\n",
+        "#[export] fn f() {\n",
         "    let mut x: i32 = 0;\n",
         "    let mut p: Point = Point { x: 1, y: 2 };\n",
         "    let mut arr: [i32; 3] = [1, 2, 3];\n",
@@ -1287,7 +1306,7 @@ fn let_and_let_mut_generate_the_same_code_except_for_const() {
         format!(
             concat!(
                 "struct Point {{ x: i32 }}\n",
-                "fn f() {{\n",
+                "#[export] fn f() {{\n",
                 "    let {mutability}x: i32 = 1;\n",
                 "    let {mutability}p: Point = Point {{ x: 1 }};\n",
                 "    let {mutability}arr: [i32; 2] = [1, 2];\n",
@@ -1322,7 +1341,7 @@ fn let_and_let_mut_generate_the_same_code_except_for_const() {
 
 #[test]
 fn a_checked_arithmetic_temporary_declaration_carries_no_const() {
-    let output = generate_ok("fn f(a: i32, b: i32) -> i32 { return a + b; }");
+    let output = generate_ok("#[export] fn f(a: i32, b: i32) -> i32 { return a + b; }");
 
     assert!(output.contains("i32 cytlus_temp0;"), "{output}");
     assert!(!output.contains("const i32 cytlus_temp0"), "{output}");
@@ -1582,7 +1601,7 @@ fn a_widening_unsigned_conversion_checks_nothing() {
 
 #[test]
 fn widening_only_program_does_not_emit_an_unused_trap_entry() {
-    let output = generate_ok("fn widen(v: i8) -> i32 { return v as i32; }");
+    let output = generate_ok("#[export] fn widen(v: i8) -> i32 { return v as i32; }");
 
     assert!(
         output.contains("static inline i32 cytlus_cast_i8_to_i32"),
@@ -2409,7 +2428,7 @@ fn an_unsigned_unary_minus_plan_is_not_a_valid_combination() {
 
 #[test]
 fn a_checked_binary_operation_assigns_the_left_operand_to_a_temp_before_calling_the_helper() {
-    let source = "fn add_it(a: i32, b: i32) -> i32 { return a + b; }";
+    let source = "#[export] fn add_it(a: i32, b: i32) -> i32 { return a + b; }";
 
     let output = generate_ok(source);
 
@@ -2422,7 +2441,7 @@ fn a_checked_binary_operation_assigns_the_left_operand_to_a_temp_before_calling_
 
 #[test]
 fn a_checked_unary_operation_is_a_bare_helper_call_with_no_temp() {
-    let source = "fn neg_it(v: i32) -> i32 { return -v; }";
+    let source = "#[export] fn neg_it(v: i32) -> i32 { return -v; }";
 
     let output = generate_ok(source);
 
@@ -2438,7 +2457,7 @@ fn a_checked_unary_operation_is_a_bare_helper_call_with_no_temp() {
 
 #[test]
 fn nested_checked_operations_lower_inside_out_each_with_its_own_temp() {
-    let source = "fn nest(a: i32, b: i32, c: i32) -> i32 { return (a + b) * c; }";
+    let source = "#[export] fn nest(a: i32, b: i32, c: i32) -> i32 { return (a + b) * c; }";
 
     let output = generate_ok(source);
 
@@ -2459,7 +2478,7 @@ fn each_operand_of_a_checked_binary_operation_appears_exactly_once_including_a_c
     // 形の代表として関数呼び出しを選んでいる。
     let source = concat!(
         "fn compute(n: i32) -> i32 { return n; }\n",
-        "fn use_it(n: i32, m: i32) -> i32 { return compute(n) + m; }\n",
+        "#[export] fn use_it(n: i32, m: i32) -> i32 { return compute(n) + m; }\n",
     );
 
     let output = generate_ok(source);
@@ -2480,15 +2499,15 @@ fn float_add_uses_a_helper_and_comparison_logic_keep_raw_operators() {
     // 浮動小数加算は丸めhelper、比較・論理はC演算子を使う。
     for (source, expected) in [
         (
-            "fn f() -> f64 { let x: f64 = 1.0; let y: f64 = 2.0; return x + y; }",
+            "fn f() -> f64 { let x: f64 = 1.0; let y: f64 = 2.0; return x + y; } fn main() -> i32 { let r: f64 = f(); return 0; }",
             "return cytlus_float_add_f64(x, y);",
         ),
         (
-            "fn f(a: i32, b: i32) -> bool { return a > b; }",
+            "#[export] fn f(a: i32, b: i32) -> bool { return a > b; }",
             "return a > b;",
         ),
         (
-            "fn f(a: bool, b: bool) -> bool { return a && b; }",
+            "#[export] fn f(a: bool, b: bool) -> bool { return a && b; }",
             "return a && b;",
         ),
     ] {
@@ -2542,7 +2561,7 @@ fn emit_arith_harness() {
 
 #[test]
 fn float_helpers_preserve_each_used_operation_boundary() {
-    let source = "fn f(a: f32, b: f32) -> f32 { return (a + b) * (a - b) + b; } fn g(a: f64, b: f64) -> f64 { return (a + b) * (a - b); }";
+    let source = "fn f(a: f32, b: f32) -> f32 { return (a + b) * (a - b) + b; } fn g(a: f64, b: f64) -> f64 { return (a + b) * (a - b); } fn main() -> i32 { let x: f32 = f(1.0, 2.0); let y: f64 = g(1.0, 2.0); return 0; }";
     let output = generate_ok(source);
     assert_eq!(output, generate_ok(source));
     for (width, ty) in [("f32", "float"), ("f64", "double")] {
@@ -2567,7 +2586,7 @@ fn float_helpers_preserve_each_used_operation_boundary() {
     assert!(!output.contains("cytlus_temp"), "{output}");
     assert!(!output.contains("cytlus_float_div"), "{output}");
     let calls = generate_ok(
-        "fn left() -> f32 { return 1.0; } fn right() -> f32 { return 2.0; } fn sum() -> f32 { return left() + right(); }",
+        "fn left() -> f32 { return 1.0; } fn right() -> f32 { return 2.0; } fn sum() -> f32 { return left() + right(); } fn main() -> i32 { let s: f32 = sum(); return 0; }",
     );
     assert!(
         calls
@@ -2581,7 +2600,7 @@ fn float_helpers_preserve_each_used_operation_boundary() {
 #[test]
 fn float_helper_names_avoid_source_collisions_and_unused_pairs() {
     let output = generate_ok(
-        "fn cytlus_float_add_f32(a: f32, b: f32) -> f32 { return a + b; } fn d(a: f64, b: f64) -> f64 { return a / b; }",
+        "fn cytlus_float_add_f32(a: f32, b: f32) -> f32 { return a + b; } fn d(a: f64, b: f64) -> f64 { return a / b; } fn main() -> i32 { let x: f32 = cytlus_float_add_f32(1.0, 2.0); let y: f64 = d(1.0, 2.0); return 0; }",
     );
     assert!(
         output.contains("static inline float cytlus_float_add_f32_0(float lhs, float rhs)"),
@@ -2601,7 +2620,7 @@ fn float_helper_names_avoid_source_collisions_and_unused_pairs() {
 #[test]
 fn float_division_orders_operands_and_guards_both_widths() {
     let output = generate_ok(
-        "fn left() -> f32 { return 1.0; } fn right() -> f32 { return 2.0; } fn f() -> f32 { return left() / right(); } fn g(a: f64, b: f64) -> f64 { return a / b; }",
+        "fn left() -> f32 { return 1.0; } fn right() -> f32 { return 2.0; } fn f() -> f32 { return left() / right(); } fn g(a: f64, b: f64) -> f64 { return a / b; } fn main() -> i32 { let x: f32 = f(); let y: f64 = g(1.0, 2.0); return 0; }",
     );
     assert!(
         output
@@ -2618,7 +2637,7 @@ fn float_division_orders_operands_and_guards_both_widths() {
 
 #[test]
 fn float_division_merges_temps_and_avoids_collisions() {
-    let source = "fn cytlus_float_div_f32(a: f32, b: f32) -> f32 { let cytlus_temp0: i32 = 1 + 2; return (a / b) / (b / a); } fn cytlus_trap(a: i32) -> i8 { return a as i8; }";
+    let source = "fn cytlus_float_div_f32(a: f32, b: f32) -> f32 { let cytlus_temp0: i32 = 1 + 2; return (a / b) / (b / a); } fn cytlus_trap(a: i32) -> i8 { return a as i8; } fn main() -> i32 { let x: f32 = cytlus_float_div_f32(1.0, 2.0); let y: i8 = cytlus_trap(1); return 0; }";
     let output = generate_ok(source);
     assert_eq!(output, generate_ok(source));
     assert!(output.contains("i32 cytlus_temp0_0;"), "{output}");
@@ -2639,7 +2658,7 @@ fn float_division_merges_temps_and_avoids_collisions() {
 #[test]
 fn float_division_remains_in_short_circuit_loop_and_initializers() {
     let output = generate_ok(
-        "struct Box { value: f32 } fn id(a: f32) -> f32 { return a; } fn f(a: f32, b: f32) -> f32 { let mut xs: [f32; 1] = [a / b]; let box: Box = Box { value: a / b }; while false && a / b > 0.0 { } if false || a / b > 0.0 { } xs[0] = id(a / b); return box.value / xs[0]; }",
+        "struct Box { value: f32 } fn id(a: f32) -> f32 { return a; } fn f(a: f32, b: f32) -> f32 { let mut xs: [f32; 1] = [a / b]; let box: Box = Box { value: a / b }; while false && a / b > 0.0 { } if false || a / b > 0.0 { } xs[0] = id(a / b); return box.value / xs[0]; } fn main() -> i32 { let x: f32 = f(1.0, 2.0); return 0; }",
     );
     for expected in [
         "{ (cytlus_temp0 = a, cytlus_float_div_f32(cytlus_temp0, b)) }",
@@ -2655,7 +2674,7 @@ fn float_division_remains_in_short_circuit_loop_and_initializers() {
 #[test]
 fn float_constant_signed_zero_divisors_remain_accepted() {
     for zero in ["0.0f32", "-0.0f32", "0.0f64", "-0.0f64"] {
-        let output = generate_ok(&format!("fn f() {{ let x = 1.0 / {zero}; }}"));
+        let output = generate_ok(&format!("#[export] fn f() {{ let x = 1.0 / {zero}; }}"));
         assert!(output.contains("cytlus_float_div_"), "{output}");
         assert_eq!(output.matches("{ abort(); }").count(), 1);
     }
@@ -2664,7 +2683,7 @@ fn float_constant_signed_zero_divisors_remain_accepted() {
 #[test]
 fn float_four_operations_emit_only_eight_used_helpers() {
     let output = generate_ok(
-        "fn f(a: f32, b: f32) -> f32 { return ((a + b) - (a * b)) / (a / b); } fn g(a: f64, b: f64) -> f64 { return ((a + b) - (a * b)) / (a / b); }",
+        "fn f(a: f32, b: f32) -> f32 { return ((a + b) - (a * b)) / (a / b); } fn g(a: f64, b: f64) -> f64 { return ((a + b) - (a * b)) / (a / b); } fn main() -> i32 { let x: f32 = f(1.0, 2.0); let y: f64 = g(1.0, 2.0); return 0; }",
     );
     assert_eq!(output.matches("static inline ").count(), 8, "{output}");
     for width in ["f32", "f64"] {
@@ -3406,6 +3425,14 @@ const ARRAY_BOUNDARY_SOURCE: &str = concat!(
     "fn binding() -> i32 { let v: [i32; 2] = make(); return v[0]; }\n",
     "fn reads() -> i32 { return make()[0] + grid()[1][0] + points()[0].x; }\n",
     "fn composed() -> i32 { return sum([make()[0], 1, 2]); }\n",
+    "fn main() -> i32 {\n",
+    "    let b: Box = Box { values: [1, 2, 3] };\n",
+    "    let a: i32 = from_place([1, 2, 3], [[1, 2], [3, 4]], b);\n",
+    "    let n: [[i32; 2]; 2] = nested([1, 2]);\n",
+    "    let f: [i32; 2] = forward([1, 2]);\n",
+    "    let g: [i32; 2] = again();\n",
+    "    return a + binding() + reads() + composed();\n",
+    "}\n",
 );
 
 fn line_with<'a>(output: &'a str, needle: &str) -> &'a str {
@@ -3543,7 +3570,7 @@ fn an_array_literal_element_keeps_its_call_result_chain_and_evaluates_once() {
 }
 
 fn ledger_fixture() -> crate::ast::Program {
-    let source = "fn a() -> i32 { return 1; } fn b() -> i32 { return 2; } fn take(x: i32, y: i32) {} fn run() { take(a(), b()); }";
+    let source = "fn a() -> i32 { return 1; } fn b() -> i32 { return 2; } fn take(x: i32, y: i32) {} #[export] fn run() { take(a(), b()); }";
     let mut parser = Parser::new(Lexer::new(source.to_string()));
     let program = parser.parse_program();
     assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);

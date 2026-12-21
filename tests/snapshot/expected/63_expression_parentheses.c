@@ -70,38 +70,38 @@ typedef struct cytlus_array_i32_2 {
 } cytlus_array_i32_2;
 
 // Function Prototypes
-i32 id(i32 value);
-i32 pair(i32 a, i32 b);
-bool logic(bool a, bool b, bool c);
-bool compare(i32 a, i32 b, i32 c);
-i32 left(void);
-i32 right(void);
+static i32 id(i32 value);
+static i32 pair(i32 a, i32 b);
+static bool logic(bool a, bool b, bool c);
+static bool compare(i32 a, i32 b, i32 c);
+static i32 left(void);
+static i32 right(void);
 static i32 cytlus_entry_body(void);
 
-i32 id(i32 value) {
+static i32 id(i32 value) {
     return value;
 }
 
-i32 pair(i32 a, i32 b) {
+static i32 pair(i32 a, i32 b) {
     i32 cytlus_temp0;
     i32 cytlus_temp1;
 
     return cytlus_temp0 = (cytlus_temp1 = a, cytlus_checked_mul_i32(cytlus_temp1, 10)), cytlus_checked_add_i32(cytlus_temp0, b);
 }
 
-bool logic(bool a, bool b, bool c) {
+static bool logic(bool a, bool b, bool c) {
     return (a || b) && c;
 }
 
-bool compare(i32 a, i32 b, i32 c) {
+static bool compare(i32 a, i32 b, i32 c) {
     return (a < b) == (b >= c);
 }
 
-i32 left(void) {
+static i32 left(void) {
     return 16;
 }
 
-i32 right(void) {
+static i32 right(void) {
     return 8;
 }
 

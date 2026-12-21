@@ -26,10 +26,10 @@ static inline u32 cytlus_checked_sub_u32(u32 lhs, u32 rhs) {
 }
 
 // Function Prototypes
-u32 sub_underflow(void);
+static u32 sub_underflow(void);
 static i32 cytlus_entry_body(void);
 
-u32 sub_underflow(void) {
+static u32 sub_underflow(void) {
     u32 cytlus_temp0;
 
     const u32 a = 0;

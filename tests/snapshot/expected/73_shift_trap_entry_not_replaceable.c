@@ -26,11 +26,7 @@ static inline u8 cytlus_checked_shl_u8(u8 lhs, u8 rhs) {
 }
 
 // Function Prototypes
-void cytlus_abort(void);
 static i32 cytlus_entry_body(void);
-
-void cytlus_abort(void) {
-}
 
 static i32 cytlus_entry_body(void) {
     u8 cytlus_temp0;

@@ -31,7 +31,8 @@ fn executable_guide_uses_both_public_apis_and_profiles() {
         let multiple = compile_program("guide.cyt", &modules, profile).unwrap();
         assert_eq!(single, multiple);
         assert!(single.contains("cells(r, c)"), "{single}");
-        assert_eq!(single.matches("choose(").count(), 2, "{single}");
+        // `choose` is reached only from a constant, so no runtime function is emitted for it.
+        assert!(!single.contains("choose("), "{single}");
         assert!(!single.contains("CAPACITY"), "{single}");
     }
 }

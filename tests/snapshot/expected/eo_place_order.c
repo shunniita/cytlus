@@ -77,54 +77,48 @@ typedef struct cytlus_array_PlacePair_1 {
 } cytlus_array_PlacePair_1;
 
 // Function Prototypes
-i32 pl_first(void);
-i32 pl_second(void);
-i32 pl_value(void);
-i32 pl_choose(i32 a, i32 b);
-PlacePair pl_pair(void);
-PlaceBox pl_make(i32 a, i32 b);
-i32 pl_scalar(void);
-i32 pl_grid(void);
-i32 pl_mixed(void);
-i32 pl_struct(void);
-i32 pl_struct_swap(void);
-i32 pl_array_swap(void);
-i32 pl_nested(void);
-i32 pl_array_nested(void);
-i32 pl_stable(void);
-i32 pl_boom(void);
-i32 pl_spin(void);
-i32 pl_trap(void);
-i32 pl_outer_trap(void);
-i32 pl_rhs_trap(void);
-i32 pl_spin_first(void);
+static i32 pl_first(void);
+static i32 pl_second(void);
+static i32 pl_value(void);
+static i32 pl_choose(i32 a, i32 b);
+static PlacePair pl_pair(void);
+static PlaceBox pl_make(i32 a, i32 b);
+static i32 pl_scalar(void);
+static i32 pl_grid(void);
+static i32 pl_mixed(void);
+static i32 pl_struct(void);
+static i32 pl_struct_swap(void);
+static i32 pl_array_swap(void);
+static i32 pl_nested(void);
+static i32 pl_array_nested(void);
+static i32 pl_stable(void);
 static i32 cytlus_entry_body(void);
 
-i32 pl_first(void) {
+static i32 pl_first(void) {
     return 0;
 }
 
-i32 pl_second(void) {
+static i32 pl_second(void) {
     return 1;
 }
 
-i32 pl_value(void) {
+static i32 pl_value(void) {
     return 7;
 }
 
-i32 pl_choose(i32 a, i32 b) {
+static i32 pl_choose(i32 a, i32 b) {
     return a;
 }
 
-PlacePair pl_pair(void) {
+static PlacePair pl_pair(void) {
     return (PlacePair){ .a = 6, .b = 7 };
 }
 
-PlaceBox pl_make(i32 a, i32 b) {
+static PlaceBox pl_make(i32 a, i32 b) {
     return (PlaceBox){ .cells = { { (PlaceCell){ .values = { { 2, 3 } } }, (PlaceCell){ .values = { { 4, 5 } } } } }, .grid = { { { { 0, 1 } }, { { 1, 0 } } } } };
 }
 
-i32 pl_scalar(void) {
+static i32 pl_scalar(void) {
     i32 *cytlus_temp12;
 
     cytlus_array_i32_2 target = { { 2, 3 } };
@@ -132,7 +126,7 @@ i32 pl_scalar(void) {
     return target.cytlus_items[0];
 }
 
-i32 pl_grid(void) {
+static i32 pl_grid(void) {
     i32 *cytlus_temp13;
     cytlus_array_i32_2 *cytlus_temp14;
 
@@ -141,7 +135,7 @@ i32 pl_grid(void) {
     return target.cytlus_items[0].cytlus_items[1];
 }
 
-i32 pl_mixed(void) {
+static i32 pl_mixed(void) {
     i32 *cytlus_temp15;
     PlaceCell *cytlus_temp16;
 
@@ -150,7 +144,7 @@ i32 pl_mixed(void) {
     return target.cells.cytlus_items[0].values.cytlus_items[1];
 }
 
-i32 pl_struct(void) {
+static i32 pl_struct(void) {
     PlacePair *cytlus_temp17;
 
     cytlus_array_PlacePair_2 target = { { (PlacePair){ .a = 2, .b = 3 }, (PlacePair){ .a = 4, .b = 5 } } };
@@ -160,7 +154,7 @@ i32 pl_struct(void) {
     return copy.a;
 }
 
-i32 pl_struct_swap(void) {
+static i32 pl_struct_swap(void) {
     i32 cytlus_temp0;
     i32 cytlus_temp1;
     PlacePair *cytlus_temp18;
@@ -171,7 +165,7 @@ i32 pl_struct_swap(void) {
     return cytlus_temp0 = (cytlus_temp1 = target.cytlus_items[0].a, cytlus_checked_mul_i32(cytlus_temp1, 10)), cytlus_checked_add_i32(cytlus_temp0, target.cytlus_items[0].b);
 }
 
-i32 pl_array_swap(void) {
+static i32 pl_array_swap(void) {
     i32 cytlus_temp2;
     i32 cytlus_temp3;
     cytlus_array_i32_2 *cytlus_temp4;
@@ -184,7 +178,7 @@ i32 pl_array_swap(void) {
     return cytlus_temp2 = (cytlus_temp3 = target.cytlus_items[1].cytlus_items[0], cytlus_checked_mul_i32(cytlus_temp3, 10)), cytlus_checked_add_i32(cytlus_temp2, target.cytlus_items[1].cytlus_items[1]);
 }
 
-i32 pl_nested(void) {
+static i32 pl_nested(void) {
     PlaceBox cytlus_temp6;
     i32 *cytlus_temp20;
     cytlus_array_i32_2 *cytlus_temp21;
@@ -199,7 +193,7 @@ i32 pl_nested(void) {
     return target.cytlus_items[1].cytlus_items[1];
 }
 
-i32 pl_array_nested(void) {
+static i32 pl_array_nested(void) {
     cytlus_array_i32_2 *cytlus_temp7;
     PlaceBox cytlus_temp8;
     cytlus_array_i32_2 cytlus_temp9;
@@ -212,7 +206,7 @@ i32 pl_array_nested(void) {
     return target.cytlus_items[1].cytlus_items[0];
 }
 
-i32 pl_stable(void) {
+static i32 pl_stable(void) {
     i32 cytlus_temp10;
     cytlus_array_i32_2 *cytlus_temp30;
     i32 *cytlus_temp31;
@@ -222,52 +216,6 @@ i32 pl_stable(void) {
     cytlus_temp30 = &target.cytlus_items[cytlus_index_i64(pl_first(), 2u)], (*cytlus_temp30).cytlus_items[0] = 8;
     cytlus_temp30 = &target.cytlus_items[cytlus_index_i64(pl_first(), 2u)], cytlus_temp31 = &(*cytlus_temp30).cytlus_items[cytlus_index_i64(pl_second(), 2u)], (*cytlus_temp31) = 9;
     return cytlus_temp10 = target.cytlus_items[0].cytlus_items[0], cytlus_checked_add_i32(cytlus_temp10, target.cytlus_items[0].cytlus_items[1]);
-}
-
-i32 pl_boom(void) {
-    i32 cytlus_temp11;
-
-    const i32 maximum = 2147483647;
-    return cytlus_temp11 = maximum, cytlus_checked_add_i32(cytlus_temp11, 1);
-}
-
-i32 pl_spin(void) {
-    while (true) {
-    }
-    return 0;
-}
-
-i32 pl_trap(void) {
-    i32 *cytlus_temp32;
-
-    cytlus_array_i32_2 target = { { 2, 3 } };
-    cytlus_temp32 = &target.cytlus_items[cytlus_index_i64(pl_boom(), 2u)], (*cytlus_temp32) = pl_spin();
-    return 0;
-}
-
-i32 pl_outer_trap(void) {
-    i32 *cytlus_temp33;
-    cytlus_array_i32_2 *cytlus_temp34;
-
-    cytlus_array_i32_2x2 target = { { { { 2, 3 } }, { { 4, 5 } } } };
-    cytlus_temp34 = &target.cytlus_items[cytlus_index_i64(pl_boom(), 2u)], cytlus_temp33 = &(*cytlus_temp34).cytlus_items[cytlus_index_i64(pl_spin(), 2u)], (*cytlus_temp33) = pl_value();
-    return 0;
-}
-
-i32 pl_rhs_trap(void) {
-    i32 *cytlus_temp35;
-
-    cytlus_array_i32_2 target = { { 2, 3 } };
-    cytlus_temp35 = &target.cytlus_items[cytlus_index_i64(pl_first(), 2u)], (*cytlus_temp35) = pl_boom();
-    return 0;
-}
-
-i32 pl_spin_first(void) {
-    i32 *cytlus_temp36;
-
-    cytlus_array_i32_2 target = { { 2, 3 } };
-    cytlus_temp36 = &target.cytlus_items[cytlus_index_i64(pl_spin(), 2u)], (*cytlus_temp36) = pl_boom();
-    return 0;
 }
 
 static i32 cytlus_entry_body(void) {

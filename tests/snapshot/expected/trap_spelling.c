@@ -20,10 +20,10 @@ typedef double f64;
 typedef struct cytlus_str { const unsigned char *cytlus_bytes; i64 cytlus_len; } cytlus_str;
 
 // Function Prototypes
-cytlus_str cytlus_cytlus_trap_handler(void);
+static cytlus_str cytlus_cytlus_trap_handler(void);
 static i32 cytlus_entry_body(void);
 
-cytlus_str cytlus_cytlus_trap_handler(void) {
+static cytlus_str cytlus_cytlus_trap_handler(void) {
     return (cytlus_str){ (const unsigned char *)"void cytlus_trap_handler(void);", 31 };
 }
 

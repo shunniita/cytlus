@@ -664,28 +664,30 @@ fn a_wide_literal_is_accepted_wherever_the_context_asks_for_u64() {
     let cases = [
         (
             "return expression",
-            format!("fn wide() -> u64 {{ return {literal}; }}\n"),
+            format!("#[export] fn wide() -> u64 {{ return {literal}; }}\n"),
         ),
         (
             "infix operand",
-            format!("fn wide() -> u64 {{ let value: u64 = {literal} + 0; return value; }}\n"),
+            format!(
+                "#[export] fn wide() -> u64 {{ let value: u64 = {literal} + 0; return value; }}\n"
+            ),
         ),
         (
             "call argument",
             format!(
-                "fn identity(value: u64) -> u64 {{ return value; }} fn wide() -> u64 {{ return identity({literal}); }}\n"
+                "fn identity(value: u64) -> u64 {{ return value; }} #[export] fn wide() -> u64 {{ return identity({literal}); }}\n"
             ),
         ),
         (
             "array element",
             format!(
-                "fn wide() -> u64 {{ let values: [u64; 1] = [{literal}]; return values[0]; }}\n"
+                "#[export] fn wide() -> u64 {{ let values: [u64; 1] = [{literal}]; return values[0]; }}\n"
             ),
         ),
         (
             "struct field",
             format!(
-                "struct Holder {{ value: u64 }} fn wide() -> u64 {{ let holder: Holder = Holder {{ value: {literal} }}; return holder.value; }}\n"
+                "struct Holder {{ value: u64 }} #[export] fn wide() -> u64 {{ let holder: Holder = Holder {{ value: {literal} }}; return holder.value; }}\n"
             ),
         ),
     ];
@@ -730,7 +732,8 @@ fn each_unsupported_wide_literal_is_reported_once_in_source_order() {
 
 #[test]
 fn u64_max_is_accepted_where_the_next_integer_is_rejected() {
-    let accepted = "fn wide() -> u64 { let edge: u64 = 18446744073709551615; return edge; }\n";
+    let accepted =
+        "#[export] fn wide() -> u64 { let edge: u64 = 18446744073709551615; return edge; }\n";
     let rejected = "fn wide() -> u64 { let edge: u64 = 18446744073709551616; return edge; }\n";
 
     let c_code = compile(CompileInput {

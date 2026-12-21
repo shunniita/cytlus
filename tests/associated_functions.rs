@@ -345,7 +345,7 @@ fn uncalled_declarations_and_uninstantiated_paths_emit_no_type_functions() {
 #[test]
 fn forward_type_function_paths_are_emitted() {
     let before_declaration =
-        "fn call() { Point::open(); } struct Point {} impl Point { fn open() {} }";
+        "#[export] fn call() { Point::open(); } struct Point {} impl Point { fn open() {} }";
     for profile in PROFILES {
         let c = accepts("call_before_declaration", before_declaration, None, profile);
         assert!(c.contains("cytlus_impl_fn_1();"), "{c}");

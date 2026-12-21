@@ -266,7 +266,7 @@ fn function_body<'a>(c: &'a str, signature: &str) -> &'a str {
 #[test]
 fn three_defers_are_emitted_in_reverse_order_at_block_end() {
     let c = generated(
-        "extern \"C\" fn record(x: i32); fn f() { defer record(1); defer record(2); defer record(3); record(0); }",
+        "extern \"C\" fn record(x: i32); #[export] fn f() { defer record(1); defer record(2); defer record(3); record(0); }",
     );
     assert_eq!(
         function_body(&c, "void f(void)"),
@@ -277,7 +277,7 @@ fn three_defers_are_emitted_in_reverse_order_at_block_end() {
 #[test]
 fn return_saves_the_value_and_unwinds_inner_frames_first() {
     let c = generated(
-        "extern \"C\" fn record(x: i32); fn f(c: bool) -> i32 { defer record(1); if (c) { defer record(2); defer record(3); return 7; } return 9; }",
+        "extern \"C\" fn record(x: i32); #[export] fn f(c: bool) -> i32 { defer record(1); if (c) { defer record(2); defer record(3); return 7; } return 9; }",
     );
     let body = function_body(&c, "i32 f(bool c)");
     assert!(body.contains(
@@ -295,7 +295,7 @@ fn return_saves_the_value_and_unwinds_inner_frames_first() {
 #[test]
 fn flattened_else_if_branches_flush_only_their_own_defers() {
     let c = generated(
-        "extern \"C\" fn record(x: i32); fn f(a: bool, b: bool) { if (a) { defer record(1); record(10); } else if (b) { defer record(2); record(20); } else { defer record(3); record(30); } record(40); }",
+        "extern \"C\" fn record(x: i32); #[export] fn f(a: bool, b: bool) { if (a) { defer record(1); record(10); } else if (b) { defer record(2); record(20); } else { defer record(3); record(30); } record(40); }",
     );
     assert_eq!(
         function_body(&c, "void f(bool a, bool b)"),
@@ -311,7 +311,7 @@ fn flattened_else_if_branches_flush_only_their_own_defers() {
 #[test]
 fn loop_defers_flush_at_body_end_before_the_for_update() {
     let c = generated(
-        "extern \"C\" fn record(x: i32); fn f(c: bool) { while (c) { defer record(1); record(2); } for (let mut i = 0; i < 2; i = 2) { defer record(3); record(4); } }",
+        "extern \"C\" fn record(x: i32); #[export] fn f(c: bool) { while (c) { defer record(1); record(2); } for (let mut i = 0; i < 2; i = 2) { defer record(3); record(4); } }",
     );
     let body = function_body(&c, "void f(bool c)");
     assert!(
@@ -326,7 +326,7 @@ fn loop_defers_flush_at_body_end_before_the_for_update() {
 #[test]
 fn deferred_blocks_and_ifs_keep_relative_indentation() {
     let c = generated(
-        "extern \"C\" fn record(x: i32); fn f(c: bool) { defer { let x = 1; record(x); } defer if (c) { record(2); } else { record(3); } }",
+        "extern \"C\" fn record(x: i32); #[export] fn f(c: bool) { defer { let x = 1; record(x); } defer if (c) { record(2); } else { record(3); } }",
     );
     assert_eq!(
         function_body(&c, "void f(bool c)"),
@@ -340,7 +340,7 @@ fn deferred_blocks_and_ifs_keep_relative_indentation() {
 #[test]
 fn planned_defer_is_rendered_once_and_pasted_at_multiple_returns() {
     let c = generated(
-        "extern \"C\" fn record2(a: i32, b: i32); fn one() -> i32 { return 1; } fn f(c: bool) -> i32 { defer record2(one(), one()); if (c) { return 2; } return 3; }",
+        "extern \"C\" fn record2(a: i32, b: i32); fn one() -> i32 { return 1; } #[export] fn f(c: bool) -> i32 { defer record2(one(), one()); if (c) { return 2; } return 3; }",
     );
     let body = function_body(&c, "i32 f(bool c)");
     assert_eq!(body.matches("record2(").count(), 2, "{c}");
@@ -385,7 +385,7 @@ fn compile_c(case: &str, c: &str, harness: Option<&str>) {
 #[test]
 fn unreachable_planned_defer_still_uses_its_temporaries_in_c() {
     let c = generated(
-        "extern \"C\" fn record2(a: i32, b: i32); fn one() -> i32 { return 1; } fn f() -> i32 { return 0; defer record2(one(), one()); }",
+        "extern \"C\" fn record2(a: i32, b: i32); fn one() -> i32 { return 1; } #[export] fn f() -> i32 { return 0; defer record2(one(), one()); }",
     );
     let body = function_body(&c, "i32 f(void)");
     assert!(
@@ -398,7 +398,7 @@ fn unreachable_planned_defer_still_uses_its_temporaries_in_c() {
 #[test]
 fn deferred_array_return_compiles_as_c11() {
     let c = generated(
-        "extern \"C\" fn record(x: i32); fn f() -> [i32; 2] { defer record(1); return [1, 2]; }",
+        "extern \"C\" fn record(x: i32); fn f() -> [i32; 2] { defer record(1); return [1, 2]; } fn main() -> i32 { f(); return 0; }",
     );
     assert!(c.contains("cytlus_array_i32_2 cytlus_return = ("), "{c}");
     compile_c("array_return", &c, None);
@@ -407,7 +407,7 @@ fn deferred_array_return_compiles_as_c11() {
 #[test]
 fn deferred_checked_return_groups_the_comma_initializer() {
     let c = generated(
-        "extern \"C\" fn record(x: i32); fn f(x: i32) -> i32 { defer record(1); return x + 1; }",
+        "extern \"C\" fn record(x: i32); #[export] fn f(x: i32) -> i32 { defer record(1); return x + 1; }",
     );
     assert!(c.contains("i32 cytlus_return = ("), "{c}");
     assert!(!c.contains("const i32 cytlus_return"), "{c}");
@@ -417,7 +417,7 @@ fn deferred_checked_return_groups_the_comma_initializer() {
 #[test]
 fn return_storage_avoids_user_names_and_other_functions() {
     let c = generated(
-        "extern \"C\" fn record(x: i32); fn f(cytlus_return: i32) -> i32 { defer record(cytlus_return); return cytlus_return; } fn g(cytlus_return_0: i32) -> i32 { defer record(cytlus_return_0); return cytlus_return_0; }",
+        "extern \"C\" fn record(x: i32); #[export] fn f(cytlus_return: i32) -> i32 { defer record(cytlus_return); return cytlus_return; } #[export] fn g(cytlus_return_0: i32) -> i32 { defer record(cytlus_return_0); return cytlus_return_0; }",
     );
     assert!(c.contains("i32 cytlus_return_1 = cytlus_return;"), "{c}");
     assert!(c.contains("i32 cytlus_return_2 = cytlus_return_0;"), "{c}");
@@ -447,10 +447,11 @@ fn functions_called_only_from_defer_are_kept_in_imported_modules() {
 fn execution_preserves_return_values_lifo_and_iteration_order() {
     let c = generated(concat!(
         "extern \"C\" fn record(x: i32);",
-        "fn f() -> i32 { let mut x = 7; defer { record(x); x = 9; } defer record(2); x = 8; return x; }",
-        "fn nested(c: bool) -> i32 { defer record(1); if (c) { defer record(2); return 3; } return 4; }",
-        "fn loops() { let mut n = 0; while (n < 2) { defer record(n); n = n + 1; } for (let mut i = 0; i < 2; i = i + 1) { defer record(i); record(9); } }",
-        "fn unreachable() -> i32 { return 0; defer record(99); }"
+        "#[export] fn f() -> i32 { let mut x = 7; defer { record(x); x = 9; } defer record(2); x = 8; return x; }",
+        "#[export] fn nested(c: bool) -> i32 { defer record(1); if (c) { defer record(2); return 3; } return 4; }",
+        "#[export] fn loops() { let mut n = 0; while (n < 2) { defer record(n); n = n + 1; } for (let mut i = 0; i < 2; i = i + 1) { defer record(i); record(9); } }",
+        "fn unreachable() -> i32 { return 0; defer record(99); }",
+        "#[export] fn run_unreachable() -> i32 { return unreachable(); }"
     ));
     compile_c(
         "execution",
@@ -459,7 +460,7 @@ fn execution_preserves_return_values_lifo_and_iteration_order() {
             "static i32 events[16]; static int count;\n",
             "void record(i32 x) { events[count++] = x; }\n",
             "int main(void) {\n",
-            "    if (f() != 8 || nested(true) != 3 || nested(false) != 4 || cytlus_unreachable() != 0) return 1;\n",
+            "    if (f() != 8 || nested(true) != 3 || nested(false) != 4 || run_unreachable() != 0) return 1;\n",
             "    loops();\n",
             "    const i32 expected[] = {2, 8, 2, 1, 1, 1, 2, 9, 0, 9, 1};\n",
             "    if (count != (int)(sizeof expected / sizeof *expected)) return 2;\n",

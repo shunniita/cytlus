@@ -26,10 +26,10 @@ static inline u8 cytlus_checked_add_u8(u8 lhs, u8 rhs) {
 }
 
 // Function Prototypes
-u8 overflow_add_u8(void);
+static u8 overflow_add_u8(void);
 static i32 cytlus_entry_body(void);
 
-u8 overflow_add_u8(void) {
+static u8 overflow_add_u8(void) {
     u8 cytlus_temp0;
 
     const u8 a = 200;

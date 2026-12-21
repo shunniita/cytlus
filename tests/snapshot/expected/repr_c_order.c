@@ -22,7 +22,7 @@ typedef struct Pair {
 } Pair;
 
 // Function Prototypes
-Pair normal_mk(i32 tag);
+static Pair normal_mk(i32 tag);
 i32 order_run(void);
 i32 copy_independent(Pair v);
 Pair copy_back(Pair v);
@@ -30,7 +30,7 @@ extern Pair c_mk(i32 tag);
 extern i32 c_sum(Pair a, Pair b, Pair c);
 extern i32 c_touch(Pair p);
 
-Pair normal_mk(i32 tag) {
+static Pair normal_mk(i32 tag) {
     return c_mk(tag);
 }
 

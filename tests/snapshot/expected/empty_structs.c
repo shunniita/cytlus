@@ -44,27 +44,27 @@ typedef struct cytlus_array_Empty_2x2 {
 } cytlus_array_Empty_2x2;
 
 // Function Prototypes
-Empty make(void);
-Empty copy(Empty value);
-cytlus_array_Empty_2 row(Empty value);
-Empty select(bool flag, Empty value);
+static Empty make(void);
+static Empty copy(Empty value);
+static cytlus_array_Empty_2 row(Empty value);
+static Empty select(bool flag, Empty value);
 static i32 cytlus_entry_body(void);
 
-Empty make(void) {
+static Empty make(void) {
     return (Empty){ 0 };
 }
 
-Empty copy(Empty value) {
+static Empty copy(Empty value) {
     return value;
 }
 
-cytlus_array_Empty_2 row(Empty value) {
+static cytlus_array_Empty_2 row(Empty value) {
     cytlus_array_Empty_2 cytlus_temp0;
 
     return cytlus_temp0.cytlus_items[0] = value, cytlus_temp0.cytlus_items[1] = make(), cytlus_temp0;
 }
 
-Empty select(bool flag, Empty value) {
+static Empty select(bool flag, Empty value) {
     if (flag) {
         return value;
     } else {

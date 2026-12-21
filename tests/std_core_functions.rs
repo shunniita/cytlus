@@ -167,7 +167,7 @@ fn min_instances_are_shared_and_emitted_only_when_reachable() {
 import std;
 import support;
 
-fn root_min(a: i32, b: i32, c: i32) -> i32 {
+#[export] fn root_min(a: i32, b: i32, c: i32) -> i32 {
     let low = std.min::<i32>(a, b);
     return std.min::<i32>(low, c);
 }
@@ -181,7 +181,7 @@ pub fn wide_min(a: i64, b: i64) -> i64 {
 ";
     let control = format!(
         "{root}
-fn root_wide_min(a: i64, b: i64) -> i64 {{
+#[export] fn root_wide_min(a: i64, b: i64) -> i64 {{
     return support.wide_min(a, b);
 }}
 "
@@ -227,7 +227,7 @@ fn bundled_std_functions_need_no_libc_or_runtime_calls() {
     let source = "
 import std;
 
-fn standard_only() -> i32 {
+#[export] fn standard_only() -> i32 {
     let mut a = std.min::<i32>(42, 80);
     let mut b = std.max::<i32>(2, 9);
     std.swap::<i32>(&mut a, &mut b);

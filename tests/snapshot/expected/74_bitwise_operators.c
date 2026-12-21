@@ -189,22 +189,22 @@ typedef struct cytlus_array_i32_4 {
 } cytlus_array_i32_4;
 
 // Function Prototypes
-i32 id(i32 value);
-i32 mask(i32 a, i32 b);
-bool boom(void);
+static i32 id(i32 value);
+static i32 mask(i32 a, i32 b);
+static bool boom(void);
 static i32 cytlus_entry_body(void);
 
-i32 id(i32 value) {
+static i32 id(i32 value) {
     return value;
 }
 
-i32 mask(i32 a, i32 b) {
+static i32 mask(i32 a, i32 b) {
     i32 cytlus_temp0;
 
     return cytlus_temp0 = a, cytlus_bitwise_and_i32(cytlus_temp0, b);
 }
 
-bool boom(void) {
+static bool boom(void) {
     i32 cytlus_temp1;
 
     const i32 max = 2147483647;

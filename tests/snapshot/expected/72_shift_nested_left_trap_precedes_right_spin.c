@@ -33,11 +33,11 @@ static inline i32 cytlus_checked_shl_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 boom(void);
-i32 spin(void);
+static i32 boom(void);
+static i32 spin(void);
 static i32 cytlus_entry_body(void);
 
-i32 boom(void) {
+static i32 boom(void) {
     i32 cytlus_temp0;
 
     const i32 value = 1;
@@ -45,7 +45,7 @@ i32 boom(void) {
     return cytlus_temp0 = value, cytlus_checked_shr_i32(cytlus_temp0, count);
 }
 
-i32 spin(void) {
+static i32 spin(void) {
     while (true) {
     }
     return 0;

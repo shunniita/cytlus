@@ -34,10 +34,10 @@ static inline i32 cytlus_checked_sub_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 negate(i32 v);
+static i32 negate(i32 v);
 static i32 cytlus_entry_body(void);
 
-i32 negate(i32 v) {
+static i32 negate(i32 v) {
     i32 cytlus_temp0;
 
     return cytlus_temp0 = 0, cytlus_checked_sub_i32(cytlus_temp0, v);

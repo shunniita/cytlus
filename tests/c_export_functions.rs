@@ -593,6 +593,18 @@ struct Record { value: f32 }
     .expect("public ABI restrictions apply only to signatures");
 }
 
+/// Removes the `static` that internal linkage adds to the named functions, so a function that
+/// is exported in one source and merely called from a root in the other emits identically.
+fn without_linkage_of(c: &str, names: &[&str]) -> String {
+    c.split('\n')
+        .map(|line| match line.strip_prefix("static ") {
+            Some(rest) if names.iter().any(|name| rest.contains(&format!(" {name}("))) => rest,
+            _ => line,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[test]
 fn fixed_names_bound_export_only_and_mixed_programs() {
     for external in ["", "extern \"C\" fn c_other();"] {
@@ -602,6 +614,7 @@ fn fixed_names_bound_export_only_and_mixed_programs() {
 {external}
 fn cytlus___abcdefghijklmnopqrst_1_more() {{}}
 fn main() -> i32 {{
+    cytlus___abcdefghijklmnopqrst_1_more();
     let value: i64 = 1;
     let narrowed = value as i8;
     let __abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz = 1;
@@ -663,6 +676,7 @@ fn fixed_names_plain_programs_keep_legacy_internal_aliases() {
         source: r#"
 fn cytlus___abcdefghijklmnopqrst_1_more() {}
 fn main() -> i32 {
+    cytlus___abcdefghijklmnopqrst_1_more();
     let __abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz = 1;
     return __abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz;
 }
@@ -723,7 +737,6 @@ fn exported_c_signatures_keep_scalar_abi_prototypes_and_definitions_without_a_ma
         "void explicit_unit(void)",
         "void implicit_unit(void)",
         "i32 zero_args(void)",
-        "i32 unused_ordinary(void)",
     ] {
         assert!(
             generated
@@ -738,6 +751,8 @@ fn exported_c_signatures_keep_scalar_abi_prototypes_and_definitions_without_a_ma
             "missing external definition {signature}:\n{generated}"
         );
     }
+    // Not exported, not `main` and not called from either: no longer part of the output.
+    assert!(!generated.contains("unused_ordinary"), "{generated}");
 }
 
 #[test]
@@ -768,18 +783,25 @@ fn odd(value: i32) -> bool {
 }
 fn after() -> i32 { return public_entry(255); }
 "#;
-    let ordinary = source.replace("#[export] ", "");
+    let root = "#[export] fn root() -> i32 { return before() + after(); }";
     let public_c = compile(CompileInput {
         source_name: "calls.cyt",
-        source,
+        source: &format!("{source}{root}"),
     })
     .expect("public calls use normal expected literals, forward lookup and recursion");
+    // Only `root` is a root once the attributes are gone, so the rest becomes static.
     let ordinary_c = compile(CompileInput {
         source_name: "calls.cyt",
-        source: &ordinary,
+        source: &format!("{}{root}", source.replace("#[export] ", "")),
     })
     .unwrap();
-    assert_eq!(public_c, ordinary_c);
+    assert_eq!(
+        public_c,
+        without_linkage_of(
+            &ordinary_c,
+            &["public_entry", "public_leaf", "direct", "even"]
+        )
+    );
     assert!(public_c.contains("extern i32 c_value(i32 value);"));
 }
 
@@ -889,16 +911,19 @@ fn text_identity(value: str) -> str { return value; }
     return array[0];
 }
 "#;
-    let ordinary = source.replace("#[export] ", "");
+    let root = "#[export] fn root() -> i32 { return public_locals(1); }";
     let public_c = compile(CompileInput {
         source_name: "ordinary-types.cyt",
-        source,
+        source: &format!("{source}{root}"),
     })
     .expect("public ABI restrictions do not constrain ordinary callees or local values");
     let ordinary_c = compile(CompileInput {
         source_name: "ordinary-types.cyt",
-        source: &ordinary,
+        source: &format!("{}{root}", source.replace("#[export] ", "")),
     })
     .unwrap();
-    assert_eq!(public_c, ordinary_c);
+    assert_eq!(
+        public_c,
+        without_linkage_of(&ordinary_c, &["public_locals"])
+    );
 }

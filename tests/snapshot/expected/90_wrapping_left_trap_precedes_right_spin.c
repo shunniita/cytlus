@@ -39,18 +39,18 @@ static inline i32 cytlus_wrapping_div_i32(i32 cytlus_wrapping_value, i32 cytlus_
 }
 
 // Function Prototypes
-i32 boom(void);
-i32 spin(void);
+static i32 boom(void);
+static i32 spin(void);
 static i32 cytlus_entry_body(void);
 
-i32 boom(void) {
+static i32 boom(void) {
     i32 cytlus_temp0;
 
     const i32 maximum = 2147483647;
     return cytlus_temp0 = maximum, cytlus_checked_add_i32(cytlus_temp0, 1);
 }
 
-i32 spin(void) {
+static i32 spin(void) {
     while (true) {
     }
     return 0;

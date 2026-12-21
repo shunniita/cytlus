@@ -31,17 +31,17 @@ typedef struct Packet {
 } Packet;
 
 // Function Prototypes
-Empty mark(i32 value);
-Empty copy(Empty value);
+static Empty mark(i32 value);
+static Empty copy(Empty value);
 i32 empty_struct_roundtrip(void);
 extern i32 c_empty_step(i32 value);
 
-Empty mark(i32 value) {
+static Empty mark(i32 value) {
     c_empty_step(value);
     return (Empty){ 0 };
 }
 
-Empty copy(Empty value) {
+static Empty copy(Empty value) {
     return value;
 }
 

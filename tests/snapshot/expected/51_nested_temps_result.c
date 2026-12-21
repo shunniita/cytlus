@@ -42,10 +42,10 @@ static inline i32 cytlus_checked_mul_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 addup(i32 x, i32 y);
+static i32 addup(i32 x, i32 y);
 static i32 cytlus_entry_body(void);
 
-i32 addup(i32 x, i32 y) {
+static i32 addup(i32 x, i32 y) {
     i32 cytlus_temp0;
 
     return cytlus_temp0 = x, cytlus_checked_add_i32(cytlus_temp0, y);

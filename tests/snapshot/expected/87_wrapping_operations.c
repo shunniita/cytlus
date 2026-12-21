@@ -130,15 +130,15 @@ typedef struct cytlus_array_u8_2 {
 } cytlus_array_u8_2;
 
 // Function Prototypes
-u8 returned(void);
-u8 identity(u8 x);
+static u8 returned(void);
+static u8 identity(u8 x);
 static i32 cytlus_entry_body(void);
 
-u8 returned(void) {
+static u8 returned(void) {
     return cytlus_wrapping_add_u8(200, 100);
 }
 
-u8 identity(u8 x) {
+static u8 identity(u8 x) {
     return x;
 }
 

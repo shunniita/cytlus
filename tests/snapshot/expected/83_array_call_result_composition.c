@@ -62,26 +62,26 @@ typedef struct cytlus_array_i32_2x2 {
 } cytlus_array_i32_2x2;
 
 // Function Prototypes
-Result make(i32 value);
-i32 pair(i32 left, i32 right);
-Result trap_result(void);
-Result recursive(i32 value);
+static Result make(i32 value);
+static i32 pair(i32 left, i32 right);
+static Result trap_result(void);
+static Result recursive(i32 value);
 static i32 cytlus_entry_body(void);
 
-Result make(i32 value) {
+static Result make(i32 value) {
     i32 cytlus_temp0;
 
     return (Result){ .value = value, .index = value, .values = { { value, (cytlus_temp0 = value, cytlus_checked_add_i32(cytlus_temp0, 1)) } } };
 }
 
-i32 pair(i32 left, i32 right) {
+static i32 pair(i32 left, i32 right) {
     i32 cytlus_temp1;
     i32 cytlus_temp2;
 
     return cytlus_temp1 = (cytlus_temp2 = left, cytlus_checked_mul_i32(cytlus_temp2, 10)), cytlus_checked_add_i32(cytlus_temp1, right);
 }
 
-Result trap_result(void) {
+static Result trap_result(void) {
     i32 cytlus_temp3;
 
     const i32 maximum = 2147483647;
@@ -89,7 +89,7 @@ Result trap_result(void) {
     return (Result){ .value = trapped, .index = 0, .values = { { 0, 0 } } };
 }
 
-Result recursive(i32 value) {
+static Result recursive(i32 value) {
     i32 cytlus_temp4;
     Result cytlus_temp5;
     Result cytlus_temp6;

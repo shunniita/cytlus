@@ -598,7 +598,7 @@ fn a_renamed_opponent_does_not_collide_with_a_repr_c_name() {
         "fn {function}() {{}}
 "
     );
-    let main = "fn main() -> i32 { return 0; }";
+    let main = format!("fn main() -> i32 {{ {function}(); return 0; }}");
     for source in [format!("{repr}{func}{main}"), format!("{func}{repr}{main}")] {
         let c = c_of(&source);
         assert!(c.contains(&format!("struct {repr_name} {{")), "{c}");

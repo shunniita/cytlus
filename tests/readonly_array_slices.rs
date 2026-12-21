@@ -25,7 +25,7 @@ fn slice_cli_and_generated_c_obey_runtime_contracts() {
 fn slice_borrows_capture_descriptors_and_original_storage() {
     let c = compile(CompileInput {
         source_name: "slices.cyt",
-        source: "extern \"C\" fn tick() -> i32; fn take(xs: &[i32], n: i32) -> i32 { return xs[0] + n; } fn entry() -> i32 { let matrix: [[i32; 2]; 2] = [[4, 7], [11, 13]]; return take(&matrix[tick()], tick()); }",
+        source: "extern \"C\" fn tick() -> i32; fn take(xs: &[i32], n: i32) -> i32 { return xs[0] + n; } #[export] fn entry() -> i32 { let matrix: [[i32; 2]; 2] = [[4, 7], [11, 13]]; return take(&matrix[tick()], tick()); }",
     }).unwrap();
     assert!(c.contains("cytlus_slice_0 cytlus_temp"), "{c}");
     assert!(c.contains("const cytlus_array_i32_2 *cytlus_temp"), "{c}");

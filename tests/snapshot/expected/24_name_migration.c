@@ -40,23 +40,23 @@ typedef struct cytlus___Point {
 } cytlus___Point;
 
 // Function Prototypes
-i32 cytlus___sum(i32 cytlus___a, i32 cytlus___b);
-i32 cytlus_remove(i32 cytlus___n);
-i32 cytlus_size_t(i32 cytlus___n);
+static i32 cytlus___sum(i32 cytlus___a, i32 cytlus___b);
+static i32 cytlus_remove(i32 cytlus___n);
+static i32 cytlus_size_t(i32 cytlus___n);
 static i32 cytlus_entry_body(void);
 
-i32 cytlus___sum(i32 cytlus___a, i32 cytlus___b) {
+static i32 cytlus___sum(i32 cytlus___a, i32 cytlus___b) {
     i32 cytlus_temp0;
 
     const i32 cytlus___total = (cytlus_temp0 = cytlus___a, cytlus_checked_add_i32(cytlus_temp0, cytlus___b));
     return cytlus___total;
 }
 
-i32 cytlus_remove(i32 cytlus___n) {
+static i32 cytlus_remove(i32 cytlus___n) {
     return cytlus___n;
 }
 
-i32 cytlus_size_t(i32 cytlus___n) {
+static i32 cytlus_size_t(i32 cytlus___n) {
     return cytlus___n;
 }
 

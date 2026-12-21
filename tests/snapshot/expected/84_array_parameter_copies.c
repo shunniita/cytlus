@@ -71,19 +71,19 @@ typedef struct cytlus_array_i32_2x3 {
 } cytlus_array_i32_2x3;
 
 // Function Prototypes
-i32 sum3(cytlus_array_i32_3 a);
-i32 sum_row(cytlus_array_i32_2x2 m);
-i32 pair_value(cytlus_array_i32_2 p);
-i32 point_x(cytlus_array_Point_2 points);
-i32 bump_local(cytlus_array_i32_3 a);
-i32 both(cytlus_array_i32_3 left, cytlus_array_i32_3 right);
-i32 nested(cytlus_array_i32_2x2 m, Wrapper w);
-i32 relay(cytlus_array_i32_3 a, cytlus_array_i32_2x2 m);
-i32 copies(cytlus_array_i32_3 a, cytlus_array_i32_2x2 m);
-cytlus_array_i32_3 make(void);
+static i32 sum3(cytlus_array_i32_3 a);
+static i32 sum_row(cytlus_array_i32_2x2 m);
+static i32 pair_value(cytlus_array_i32_2 p);
+static i32 point_x(cytlus_array_Point_2 points);
+static i32 bump_local(cytlus_array_i32_3 a);
+static i32 both(cytlus_array_i32_3 left, cytlus_array_i32_3 right);
+static i32 nested(cytlus_array_i32_2x2 m, Wrapper w);
+static i32 relay(cytlus_array_i32_3 a, cytlus_array_i32_2x2 m);
+static i32 copies(cytlus_array_i32_3 a, cytlus_array_i32_2x2 m);
+static cytlus_array_i32_3 make(void);
 static i32 cytlus_entry_body(void);
 
-i32 sum3(cytlus_array_i32_3 a) {
+static i32 sum3(cytlus_array_i32_3 a) {
     i32 cytlus_temp0;
     i32 cytlus_temp1;
     i32 cytlus_temp2;
@@ -92,7 +92,7 @@ i32 sum3(cytlus_array_i32_3 a) {
     return cytlus_temp0 = (cytlus_temp1 = a.cytlus_items[0], cytlus_checked_add_i32(cytlus_temp1, (cytlus_temp2 = a.cytlus_items[1], cytlus_checked_mul_i32(cytlus_temp2, 10)))), cytlus_checked_add_i32(cytlus_temp0, (cytlus_temp3 = a.cytlus_items[2], cytlus_checked_mul_i32(cytlus_temp3, 100)));
 }
 
-i32 sum_row(cytlus_array_i32_2x2 m) {
+static i32 sum_row(cytlus_array_i32_2x2 m) {
     i32 cytlus_temp4;
     i32 cytlus_temp5;
     i32 cytlus_temp6;
@@ -103,18 +103,18 @@ i32 sum_row(cytlus_array_i32_2x2 m) {
     return cytlus_temp4 = (cytlus_temp5 = (cytlus_temp6 = m.cytlus_items[0].cytlus_items[0], cytlus_checked_add_i32(cytlus_temp6, (cytlus_temp7 = m.cytlus_items[0].cytlus_items[1], cytlus_checked_mul_i32(cytlus_temp7, 10)))), cytlus_checked_add_i32(cytlus_temp5, (cytlus_temp8 = m.cytlus_items[1].cytlus_items[0], cytlus_checked_mul_i32(cytlus_temp8, 100)))), cytlus_checked_add_i32(cytlus_temp4, (cytlus_temp9 = m.cytlus_items[1].cytlus_items[1], cytlus_checked_mul_i32(cytlus_temp9, 1000)));
 }
 
-i32 pair_value(cytlus_array_i32_2 p) {
+static i32 pair_value(cytlus_array_i32_2 p) {
     i32 cytlus_temp10;
     i32 cytlus_temp11;
 
     return cytlus_temp10 = (cytlus_temp11 = p.cytlus_items[0], cytlus_checked_mul_i32(cytlus_temp11, 10)), cytlus_checked_add_i32(cytlus_temp10, p.cytlus_items[1]);
 }
 
-i32 point_x(cytlus_array_Point_2 points) {
+static i32 point_x(cytlus_array_Point_2 points) {
     return points.cytlus_items[1].x;
 }
 
-i32 bump_local(cytlus_array_i32_3 a) {
+static i32 bump_local(cytlus_array_i32_3 a) {
     i32 cytlus_temp12;
 
     cytlus_array_i32_3 local = a;
@@ -122,7 +122,7 @@ i32 bump_local(cytlus_array_i32_3 a) {
     return cytlus_temp12 = local.cytlus_items[0], cytlus_checked_add_i32(cytlus_temp12, a.cytlus_items[0]);
 }
 
-i32 both(cytlus_array_i32_3 left, cytlus_array_i32_3 right) {
+static i32 both(cytlus_array_i32_3 left, cytlus_array_i32_3 right) {
     i32 cytlus_temp13;
     i32 cytlus_temp14;
     i32 cytlus_temp15;
@@ -133,7 +133,7 @@ i32 both(cytlus_array_i32_3 left, cytlus_array_i32_3 right) {
     return cytlus_temp13 = (cytlus_temp14 = (cytlus_temp15 = copy.cytlus_items[0], cytlus_checked_mul_i32(cytlus_temp15, 1000)), cytlus_checked_add_i32(cytlus_temp14, (cytlus_temp16 = right.cytlus_items[0], cytlus_checked_mul_i32(cytlus_temp16, 100)))), cytlus_checked_add_i32(cytlus_temp13, left.cytlus_items[0]);
 }
 
-i32 nested(cytlus_array_i32_2x2 m, Wrapper w) {
+static i32 nested(cytlus_array_i32_2x2 m, Wrapper w) {
     i32 cytlus_temp17;
     i32 cytlus_temp18;
 
@@ -142,14 +142,14 @@ i32 nested(cytlus_array_i32_2x2 m, Wrapper w) {
     return cytlus_temp17 = (cytlus_temp18 = row.cytlus_items[0], cytlus_checked_add_i32(cytlus_temp18, m.cytlus_items[1].cytlus_items[0])), cytlus_checked_add_i32(cytlus_temp17, w.pair.cytlus_items[1]);
 }
 
-i32 relay(cytlus_array_i32_3 a, cytlus_array_i32_2x2 m) {
+static i32 relay(cytlus_array_i32_3 a, cytlus_array_i32_2x2 m) {
     i32 cytlus_temp19;
     i32 cytlus_temp20;
 
     return cytlus_temp19 = (cytlus_temp20 = sum3(a), cytlus_checked_mul_i32(cytlus_temp20, 10000)), cytlus_checked_add_i32(cytlus_temp19, pair_value(m.cytlus_items[1]));
 }
 
-i32 copies(cytlus_array_i32_3 a, cytlus_array_i32_2x2 m) {
+static i32 copies(cytlus_array_i32_3 a, cytlus_array_i32_2x2 m) {
     i32 cytlus_temp21;
     i32 cytlus_temp22;
     i32 cytlus_temp23;
@@ -248,7 +248,7 @@ i32 copies(cytlus_array_i32_3 a, cytlus_array_i32_2x2 m) {
     return 0;
 }
 
-cytlus_array_i32_3 make(void) {
+static cytlus_array_i32_3 make(void) {
     cytlus_array_i32_3 cytlus_temp61;
 
     return cytlus_temp61.cytlus_items[0] = 4, cytlus_temp61.cytlus_items[1] = 5, cytlus_temp61.cytlus_items[2] = 6, cytlus_temp61;

@@ -165,7 +165,7 @@ fn existing_decimal_integer_and_finite_float_values_are_preserved() {
 
 #[test]
 fn explicit_u64_lower_boundary_is_preserved_in_generated_c() {
-    let source = "fn wide() -> u64 { let minimum: u64 = 0; return minimum; }";
+    let source = "#[export] fn wide() -> u64 { let minimum: u64 = 0; return minimum; }";
     let c_code = compile_str(source).expect("zero is inside the explicit u64 range");
 
     assert!(c_code.contains("u64 minimum = 0;"), "{c_code}");
@@ -189,7 +189,8 @@ fn unary_minus_on_an_unsigned_integer_literal_is_rejected_before_codegen() {
 
 #[test]
 fn legacy_i64_max_value_is_preserved_in_generated_c() {
-    let source = "fn wide() -> i64 { let maximum: i64 = 9223372036854775807; return maximum; }";
+    let source =
+        "#[export] fn wide() -> i64 { let maximum: i64 = 9223372036854775807; return maximum; }";
     let c_code = compile_str(source).expect("i64::MAX is an existing valid integer literal");
 
     assert!(
@@ -213,7 +214,8 @@ fn hex_e_digits_compile_to_decimal_485_without_diagnostics() {
 
 #[test]
 fn explicit_u64_max_generates_portable_full_width_c() {
-    let source = "fn wide() -> u64 { let maximum: u64 = 18446744073709551615; return maximum; }";
+    let source =
+        "#[export] fn wide() -> u64 { let maximum: u64 = 18446744073709551615; return maximum; }";
     let c_code = compile_str(source).expect("an explicit u64 initializer should accept u64::MAX");
 
     assert!(
@@ -224,8 +226,7 @@ fn explicit_u64_max_generates_portable_full_width_c() {
 
 #[test]
 fn parenthesized_explicit_u64_max_generates_portable_full_width_c() {
-    let source =
-        "fn wide() -> u64 { let maximum: u64 = ((18446744073709551615)); return maximum; }";
+    let source = "#[export] fn wide() -> u64 { let maximum: u64 = ((18446744073709551615)); return maximum; }";
     let c_code = compile_str(source)
         .expect("transparent parentheses must preserve the direct u64 initializer context");
 
@@ -240,27 +241,27 @@ fn legacy_i64_max_remains_valid_in_wide_integer_context_shapes() {
     let cases = [
         (
             "signed initializer",
-            "fn wide() -> i64 { let value: i64 = 9223372036854775807; return value; }",
+            "#[export] fn wide() -> i64 { let value: i64 = 9223372036854775807; return value; }",
         ),
         (
             "return expression",
-            "fn wide() -> i64 { return 9223372036854775807; }",
+            "#[export] fn wide() -> i64 { return 9223372036854775807; }",
         ),
         (
             "infix operand",
-            "fn wide() -> i64 { return 9223372036854775807 + 0; }",
+            "#[export] fn wide() -> i64 { return 9223372036854775807 + 0; }",
         ),
         (
             "call argument",
-            "fn identity(value: i64) -> i64 { return value; } fn wide() -> i64 { return identity(9223372036854775807); }",
+            "fn identity(value: i64) -> i64 { return value; } #[export] fn wide() -> i64 { return identity(9223372036854775807); }",
         ),
         (
             "array element",
-            "fn wide() -> i64 { let values: [i64; 1] = [9223372036854775807]; return values[0]; }",
+            "#[export] fn wide() -> i64 { let values: [i64; 1] = [9223372036854775807]; return values[0]; }",
         ),
         (
             "struct field",
-            "struct Holder { value: i64 } fn wide() -> i64 { let holder: Holder = Holder { value: 9223372036854775807 }; return holder.value; }",
+            "struct Holder { value: i64 } #[export] fn wide() -> i64 { let holder: Holder = Holder { value: 9223372036854775807 }; return holder.value; }",
         ),
     ];
 

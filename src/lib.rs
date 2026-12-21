@@ -195,8 +195,9 @@ fn compile_loaded_with<T>(
         }
     };
 
-    // Single-source input keeps non-function declarations in a wider set of inputs than
-    // `KeepSet::compute` (any input without callables or impls), so the flag is decided here.
+    // The flag is set where the entry point used to keep every declaration: the CLI condition
+    // (`cli_keeps_all_non_functions`), or a single-source input with no instances, callables or
+    // impls. The second clause is wider than the CLI's, so `KeepSet::compute` cannot decide it.
     let keep_all_non_functions = reachability::KeepSet::cli_keeps_all_non_functions(&validated)
         || (!module_input
             && !validated.has_instances()

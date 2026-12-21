@@ -268,9 +268,9 @@ impl KeepSet {
     ) -> Self {
         Self {
             keep_all_non_functions: false,
+            extern_canon: vec![false; functions.len()],
             functions,
             bodies,
-            extern_canon: vec![],
             types: vec![],
             kept_ranges,
             uses_str: false,

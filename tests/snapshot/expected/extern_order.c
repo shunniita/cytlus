@@ -17,18 +17,18 @@ typedef float f32;
 typedef double f64;
 
 // Function Prototypes
-i32 normal_step(i32 expected);
-i32 normal_pack(i32 a, i32 b, i32 c);
+static i32 normal_step(i32 expected);
+static i32 normal_pack(i32 a, i32 b, i32 c);
 static i32 cytlus_entry_body(void);
 extern i32 c_step(i32 expected);
 extern i32 c_pack(i32 a, i32 b, i32 c);
 extern i32 c_count(void);
 
-i32 normal_step(i32 expected) {
+static i32 normal_step(i32 expected) {
     return c_step(expected);
 }
 
-i32 normal_pack(i32 a, i32 b, i32 c) {
+static i32 normal_pack(i32 a, i32 b, i32 c) {
     return c_pack(a, b, c);
 }
 
