@@ -297,14 +297,23 @@ fn dead() -> i32 { return missing() + 1; }
         ("hosted", TargetProfile::Hosted),
         ("freestanding", TargetProfile::Freestanding),
     ] {
-        let plan =
-            crate::entry_point::plan_entry_point(&validated, profile, &KeepSet::All, &|span| {
+        let plan = crate::entry_point::plan_entry_point(
+            &validated,
+            profile,
+            &KeepSet::compute_for_entry(&validated, true),
+            &|span| {
                 let (file, local) = loaded.sources.locate(span);
                 crate::diagnostic::source_position(&file.source, &file.display_path, local)
-            })
-            .unwrap();
-        let all =
-            CodeGenerator::with_entry_plan(&validated, profile, plan, KeepSet::All).generate();
+            },
+        )
+        .unwrap();
+        let all = CodeGenerator::with_entry_plan(
+            &validated,
+            profile,
+            plan,
+            KeepSet::compute_for_entry(&validated, true),
+        )
+        .generate();
         let output = crate::compile_program("main.cyt", &sources, profile).unwrap();
         assert_units_unchanged(&all, &output);
         assert_no_empty_headings(&output);
@@ -729,4 +738,123 @@ fn kept_function_double_render_is_detected() {
         kind,
     );
     generator.generate();
+}
+
+fn library_entry(source: &str) -> String {
+    crate::compile_with_profile(
+        crate::CompileInput {
+            source_name: "input.cyt",
+            source,
+        },
+        TargetProfile::Hosted,
+    )
+    .unwrap()
+}
+
+fn cli_entry(source: &str) -> String {
+    let mut sources = InMemoryModuleSource::new();
+    sources.add_file("root.cyt", source);
+    crate::compile_program("root.cyt", &sources, TargetProfile::Hosted).unwrap()
+}
+
+#[test]
+fn both_entries_keep_unused_opaque_types_where_the_old_rule_kept_all() {
+    for source in [
+        "extern \"C\" type spare; fn unused() {} fn main() {}",
+        "extern \"C\" type spare; fn take(cb: fn(i32) -> i32) {} fn main() {}",
+    ] {
+        for c in [library_entry(source), cli_entry(source)] {
+            assert!(c.contains("struct spare;"), "{source}\n{c}");
+            assert!(!c.contains("unused(") && !c.contains("take("), "{c}");
+        }
+    }
+}
+
+#[test]
+fn only_the_library_entry_keeps_all_declarations_with_a_generic_struct() {
+    let source = "extern \"C\" type spare; struct Box<T> { value: T } fn unused() {} fn main() {}";
+    let library = library_entry(source);
+    assert!(library.contains("struct spare;"), "{library}");
+    assert!(!cli_entry(source).contains("struct spare;"));
+    assert!(!library.contains("unused("));
+}
+
+#[test]
+fn functions_are_selected_alike_with_and_without_imports() {
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let mut outputs = Vec::new();
+        for root in [
+            "fn unused() {} fn helper() {} #[export] fn api() { helper(); } fn main() {}",
+            "import lib; fn unused() {} fn helper() {} #[export] fn api() { helper(); } fn main() {}",
+        ] {
+            let mut sources = InMemoryModuleSource::new();
+            sources.add_file("root.cyt", root);
+            sources.add_file("lib.cyt", "pub fn lib_unused() {}");
+            let c = crate::compile_program("root.cyt", &sources, profile).unwrap();
+            assert!(!c.contains("unused(") && !c.contains("lib_unused"), "{c}");
+            assert!(c.contains("helper(") && c.contains("api("), "{c}");
+            outputs.push(c);
+        }
+        assert_eq!(outputs[0], outputs[1]);
+    }
+}
+
+fn function_lines(c: &str) -> Vec<&str> {
+    c.lines()
+        .filter(|line| line.ends_with(';') || line.ends_with(" {"))
+        .filter(|line| line.contains('(') && !line.starts_with([' ', '#', '/']))
+        .collect()
+}
+
+fn assert_linkage(c: &str, name: &str, external: bool) {
+    let lines: Vec<_> = function_lines(c)
+        .into_iter()
+        .filter(|line| line.contains(&format!(" {name}(")) || line.contains(&format!("*{name}(")))
+        .collect();
+    assert_eq!(lines.len(), 2, "{name}\n{c}");
+    for line in lines {
+        assert_eq!(line.starts_with("static "), !external, "{name}: {line}");
+    }
+}
+
+#[test]
+fn only_exports_externs_and_the_freestanding_main_have_external_linkage() {
+    let source = "import std;
+        extern \"C\" fn dispatch(cb: fn(i32) -> i32) -> i32;
+        #[callback] fn handler(x: i32) -> i32 { return x; }
+        pub fn visible() -> i32 { return 1; }
+        fn plain() -> i32 { return visible(); }
+        #[export] fn api() -> i32 { return plain(); }
+        fn main() -> i32 {
+            std.char_from_u32(65);
+            return dispatch(handler);
+        }";
+    let mut sources = InMemoryModuleSource::new();
+    sources.add_file("root.cyt", source);
+    let freestanding =
+        crate::compile_program("root.cyt", &sources, TargetProfile::Freestanding).unwrap();
+    for name in ["visible", "plain", "handler", "char_from_u32"] {
+        assert_linkage(&freestanding, name, false);
+    }
+    for name in ["api", "main"] {
+        assert_linkage(&freestanding, name, true);
+    }
+    assert!(
+        freestanding.contains("extern i32 dispatch("),
+        "{freestanding}"
+    );
+
+    let hosted = crate::compile_program("root.cyt", &sources, TargetProfile::Hosted).unwrap();
+    for name in [
+        "visible",
+        "plain",
+        "handler",
+        "char_from_u32",
+        "cytlus_entry_body",
+    ] {
+        assert_linkage(&hosted, name, false);
+    }
+    assert_linkage(&hosted, "api", true);
+    assert_eq!(hosted.matches("int main(void) {").count(), 1, "{hosted}");
+    assert!(!hosted.contains("static int main"), "{hosted}");
 }

@@ -37,23 +37,23 @@
   - _Depends: 1.3_
 
 - [ ] 2. コンパイラを変える
-- [ ] 2.1 公開の `main` の判定を共通にする
+- [x] 2.1 公開の `main` の判定を共通にする
   - `src/validated.rs` に `is_public_main` を足し、`src/entry_point.rs` の `plan_entry_point` の `main` の判定をこれに置き換える。
   - 単体試験で、root のトップレベルの `main`、非 root の関数、impl のメソッド、汎用関数の具体化、外部関数の真偽が確かめられ、既存の入口の試験が変わらず通る。
   - _Requirements: 1.3, 1.4_
   - _Depends: 1.4_
-- [ ] 2.2 保持集合の起点と問い合わせを変える
+- [x] 2.2 保持集合の起点と問い合わせを変える
   - `src/reachability.rs` の関数の起点を `#[export]` と公開の `main` にし、`KeepSet::All` を「関数以外の宣言を全部残す」印に置き換え、`with_required_selection` を削除する。`pub fn compute(validated)` は CLI の経路の印で残し、`pub(crate) fn compute_for_entry(validated, keep_all_non_functions)` を足す。9つの問い合わせを設計の振り分けどおりに答える。`reachability.rs` 自身の試験と古い注釈（349行目）を直す。ビルドを通すため、`KeepSet::All`・`with_required_selection` の参照箇所（`lib.rs`・`codegen.rs`・`codegen/sequencing.rs`・`cnames.rs`・各試験）を新しい API に機械的に置き換える（印は仮に `false` を渡す）。
   - 9つの問い合わせとその答え方（保持する関数から／印に従う）の表を、`reachability.rs` の試験の注釈か検証の記録に残す。
   - 単体試験で、使わない root の関数の除外、自己再帰と相互再帰、無名関数の本体と callback からの到達、公開関数がない入力で関数が空になること、印があるとき型・外部関数・不透明な型・`uses_str` が全部残ることが確かめられる。
   - _Requirements: 2.1, 2.2, 2.3, 2.6, 2.7, 4.1, 4.3_
   - _Depends: 2.1_
-- [ ] 2.3 入口と生成器を新しい保持集合につなぐ
+- [x] 2.3 入口と生成器を新しい保持集合につなぐ
   - `src/lib.rs` が入口ごと（CLI の経路と `compile_with_profile`）の旧 `All` の条件から正しい印を決めて `compute_for_entry` に渡す。`codegen/sequencing.rs` の `PlanLedger` を保持する関数の本体だけに直す。2.2 で仮の印にした試験用の生成器（`codegen.rs` の `new`・`with_profile`・`with_keep_set`、`cnames.rs` の `CNames::build`）と、旧 `All` を前提にした `entry_point.rs`・`validated.rs`・`codegen/*.rs` の試験を直す。
   - 単体試験で、`import` の有無と profile によらず同じ規則で関数を選ぶこと、旧 `All` の入口で `struct spare;` と型定義が残ること（CLI と `compile_with_profile` の両方。`struct Box<T>` と `fn take(cb: fn(i32) -> i32)` の入力を含む）が確かめられる。
   - _Requirements: 2.4, 2.5, 3.3_
   - _Depends: 2.2_
-- [ ] 2.4 非公開関数を内部リンケージにする
+- [x] 2.4 非公開関数を内部リンケージにする
   - `src/codegen.rs` の `format_signature_with_type` の条件を設計どおりに置き換える。
   - 単体試験で、非公開関数（通常関数・`pub fn`・std の非汎用関数・`#[callback]` 関数）の prototype と定義が `static`、`#[export]` と外部関数と freestanding の `main` が従来どおり、hosted の `cytlus_entry_body` が `static` で C の `int main(void)` が外部であることが確かめられる。
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
@@ -62,6 +62,7 @@
 - [ ] 3. 既存の試験を移行する
 - [ ] 3.1 Rust の試験を新しい規則に直す
   - `src/**` と `tests/*.rs` の、`static` のない prototype や使わない root の関数が残ることを前提にした確認を直す。`tests/c_export_functions.rs` の `unused_ordinary` は「出力されない」に改める。`tests/reachability.rs` は比較基準の単位に `static` を補って比べ、新しい出力にない関数をケースごとに列挙して確かめる。
+  - 2.x のレビューで挙がった次の点も直す: `src/codegen/c_callbacks.rs` の2つの試験に `compute_for_entry(&validated, true)` で callback の入口が広がらない確認を戻す（または名前を直す）、`src/lib.rs` の印の注釈を旧 `All` の条件どおりに直す、`selected_for_test` の `extern_canon` の長さ、旧 `All` の入口で型定義（`str` を持つ使わない struct など）が残ることの単体試験。
   - `cargo test --all-targets` が通り、直した確認の一覧（ファイルと理由）が記録される。
   - _Requirements: 2.2, 3.3_
   - _Depends: 2.4_

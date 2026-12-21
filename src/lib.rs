@@ -195,11 +195,14 @@ fn compile_loaded_with<T>(
         }
     };
 
-    let keep_set = if module_input || validated.has_instances() {
-        reachability::KeepSet::compute(&validated)
-    } else {
-        reachability::KeepSet::All.with_required_selection(&validated)
-    };
+    // Single-source input keeps non-function declarations in a wider set of inputs than
+    // `KeepSet::compute` (any input without callables or impls), so the flag is decided here.
+    let keep_all_non_functions = reachability::KeepSet::cli_keeps_all_non_functions(&validated)
+        || (!module_input
+            && !validated.has_instances()
+            && !validated.has_callables()
+            && validated.program().impls.is_empty());
+    let keep_set = reachability::KeepSet::compute_for_entry(&validated, keep_all_non_functions);
     let plan = match plan_entry_point(&validated, profile, &keep_set, &locate) {
         Ok(plan) => plan,
         Err(diagnostics) => {

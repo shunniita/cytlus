@@ -293,24 +293,11 @@ mod tests {
                 };
                 assert_eq!(function.name.value, "handler");
             }
-            let mut generator = generator.with_keep_set(KeepSet::All);
-            generator.output.clear();
-            generator.generate_declarations();
-            let all_expected = if validated.has_callables() {
-                expected
-            } else {
-                2
-            };
-            assert_eq!(
-                generator.names.callback_entries().len(),
-                all_expected,
-                "{call}"
-            );
         }
     }
 
     #[test]
-    fn keep_override_rebuilds_entry_names_without_other_conditional_types() {
+    fn default_generator_names_only_callbacks_of_retained_functions() {
         use crate::modules::{InMemoryModuleSource, load_program};
         use crate::reachability::KeepSet;
         let mut files = InMemoryModuleSource::new();
@@ -328,28 +315,11 @@ mod tests {
         let loaded = load_program("root.cyt", &files).unwrap();
         let validated = validate_program(&loaded.program).unwrap();
         assert!(!validated.has_callables());
-        assert!(!validated.uses_c_int(&KeepSet::All));
+        assert!(!validated.uses_c_int(&KeepSet::compute(&validated)));
         let generator = CodeGenerator::new(&validated);
-        assert_eq!(generator.names.callback_entries().len(), 2);
+        assert_eq!(generator.names.callback_entries().len(), 1);
         let mut generator = generator.with_keep_set(KeepSet::compute(&validated));
         generator.generate_declarations();
         assert_eq!(generator.names.callback_entries().len(), 1);
-        let selected_names: Vec<_> = generator
-            .names
-            .callback_entries()
-            .iter()
-            .map(|(_, n)| n.function.clone())
-            .collect();
-        let mut generator = generator.with_keep_set(KeepSet::All);
-        generator.output.clear();
-        generator.generate_declarations();
-        assert_eq!(generator.names.callback_entries().len(), 2);
-        assert!(selected_names.iter().all(|name| {
-            generator
-                .names
-                .callback_entries()
-                .iter()
-                .any(|(_, n)| n.function == *name)
-        }));
     }
 }

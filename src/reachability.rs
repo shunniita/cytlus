@@ -112,49 +112,47 @@ impl IoRuntimeNeeds {
 }
 
 #[derive(Debug)]
-pub enum KeepSet {
-    All,
-    Selected {
-        functions: Vec<bool>,
-        bodies: HashSet<BodyId>,
-        extern_canon: Vec<bool>,
-        types: Vec<ResolvedType>,
-        kept_ranges: Vec<Span>,
-        uses_str: bool,
-        io_needs: IoRuntimeNeeds,
-    },
+pub struct KeepSet {
+    /// Set for the inputs whose non-function declarations were never pruned. Functions are
+    /// always selected from the roots, so only the type, extern and `str` queries consult it.
+    keep_all_non_functions: bool,
+    functions: Vec<bool>,
+    bodies: HashSet<BodyId>,
+    extern_canon: Vec<bool>,
+    types: Vec<ResolvedType>,
+    kept_ranges: Vec<Span>,
+    uses_str: bool,
+    io_needs: IoRuntimeNeeds,
 }
 
 impl KeepSet {
-    pub(crate) fn with_required_selection(self, validated: &ValidatedProgram<'_>) -> Self {
-        if matches!(self, Self::All)
-            && (validated.has_callables() || !validated.program().impls.is_empty())
-        {
-            Self::compute(validated)
-        } else {
-            self
-        }
+    pub fn compute(validated: &ValidatedProgram<'_>) -> Self {
+        Self::compute_for_entry(validated, Self::cli_keeps_all_non_functions(validated))
     }
 
-    pub fn compute(validated: &ValidatedProgram<'_>) -> Self {
+    /// The CLI path keeps every non-function declaration of a plain single-file program.
+    pub(crate) fn cli_keeps_all_non_functions(validated: &ValidatedProgram<'_>) -> bool {
         let program = validated.program();
-        if !validated.has_literal_bodies()
+        !validated.has_literal_bodies()
             && !validated.has_instances()
             && program.imports.is_empty()
             && program.impls.is_empty()
             && program.structs.iter().all(|s| s.type_parameters.is_empty())
             && program.enums.iter().all(|e| e.type_parameters.is_empty())
-        {
-            return Self::All;
-        }
+    }
 
+    pub(crate) fn compute_for_entry(
+        validated: &ValidatedProgram<'_>,
+        keep_all_non_functions: bool,
+    ) -> Self {
+        let program = validated.program();
         let mut functions = vec![false; validated.function_count()];
         let mut extern_canon = vec![false; validated.function_count()];
         let mut worklist = Vec::new();
         for (id, function) in validated.defined_functions() {
             if !validated.is_instance(id)
                 && !validated.is_impl(id)
-                && (function.module == ModuleId(0) || function.export.is_some())
+                && (function.export.is_some() || validated.is_public_main(id))
             {
                 functions[id.0] = true;
                 worklist.push(id);
@@ -250,7 +248,8 @@ impl KeepSet {
                 io_needs.add_format(plan);
             }
         }
-        Self::Selected {
+        Self {
+            keep_all_non_functions,
             functions,
             bodies,
             extern_canon,
@@ -258,6 +257,24 @@ impl KeepSet {
             kept_ranges,
             uses_str,
             io_needs,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn selected_for_test(
+        functions: Vec<bool>,
+        bodies: HashSet<BodyId>,
+        kept_ranges: Vec<Span>,
+    ) -> Self {
+        Self {
+            keep_all_non_functions: false,
+            functions,
+            bodies,
+            extern_canon: vec![],
+            types: vec![],
+            kept_ranges,
+            uses_str: false,
+            io_needs: Default::default(),
         }
     }
 
@@ -296,34 +313,19 @@ impl KeepSet {
     }
 
     pub fn keeps_body(&self, id: BodyId) -> bool {
-        if matches!(id.owner(), BodyOwner::Declaration(_)) {
-            return false;
-        }
-        match self {
-            Self::All => matches!(id, BodyId::Function(_)),
-            Self::Selected { bodies, .. } => bodies.contains(&id),
-        }
+        !matches!(id.owner(), BodyOwner::Declaration(_)) && self.bodies.contains(&id)
     }
 
     pub fn keeps_function(&self, id: FunctionId) -> bool {
-        match self {
-            Self::All => true,
-            Self::Selected { functions, .. } => functions.get(id.0).copied().unwrap_or(false),
-        }
+        self.functions.get(id.0).copied().unwrap_or(false)
     }
 
     pub fn keeps_extern(&self, canonical: FunctionId) -> bool {
-        match self {
-            Self::All => true,
-            Self::Selected { extern_canon, .. } => extern_canon[canonical.0],
-        }
+        self.keep_all_non_functions || self.extern_canon[canonical.0]
     }
 
     pub fn keeps_type(&self, ty: &ResolvedType) -> bool {
-        match self {
-            Self::All => true,
-            Self::Selected { types, .. } => types.contains(ty),
-        }
+        self.keep_all_non_functions || self.types.contains(ty)
     }
 
     pub(crate) fn keeps_function_site(&self, (function, _): (FunctionId, Span)) -> bool {
@@ -331,27 +333,17 @@ impl KeepSet {
     }
 
     pub fn keeps_site(&self, site: Span) -> bool {
-        match self {
-            Self::All => true,
-            Self::Selected { kept_ranges, .. } => kept_ranges
-                .iter()
-                .any(|range| range.start <= site.start && site.end <= range.end),
-        }
+        self.kept_ranges
+            .iter()
+            .any(|range| range.start <= site.start && site.end <= range.end)
     }
 
     pub fn uses_str(&self) -> bool {
-        match self {
-            Self::All => true,
-            Self::Selected { uses_str, .. } => *uses_str,
-        }
+        self.keep_all_non_functions || self.uses_str
     }
 
-    /// `All` only arises without imports, so no bundled io leaf can be present.
     pub fn io_needs(&self) -> IoRuntimeNeeds {
-        match self {
-            Self::All => IoRuntimeNeeds::default(),
-            Self::Selected { io_needs, .. } => *io_needs,
-        }
+        self.io_needs
     }
 }
 
@@ -584,17 +576,17 @@ mod tests {
             "#,
             ),
         ]);
-        for name in [
-            "main",
-            "unused_root",
-            "public_root",
-            "api",
-            "reachable_a",
-            "reachable_b",
-        ] {
+        for name in ["main", "api", "reachable_a", "reachable_b"] {
             assert!(kept.keeps_function(function(&program, name)), "{name}");
         }
-        for name in ["self_cycle", "mutual_a", "mutual_b", "unused_public"] {
+        for name in [
+            "unused_root",
+            "public_root",
+            "self_cycle",
+            "mutual_a",
+            "mutual_b",
+            "unused_public",
+        ] {
             assert!(!kept.keeps_function(function(&program, name)), "{name}");
         }
         assert!(!kept.uses_str());
@@ -734,11 +726,11 @@ mod tests {
         let (program, kept) = compute(&[
             (
                 "root.cyt",
-                "import lib; fn main() { let value = lib.make(); let another = lib.make(); } fn signature(x: lib.Param) -> lib.Result { return lib.Result { value: 0 }; }",
+                "import lib; fn main() { let value = lib.make(); let another = lib.make(); signature(lib.param()); } fn signature(x: lib.Param) -> lib.Result { return lib.Result { value: 0 }; }",
             ),
             (
                 "lib.cyt",
-                "pub struct Param { value: i32 } pub struct Result { value: i32 } pub struct Item { text: str } pub fn make() -> [[Item; 1]; 2] { return [[Item { text: \"a\" }], [Item { text: \"b\" }]]; } struct Unused {} fn dead() { let u = Unused {}; }",
+                "pub struct Param { value: i32 } pub struct Result { value: i32 } pub struct Item { text: str } pub fn param() -> Param { return Param { value: 0 }; } pub fn make() -> [[Item; 1]; 2] { return [[Item { text: \"a\" }], [Item { text: \"b\" }]]; } struct Unused {} fn dead() { let u = Unused {}; }",
             ),
         ]);
         let item = struct_type(&program, "Item");
@@ -762,10 +754,7 @@ mod tests {
         }
         assert!(kept.uses_str());
         assert!(!kept.keeps_type(&struct_type(&program, "Unused")));
-        let KeepSet::Selected { types, .. } = kept else {
-            panic!("expected selection")
-        };
-        assert_eq!(types.len(), expected.len());
+        assert_eq!(kept.types.len(), expected.len());
     }
 
     #[test]
@@ -806,7 +795,7 @@ mod tests {
             ("root.cyt", "import empty; fn main() {}"),
             ("empty.cyt", ""),
         ]);
-        assert!(matches!(kept, KeepSet::Selected { .. }));
+        assert!(!kept.keep_all_non_functions);
         assert!(kept.keeps_function(function(&program, "main")));
         assert!(!kept.uses_str());
         assert!(!kept.keeps_type(&ResolvedType::Int {
@@ -1014,20 +1003,99 @@ mod tests {
         );
     }
 
+    // Query split: keeps_function, keeps_body, keeps_function_site, keeps_site, io_needs and
+    // nullable_opaque_returns answer from the kept functions. keeps_type, keeps_extern and
+    // uses_str answer true when `keep_all_non_functions` is set, else from the selection.
+    fn compute_with_flag(
+        files: &[(&str, &str)],
+        keep_all_non_functions: bool,
+    ) -> (Program, KeepSet) {
+        let mut sources = InMemoryModuleSource::new();
+        for &(path, source) in files {
+            sources.add_file(path, source);
+        }
+        let mut loaded = load_program("root.cyt", &sources).expect("load must succeed");
+        crate::trait_paths::rewrite(&mut loaded.program);
+        let validated = validate_program(&loaded.program).expect("validation must succeed");
+        let kept = KeepSet::compute_for_entry(&validated, keep_all_non_functions);
+        (loaded.program, kept)
+    }
+
     #[test]
-    fn single_file_keeps_all_candidates() {
-        let (_, kept) = compute(&[("root.cyt", "fn main() {}")]);
-        assert!(matches!(kept, KeepSet::All));
-        assert!(kept.keeps_function(FunctionId(100)));
-        assert!(kept.keeps_extern(FunctionId(100)));
-        assert!(kept.keeps_type(&ResolvedType::Struct(StructId(100))));
-        assert!(kept.keeps_site(Span::new(100, 200)));
-        assert!(kept.uses_str());
+    fn single_file_roots_are_exports_and_main_only() {
+        let (program, kept) = compute(&[(
+            "root.cyt",
+            "fn main() { reached(); } fn reached() {} fn unused() {} #[export] fn api() {} \
+             fn self_cycle() { self_cycle(); } fn mutual_a() { mutual_b(); } fn mutual_b() { mutual_a(); }",
+        )]);
+        for name in ["main", "reached", "api"] {
+            assert!(kept.keeps_function(function(&program, name)), "{name}");
+        }
+        for name in ["unused", "self_cycle", "mutual_a", "mutual_b"] {
+            assert!(!kept.keeps_function(function(&program, name)), "{name}");
+        }
+        assert!(!kept.keeps_function(FunctionId(100)));
+        assert!(!kept.keeps_site(Span::new(100, 200)));
         assert!(!kept.io_needs().needs_any());
         assert!(!kept.keeps_body(BodyId::Literal {
             owner: BodyOwner::Concrete(FunctionId(0)),
             site: Span::new(0, 1),
         }));
         assert!(!kept.keeps_body(BodyId::Function(BodyOwner::Declaration(FunctionId(0)))));
+    }
+
+    #[test]
+    fn literal_bodies_and_callbacks_reach_their_targets_without_imports() {
+        let (program, kept) = compute(&[(
+            "root.cyt",
+            "extern \"C\" fn install(cb: fn() -> Unit); \
+             #[callback] fn handler() {} #[callback] fn unused_handler() {} \
+             fn from_literal() {} fn unused() { install(unused_handler); } \
+             fn main() { install(handler); let f = fn() -> Unit { from_literal(); }; f(); }",
+        )]);
+        for name in ["main", "handler", "from_literal"] {
+            assert!(kept.keeps_function(function(&program, name)), "{name}");
+        }
+        for name in ["unused", "unused_handler"] {
+            assert!(!kept.keeps_function(function(&program, name)), "{name}");
+        }
+    }
+
+    #[test]
+    fn no_exports_and_no_main_keep_no_function() {
+        let (program, kept) =
+            compute(&[("root.cyt", "fn unused() {} pub fn other() { unused(); }")]);
+        assert!(kept.functions.iter().all(|kept| !kept));
+        assert!(kept.bodies.is_empty());
+        assert!(!kept.keeps_function(function(&program, "unused")));
+    }
+
+    #[test]
+    fn flag_keeps_all_non_function_declarations_but_not_functions() {
+        let files = [
+            ("root.cyt", "import lib; fn main() {}"),
+            (
+                "lib.cyt",
+                "extern \"C\" type spare; extern \"C\" fn missing(); \
+                 pub struct Plain { text: str } fn unused() {}",
+            ),
+        ];
+        let (program, flagged) = compute_with_flag(&files, true);
+        let (_, selected) = compute_with_flag(&files, false);
+        let plain = struct_type(&program, "Plain");
+        let spare = ResolvedType::OpaqueHandle(crate::types::OpaqueTypeId(0));
+        let missing = FunctionId(program.functions.len());
+        assert!(flagged.keeps_type(&plain));
+        assert!(flagged.keeps_type(&spare));
+        assert!(flagged.keeps_extern(missing));
+        assert!(flagged.uses_str());
+        assert!(!selected.keeps_type(&plain));
+        assert!(!selected.keeps_type(&spare));
+        assert!(!selected.keeps_extern(missing));
+        assert!(!selected.uses_str());
+        for kept in [&flagged, &selected] {
+            assert!(kept.keeps_function(function(&program, "main")));
+            assert!(!kept.keeps_function(function(&program, "unused")));
+        }
     }
 }

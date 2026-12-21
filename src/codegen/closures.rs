@@ -599,9 +599,6 @@ mod tests {
             let mut explicit =
                 CodeGenerator::with_profile(&validated, profile).with_keep_set(selected);
             assert_eq!(c, write_declarations(&mut explicit, "nominal-selected"));
-            let mut all =
-                CodeGenerator::with_profile(&validated, profile).with_keep_set(KeepSet::All);
-            assert_eq!(c, write_declarations(&mut all, "nominal-all"));
         }
     }
 
