@@ -86,40 +86,40 @@
   - _Depends: 3.3_
 
 - [ ] 4. 新しい試験を加える
-- [ ] 4.1 リンクと停止の試験を作る
+- [x] 4.1 リンクと停止の試験を作る
   - `tests/c_internal_linkage/run_link.ps1` と `link/*.{cyt,c}` を作る。gcc と clang、hosted と freestanding で、同名の関数との共存（要件 6.1）、`#[export]` と freestanding の `main` の外部からの呼び出しと hosted の `main` の起動（6.2）、外部実装と `cytlus_trap_handler` を省いたリンク（6.4）、保持する関数の検査が失敗する入力が hosted では異常終了し freestanding では handler を呼んで停止すること（3.7）を確かめる。
   - Windows と WSL Ubuntu で成功し、同名の関数を `static` でなくした生成 C ではリンクが失敗することを負例で確かめられる。
   - _Requirements: 1.5, 3.7, 4.1, 4.2, 4.3, 6.1, 6.2, 6.4_
   - _Depends: 2.4_
-- [ ] 4.2 新たに受理する入力と両版の実行比較を加える
+- [x] 4.2 新たに受理する入力と両版の実行比較を加える
   - `run_link.ps1` に、新たに受理する入力の build と実行（3.8）、要件 6.5 の入力を現在の `cytlusc` で build・実行し 1.3 で固定した比較基準の終了コードと stdout と比べる試験（header を C 側で include する事例を含む）、旧 `All` の入口で使わない関数だけが需要を持つ入力の `-Werror=unused-function` での build を加える。
   - Windows と WSL Ubuntu で成功し、固定した stdout を1文字変えると失敗する。
   - _Requirements: 3.6, 3.8, 6.5_
   - _Depends: 4.1_
-- [ ] 4.3 CI に組み込む
+- [x] 4.3 CI に組み込む
   - `.github/workflows/ci.yml` の Ubuntu のジョブで `run_link.ps1` を実行する。比較基準のバイナリは使わない（4.2 は固定したファイルと比べる）。
   - `ci.yml` の該当の手順と同じコマンドが WSL Ubuntu で成功する。CI での成功は PR の段階（6.2 の後）で確かめる。
   - _Requirements: 6.1, 6.2, 6.4, 6.5_
   - _Depends: 4.2_
-- [ ] 4.4 ライブラリの入口の比較試験を作る
+- [x] 4.4 ライブラリの入口の比較試験を作る
   - `tests/c_internal_linkage_entry.rs` で、旧 `All` の条件が CLI と違う入力を `compile_with_profile` に通し、1.3 で固定した `compat/library_entry/` の参照出力と `static` を補って一致することを確かめる。
   - 試験が通り、`fn take(cb: fn(i32) -> i32)` と `struct Box<T>` の入力で `struct spare;` が残る。
   - _Requirements: 3.3_
   - _Depends: 2.4, 1.3_
-- [ ] 4.5 E2E を16構成で比べる
+- [x] 4.5 E2E を16構成で比べる
   - `tests/e2e/compare_baseline.ps1` を、構成を引数で選べる形にし、警告の設定を `run_e2e.ps1` に揃える（`-pedantic-errors`・`-Werror=unused-label`・C23 の `-include tests/e2e/c23_reserved_name_probe.h`）。比較基準には 1.2 で build した WSL の比較基準の `cytlusc`（環境変数なし）を使う。
   - WSL Ubuntu の CI 名の gcc・clang で、比較基準と現在の `cytlusc` の16構成の終了コードと stdout が全ケースで一致する。
   - _Requirements: 3.6, 6.8_
   - _Depends: 4.4_
 
 - [ ] 5. 文書を更新する
-- [ ] 5.1 言語仕様を更新する (P)
+- [x] 5.1 言語仕様を更新する (P)
   - `docs/LANGUAGE_SPEC.md` の 1557・1838・2040・5199・5205-5216・5263 付近を新しい規則に直し、リンケージと移行の節を足す。内容は要件 5.1–5.11 のとおり。
   - `python3 -B tests/run_docs.py` が通り、要件 5.1–5.11 の各項目に対応する段落を列挙できる。
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11_
   - _Boundary: docs/LANGUAGE_SPEC.md_
   - _Depends: 2.4_
-- [ ] 5.2 README と steering を更新する (P)
+- [x] 5.2 README と steering を更新する (P)
   - `README.md`・`README.ja.md` の到達性の説明と、`.kiro/steering/tech.md` の 145・149行目を新しい規則に直す。
   - 文書検査が通り、root の関数が常に残るという記述が残っていない。文書検査が5.1と同じ検査を共有して干渉する場合は、5.1の後に直列で行う。
   - _Requirements: 5.1, 5.4_
