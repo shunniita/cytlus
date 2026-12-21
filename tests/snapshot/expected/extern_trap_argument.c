@@ -27,12 +27,12 @@ static inline i32 cytlus_checked_add_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 boom(void);
+static i32 boom(void);
 static i32 cytlus_entry_body(void);
 extern i32 c_later(void);
 extern i32 c_pair(i32 a, i32 b);
 
-i32 boom(void) {
+static i32 boom(void) {
     i32 cytlus_temp0;
 
     const i32 maximum = 2147483647;

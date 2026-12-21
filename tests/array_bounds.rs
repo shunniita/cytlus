@@ -130,7 +130,7 @@ fn generate(source: &str) -> String {
 #[test]
 fn runtime_read_checks_each_stage_once_before_the_next_index() {
     let c = generate(
-        "fn f() -> i32 { return 0; } fn g() -> i32 { return 0; } fn read(m: [[i32; 2]; 3]) -> i32 { return m[f()][g()]; }",
+        "fn f() -> i32 { return 0; } fn g() -> i32 { return 0; } fn read(m: [[i32; 2]; 3]) -> i32 { return m[f()][g()]; } fn main() -> i32 { let m: [[i32; 2]; 3] = [[0, 0], [0, 0], [0, 0]]; read(m); return 0; }",
     );
     let body = c.split("i32 read(").last().unwrap();
     assert!(body.contains("cytlus_temp0 = cytlus_index_i64(f(), 3u), m.cytlus_items[cytlus_temp0].cytlus_items[cytlus_index_i64(g(), 2u)]"), "{c}");
@@ -146,7 +146,7 @@ fn identifier_assignment_checks_place_before_scalar_or_array_rhs() {
         ("[[i32; 1]; 1]", "[[0]]", "[rhs()]"),
     ] {
         let c = generate(&format!(
-            "fn rhs() -> i32 {{ return 1; }} fn write(i: i32) {{ let mut a: {ty} = {initial}; a[i] = {rhs}; }}"
+            "fn rhs() -> i32 {{ return 1; }} #[export] fn write(i: i32) {{ let mut a: {ty} = {initial}; a[i] = {rhs}; }}"
         ));
         let body = c.split("void write(").last().unwrap();
         let check = body
@@ -170,7 +170,7 @@ fn identifier_assignment_checks_place_before_scalar_or_array_rhs() {
 #[test]
 fn aggregate_root_is_completed_before_the_runtime_check() {
     let c = generate(
-        "struct Box { items: [i32; 1] } fn mark() -> i32 { return 1; } fn read(i: i32) -> i32 { return Box { items: [mark()] }.items[i]; }",
+        "struct Box { items: [i32; 1] } fn mark() -> i32 { return 1; } #[export] fn read(i: i32) -> i32 { return Box { items: [mark()] }.items[i]; }",
     );
     let body = c.split("i32 read(").last().unwrap();
     assert!(body.contains("cytlus_temp0.items.cytlus_items[0] = mark(), cytlus_temp0.items.cytlus_items[cytlus_index_i64(i, 1u)]"), "{c}");
@@ -180,7 +180,7 @@ fn aggregate_root_is_completed_before_the_runtime_check() {
 #[test]
 fn runtime_prefix_stays_inside_short_circuit_right_operand() {
     let c = generate(
-        "fn f() -> i32 { return 0; } fn g() -> i32 { return 0; } fn read(go: bool, m: [[bool; 1]; 1]) -> bool { return go && m[f()][g()]; }",
+        "fn f() -> i32 { return 0; } fn g() -> i32 { return 0; } fn read(go: bool, m: [[bool; 1]; 1]) -> bool { return go && m[f()][g()]; } fn main() -> i32 { let m: [[bool; 1]; 1] = [[true]]; read(true, m); return 0; }",
     );
     let body = c.split("bool read(").last().unwrap();
     assert!(body.contains("return go && (cytlus_temp0 = cytlus_index_i64(f(), 1u), m.cytlus_items[cytlus_temp0].cytlus_items[cytlus_index_i64(g(), 1u)]);"), "{c}");
@@ -189,7 +189,7 @@ fn runtime_prefix_stays_inside_short_circuit_right_operand() {
 #[test]
 fn runtime_helper_calls_do_not_cast_through_shadowed_c_typedefs() {
     let c = generate(
-        "fn read_signed(a: [i32; 2], int64_t: i32) -> i32 { let uint64_t: u32 = 0; a[uint64_t]; return a[int64_t]; } fn read_unsigned(a: [i32; 2], uint64_t: u32) -> i32 { let int64_t: i32 = 0; a[int64_t]; return a[uint64_t]; }",
+        "fn read_signed(a: [i32; 2], int64_t: i32) -> i32 { let uint64_t: u32 = 0; a[uint64_t]; return a[int64_t]; } fn read_unsigned(a: [i32; 2], uint64_t: u32) -> i32 { let int64_t: i32 = 0; a[int64_t]; return a[uint64_t]; } fn main() -> i32 { let a: [i32; 2] = [0, 0]; read_signed(a, 0); read_unsigned(a, 0u32); return 0; }",
     );
     for (helper, index) in [("i64", "int64_t"), ("u64", "uint64_t")] {
         assert_eq!(
@@ -244,7 +244,7 @@ fn helpers_and_trap_follow_kept_runtime_signs() {
 #[test]
 fn constant_indices_keep_direct_reads_and_writes_without_helpers() {
     let c = generate(
-        "fn read(a: [i32; 2]) -> i32 { return a[1]; } fn write() { let mut a: [i32; 2] = [0, 1]; a[0] = 1; }",
+        "fn read(a: [i32; 2]) -> i32 { return a[1]; } #[export] fn write() { let mut a: [i32; 2] = [0, 1]; a[0] = 1; } fn main() -> i32 { let a: [i32; 2] = [0, 1]; read(a); return 0; }",
     );
     assert!(c.contains("return a.cytlus_items[1];"), "{c}");
     assert!(c.contains("a.cytlus_items[0] = 1;"), "{c}");

@@ -48,15 +48,15 @@ typedef struct cytlus_array_Cell_2 {
 } cytlus_array_Cell_2;
 
 // Function Prototypes
-Box make(void);
-i32 index(void);
+static Box make(void);
+static i32 index(void);
 static i32 cytlus_entry_body(void);
 
-Box make(void) {
+static Box make(void) {
     return (Box){ .values = { { 7, 8 } }, .grid = { { { { 1, 2 } }, { { 3, 4 } } } } };
 }
 
-i32 index(void) {
+static i32 index(void) {
     return 1;
 }
 

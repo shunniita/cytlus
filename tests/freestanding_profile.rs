@@ -41,8 +41,8 @@ fn struct_named_like_the_handler_is_renamed() {
 #[test]
 fn parameter_and_local_named_like_the_handler_are_not_renamed() {
     let c = c_of(
-        "fn f(cytlus_trap_handler: i32) -> i32 { let cytlus_trap_handler2: i32 = 1; return cytlus_trap_handler; }\n\
-         fn g() -> i32 { let cytlus_trap_handler: i32 = 2; return cytlus_trap_handler; }",
+        "#[export] fn f(cytlus_trap_handler: i32) -> i32 { let cytlus_trap_handler2: i32 = 1; return cytlus_trap_handler; }\n\
+         #[export] fn g() -> i32 { let cytlus_trap_handler: i32 = 2; return cytlus_trap_handler; }",
     );
     assert_eq!(count(&c, "cytlus_cytlus_trap_handler"), 0, "{c}");
     // f のプロトタイプ・仮引数宣言・return と、g の宣言・return。
@@ -93,9 +93,9 @@ const HANDLER_DECL: &str = "void cytlus_trap_handler(void);";
 const FREESTANDING_TRAP: &str =
     "static void cytlus_trap(void) { cytlus_trap_handler(); for (;;) {} }";
 const FLOAT_DIVISION_SOURCE: &str =
-    "fn f(a: f64, b: f64) -> f64 { return a / b; } fn main() -> i32 { return 0; }";
+    "fn f(a: f64, b: f64) -> f64 { return a / b; } fn main() -> i32 { f(1.0, 2.0); return 0; }";
 const FLOAT_IDENTITY_SOURCE: &str =
-    "fn f(a: f64) -> f64 { return a; } fn main() -> i32 { return 1; }";
+    "fn f(a: f64) -> f64 { return a; } fn main() -> i32 { f(1.0); return 1; }";
 
 const CHECKED_SOURCES: [&str; 7] = [
     "fn f(a: [i32; 3], i: i32) -> i32 { return a[i]; } fn main() -> i32 { return f([1, 2, 3], 1); }",
@@ -104,7 +104,7 @@ const CHECKED_SOURCES: [&str; 7] = [
     "fn f(a: i32, b: i32) -> i32 { return a << b; } fn main() -> i32 { return f(1, 2); }",
     "fn main() -> i32 { let n: i64 = 1; let m: i32 = n as i32; return m; }",
     FLOAT_DIVISION_SOURCE,
-    "fn f(s: str, i: i64) -> u8 { return s[i]; } fn main() -> i32 { return 0; }",
+    "fn f(s: str, i: i64) -> u8 { return s[i]; } fn main() -> i32 { f(\"a\", 0); return 0; }",
 ];
 
 const PURE_SOURCES: [&str; 3] = [

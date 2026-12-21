@@ -166,7 +166,7 @@ fn tuple_types_cross_modules_and_private_elements_stay_private() {
     let mut sources = InMemoryModuleSource::new();
     sources.add_file(
         "main.cyt",
-        "import lib; fn pass(p: (i32, bool)) -> (i32, bool) { return lib.pass(p); }",
+        "import lib; fn pass(p: (i32, bool)) -> (i32, bool) { return lib.pass(p); } fn main() -> i32 { let r = pass((1, true)); return 0; }",
     );
     sources.add_file(
         "lib.cyt",
@@ -231,7 +231,7 @@ fn unsupported_declaration_positions_and_generic_tuples_are_diagnosed() {
 #[test]
 fn generic_function_pipeline_keeps_only_reachable_tuple_dependencies() {
     let mut sources = InMemoryModuleSource::new();
-    sources.add_file("main.cyt", "import lib; fn erase<T>() {} fn pass(p: (lib.Item, [lib.Flag; 2])) -> (lib.Item, [lib.Flag; 2]) { erase::<i32>(); return lib.pass(p); }");
+    sources.add_file("main.cyt", "import lib; fn erase<T>() {} fn pass(p: (lib.Item, [lib.Flag; 2])) -> (lib.Item, [lib.Flag; 2]) { erase::<i32>(); return lib.pass(p); } fn main() -> i32 { let r = pass((lib.Item { n: 1 }, [lib.Flag::On(), lib.Flag::Off()])); return 0; }");
     sources.add_file("lib.cyt", "pub struct Item { n: i32 } pub enum Flag { On, Off } pub fn pass(p: (Item, [Flag; 2])) -> (Item, [Flag; 2]) { return p; } fn unused(p: (u8, u16, u32)) {} ");
     let c = compile_program("main.cyt", &sources, TargetProfile::Hosted).unwrap();
     assert!(!c.contains("unused"), "{c}");

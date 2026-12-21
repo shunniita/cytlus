@@ -1,0 +1,4 @@
+// 6.6 hosted rejects CHAR_BIT as before; only the offsetof conflict disappears with dead (c_int). Freestanding accepts.
+fn dead(x: i32) -> i32 { return x as c_int as i32; }
+#[export] fn CHAR_BIT() -> i32 { return 7; }
+#[export] fn offsetof(x: i32) -> i32 { return x; }

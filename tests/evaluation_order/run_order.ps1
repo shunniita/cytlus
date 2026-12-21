@@ -157,7 +157,7 @@ function Get-OrderInsertionPlan([string]$Generated) {
     $Entries = Get-OrderEntries
     foreach ($Entry in $Entries.GetEnumerator()) {
         # Anchor at a full definition line, excluding prototypes and call sites.
-        $Pattern = '(?m)^(\w+ ' + [regex]::Escape($Entry.Key) + '\([^;{}\r\n]*\) \{)(?=\r?$)'
+        $Pattern = '(?m)^((?:static )?\w+ ' + [regex]::Escape($Entry.Key) + '\([^;{}\r\n]*\) \{)(?=\r?$)'
         [pscustomobject][ordered]@{
             function = $Entry.Key; marker = $Entry.Value; pattern = $Pattern
             expected = 1; actual = [regex]::Matches($Generated, $Pattern).Count
@@ -183,7 +183,7 @@ function Add-OrderEntryTrace([string]$Generated, $Plan) {
 }
 
 function Get-OrderFunction([string]$Generated, [string]$Name) {
-    $Pattern = '(?ms)^\w+ ' + [regex]::Escape($Name) + '\([^;{}\r\n]*\) \{\r?\n.*?^\}'
+    $Pattern = '(?ms)^(?:static )?\w+ ' + [regex]::Escape($Name) + '\([^;{}\r\n]*\) \{\r?\n.*?^\}'
     $Matches = [regex]::Matches($Generated, $Pattern)
     if ($Matches.Count -ne 1) { throw "order function boundary mismatch: $Name" }
     $Matches[0].Value
@@ -214,7 +214,7 @@ function Assert-OrderStructure([string]$Generated) {
     $Capture = [regex]::Match($Recursive, 'return (cytlus_temp\d+) = cf_index\(n\)')
     if (-not $Capture.Success -or
         [regex]::Matches($Recursive, '(?m)^    i32 ' + $Capture.Groups[1].Value + ';\r?$').Count -ne 1 -or
-        $Recursive -cmatch '\bstatic\b') {
+        ($Recursive -replace '^[^\n]*\n', '') -cmatch '\bstatic\b') {
         throw 'order recursive capture storage mismatch: activation-local automatic storage required'
     }
 }

@@ -85,7 +85,8 @@ fn scoped(value: Handle, flag: bool) -> i32 {
     return n;
 }
 fn consume(value: Handle) -> i32 { return 0; }
-fn main() {}
+extern "C" fn make_handle() -> Handle;
+fn main() { let relayed = relay(make_handle(), make_handle()); let count = scoped(make_handle(), true); }
 "#,
     );
     assert!(c.contains("struct Handle * const local"), "{c}");
@@ -121,7 +122,8 @@ pub struct Other { n: i32 }
 import support;
 extern "C" type Handle;
 fn relay(value: Handle) -> Handle { return support.relay(value); }
-fn main() {}
+extern "C" fn make_handle() -> Handle;
+fn main() { let relayed = relay(make_handle()); }
 "#,
     );
     assert_eq!(c.matches("struct Handle;").count(), 1, "{c}");
@@ -140,7 +142,8 @@ fn fixed_opaque_tags_do_not_collide_with_imported_structs() {
 import support;
 extern "C" type Handle;
 fn take(value: Handle) {}
-fn main() { let value = support.Handle { n: 1 }; }
+extern "C" fn make_handle() -> Handle;
+fn main() { let value = support.Handle { n: 1 }; take(make_handle()); }
 "#,
     );
     assert_eq!(c.matches("struct Handle;").count(), 1, "{c}");
@@ -167,7 +170,8 @@ fn relay(value: std.Option<Handle>) -> std.Option<Handle> {
         std.Option::None() => { return std.Option::<Handle>::None(); }
     }
 }
-fn main() {}
+extern "C" fn make_handle() -> Handle;
+fn main() { let relayed = relay(wrap(make_handle())); }
 "#,
     );
     assert_eq!(c.matches("struct Handle;").count(), 1, "{c}");

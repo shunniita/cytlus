@@ -1,0 +1,5 @@
+// kept: main, loop_forever
+// edges: main->loop_forever, loop_forever->loop_forever
+// old: main, loop_forever
+fn loop_forever() -> i32 { return loop_forever(); }
+fn main() -> i32 { return loop_forever(); }

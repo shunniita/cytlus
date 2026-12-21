@@ -157,7 +157,7 @@ fn for_is_reserved_but_longer_identifiers_are_unchanged() {
 
 #[test]
 fn nonliteral_conditions_have_the_existing_nontermination_protection() {
-    let c = emit("fn run(flag: bool) -> i32 { for (; flag; ) {} return 1; }");
+    let c = emit("#[export] fn run(flag: bool) -> i32 { for (; flag; ) {} return 1; }");
     assert!(c.contains("while (1) {"), "{c}");
     assert!(c.contains("if (!(flag)) {"), "{c}");
     assert!(c.contains("break;"), "{c}");
@@ -167,7 +167,7 @@ fn nonliteral_conditions_have_the_existing_nontermination_protection() {
 fn all_sections_receive_evaluation_storage_and_safe_names() {
     let c = emit(
         "fn left() -> i32 { return 1; } fn right() -> i32 { return 2; }
-         fn run() -> i32 { let mut cytlus_temp0 = 0;
+         #[export] fn run() -> i32 { let mut cytlus_temp0 = 0;
            for (let mut __counter = wrapping_add(left(), right());
                 left() < right(); __counter = wrapping_add(left(), right())) {
              let __counter = 9; cytlus_temp0 = __counter;

@@ -31,17 +31,17 @@ static inline float cytlus_float_div_f32(float lhs, float rhs) {
 }
 
 // Function Prototypes
-f32 boom(void);
-f32 spin(void);
+static f32 boom(void);
+static f32 spin(void);
 static i32 cytlus_entry_body(void);
 
-f32 boom(void) {
+static f32 boom(void) {
     f32 cytlus_temp0;
 
     return cytlus_temp0 = 0x800000p-23f, cytlus_float_div_f32(cytlus_temp0, 0x0p+0f);
 }
 
-f32 spin(void) {
+static f32 spin(void) {
     while (true) {
     }
     return 0x800000p-23f;

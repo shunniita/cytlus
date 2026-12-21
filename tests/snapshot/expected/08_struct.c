@@ -43,10 +43,10 @@ typedef struct Point {
 } Point;
 
 // Function Prototypes
-i32 distance_sq(Point p);
+static i32 distance_sq(Point p);
 static i32 cytlus_entry_body(void);
 
-i32 distance_sq(Point p) {
+static i32 distance_sq(Point p) {
     i32 cytlus_temp0;
     i32 cytlus_temp1;
     i32 cytlus_temp2;

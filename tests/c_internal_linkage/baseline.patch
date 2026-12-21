@@ -1,0 +1,377 @@
+diff --git a/src/baseline_probe.rs b/src/baseline_probe.rs
+new file mode 100644
+index 0000000..0b988f0
+--- /dev/null
++++ b/src/baseline_probe.rs
+@@ -0,0 +1,143 @@
++//! Environment-gated probes used to freeze this compiler as a comparison baseline.
++//! Without the variables set, none of this changes the compiler's behaviour.
++use crate::codegen::CodeGenerator;
++use crate::reachability::KeepSet;
++use crate::types::{BodyId, BodyOwner, CallTarget, FunctionId};
++use crate::validated::ValidatedProgram;
++use std::collections::BTreeSet;
++use std::env;
++use std::fmt::Write;
++use std::fs;
++
++fn json_string(text: &str) -> String {
++    let mut out = String::from("\"");
++    for c in text.chars() {
++        match c {
++            '"' => out.push_str("\\\""),
++            '\\' => out.push_str("\\\\"),
++            c if (c as u32) < 0x20 => write!(out, "\\u{:04x}", c as u32).unwrap(),
++            c => out.push(c),
++        }
++    }
++    out.push('"');
++    out
++}
++
++fn write_json(variable: &str, json: &str) {
++    if let Some(path) = env::var_os(variable) {
++        fs::write(path, json).expect("probe output is writable");
++    }
++}
++
++/// Facts for every defined function plus the call edges `KeepSet::compute` follows.
++pub(crate) fn dump_facts(validated: &ValidatedProgram<'_>, keep_set: &KeepSet) {
++    if env::var_os("CYTLUS_DUMP_FACTS").is_none() {
++        return;
++    }
++    let mut functions = Vec::new();
++    let mut edges = BTreeSet::new();
++    for (id, function) in validated.defined_functions() {
++        functions.push(format!(
++            "{{\"id\":{},\"module\":{},\"owner\":{},\"name\":{},\"export\":{},\"is_instance\":{},\"is_impl\":{},\"kept_in_baseline\":{}}}",
++            id.0,
++            function.module.0,
++            json_string(match function.owner {
++                crate::ast::FunctionOwner::TopLevel => "top_level",
++                crate::ast::FunctionOwner::Impl(_) => "impl",
++            }),
++            json_string(&function.name.value),
++            function.export.is_some(),
++            validated.is_instance(id),
++            validated.is_impl(id),
++            keep_set.keeps_function(id),
++        ));
++        let mut bodies = vec![BodyId::Function(BodyOwner::Concrete(id))];
++        while let Some(body) = bodies.pop() {
++            let facts = validated
++                .body_analysis(body)
++                .expect("defined function body has an analysis");
++            bodies.extend(facts.children.iter().map(|(_, child)| *child));
++            let direct = facts.calls.iter().filter_map(|(_, target)| match target {
++                CallTarget::Direct(called) => Some(*called),
++                CallTarget::Callable { .. } => None,
++            });
++            for called in direct.chain(facts.callback_arguments.iter().map(|(_, target)| *target)) {
++                if matches!(
++                    validated.function(called),
++                    crate::validated::FunctionDeclaration::Defined(_)
++                ) {
++                    edges.insert((id.0, called.0));
++                }
++            }
++        }
++    }
++    let edges: Vec<_> = edges.iter().map(|(a, b)| format!("[{a},{b}]")).collect();
++    write_json(
++        "CYTLUS_DUMP_FACTS",
++        &format!(
++            "{{\"functions\":[{}],\"edges\":[{}]}}",
++            functions.join(","),
++            edges.join(",")
++        ),
++    );
++}
++
++/// Replaces the function selection with `CYTLUS_KEEP_FUNCTIONS` and records what is kept.
++pub(crate) fn restrict(validated: &ValidatedProgram<'_>, keep_set: KeepSet) -> KeepSet {
++    let keep_set = match env::var_os("CYTLUS_KEEP_FUNCTIONS") {
++        None => keep_set,
++        Some(path) => {
++            let text = fs::read_to_string(path).expect("keep list is readable");
++            let ids: Vec<_> = text
++                .lines()
++                .filter(|line| !line.trim().is_empty())
++                .map(|line| FunctionId(line.trim().parse().expect("keep list holds function ids")))
++                .collect();
++            let selected = KeepSet::compute_from(validated, Some(&ids));
++            match keep_set {
++                KeepSet::Selected { .. } => selected,
++                _ => KeepSet::AllDeclarations(Box::new(selected)),
++            }
++        }
++    };
++    let kept: Vec<_> = validated
++        .defined_functions()
++        .filter(|(id, _)| keep_set.keeps_function(*id))
++        .map(|(id, _)| id.0.to_string())
++        .collect();
++    write_json(
++        "CYTLUS_DUMP_REFERENCE",
++        &format!("{{\"kept\":[{}]}}", kept.join(",")),
++    );
++    keep_set
++}
++
++/// Rewrites the reference with the final C names and emitted lines of the kept functions.
++pub(crate) fn dump_functions(generator: &CodeGenerator<'_>) {
++    if env::var_os("CYTLUS_DUMP_REFERENCE").is_none() {
++        return;
++    }
++    let functions = generator.reference_functions();
++    let ids: Vec<_> = functions.iter().map(|f| f.id.0.to_string()).collect();
++    let entries: Vec<_> = functions
++        .iter()
++        .map(|f| {
++            format!(
++                "{{\"id\":{},\"c_name\":{},\"static\":{},\"prototype\":{},\"definition\":{}}}",
++                f.id.0,
++                json_string(&f.c_name),
++                f.is_static,
++                json_string(&f.prototype),
++                json_string(&f.definition),
++            )
++        })
++        .collect();
++    write_json(
++        "CYTLUS_DUMP_REFERENCE",
++        &format!(
++            "{{\"kept\":[{}],\"functions\":[{}]}}",
++            ids.join(","),
++            entries.join(",")
++        ),
++    );
++}
+diff --git a/src/codegen.rs b/src/codegen.rs
+index 9db4796..bd7063a 100644
+--- a/src/codegen.rs
++++ b/src/codegen.rs
+@@ -419,6 +419,14 @@ fn integer_is_signed(ty: &ResolvedType) -> bool {
+     *signed
+ }
+ 
++pub(crate) struct ReferenceFunction {
++    pub id: FunctionId,
++    pub c_name: String,
++    pub is_static: bool,
++    pub prototype: String,
++    pub definition: String,
++}
++
+ #[derive(Default, Clone, Copy)]
+ struct FloatUse {
+     f32: bool,
+@@ -1172,6 +1180,34 @@ impl<'a> CodeGenerator<'a> {
+         format!("{linkage}{declarator}({params_str})")
+     }
+ 
++    /// Kept defined functions with the prototype and definition lines `generate` emits.
++    pub(crate) fn reference_functions(&self) -> Vec<ReferenceFunction> {
++        // Restored so that probing cannot change the `<float.h>` decision of the real run.
++        let float_use = self.float_use.get();
++        let functions = self
++            .validated
++            .defined_functions()
++            .filter(|(id, _)| self.keep_set.keeps_function(*id))
++            .map(|(id, function)| {
++                let signature = self.format_signature_with_type(
++                    id,
++                    &function.params,
++                    |ty| c_base_type(ty, self.validated, &self.names),
++                    |name| name,
++                );
++                ReferenceFunction {
++                    id,
++                    c_name: self.names.function_c_name(id).to_string(),
++                    is_static: signature.starts_with("static "),
++                    prototype: format!("{signature};"),
++                    definition: format!("{signature} {{"),
++                }
++            })
++            .collect();
++        self.float_use.set(float_use);
++        functions
++    }
++
+     fn format_abi_declarator(&self, func_id: FunctionId, name: &str) -> String {
+         self.format_abi_declarator_with_type(func_id, name, |ty| self.c_type(ty))
+     }
+diff --git a/src/lib.rs b/src/lib.rs
+index 8c9f4bf..19b7920 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,4 +1,5 @@
+ pub mod ast;
++mod baseline_probe;
+ mod checked_operations;
+ mod cmacros;
+ mod cnames;
+@@ -200,6 +201,8 @@ fn compile_loaded_with<T>(
+     } else {
+         reachability::KeepSet::All.with_required_selection(&validated)
+     };
++    baseline_probe::dump_facts(&validated, &keep_set);
++    let keep_set = baseline_probe::restrict(&validated, keep_set);
+     let plan = match plan_entry_point(&validated, profile, &keep_set, &locate) {
+         Ok(plan) => plan,
+         Err(diagnostics) => {
+@@ -210,6 +213,7 @@ fn compile_loaded_with<T>(
+         }
+     };
+     let mut generator = CodeGenerator::with_entry_plan(&validated, profile, plan, keep_set);
++    baseline_probe::dump_functions(&generator);
+     let format_module = formats.as_ref().and_then(|calls| calls.helper_module);
+     if let Some(id) = generator.unlowered_io_leaf(format_module) {
+         let validated::FunctionDeclaration::Defined(function) = validated.function(id) else {
+diff --git a/src/main.rs b/src/main.rs
+index dc96b5e..66ee6ef 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -114,6 +114,31 @@ fn main() {
+         root_text: Cell::new(Some(root)),
+         input_paths: header_mode.map(|_| RefCell::new(vec![PathBuf::from(filename)])),
+     };
++    if env::var_os("CYTLUS_LIBRARY_ENTRY").is_some_and(|value| value == "1") {
++        let source = fs::read_to_string(filename).unwrap_or_else(|err| {
++            exit_with_error(format_args!("Error reading file {filename}: {err}"))
++        });
++        let input = cytlus::CompileInput {
++            source_name: filename,
++            source: &source,
++        };
++        match cytlus::compile_with_profile(input, profile) {
++            Ok(c_code) => write_generated_c(&c_code).unwrap_or_else(|err| {
++                exit_with_error(format_args!("Error writing generated C to stdout: {err}"))
++            }),
++            Err(failure) => {
++                let mut stderr = io::stderr().lock();
++                for diagnostic in &failure.diagnostics {
++                    let rendered = cytlus::diagnostic::render(diagnostic, &source, filename);
++                    if writeln!(stderr, "{rendered}\n").is_err() {
++                        break;
++                    }
++                }
++                process::exit(1);
++            }
++        }
++        return;
++    }
+     let result = if let Some((_, _, destination)) = header_mode {
+         cytlus::compile_program_with_header(filename, &sources, profile).map(|output| {
+             header_output::write_header(
+diff --git a/src/reachability.rs b/src/reachability.rs
+index 8e4e8da..4320fd0 100644
+--- a/src/reachability.rs
++++ b/src/reachability.rs
+@@ -123,6 +123,8 @@ pub enum KeepSet {
+         uses_str: bool,
+         io_needs: IoRuntimeNeeds,
+     },
++    /// Function-derived queries follow the inner selection; the rest answer as `All`.
++    AllDeclarations(Box<KeepSet>),
+ }
+ 
+ impl KeepSet {
+@@ -137,8 +139,14 @@ impl KeepSet {
+     }
+ 
+     pub fn compute(validated: &ValidatedProgram<'_>) -> Self {
++        Self::compute_from(validated, None)
++    }
++
++    /// `listed` replaces the function roots; the caller guarantees it is closed under calls.
++    pub fn compute_from(validated: &ValidatedProgram<'_>, listed: Option<&[FunctionId]>) -> Self {
+         let program = validated.program();
+-        if !validated.has_literal_bodies()
++        if listed.is_none()
++            && !validated.has_literal_bodies()
+             && !validated.has_instances()
+             && program.imports.is_empty()
+             && program.impls.is_empty()
+@@ -152,10 +160,15 @@ impl KeepSet {
+         let mut extern_canon = vec![false; validated.function_count()];
+         let mut worklist = Vec::new();
+         for (id, function) in validated.defined_functions() {
+-            if !validated.is_instance(id)
+-                && !validated.is_impl(id)
+-                && (function.module == ModuleId(0) || function.export.is_some())
+-            {
++            let root = match listed {
++                Some(ids) => ids.contains(&id),
++                None => {
++                    !validated.is_instance(id)
++                        && !validated.is_impl(id)
++                        && (function.module == ModuleId(0) || function.export.is_some())
++                }
++            };
++            if root {
+                 functions[id.0] = true;
+                 worklist.push(id);
+             }
+@@ -201,6 +214,7 @@ impl KeepSet {
+                 {
+                     match validated.function(called) {
+                         FunctionDeclaration::Defined(_) if !functions[called.0] => {
++                            assert!(listed.is_none(), "unlisted function {} is reached", called.0);
+                             functions[called.0] = true;
+                             worklist.push(called);
+                         }
+@@ -302,6 +316,7 @@ impl KeepSet {
+         match self {
+             Self::All => matches!(id, BodyId::Function(_)),
+             Self::Selected { bodies, .. } => bodies.contains(&id),
++            Self::AllDeclarations(selected) => selected.keeps_body(id),
+         }
+     }
+ 
+@@ -309,19 +324,20 @@ impl KeepSet {
+         match self {
+             Self::All => true,
+             Self::Selected { functions, .. } => functions.get(id.0).copied().unwrap_or(false),
++            Self::AllDeclarations(selected) => selected.keeps_function(id),
+         }
+     }
+ 
+     pub fn keeps_extern(&self, canonical: FunctionId) -> bool {
+         match self {
+-            Self::All => true,
++            Self::All | Self::AllDeclarations(_) => true,
+             Self::Selected { extern_canon, .. } => extern_canon[canonical.0],
+         }
+     }
+ 
+     pub fn keeps_type(&self, ty: &ResolvedType) -> bool {
+         match self {
+-            Self::All => true,
++            Self::All | Self::AllDeclarations(_) => true,
+             Self::Selected { types, .. } => types.contains(ty),
+         }
+     }
+@@ -336,12 +352,13 @@ impl KeepSet {
+             Self::Selected { kept_ranges, .. } => kept_ranges
+                 .iter()
+                 .any(|range| range.start <= site.start && site.end <= range.end),
++            Self::AllDeclarations(selected) => selected.keeps_site(site),
+         }
+     }
+ 
+     pub fn uses_str(&self) -> bool {
+         match self {
+-            Self::All => true,
++            Self::All | Self::AllDeclarations(_) => true,
+             Self::Selected { uses_str, .. } => *uses_str,
+         }
+     }
+@@ -351,6 +368,7 @@ impl KeepSet {
+         match self {
+             Self::All => IoRuntimeNeeds::default(),
+             Self::Selected { io_needs, .. } => *io_needs,
++            Self::AllDeclarations(selected) => selected.io_needs(),
+         }
+     }
+ }

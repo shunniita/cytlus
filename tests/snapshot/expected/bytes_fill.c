@@ -42,12 +42,12 @@ typedef struct cytlus_array_u8_4 {
 } cytlus_array_u8_4;
 
 // Function Prototypes
-void fill_via_slice(cytlus_slice_0 slice, u8 inner, u8 outer);
-void fill_whole_slice(cytlus_slice_0 slice, u8 value);
+static void fill_via_slice(cytlus_slice_0 slice, u8 inner, u8 outer);
+static void fill_whole_slice(cytlus_slice_0 slice, u8 value);
 static i32 cytlus_entry_body(void);
-void fill(cytlus_slice_0 data, u8 value);
+static void fill(cytlus_slice_0 data, u8 value);
 
-void fill_via_slice(cytlus_slice_0 slice, u8 inner, u8 outer) {
+static void fill_via_slice(cytlus_slice_0 slice, u8 inner, u8 outer) {
     cytlus_slice_0 cytlus_temp0;
     i32 cytlus_temp1;
     i32 cytlus_temp2;
@@ -63,7 +63,7 @@ void fill_via_slice(cytlus_slice_0 slice, u8 inner, u8 outer) {
     cytlus_temp8 = &slice.cytlus_data[cytlus_index_i64(0, slice.cytlus_len)], (*cytlus_temp8) = outer;
 }
 
-void fill_whole_slice(cytlus_slice_0 slice, u8 value) {
+static void fill_whole_slice(cytlus_slice_0 slice, u8 value) {
     fill(slice, value);
 }
 
@@ -138,7 +138,7 @@ static i32 cytlus_entry_body(void) {
     return 0;
 }
 
-void fill(cytlus_slice_0 data, u8 value) {
+static void fill(cytlus_slice_0 data, u8 value) {
     u8 *cytlus_temp23;
     i64 cytlus_temp24;
     i64 cytlus_temp25;

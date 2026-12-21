@@ -203,7 +203,7 @@ use crate::types::{
     FloatOp, FloatWidth, FunctionId, IntegerEmission, ParameterPassing, ResolvedType, StructId,
     TypeDefinition, WrappingOp,
 };
-use crate::validated::ValidatedProgram;
+use crate::validated::{FunctionDeclaration, ValidatedProgram};
 use arithmetic::{checked_helper, checked_shift_calculation, shift_amount_out_of_range};
 use bitwise::bitwise_helper;
 use casts::cast_helper;
@@ -508,12 +508,7 @@ impl<'a> CodeGenerator<'a> {
 
     /// 対象環境を指定してコード生成器を作ります。
     pub fn with_profile(validated: &'a ValidatedProgram<'a>, profile: TargetProfile) -> Self {
-        Self::build(
-            validated,
-            profile,
-            None,
-            KeepSet::All.with_required_selection(validated),
-        )
+        Self::build(validated, profile, None, KeepSet::compute(validated))
     }
 
     pub(crate) fn with_entry_plan(
@@ -558,7 +553,6 @@ impl<'a> CodeGenerator<'a> {
     }
 
     pub fn with_keep_set(mut self, keep_set: KeepSet) -> Self {
-        let keep_set = keep_set.with_required_selection(self.validated);
         if self
             .validated
             .type_definitions()
@@ -1160,15 +1154,14 @@ impl<'a> CodeGenerator<'a> {
 
         let name = self.names.function_c_name(func_id);
         let declarator = self.format_abi_declarator_with_type(func_id, name, c_type);
-        let linkage = if self.validated.is_instance(func_id)
-            || self.validated.is_impl(func_id)
-            || self.is_entry_body(func_id)
-            || self.validated.checked_shift(func_id).is_some()
-        {
-            "static "
-        } else {
-            ""
-        };
+        let exported = matches!(
+            self.validated.function(func_id),
+            FunctionDeclaration::Defined(definition) if definition.export.is_some()
+        );
+        let external = self.validated.is_extern(func_id)
+            || exported
+            || (self.validated.is_public_main(func_id) && !self.is_entry_body(func_id));
+        let linkage = if external { "" } else { "static " };
         format!("{linkage}{declarator}({params_str})")
     }
 

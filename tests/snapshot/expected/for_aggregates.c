@@ -41,19 +41,19 @@ typedef struct cytlus_array_i32_2 {
 } cytlus_array_i32_2;
 
 // Function Prototypes
-cytlus_array_i32_2 pair(void);
-cytlus_array_i32_2 next(cytlus_array_i32_2 xs);
-u8 first(void);
-u8 second(void);
+static cytlus_array_i32_2 pair(void);
+static cytlus_array_i32_2 next(cytlus_array_i32_2 xs);
+static u8 first(void);
+static u8 second(void);
 static i32 cytlus_entry_body(void);
 
-cytlus_array_i32_2 pair(void) {
+static cytlus_array_i32_2 pair(void) {
     cytlus_array_i32_2 cytlus_temp0_0;
 
     return cytlus_temp0_0.cytlus_items[0] = 1, cytlus_temp0_0.cytlus_items[1] = 2, cytlus_temp0_0;
 }
 
-cytlus_array_i32_2 next(cytlus_array_i32_2 xs) {
+static cytlus_array_i32_2 next(cytlus_array_i32_2 xs) {
     i32 cytlus_temp1;
     i32 cytlus_temp2;
     cytlus_array_i32_2 cytlus_temp3;
@@ -61,11 +61,11 @@ cytlus_array_i32_2 next(cytlus_array_i32_2 xs) {
     return cytlus_temp3.cytlus_items[0] = (cytlus_temp1 = xs.cytlus_items[0], cytlus_checked_add_i32(cytlus_temp1, 1)), cytlus_temp3.cytlus_items[1] = (cytlus_temp2 = xs.cytlus_items[1], cytlus_checked_add_i32(cytlus_temp2, 1)), cytlus_temp3;
 }
 
-u8 first(void) {
+static u8 first(void) {
     return 255;
 }
 
-u8 second(void) {
+static u8 second(void) {
     return 1;
 }
 

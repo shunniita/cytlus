@@ -86,7 +86,7 @@ fn only_used_helpers_are_emitted_once_and_trap_is_conditional() {
             }
             let args = if op == "neg" { "a" } else { "a, b" };
             let source = format!(
-                "fn f(a: {ty}, b: {ty}) -> {ty} {{ let x = wrapping_{op}({args}); return wrapping_{op}({args}); }}"
+                "#[export] fn f(a: {ty}, b: {ty}) -> {ty} {{ let x = wrapping_{op}({args}); return wrapping_{op}({args}); }}"
             );
             let c = emit(&source);
             let signature = format!("static inline {ty} cytlus_wrapping_{op}_{ty}(");
@@ -110,7 +110,7 @@ fn only_used_helpers_are_emitted_once_and_trap_is_conditional() {
 #[test]
 fn helper_names_do_not_collide_with_user_declarations() {
     let c = emit(
-        "fn cytlus_wrapping_add_i32() -> i32 { return 4; } fn f(a: i32) -> i32 { return wrapping_add(a, cytlus_wrapping_add_i32()); }",
+        "fn cytlus_wrapping_add_i32() -> i32 { return 4; } #[export] fn f(a: i32) -> i32 { return wrapping_add(a, cytlus_wrapping_add_i32()); }",
     );
     assert!(c.contains("i32 cytlus_wrapping_add_i32(void)"), "{c}");
     assert!(
@@ -149,7 +149,7 @@ fn wrapping_calls_are_not_folded_and_keep_existing_checks() {
             "cytlus_cast_i16_to_i8(",
         ),
     ] {
-        let c = emit(&format!("fn f() -> {ty} {{ return {expr}; }}"));
+        let c = emit(&format!("#[export] fn f() -> {ty} {{ return {expr}; }}"));
         let body = c.split(&format!("{ty} f(void)")).last().unwrap();
         assert!(body.contains(helper), "{body}");
         assert!(body.contains("cytlus_wrapping_"), "{body}");
@@ -160,7 +160,7 @@ fn wrapping_calls_are_not_folded_and_keep_existing_checks() {
 #[test]
 fn side_effect_arguments_are_sequenced_once_in_nested_calls() {
     let c = emit(
-        "fn l() -> i32 { return 1; } fn m() -> i32 { return 2; } fn r() -> i32 { return 3; } fn f() -> i32 { return wrapping_div(wrapping_add(l(), m()), r()); }",
+        "fn l() -> i32 { return 1; } fn m() -> i32 { return 2; } fn r() -> i32 { return 3; } #[export] fn f() -> i32 { return wrapping_div(wrapping_add(l(), m()), r()); }",
     );
     let body = c.split("i32 f(void)").last().unwrap();
     assert!(body.contains("return cytlus_temp0 = (cytlus_temp1 = l(), cytlus_wrapping_add_i32(cytlus_temp1, m())), cytlus_wrapping_div_i32(cytlus_temp0, r());"), "{body}");

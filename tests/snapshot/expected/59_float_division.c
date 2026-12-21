@@ -55,17 +55,17 @@ typedef struct cytlus_array_f32_1 {
 } cytlus_array_f32_1;
 
 // Function Prototypes
-f32 divide(f32 a, f32 b);
-f32 recursive(i32 n);
+static f32 divide(f32 a, f32 b);
+static f32 recursive(i32 n);
 static i32 cytlus_entry_body(void);
 
-f32 divide(f32 a, f32 b) {
+static f32 divide(f32 a, f32 b) {
     f32 cytlus_temp0;
 
     return cytlus_temp0 = a, cytlus_float_div_f32(cytlus_temp0, b);
 }
 
-f32 recursive(i32 n) {
+static f32 recursive(i32 n) {
     f32 cytlus_temp1;
     i32 cytlus_temp2;
 

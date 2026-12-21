@@ -27,10 +27,10 @@ static inline i32 cytlus_checked_div_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 zero(void);
+static i32 zero(void);
 static i32 cytlus_entry_body(void);
 
-i32 zero(void) {
+static i32 zero(void) {
     return 0;
 }
 

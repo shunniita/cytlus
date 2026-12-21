@@ -27,18 +27,18 @@ static inline i32 cytlus_checked_add_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-bool fail(void);
-i32 run(void);
+static bool fail(void);
+static i32 run(void);
 static i32 cytlus_entry_body(void);
 
-bool fail(void) {
+static bool fail(void) {
     i32 cytlus_temp0;
 
     const i32 maximum = 2147483647;
     return (cytlus_temp0 = maximum, cytlus_checked_add_i32(cytlus_temp0, 1)) == 0;
 }
 
-i32 run(void) {
+static i32 run(void) {
     {
         while (1) {
             if (!(false && fail())) {

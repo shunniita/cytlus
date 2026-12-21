@@ -27,10 +27,10 @@ static inline i32 cytlus_wrapping_div_i32(i32 cytlus_wrapping_value, i32 cytlus_
 }
 
 // Function Prototypes
-i32 zero(void);
+static i32 zero(void);
 static i32 cytlus_entry_body(void);
 
-i32 zero(void) {
+static i32 zero(void) {
     return 0;
 }
 

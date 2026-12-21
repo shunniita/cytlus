@@ -501,14 +501,14 @@ mod tests {
     #[test]
     fn closure_declarations_empty_environment_and_aggregate_returns_are_standard_c() {
         let program = parse(
-            "fn receive(f:fn([i16;3])->([i32;5],bool)) {} fn main()->i32 { let f=fn()->Unit {}; let g=fn(xs:[i32;2])->[i32;2] {return xs;}; f(); return 0; }",
+            "fn receive(f:fn([i16;3])->([i32;5],bool)) {} fn main()->i32 { receive(fn(xs:[i16;3])->([i32;5],bool) {return ([0,0,0,0,0],true);}); let f=fn()->Unit {}; let g=fn(xs:[i32;2])->[i32;2] {return xs;}; f(); return 0; }",
         );
         let validated = analyze_program(&program, None, None).unwrap();
         for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
             let mut g = CodeGenerator::with_profile(&validated, profile);
             let c = write_declarations(&mut g, "empty-array");
             assert_eq!(g.names.closures.signatures.len(), 3);
-            assert_eq!(g.names.closures.bodies.len(), 2);
+            assert_eq!(g.names.closures.bodies.len(), 3);
             assert!(
                 g.names
                     .closures
@@ -518,7 +518,7 @@ mod tests {
             );
             assert!(c.contains("static void "));
             assert!(!c.contains("cytlus_closure_env_"));
-            assert_eq!(c.matches("const void *").count(), 8);
+            assert_eq!(c.matches("const void *").count(), 9);
         }
     }
 
@@ -599,9 +599,6 @@ mod tests {
             let mut explicit =
                 CodeGenerator::with_profile(&validated, profile).with_keep_set(selected);
             assert_eq!(c, write_declarations(&mut explicit, "nominal-selected"));
-            let mut all =
-                CodeGenerator::with_profile(&validated, profile).with_keep_set(KeepSet::All);
-            assert_eq!(c, write_declarations(&mut all, "nominal-all"));
         }
     }
 
@@ -662,7 +659,23 @@ mod tests {
 
     #[test]
     fn closure_declarations_define_aggregates_used_only_by_signature() {
-        let program = parse("fn receive(f: fn([i16;3])->([i32;5], bool)) {} fn main() {}");
+        let program = parse("fn main(f: fn([i16;3])->([i32;5], bool)) {}");
+        let validated = analyze_program(&program, None, None).unwrap();
+        let mut generator = CodeGenerator::with_profile(&validated, TargetProfile::Freestanding);
+        generator.generate_declarations();
+        let c = generator.output.join("\n");
+        assert_eq!(c.matches("(*").count(), 1, "{c}");
+        assert_eq!(c.matches("typedef struct").count(), 4, "{c}");
+        assert!(c.find("[5]").unwrap() < c.find("(*").unwrap());
+        assert!(c.find("[3]").unwrap() < c.find("(*").unwrap());
+        assert!(c.contains("void main(cytlus_callable_0 f);"), "{c}");
+    }
+
+    #[test]
+    fn closure_declarations_keep_literal_and_receiver() {
+        let program = parse(
+            "fn receive(f: fn([i16;3])->([i32;5], bool)) {} fn main() { receive(fn(xs: [i16;3]) -> ([i32;5], bool) { return ([0, 0, 0, 0, 0], true); }); }",
+        );
         let validated = analyze_program(&program, None, None).unwrap();
         let mut generator = CodeGenerator::new(&validated);
         generator.generate_declarations();
@@ -671,7 +684,13 @@ mod tests {
         assert_eq!(c.matches("typedef struct").count(), 4, "{c}");
         assert!(c.find("[5]").unwrap() < c.find("(*").unwrap());
         assert!(c.find("[3]").unwrap() < c.find("(*").unwrap());
-        assert!(!c.contains("static "), "no literal needs a helper: {c}");
+        // `receive` is only kept through a call that needs a literal, so exactly one helper
+        // beyond the static `receive` itself must appear.
+        assert!(
+            c.contains("static void receive(cytlus_callable_0 f);"),
+            "{c}"
+        );
+        assert_eq!(c.matches("static ").count(), 2, "{c}");
     }
 
     #[test]

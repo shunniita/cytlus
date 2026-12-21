@@ -37,12 +37,7 @@ static inline i32 cytlus_checked_add_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 cytlus_cast_i32_to_u8(i32 v);
 static i32 cytlus_entry_body(void);
-
-i32 cytlus_cast_i32_to_u8(i32 v) {
-    return v;
-}
 
 static i32 cytlus_entry_body(void) {
     i32 cytlus_temp0;

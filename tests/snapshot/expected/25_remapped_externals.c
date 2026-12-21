@@ -42,45 +42,45 @@ static inline i32 cytlus_checked_sub_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 cytlus_gets(i32 n);
-i32 cytlus_time(i32 n);
-i32 cytlus_remove(i32 n);
-i32 cytlus_size_t(i32 n);
-i32 cytlus_memalignment(i32 n);
-i32 shadowed(void);
+static i32 cytlus_gets(i32 n);
+static i32 cytlus_time(i32 n);
+static i32 cytlus_remove(i32 n);
+static i32 cytlus_size_t(i32 n);
+static i32 cytlus_memalignment(i32 n);
+static i32 shadowed(void);
 static i32 cytlus_entry_body(void);
 
-i32 cytlus_gets(i32 n) {
+static i32 cytlus_gets(i32 n) {
     i32 cytlus_temp0;
 
     return cytlus_temp0 = n, cytlus_checked_mul_i32(cytlus_temp0, 2);
 }
 
-i32 cytlus_time(i32 n) {
+static i32 cytlus_time(i32 n) {
     i32 cytlus_temp1;
 
     return cytlus_temp1 = n, cytlus_checked_add_i32(cytlus_temp1, 3);
 }
 
-i32 cytlus_remove(i32 n) {
+static i32 cytlus_remove(i32 n) {
     i32 cytlus_temp2;
 
     return cytlus_temp2 = n, cytlus_checked_sub_i32(cytlus_temp2, 1);
 }
 
-i32 cytlus_size_t(i32 n) {
+static i32 cytlus_size_t(i32 n) {
     i32 cytlus_temp3;
 
     return cytlus_temp3 = n, cytlus_checked_mul_i32(cytlus_temp3, n);
 }
 
-i32 cytlus_memalignment(i32 n) {
+static i32 cytlus_memalignment(i32 n) {
     i32 cytlus_temp4;
 
     return cytlus_temp4 = n, cytlus_checked_add_i32(cytlus_temp4, 1);
 }
 
-i32 shadowed(void) {
+static i32 shadowed(void) {
     i32 cytlus_temp5;
 
     const i32 gets = 4;

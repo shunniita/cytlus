@@ -1079,7 +1079,7 @@ fn main() -> i32 {
 fn f(x: i32) -> i32 {
     return (x as c_int) as i32;
 }
-fn main() {}
+fn main() { f(1); }
 "#,
     ];
 

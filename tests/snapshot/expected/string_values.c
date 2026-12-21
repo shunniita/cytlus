@@ -56,15 +56,15 @@ typedef struct cytlus_array_str_3 {
 } cytlus_array_str_3;
 
 // Function Prototypes
-Label label(cytlus_str text);
-cytlus_str pick(cytlus_array_str_3 items, u8 at);
+static Label label(cytlus_str text);
+static cytlus_str pick(cytlus_array_str_3 items, u8 at);
 static i32 cytlus_entry_body(void);
 
-Label label(cytlus_str text) {
+static Label label(cytlus_str text) {
     return (Label){ .text = text, .size = text.cytlus_len };
 }
 
-cytlus_str pick(cytlus_array_str_3 items, u8 at) {
+static cytlus_str pick(cytlus_array_str_3 items, u8 at) {
     return items.cytlus_items[cytlus_index_u64(at, 3u)];
 }
 

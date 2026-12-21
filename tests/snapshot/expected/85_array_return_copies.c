@@ -64,62 +64,62 @@ typedef struct cytlus_array_Point_2 {
 } cytlus_array_Point_2;
 
 // Function Prototypes
-cytlus_array_i32_2 make(void);
-cytlus_array_i32_2 from_local(void);
-cytlus_array_i32_2 echo(cytlus_array_i32_2 a);
-cytlus_array_i32_2 from_field(Box b);
-cytlus_array_i32_2 from_row(cytlus_array_i32_2x2 m);
-cytlus_array_i32_2x2 grid(void);
-cytlus_array_Point_2 points(void);
-i32 sum(cytlus_array_i32_2 a);
-cytlus_array_i32_2 forward(void);
+static cytlus_array_i32_2 make(void);
+static cytlus_array_i32_2 from_local(void);
+static cytlus_array_i32_2 echo(cytlus_array_i32_2 a);
+static cytlus_array_i32_2 from_field(Box b);
+static cytlus_array_i32_2 from_row(cytlus_array_i32_2x2 m);
+static cytlus_array_i32_2x2 grid(void);
+static cytlus_array_Point_2 points(void);
+static i32 sum(cytlus_array_i32_2 a);
+static cytlus_array_i32_2 forward(void);
 static i32 cytlus_entry_body(void);
 
-cytlus_array_i32_2 make(void) {
+static cytlus_array_i32_2 make(void) {
     cytlus_array_i32_2 cytlus_temp0;
 
     return cytlus_temp0.cytlus_items[0] = 1, cytlus_temp0.cytlus_items[1] = 2, cytlus_temp0;
 }
 
-cytlus_array_i32_2 from_local(void) {
+static cytlus_array_i32_2 from_local(void) {
     cytlus_array_i32_2 a = { { 3, 4 } };
     const cytlus_array_i32_2 r = a;
     a.cytlus_items[0] = 0;
     return r;
 }
 
-cytlus_array_i32_2 echo(cytlus_array_i32_2 a) {
+static cytlus_array_i32_2 echo(cytlus_array_i32_2 a) {
     return a;
 }
 
-cytlus_array_i32_2 from_field(Box b) {
+static cytlus_array_i32_2 from_field(Box b) {
     return b.values;
 }
 
-cytlus_array_i32_2 from_row(cytlus_array_i32_2x2 m) {
+static cytlus_array_i32_2 from_row(cytlus_array_i32_2x2 m) {
     return m.cytlus_items[0];
 }
 
-cytlus_array_i32_2x2 grid(void) {
+static cytlus_array_i32_2x2 grid(void) {
     cytlus_array_i32_2x2 cytlus_temp1;
 
     return cytlus_temp1.cytlus_items[0].cytlus_items[0] = 10, cytlus_temp1.cytlus_items[0].cytlus_items[1] = 11, cytlus_temp1.cytlus_items[1].cytlus_items[0] = 12, cytlus_temp1.cytlus_items[1].cytlus_items[1] = 13, cytlus_temp1;
 }
 
-cytlus_array_Point_2 points(void) {
+static cytlus_array_Point_2 points(void) {
     cytlus_array_Point_2 cytlus_temp2;
 
     return cytlus_temp2.cytlus_items[0] = (Point){ .x = 21, .y = 22 }, cytlus_temp2.cytlus_items[1] = (Point){ .x = 23, .y = 24 }, cytlus_temp2;
 }
 
-i32 sum(cytlus_array_i32_2 a) {
+static i32 sum(cytlus_array_i32_2 a) {
     i32 cytlus_temp3;
     i32 cytlus_temp4;
 
     return cytlus_temp3 = (cytlus_temp4 = a.cytlus_items[0], cytlus_checked_mul_i32(cytlus_temp4, 10)), cytlus_checked_add_i32(cytlus_temp3, a.cytlus_items[1]);
 }
 
-cytlus_array_i32_2 forward(void) {
+static cytlus_array_i32_2 forward(void) {
     return make();
 }
 

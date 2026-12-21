@@ -31,7 +31,7 @@ impl PlanLedger {
 
     #[cfg(test)]
     pub(super) fn assert_all_rendered(&self, validated: &ValidatedProgram<'_>) {
-        self.assert_kept_rendered(validated, &KeepSet::All);
+        self.assert_kept_rendered(validated, &KeepSet::compute(validated));
     }
 
     /// 生成の最後に呼ぶ。release buildでも検査する。
@@ -824,7 +824,8 @@ mod tests {
                  }}
                  fn index() -> i32 {{ return 0; }}
                  fn amount() -> i32 {{ return 1; }}
-                 fn get(xs: &[Point; 1]) -> i32 {{ return {call}; }}"
+                 fn get(xs: &[Point; 1]) -> i32 {{ return {call}; }}
+                 fn main() -> i32 {{ let xs: [Point; 1] = [Point {{ x: 1 }}]; return get(&xs); }}"
             );
             let c = crate::compile(crate::CompileInput {
                 source_name: "main.cyt",
@@ -861,26 +862,27 @@ mod tests {
         let second = BodyId::Function(BodyOwner::Concrete(crate::types::FunctionId(1)));
         let kind = EvaluationPlanKind::Match;
         let uses = [((first, site), kind), ((second, site), kind)];
-        let keep = KeepSet::Selected {
-            bodies: [first].into_iter().collect(),
-            functions: vec![true, false],
-            extern_canon: vec![],
-            types: vec![],
-            kept_ranges: vec![site],
-            uses_str: false,
-            io_needs: Default::default(),
-        };
+        let keep = KeepSet::selected_for_test(
+            vec![true, false],
+            [first].into_iter().collect(),
+            vec![site],
+        );
+        let both = KeepSet::selected_for_test(
+            vec![true, true],
+            [first, second].into_iter().collect(),
+            vec![site],
+        );
 
         ledger.record(first, site, kind);
         ledger.assert_rendered_uses(uses, &keep);
         assert!(
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                ledger.assert_rendered_uses(uses, &KeepSet::All);
+                ledger.assert_rendered_uses(uses, &both);
             }))
             .is_err()
         );
         ledger.record(second, site, kind);
-        ledger.assert_rendered_uses(uses, &KeepSet::All);
+        ledger.assert_rendered_uses(uses, &both);
     }
     #[test]
     fn same_owner_body_ledger_distinguishes_missing_and_duplicate_uses() {
@@ -901,15 +903,11 @@ mod tests {
             ((first, site), kind),
             ((second, site), kind),
         ];
-        let keep = KeepSet::Selected {
-            bodies: [root, first, second].into_iter().collect(),
-            functions: vec![true],
-            extern_canon: vec![],
-            types: vec![],
-            kept_ranges: vec![site],
-            uses_str: false,
-            io_needs: Default::default(),
-        };
+        let keep = KeepSet::selected_for_test(
+            vec![true],
+            [root, first, second].into_iter().collect(),
+            vec![site],
+        );
         let ledger = PlanLedger::default();
         ledger.record(root, site, kind);
         ledger.record(first, site, kind);
@@ -927,22 +925,23 @@ mod tests {
             ))
             .is_err()
         );
-        ledger.assert_rendered_uses(uses, &KeepSet::All);
+        ledger.assert_rendered_uses(uses, &keep);
     }
 
     #[test]
-    fn all_without_literals_still_requires_every_normal_body_plan() {
+    fn selected_without_literals_still_requires_every_normal_body_plan() {
         let root = BodyId::Function(BodyOwner::Concrete(crate::types::FunctionId(0)));
         let site = Span::new(1, 2);
         let uses = [((root, site), EvaluationPlanKind::OrderedValues)];
+        let keep = KeepSet::selected_for_test(vec![true], [root].into_iter().collect(), vec![site]);
         let ledger = PlanLedger::default();
         assert!(
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(
-                || ledger.assert_rendered_uses(uses, &KeepSet::All)
+                || ledger.assert_rendered_uses(uses, &keep)
             ))
             .is_err()
         );
         ledger.record(root, site, EvaluationPlanKind::OrderedValues);
-        ledger.assert_rendered_uses(uses, &KeepSet::All);
+        ledger.assert_rendered_uses(uses, &keep);
     }
 }

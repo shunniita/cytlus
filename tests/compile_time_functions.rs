@@ -355,7 +355,7 @@ fn every_supported_scalar_signature_compiles_through_the_public_api() {
     for ty in ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "bool"] {
         let argument = if ty == "bool" { "false" } else { "0" };
         let source = format!(
-            "const VALUE: {ty} = later({argument}); const fn later(n: {ty}) -> {ty} {{ return n; }}"
+            "const VALUE: {ty} = later({argument}); const fn later(n: {ty}) -> {ty} {{ return n; }} #[export] fn call_later(n: {ty}) -> {ty} {{ return later(n); }}"
         );
         let c = compile_with_profile(
             CompileInput {
@@ -410,7 +410,7 @@ fn runtime_constants_use_the_public_pipeline() {
 
 #[test]
 fn constants_keep_their_declared_c_scalar_type_and_extreme_literal_spelling() {
-    let source = "const LOW: i64 = -9223372036854775808i64; const HIGH: u64 = 18446744073709551615u64; const SMALL: i8 = -7; const YES: bool = true; fn low() -> i64 { return LOW; } fn high() -> u64 { return HIGH; } fn small() -> i8 { return SMALL; } fn yes() -> bool { return YES; }";
+    let source = "const LOW: i64 = -9223372036854775808i64; const HIGH: u64 = 18446744073709551615u64; const SMALL: i8 = -7; const YES: bool = true; #[export] fn low() -> i64 { return LOW; } #[export] fn high() -> u64 { return HIGH; } #[export] fn small() -> i8 { return SMALL; } #[export] fn yes() -> bool { return YES; }";
     let c = compile_with_profile(
         CompileInput {
             source_name: "values.cyt",
@@ -542,7 +542,7 @@ fn module_constants_use_definition_scope_and_do_not_keep_ctfe_only_functions() {
         let mut sources = InMemoryModuleSource::new();
         sources.add_file(
             "main.cyt",
-            format!("import support; {generic} fn f() -> i32 {{ return support.N; }}"),
+            format!("import support; {generic} #[export] fn f() -> i32 {{ return support.N; }}"),
         );
         sources.add_file("support.cyt", "const PRIVATE: i32 = 21; const fn helper(n: i32) -> i32 { return n + n; } pub const fn runtime(n: i32) -> i32 { return helper(n); } pub const N: i32 = runtime(PRIVATE);");
         let c = compile_program("main.cyt", &sources, TargetProfile::Freestanding).unwrap();
@@ -554,7 +554,7 @@ fn module_constants_use_definition_scope_and_do_not_keep_ctfe_only_functions() {
         sources.add_file(
             "main.cyt",
             format!(
-                "import support; {generic} fn f(n: i32) -> i32 {{ return support.runtime(n); }}"
+                "import support; {generic} #[export] fn f(n: i32) -> i32 {{ return support.runtime(n); }}"
             ),
         );
         let c = compile_program("main.cyt", &sources, TargetProfile::Freestanding).unwrap();
@@ -595,7 +595,7 @@ fn generic_instances_and_closures_keep_constant_uses_out_of_captures() {
         types::{BodyId, BodyOwner, FunctionId},
         validated::validate_program,
     };
-    let source = "const N: i32 = 42; fn make<T>(x: T) -> i32 { let f = fn() -> i32 { return N; }; return f(); } fn use_it() -> i32 { return make::<bool>(false) + make::<i32>(1); }";
+    let source = "const N: i32 = 42; fn make<T>(x: T) -> i32 { let f = fn() -> i32 { return N; }; return f(); } #[export] fn use_it() -> i32 { return make::<bool>(false) + make::<i32>(1); }";
     let mut parser = Parser::new(Lexer::new(source.into()));
     let program = parser.parse_program();
     let validated = validate_program(&program).unwrap();
@@ -650,7 +650,7 @@ fn constant_functions_keep_runtime_direct_targets_and_checked_arithmetic() {
         diagnostic::Span, lexer::Lexer, parser::Parser, types::FunctionId,
         validated::validate_program,
     };
-    let source = "extern \"C\" fn observe() -> i32; const fn divide(n: i32) -> i32 { return 20 / n; } fn runtime() -> i32 { return divide(observe()) + divide(2); }";
+    let source = "extern \"C\" fn observe() -> i32; const fn divide(n: i32) -> i32 { return 20 / n; } #[export] fn runtime() -> i32 { return divide(observe()) + divide(2); }";
     let mut parser = Parser::new(Lexer::new(source.into()));
     let program = parser.parse_program();
     let validated = validate_program(&program).unwrap();

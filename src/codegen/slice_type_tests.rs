@@ -12,7 +12,7 @@ fn load(root: &str, model: &str) -> LoadedProgram {
 #[test]
 fn slice_type_definitions_follow_complete_elements_and_share_value_signatures() {
     let loaded = load(
-        "import model; fn inspect(a: &[[model.Record; 2]], b: &[(model.Flag<str>, i32)], c: &[model.Box<str>], d: &[str], e: &[[model.Record; 2]]) {}",
+        "import model; fn inspect(a: &[[model.Record; 2]], b: &[(model.Flag<str>, i32)], c: &[model.Box<str>], d: &[str], e: &[[model.Record; 2]]) {} fn main() -> i32 { let a: [[model.Record; 2]; 1] = [[model.Record { value: 1 }, model.Record { value: 2 }]]; let b: [(model.Flag<str>, i32); 1] = [(model.Flag::<str>::Set(\"a\"), 1)]; let c: [model.Box<str>; 1] = [model.Box::<str> { value: \"a\" }]; let d: [str; 1] = [\"a\"]; inspect(&a, &b, &c, &d, &a); return 0; }",
         "pub struct Record { value: i32 } pub struct Box<T> { value: T } pub enum Flag<T> { Set(T) }",
     );
     let validated = validate_program(&loaded.program).unwrap();
@@ -95,7 +95,7 @@ fn slice_type_definitions_follow_complete_elements_and_share_value_signatures() 
 #[test]
 fn slice_reachability_keeps_signature_only_elements_and_no_unused_helpers_or_names() {
     let loaded = load(
-        "import model; fn inspect(xs: &[model.A]) -> i64 { return xs.len; }",
+        "import model; fn main(xs: &[model.A]) -> i64 { return xs.len; }",
         "pub struct A { value: i32 } pub struct B { value: i32 } fn unused(xs: &[B], i: u64) { xs[i]; }",
     );
     let validated = validate_program(&loaded.program).unwrap();
@@ -108,12 +108,13 @@ fn slice_reachability_keeps_signature_only_elements_and_no_unused_helpers_or_nam
     }));
     let unused = FunctionId(1);
     assert!(!keep.keeps_function(unused));
-    let mut generator = CodeGenerator::new(&validated).with_keep_set(keep);
+    let mut generator =
+        CodeGenerator::with_profile(&validated, TargetProfile::Freestanding).with_keep_set(keep);
     assert!(generator.bounds_helper_plans().is_empty());
     let b_name = generator.names.struct_c_name(StructId(1)).to_string();
     let unused_name = generator.names.function_c_name(unused).to_string();
     let output = generator.generate();
-    assert_eq!(output.matches("i64 inspect(").count(), 2);
+    assert_eq!(output.matches("i64 main(").count(), 2);
     let a_name = generator.names.struct_c_name(StructId(0));
     let slice = &validated.function_signature(FunctionId(0)).params[0].ty;
     let descriptor = generator.names.slice_type(slice);
@@ -142,7 +143,7 @@ fn slice_reachability_keeps_signature_only_elements_and_no_unused_helpers_or_nam
 #[test]
 fn concrete_generic_function_bodies_use_their_own_slice_dependencies() {
     let loaded = load(
-        "import model; fn generic<U>(xs: &[model.Box<str>], u: U) {} fn root(xs: &[model.Box<str>]) { generic::<i32>(&xs, 1); }",
+        "import model; fn generic<U>(xs: &[model.Box<str>], u: U) {} fn root(xs: &[model.Box<str>]) { generic::<i32>(&xs, 1); } fn main() -> i32 { let a: [model.Box<str>; 1] = [model.Box::<str> { value: \"a\" }]; root(&a); return 0; }",
         "pub struct Box<T> { value: T }",
     );
     let validated = validate_program(&loaded.program).unwrap();
@@ -165,7 +166,7 @@ fn concrete_generic_function_bodies_use_their_own_slice_dependencies() {
 #[test]
 fn slice_names_avoid_user_collisions_and_portable_prefix_collisions() {
     let loaded = load(
-        "import model; fn cytlus_slice_0(cytlus_data: &[model.cytlus_slice_0], cytlus_len: &[i32]) {}",
+        "import model; fn cytlus_slice_0(cytlus_data: &[model.cytlus_slice_0], cytlus_len: &[i32]) {} fn main() -> i32 { let a: [model.cytlus_slice_0; 1] = [model.cytlus_slice_0 { cytlus_data: 1, cytlus_len: 2 }]; let b: [i32; 1] = [3]; cytlus_slice_0(&a, &b); return 0; }",
         "pub struct cytlus_slice_0 { cytlus_data: i32, cytlus_len: i32 }",
     );
     let validated = validate_program(&loaded.program).unwrap();

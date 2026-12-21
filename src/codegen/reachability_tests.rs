@@ -6,6 +6,9 @@ use crate::validated::validate_program;
 use std::fs;
 use std::path::Path;
 
+#[path = "../../tests/test_support/internal_linkage.rs"]
+mod internal_linkage;
+
 fn load_case(directory: &Path) -> LoadedProgram {
     let mut sources = InMemoryModuleSource::new();
     for entry in fs::read_dir(directory).unwrap() {
@@ -57,15 +60,14 @@ fn units(source: &str) -> Vec<&str> {
     result
 }
 
-fn assert_units_unchanged(baseline: &str, output: &str) {
-    let expected = units(baseline);
+fn assert_units_unchanged(expected: &[impl AsRef<str>], output: &str) {
     let actual = units(output);
     assert!(!actual.is_empty());
-    let mut remaining = expected.as_slice();
+    let mut remaining = expected;
     for unit in actual {
         let index = remaining
             .iter()
-            .position(|candidate| *candidate == unit)
+            .position(|candidate| candidate.as_ref() == unit)
             .unwrap_or_else(|| panic!("changed, added or reordered unit:\n{unit}"));
         remaining = &remaining[index + 1..];
     }
@@ -108,9 +110,17 @@ fn baseline_modules_keep_identical_units_in_both_profiles() {
                 "tests/reachability/baseline/{case}.{profile_name}.c"
             )))
             .unwrap();
-            let all = CodeGenerator::with_profile(&validated, profile).generate();
-            // CLIのprintlnが付けた末尾のLFだけを補い、単位の中身は正規化しない。
-            assert_eq!(format!("{all}\n"), baseline, "{case}.{profile_name}");
+            // 凍結した出力は旧規則のもの。非公開関数へ `static` を補い、新しい規則が
+            // 落とす関数を除いたものが、旧 `All` と同じ入口の出力と単位ごとに一致する。
+            let expected = internal_linkage::with_internal_linkage(
+                &units(&baseline),
+                &internal_linkage::linkage_of(case),
+                profile == TargetProfile::Freestanding,
+            );
+            let all = CodeGenerator::with_profile(&validated, profile)
+                .with_keep_set(KeepSet::compute_for_entry(&validated, true))
+                .generate();
+            assert_eq!(units(&all), expected, "{case}.{profile_name}");
             let keep = KeepSet::compute(&validated);
             let plan = crate::entry_point::plan_entry_point(&validated, profile, &keep, &|span| {
                 let (file, local) = loaded.sources.locate(span);
@@ -130,7 +140,7 @@ fn baseline_modules_keep_identical_units_in_both_profiles() {
             let output = CodeGenerator::with_profile(&validated, profile)
                 .with_keep_set(KeepSet::compute(&validated))
                 .generate();
-            assert_units_unchanged(&baseline, &output);
+            assert_units_unchanged(&expected, &output);
             assert_no_empty_headings(&output);
             compile_c(case, profile_name, &output);
             if case == "unused_library_code" {
@@ -184,8 +194,8 @@ fn baseline_modules_keep_identical_units_in_both_profiles() {
                     assert!(!output.contains(name), "{case}: {name}\n{output}");
                 }
                 assert!(!output.contains("// Struct Definitions"));
-                let expected: Vec<_> = units(&baseline)
-                    .into_iter()
+                let expected: Vec<_> = expected
+                    .iter()
                     .filter(|unit| {
                         unit.starts_with("typedef ") && !unit.starts_with("typedef struct ")
                             || unit.starts_with("i32 main(")
@@ -193,7 +203,7 @@ fn baseline_modules_keep_identical_units_in_both_profiles() {
                     .collect();
                 assert_eq!(units(&output), expected);
             } else {
-                assert_eq!(units(&output), units(&baseline), "{case}.{profile_name}");
+                assert_eq!(units(&output), expected, "{case}.{profile_name}");
             }
         }
     }
@@ -297,16 +307,25 @@ fn dead() -> i32 { return missing() + 1; }
         ("hosted", TargetProfile::Hosted),
         ("freestanding", TargetProfile::Freestanding),
     ] {
-        let plan =
-            crate::entry_point::plan_entry_point(&validated, profile, &KeepSet::All, &|span| {
+        let plan = crate::entry_point::plan_entry_point(
+            &validated,
+            profile,
+            &KeepSet::compute_for_entry(&validated, true),
+            &|span| {
                 let (file, local) = loaded.sources.locate(span);
                 crate::diagnostic::source_position(&file.source, &file.display_path, local)
-            })
-            .unwrap();
-        let all =
-            CodeGenerator::with_entry_plan(&validated, profile, plan, KeepSet::All).generate();
+            },
+        )
+        .unwrap();
+        let all = CodeGenerator::with_entry_plan(
+            &validated,
+            profile,
+            plan,
+            KeepSet::compute_for_entry(&validated, true),
+        )
+        .generate();
         let output = crate::compile_program("main.cyt", &sources, profile).unwrap();
-        assert_units_unchanged(&all, &output);
+        assert_units_unchanged(&units(&all), &output);
         assert_no_empty_headings(&output);
         for absent in ["missing(", "dead(", "cytlus_checked_", "cytlus_str_eq("] {
             assert!(
@@ -489,19 +508,35 @@ fn helpers_and_trap_follow_kept_sites_in_both_profiles() {
     ] {
         for keep in [false, true] {
             let library = format!(
-                "fn removed({params}) -> {result} {{ return {expression}; }} pub fn retained({params}) -> {result} {{ return {expression}; }}"
+                "pub fn removed({params}) -> {result} {{ return {expression}; }} pub fn retained({params}) -> {result} {{ return {expression}; }}"
             );
-            let mut root = "import library; fn main() -> i32 { return 0; }".to_string();
-            if keep {
-                let arguments = params
-                    .split(',')
-                    .map(|param| param.split_once(':').unwrap().0)
-                    .collect::<Vec<_>>()
-                    .join(",");
-                root.push_str(&format!(
-                    "fn run({params}) -> {result} {{ return library.retained({arguments}); }}"
-                ));
-            }
+            let arguments = params
+                .split(',')
+                .map(|param| match param.split_once(':').unwrap().1.trim() {
+                    "f64" => "0.0",
+                    "str" => "\"a\"",
+                    _ => "0",
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let call = |function: &str| format!("library.{function}({arguments})");
+            // Functions are kept by calls from main only, so the program that uses the
+            // helper everywhere is a root that calls both library functions.
+            let root_all = format!(
+                "import library; fn main() -> i32 {{ {}; {}; return 0; }}",
+                call("removed"),
+                call("retained")
+            );
+            let root = if keep {
+                format!(
+                    "import library; fn main() -> i32 {{ {}; return 0; }}",
+                    call("retained")
+                )
+            } else {
+                "import library; fn main() -> i32 { return 0; }".to_string()
+            };
+            let loaded_all = load_sources(&root_all, &library);
+            let validated_all = validate_program(&loaded_all.program).unwrap();
             let loaded = load_sources(&root, &library);
             let validated = validate_program(&loaded.program).unwrap();
             let mut profiles = Vec::new();
@@ -509,13 +544,12 @@ fn helpers_and_trap_follow_kept_sites_in_both_profiles() {
                 ("hosted", TargetProfile::Hosted),
                 ("freestanding", TargetProfile::Freestanding),
             ] {
-                let all = CodeGenerator::with_profile(&validated, profile).generate();
+                let all = CodeGenerator::with_profile(&validated_all, profile).generate();
                 assert!(all.contains(helper), "{name}: {all}");
                 assert_eq!(all.contains("// Runtime"), traps, "{name}");
                 let output = CodeGenerator::with_profile(&validated, profile)
                     .with_keep_set(KeepSet::compute(&validated))
                     .generate();
-                assert_units_unchanged(&all, &output);
                 assert_eq!(output.contains(helper), keep, "{name}: {output}");
                 assert_eq!(
                     output.contains("// Runtime"),
@@ -552,25 +586,31 @@ fn helpers_and_trap_follow_kept_sites_in_both_profiles() {
 #[test]
 fn mixed_helpers_keep_original_order_and_select_string_operations_independently() {
     let library = r#"
-        fn removed_div(x: f64) -> f64 { return x / 2.0; }
-        fn removed_mul(x: f64) -> f64 { return x * 2.0; }
+        pub fn removed_div(x: f64) -> f64 { return x / 2.0; }
+        pub fn removed_mul(x: f64) -> f64 { return x * 2.0; }
         pub fn add(x: f64) -> f64 { return x + 2.0; }
         pub fn div(x: f64) -> f64 { return x / 2.0; }
-        fn removed_cast(x: i32) -> i8 { return x as i8; }
-        fn removed_checked(x: i32) -> i32 { return x + 1; }
-        fn removed_bits(x: i32) -> i32 { return x & 1; }
-        fn removed_wrap(x: i32) -> i32 { return wrapping_div(x, 2); }
+        pub fn removed_cast(x: i32) -> i8 { return x as i8; }
+        pub fn removed_checked(x: i32) -> i32 { return x + 1; }
+        pub fn removed_bits(x: i32) -> i32 { return x & 1; }
+        pub fn removed_wrap(x: i32) -> i32 { return wrapping_div(x, 2); }
         pub fn compare(x: str) -> bool { return x == "a"; }
         pub fn signed_index(x: str, i: i64) -> u8 { return x[i]; }
         pub fn unsigned_index(x: str, i: u64) -> u8 { return x[i]; }
     "#;
-    for (name, params, result, call, helper) in [
+    // Only main's calls keep functions, so `every_library_call` is the program that would
+    // have emitted every helper the selected one must leave out.
+    let every_library_call = "library.removed_div(1.0); library.removed_mul(1.0); \
+        library.removed_cast(1); library.removed_checked(1); library.removed_bits(1); \
+        library.removed_wrap(1);";
+    for (name, params, result, call, helper, arguments) in [
         (
             "eq",
             "x: str",
             "bool",
             "library.compare(x)",
             "cytlus_str_eq",
+            "\"a\"",
         ),
         (
             "signed",
@@ -578,6 +618,7 @@ fn mixed_helpers_keep_original_order_and_select_string_operations_independently(
             "u8",
             "library.signed_index(x, i)",
             "cytlus_str_at_i64",
+            "\"a\", 0",
         ),
         (
             "unsigned",
@@ -585,24 +626,33 @@ fn mixed_helpers_keep_original_order_and_select_string_operations_independently(
             "u8",
             "library.unsigned_index(x, i)",
             "cytlus_str_at_u64",
+            "\"a\", 0",
         ),
     ] {
+        let function_text = format!(
+            "fn run(x: f64) -> f64 {{ return library.div(library.add(x)); }} fn text({params}) -> {result} {{ return {call}; }}"
+        );
+        let entry = format!("run(1.0); text({arguments});");
         let loaded = load_sources(
-            &format!(
-                "import library; fn run(x: f64) -> f64 {{ return library.div(library.add(x)); }} fn text({params}) -> {result} {{ return {call}; }}"
-            ),
+            &format!("import library; {function_text} fn main() -> i32 {{ {entry} return 0; }}"),
             library,
         );
         let validated = validate_program(&loaded.program).unwrap();
+        let loaded_all = load_sources(
+            &format!(
+                "import library; {function_text} fn main() -> i32 {{ {entry} {every_library_call} return 0; }}"
+            ),
+            library,
+        );
+        let validated_all = validate_program(&loaded_all.program).unwrap();
         for (profile_name, profile) in [
             ("hosted", TargetProfile::Hosted),
             ("freestanding", TargetProfile::Freestanding),
         ] {
-            let all = CodeGenerator::with_profile(&validated, profile).generate();
+            let all = CodeGenerator::with_profile(&validated_all, profile).generate();
             let output = CodeGenerator::with_profile(&validated, profile)
                 .with_keep_set(KeepSet::compute(&validated))
                 .generate();
-            assert_units_unchanged(&all, &output);
             for absent in [
                 "cytlus_float_mul",
                 "cytlus_cast_",
@@ -610,13 +660,21 @@ fn mixed_helpers_keep_original_order_and_select_string_operations_independently(
                 "cytlus_bitwise_",
                 "cytlus_wrapping_",
             ] {
+                assert!(
+                    all.contains(absent),
+                    "{absent} must exist to be left out: {all}"
+                );
                 assert!(!output.contains(absent), "{output}");
             }
             for candidate in ["cytlus_str_eq", "cytlus_str_at_i64", "cytlus_str_at_u64"] {
                 assert_eq!(output.contains(candidate), candidate == helper, "{output}");
             }
-            assert!(output.contains("cytlus_float_div_f64"));
-            assert!(output.contains("cytlus_float_add_f64"));
+            let order = |c: &str| {
+                let div = c.find("cytlus_float_div_f64").unwrap();
+                let add = c.find("cytlus_float_add_f64").unwrap();
+                div.cmp(&add)
+            };
+            assert_eq!(order(&output), order(&all));
             compile_c(&format!("mixed-{name}"), profile_name, &output);
         }
     }
@@ -626,8 +684,8 @@ fn mixed_helpers_keep_original_order_and_select_string_operations_independently(
 fn string_type_without_helpers_is_retained_only_when_used() {
     for root in [
         "import library; struct Root { label: str }",
-        "import library; fn literal() -> str { return \"hello\"; }",
-        "import library; fn length(x: str) -> i64 { return x.len; }",
+        "import library; fn literal() -> str { return \"hello\"; } fn main() -> i32 { literal(); return 0; }",
+        "import library; fn length(x: str) -> i64 { return x.len; } fn main() -> i32 { length(\"a\"); return 0; }",
     ] {
         let loaded = load_sources(
             root,
@@ -666,20 +724,26 @@ fn kept_array_dependencies_and_canonical_extern_preserve_order() {
         "pub struct Item { values: [i32; 3] } struct Unused { values: [u8; 4] } extern \"C\" fn shared(x: i32) -> i32; fn unused(x: i32) -> i32 { return x + 2; } pub fn used(x: i32) -> i32 { return shared(x + 1); }",
     );
     let validated = validate_program(&loaded.program).unwrap();
-    let all = CodeGenerator::new(&validated).generate();
+    let all = CodeGenerator::new(&validated)
+        .with_keep_set(KeepSet::compute_for_entry(&validated, true))
+        .generate();
     let output = CodeGenerator::new(&validated)
         .with_keep_set(KeepSet::compute(&validated))
         .generate();
-    assert_units_unchanged(&all, &output);
+    assert_units_unchanged(&units(&all), &output);
     assert_no_empty_headings(&output);
     for absent in ["Unused", "cytlus_array_u8_4", "unused("] {
         assert!(!output.contains(absent), "{output}");
     }
+    for kept_by_the_flag in ["Unused", "cytlus_array_u8_4"] {
+        assert!(all.contains(kept_by_the_flag), "{all}");
+    }
+    assert!(!all.contains("unused("), "{all}");
     for present in ["} Root;", "} Item;", "} cytlus_array_i32_3;", "i32 used("] {
         assert!(output.contains(present), "{output}");
     }
     assert_eq!(output.matches("extern i32 shared(i32 x);").count(), 1);
-    assert_eq!(units(&all).len() - units(&output).len(), 4);
+    assert_eq!(units(&all).len() - units(&output).len(), 2);
 }
 
 fn plan_fixture(keep: bool) -> LoadedProgram {
@@ -729,4 +793,143 @@ fn kept_function_double_render_is_detected() {
         kind,
     );
     generator.generate();
+}
+
+fn library_entry(source: &str) -> String {
+    crate::compile_with_profile(
+        crate::CompileInput {
+            source_name: "input.cyt",
+            source,
+        },
+        TargetProfile::Hosted,
+    )
+    .unwrap()
+}
+
+fn cli_entry(source: &str) -> String {
+    let mut sources = InMemoryModuleSource::new();
+    sources.add_file("root.cyt", source);
+    crate::compile_program("root.cyt", &sources, TargetProfile::Hosted).unwrap()
+}
+
+#[test]
+fn both_entries_keep_unused_opaque_types_where_the_old_rule_kept_all() {
+    for source in [
+        "extern \"C\" type spare; fn unused() {} fn main() {}",
+        "extern \"C\" type spare; fn take(cb: fn(i32) -> i32) {} fn main() {}",
+    ] {
+        for c in [library_entry(source), cli_entry(source)] {
+            assert!(c.contains("struct spare;"), "{source}\n{c}");
+            assert!(!c.contains("unused(") && !c.contains("take("), "{c}");
+        }
+    }
+}
+
+#[test]
+fn both_entries_keep_an_unused_struct_holding_str_with_its_type_definitions() {
+    let source = "struct Unused { text: str, rows: [i32; 2] } fn unused() {} fn main() {}";
+    for c in [library_entry(source), cli_entry(source)] {
+        for kept in [
+            "typedef struct cytlus_str {",
+            "typedef struct cytlus_array_i32_2 {",
+            "typedef struct Unused {",
+        ] {
+            assert!(c.contains(kept), "{kept}\n{c}");
+        }
+        assert!(!c.contains("unused("), "{c}");
+        assert!(
+            c.find("typedef struct cytlus_str {").unwrap()
+                < c.find("typedef struct Unused {").unwrap(),
+            "{c}"
+        );
+    }
+}
+
+#[test]
+fn only_the_library_entry_keeps_all_declarations_with_a_generic_struct() {
+    let source = "extern \"C\" type spare; struct Box<T> { value: T } fn unused() {} fn main() {}";
+    let library = library_entry(source);
+    assert!(library.contains("struct spare;"), "{library}");
+    assert!(!cli_entry(source).contains("struct spare;"));
+    assert!(!library.contains("unused("));
+}
+
+#[test]
+fn functions_are_selected_alike_with_and_without_imports() {
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let mut outputs = Vec::new();
+        for root in [
+            "fn unused() {} fn helper() {} #[export] fn api() { helper(); } fn main() {}",
+            "import lib; fn unused() {} fn helper() {} #[export] fn api() { helper(); } fn main() {}",
+        ] {
+            let mut sources = InMemoryModuleSource::new();
+            sources.add_file("root.cyt", root);
+            sources.add_file("lib.cyt", "pub fn lib_unused() {}");
+            let c = crate::compile_program("root.cyt", &sources, profile).unwrap();
+            assert!(!c.contains("unused(") && !c.contains("lib_unused"), "{c}");
+            assert!(c.contains("helper(") && c.contains("api("), "{c}");
+            outputs.push(c);
+        }
+        assert_eq!(outputs[0], outputs[1]);
+    }
+}
+
+fn function_lines(c: &str) -> Vec<&str> {
+    c.lines()
+        .filter(|line| line.ends_with(';') || line.ends_with(" {"))
+        .filter(|line| line.contains('(') && !line.starts_with([' ', '#', '/']))
+        .collect()
+}
+
+fn assert_linkage(c: &str, name: &str, external: bool) {
+    let lines: Vec<_> = function_lines(c)
+        .into_iter()
+        .filter(|line| line.contains(&format!(" {name}(")) || line.contains(&format!("*{name}(")))
+        .collect();
+    assert_eq!(lines.len(), 2, "{name}\n{c}");
+    for line in lines {
+        assert_eq!(line.starts_with("static "), !external, "{name}: {line}");
+    }
+}
+
+#[test]
+fn only_exports_externs_and_the_freestanding_main_have_external_linkage() {
+    let source = "import std;
+        extern \"C\" fn dispatch(cb: fn(i32) -> i32) -> i32;
+        #[callback] fn handler(x: i32) -> i32 { return x; }
+        pub fn visible() -> i32 { return 1; }
+        fn plain() -> i32 { return visible(); }
+        #[export] fn api() -> i32 { return plain(); }
+        fn main() -> i32 {
+            std.char_from_u32(65);
+            return dispatch(handler);
+        }";
+    let mut sources = InMemoryModuleSource::new();
+    sources.add_file("root.cyt", source);
+    let freestanding =
+        crate::compile_program("root.cyt", &sources, TargetProfile::Freestanding).unwrap();
+    for name in ["visible", "plain", "handler", "char_from_u32"] {
+        assert_linkage(&freestanding, name, false);
+    }
+    for name in ["api", "main"] {
+        assert_linkage(&freestanding, name, true);
+    }
+    assert!(
+        freestanding.contains("extern i32 dispatch("),
+        "{freestanding}"
+    );
+
+    let hosted = crate::compile_program("root.cyt", &sources, TargetProfile::Hosted).unwrap();
+    for name in [
+        "visible",
+        "plain",
+        "handler",
+        "char_from_u32",
+        "cytlus_entry_body",
+    ] {
+        assert_linkage(&hosted, name, false);
+    }
+    assert_linkage(&hosted, "api", true);
+    assert_eq!(hosted.matches("int main(void) {").count(), 1, "{hosted}");
+    assert!(!hosted.contains("static int main"), "{hosted}");
 }

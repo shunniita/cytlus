@@ -362,7 +362,7 @@ impl FunctionTemps<'_> {
 impl CNames {
     #[cfg(test)]
     pub fn build(validated: &ValidatedProgram<'_>) -> Self {
-        let keep = crate::reachability::KeepSet::All.with_required_selection(validated);
+        let keep = crate::reachability::KeepSet::compute(validated);
         Self::build_with_entry_plan(validated, &EntryPointPlan::None, &keep)
     }
 

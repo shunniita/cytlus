@@ -26,10 +26,10 @@ static inline u32 cytlus_cast_u32_to_char(u32 cytlus_value) {
 }
 
 // Function Prototypes
-u32 pick(u32 v);
+static u32 pick(u32 v);
 static i32 cytlus_entry_body(void);
 
-u32 pick(u32 v) {
+static u32 pick(u32 v) {
     return v;
 }
 

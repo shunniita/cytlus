@@ -1,0 +1,11 @@
+// 6.3 accept: keep main, api and leaf. Drop dead, recur, left and right.
+fn dead() -> i32 { return 9; }
+fn recur() -> i32 { return recur(); }
+fn left() -> i32 { return right(); }
+fn right() -> i32 { return left(); }
+fn leaf() -> i32 { return 7; }
+#[export] fn api() -> i32 { return leaf(); }
+fn main() -> i32 {
+    let dead = 0;
+    return dead;
+}

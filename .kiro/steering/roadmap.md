@@ -26,6 +26,7 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 | 順 | 仕様 | 範囲 |
 |---|---|---|
 | 1 | `char-type` | `char` 型と文字リテラル `'a'`、エスケープ、比較、`match` の pattern、`u32` との相互変換（範囲外は失敗）、`io` での出力 |
+| 1.5 | `c-internal-linkage` | 公開の `main` と `#[export]` 以外の定義済み関数を内部リンケージで出力し、到達しない関数は root module からも除く。2026-12-22 に実装・ローカル検証済み。統合は保留。[要件](../specs/c-internal-linkage/requirements.md)・[検証記録](../specs/c-internal-linkage/verification.md) |
 | 2 | `str-operations` | 文字境界を検査する `str` の部分文字列、文字単位の走査、`&[u8]` からUTF-8を検査して `str` を得る変換、辞書順の比較 |
 | 3 | `allocator` | allocator の型と確保・解放の契約、hosted用の同梱 allocator、固定領域から確保する allocator |
 | 4 | `owned-string` | 所有する文字列型。allocator から確保して伸ばし、追加・`str` としての読み出し・解放を行う |
@@ -37,6 +38,27 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 - `str` はコピーでき、どこにでも保存できる。所有する文字列から得た `str` が解放後の記憶域を指さないよう、借りられる範囲を `owned-string` の要件で決める
 - move型は自動では破棄されない。所有する文字列の解放を `defer` で書く形にするか、別の仕組みにするかを `allocator` と `owned-string` の設計で決める
 - 確保・解放の関数は allocator を通して呼び出す。関数ポインターの一般化は Phase 6 に先送りしているため、`allocator` の設計で、既存の trait・無名関数・外部C関数のどれで表すかを決める
+
+### 技術的負債（2026-12-21 棚卸し）
+
+`char-type` までに見つかった7件。非公開関数の外部リンケージは先に解消することに決めた。残りは`str-operations` に関わる条件と、別に扱う改善に分けて記録する。
+
+`str-operations` の要件・設計で扱う条件:
+
+| 件 | 現状 | 扱い |
+|---|---|---|
+| `impl` メソッドの C 名 | `cytlus_impl_fn_N` の番号は std の全 `impl` メソッドの宣言順で決まり、`docs/TRAITS.md` の診断例は `io.cyt` の行番号を引用する | std に `impl` を足すときは既存ファイルの末尾に置く。並べ替えるなら生成 C の比較と `tests/run_docs.py` を再実行する（[char-type 設計](../specs/char-type/design.md)） |
+| 非公開関数の外部リンケージ | 旧版では `std.char_from_u32` や利用者の非公開関数が別の C ファイルの同名関数と衝突した。 | `c-internal-linkage` で解消。2026-12-22 に双方の関数を呼び分けられることを[確認](../specs/c-internal-linkage/verification.md)。C から名前で呼ぶ関数には `#[export]` が必要。 |
+| std の閉包のたどり方 | `BundledStd::omit_unused_functions` は修飾なしの呼び出しだけをたどる。仮引数は除外するが、std の関数と同名の局所変数や無名関数の仮引数を呼ぶと、不要な関数を残す | std ではその書き方をしない。std の中で修飾付きの呼び出し・メソッド・合成する補助関数からの参照を入れるなら、たどり方を見直す（[char-type 設計](../specs/char-type/design.md)） |
+
+別に扱う改善:
+
+| 件 | 現状 | 当面の運用 |
+|---|---|---|
+| 停止先の実行確認 | `tests/freestanding/run_matrix.ps1` は標準検証にも CI にも入っていない | 停止処理を変えたら手動で実行する。CI への追加を検討する |
+| 浮動小数の書式の試験 | `tests/io_print/test_suite_float.py` は Linux CI だけで実行され、標準検証に入っていない | 文書の例を変えたら `python3 -B tests/io_print/test_suite_float.py` も実行する |
+| `unit_type_arguments` の断続的な失敗 | Windows で os error 5 になったとの報告がある。原因は未確定 | 再発したら失敗ログ・パス・同時に動いていた処理を残し、ファイルロックと出力先の競合を切り分ける |
+| io-input の locale 群 | WSL Ubuntu に C・C.utf8・POSIX しかなく、16構成とも未実行 | 実行するときは専用ディレクトリを `LOCPATH` に指定して `localedef --no-archive -i de_DE -f UTF-8` で作り、小数点がカンマになることを確かめる。`str` の比較をバイト単位にするなら `str-operations` には関わらない |
 
 ## v0.2 標準入出力
 

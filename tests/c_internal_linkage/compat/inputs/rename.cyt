@@ -1,0 +1,5 @@
+// 6.5 hosted accepts: keep main and close, drop dead and CRT headers. Freestanding rejects io.
+import io;
+fn dead() { io.print(1); }
+fn close() -> i32 { return 0; }
+fn main() -> i32 { return close(); }

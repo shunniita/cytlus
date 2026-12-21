@@ -1,0 +1,2 @@
+pub fn used() -> i32 { return 1; }
+pub fn unused() -> i32 { return 2; }

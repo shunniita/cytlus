@@ -26,10 +26,10 @@ static inline u8 cytlus_checked_shl_u8(u8 lhs, u8 rhs) {
 }
 
 // Function Prototypes
-u8 shift_left(u8 value, u8 count);
+static u8 shift_left(u8 value, u8 count);
 static i32 cytlus_entry_body(void);
 
-u8 shift_left(u8 value, u8 count) {
+static u8 shift_left(u8 value, u8 count) {
     u8 cytlus_temp0;
 
     return cytlus_temp0 = value, cytlus_checked_shl_u8(cytlus_temp0, count);

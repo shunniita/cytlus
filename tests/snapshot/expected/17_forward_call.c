@@ -38,20 +38,20 @@ static inline i32 cytlus_checked_mul_i32(i32 lhs, i32 rhs) {
 
 // Function Prototypes
 static i32 cytlus_entry_body(void);
-i32 add(i32 a, i32 b);
-i32 twice(i32 n);
+static i32 add(i32 a, i32 b);
+static i32 twice(i32 n);
 
 static i32 cytlus_entry_body(void) {
     return twice(add(5, 10));
 }
 
-i32 add(i32 a, i32 b) {
+static i32 add(i32 a, i32 b) {
     i32 cytlus_temp0;
 
     return cytlus_temp0 = a, cytlus_checked_add_i32(cytlus_temp0, b);
 }
 
-i32 twice(i32 n) {
+static i32 twice(i32 n) {
     i32 cytlus_temp1;
 
     return cytlus_temp1 = n, cytlus_checked_mul_i32(cytlus_temp1, 2);

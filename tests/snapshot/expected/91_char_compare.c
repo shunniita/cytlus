@@ -17,10 +17,10 @@ typedef float f32;
 typedef double f64;
 
 // Function Prototypes
-bool lt(u32 a, u32 b);
+static bool lt(u32 a, u32 b);
 static i32 cytlus_entry_body(void);
 
-bool lt(u32 a, u32 b) {
+static bool lt(u32 a, u32 b) {
     return a < b;
 }
 

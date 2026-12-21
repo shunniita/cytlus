@@ -27,10 +27,10 @@ static inline i8 cytlus_checked_rem_i8(i8 lhs, i8 rhs) {
 }
 
 // Function Prototypes
-i8 rem_by(i8 m, i8 d);
+static i8 rem_by(i8 m, i8 d);
 static i32 cytlus_entry_body(void);
 
-i8 rem_by(i8 m, i8 d) {
+static i8 rem_by(i8 m, i8 d) {
     i8 cytlus_temp0;
 
     return cytlus_temp0 = m, cytlus_checked_rem_i8(cytlus_temp0, d);

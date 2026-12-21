@@ -76,7 +76,8 @@ fn reference_c_signatures_projections_and_reborrows_preserve_const() {
         "fn arrays(p: &[i32; 2], q: &mut [i32; 2]) { q = p; } ",
         "fn project(p: &mut S, a: &mut [i32; 2]) { inc(&mut p.x); a[0] = read(&p.x); } ",
         "fn forward(p: &mut i32) -> i32 { inc(&mut p); return read(&p); } ",
-        "fn entry() -> i32 { let x = 4; return read(&x); }"
+        "#[export] fn entry() -> i32 { let x = 4; return read(&x); } ",
+        "#[export] fn check_forward() -> i32 { let mut s = S { x: 1 }; let mut a: [i32; 2] = [0, 0]; let b: [i32; 2] = [1, 2]; let text = \"a\"; let mut other = \"b\"; strings(&text, &mut other); arrays(&b, &mut a); project(&mut s, &mut a); let mut value = 5; let r = forward(&mut value); if (r == 6 && value == 6) { return 1; } return 0; }"
     ));
     for shape in [
         "i32 read(const i32 *p)",
@@ -102,7 +103,7 @@ fn reference_c_signatures_projections_and_reborrows_preserve_const() {
     let result = compile_c(
         "signatures",
         &c,
-        "int main(void) { i32 value = 5; if (entry() != 4) return 1; return forward(&value) == 6 && value == 6 ? 0 : 2; }",
+        "int main(void) { if (entry() != 4) return 1; return check_forward() == 1 ? 0 : 2; }",
     );
     assert!(result.status.success(), "{result:?}");
 }
@@ -118,7 +119,7 @@ fn reference_updates_and_value_copies_reach_original_storage() {
         "fn replace_array(p: &mut [i32; 2]) { p = [7, 8]; } ",
         "fn snapshot(p: &mut i32, value: i32) -> i32 { inc(&mut p); return value; } ",
         "fn recurse(p: &mut i32, n: i32) { if (n > 0) { inc(&mut p); recurse(&mut p, n - 1); } } ",
-        "fn entry() -> i32 { let mut x = 1; inc(&mut x); let before = read(&x); ",
+        "#[export] fn entry() -> i32 { let mut x = 1; inc(&mut x); let before = read(&x); ",
         "let saved = snapshot(&mut x, x); recurse(&mut x, 2); ",
         "let mut s = S { x: 1, y: 2 }; replace(&mut s); let old = copy(&s); inc(&mut s.x); ",
         "let mut a: [i32; 2] = [1, 2]; replace_array(&mut a); inc(&mut a[1]); ",
@@ -135,7 +136,7 @@ fn reference_addresses_and_checks_precede_later_arguments() {
         "fn i() -> i32 { return event(1); } fn j() -> i32 { return event(2); } ",
         "fn g(p: &mut i32, n: i32) { p = n; event(3); } ",
         "fn shared(p: &i32, n: i32) -> i32 { return p + n; } ",
-        "fn entry() -> i32 { let mut a: [i32; 2] = [4, 5]; g(&mut a[i()], j()); ",
+        "#[export] fn entry() -> i32 { let mut a: [i32; 2] = [4, 5]; g(&mut a[i()], j()); ",
         "let b: [i32; 2] = [6, 7]; let n = shared(&b[i()], j()); return a[0] + n; }"
     ));
     assert!(c.contains("const i32 *"), "{c}");
@@ -160,7 +161,7 @@ fn out_of_bounds_reference_stops_before_later_indices_arguments_and_call() {
         ("inner_bounds", "g(&mut a[0][index(1)], index(3));"),
     ] {
         let c = generated(&format!(
-            "extern \"C\" fn index(n: i32) -> i32; fn g(p: &mut i32, n: i32) {{ p = n; index(4); }} fn entry() {{ let mut a: [[i32; 2]; 2] = [[1, 2], [3, 4]]; {call} }}"
+            "extern \"C\" fn index(n: i32) -> i32; fn g(p: &mut i32, n: i32) {{ p = n; index(4); }} #[export] fn entry() {{ let mut a: [[i32; 2]; 2] = [[1, 2], [3, 4]]; {call} }}"
         ));
         let result = compile_c(
             case,
@@ -204,7 +205,7 @@ fn reference_array_bounds_are_checked_at_the_referent_length() {
         "extern \"C\" fn index() -> i32; ",
         "fn read(p: &[i32; 2]) -> i32 { return p[index()]; } ",
         "fn write(p: &mut [i32; 2]) { p[index()] = 9; } ",
-        "fn entry() -> i32 { let mut a: [i32; 2] = [1, 2]; write(&mut a); return read(&a); }"
+        "#[export] fn entry() -> i32 { let mut a: [i32; 2] = [1, 2]; write(&mut a); return read(&a); }"
     ));
     let result = compile_c(
         "referent_bounds_ok",
@@ -231,7 +232,7 @@ fn deferred_references_evaluate_after_return_and_reuse_rendered_plans() {
         "fn f(p: &mut [i32; 2], early: bool) -> i32 { ",
         "defer { update(&mut p[index()], amount()); record(p[1]); } ",
         "defer inc(&mut p[0]); if (early) { return read(&p[0]); } return read(&p[1]); } ",
-        "fn entry() -> i32 { let mut a: [i32; 2] = [3, 5]; let x = f(&mut a, true); let y = f(&mut a, false); ",
+        "#[export] fn entry() -> i32 { let mut a: [i32; 2] = [3, 5]; let x = f(&mut a, true); let y = f(&mut a, false); ",
         "if (x != 3 || y != 7 || a[0] != 5 || a[1] != 9) { return 1; } return 0; }"
     ));
     let result = compile_c(

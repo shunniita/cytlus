@@ -37,11 +37,11 @@ typedef struct {
 } cytlus_generic_enum_0;
 
 // Function Prototypes
-i32 check(u32 v);
+static i32 check(u32 v);
 static i32 cytlus_entry_body(void);
-cytlus_generic_enum_0 char_from_u32(u32 value);
+static cytlus_generic_enum_0 char_from_u32(u32 value);
 
-i32 check(u32 v) {
+static i32 check(u32 v) {
     i32 cytlus_temp0;
     i32 cytlus_temp1;
     cytlus_generic_enum_0 cytlus_temp2;
@@ -109,7 +109,7 @@ static i32 cytlus_entry_body(void) {
     return 0;
 }
 
-cytlus_generic_enum_0 char_from_u32(u32 value) {
+static cytlus_generic_enum_0 char_from_u32(u32 value) {
     if (value <= 1114111 && (value < 55296 || value > 57343)) {
         return (cytlus_generic_enum_0){ .cytlus_tag = UINT64_C(1), .cytlus_payload = { .cytlus_variant_1 = { .cytlus_field_0 = cytlus_cast_u32_to_char(value) } } };
     }

@@ -50,15 +50,15 @@ static inline double cytlus_float_mul_f64(double lhs, double rhs) {
 }
 
 // Function Prototypes
-f32 calculate32(f32 a, f32 b);
-f64 calculate64(f64 a, f64 b);
+static f32 calculate32(f32 a, f32 b);
+static f64 calculate64(f64 a, f64 b);
 static i32 cytlus_entry_body(void);
 
-f32 calculate32(f32 a, f32 b) {
+static f32 calculate32(f32 a, f32 b) {
     return cytlus_float_mul_f32(cytlus_float_add_f32(a, b), cytlus_float_sub_f32(a, b));
 }
 
-f64 calculate64(f64 a, f64 b) {
+static f64 calculate64(f64 a, f64 b) {
     return cytlus_float_mul_f64(cytlus_float_add_f64(a, b), cytlus_float_sub_f64(a, b));
 }
 

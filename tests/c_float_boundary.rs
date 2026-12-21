@@ -305,33 +305,37 @@ fn dedicated_float_uses_emit_their_width_checks() {
     for (label, source, expected) in [
         (
             "narrow literals",
-            "fn check() { if 1.0f32 == 2.0f32 {} }",
+            "#[export] fn check() { if 1.0f32 == 2.0f32 {} }",
             (true, false),
         ),
         (
             "wide literals",
-            "fn check() { if 1.0f64 == 2.0f64 {} }",
+            "#[export] fn check() { if 1.0f64 == 2.0f64 {} }",
             (false, true),
         ),
         (
             "enum payload",
-            "enum Sample { Number(f32), Empty } fn check(value: Sample) {}",
+            "enum Sample { Number(f32), Empty } fn main() -> i32 { return 0; }",
             (true, false),
         ),
         (
             "tuple element",
-            "fn check(value: (i32, f64)) {}",
+            "fn check(value: (i32, f64)) {} fn main() -> i32 { check((1, 2.0)); return 0; }",
             (false, true),
         ),
         (
             "array element",
-            "fn check(value: [f32; 2]) {}",
+            "fn check(value: [f32; 2]) {} fn main() -> i32 { check([1.0, 2.0]); return 0; }",
             (true, false),
         ),
-        ("slice element", "fn check(value: &[f64]) {}", (false, true)),
+        (
+            "slice element",
+            "fn check(value: &[f64]) {} fn main() -> i32 { let values: [f64; 1] = [1.0]; check(&values); return 0; }",
+            (false, true),
+        ),
         (
             "closure signature",
-            "fn check() { let echo = fn(value: f32) -> f32 { return value; }; }",
+            "#[export] fn check() { let echo = fn(value: f32) -> f32 { return value; }; }",
             (true, false),
         ),
         (
@@ -353,7 +357,7 @@ fn dedicated_float_uses_emit_their_width_checks() {
 #[test]
 fn deep_float_expression_checks_the_width_used_by_spill_declarations() {
     let source = format!(
-        "fn check(value: f32) -> f32 {{ return {}value{}; }}",
+        "fn check(value: f32) -> f32 {{ return {}value{}; }} fn main() -> i32 {{ check(1.0); return 0; }}",
         "1.0 + (".repeat(128),
         ")".repeat(128),
     );

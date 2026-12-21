@@ -1,0 +1,5 @@
+// kept: main, used
+// edges: main->used
+// old: main, used
+import oracle_unreachable_mod;
+fn main() -> i32 { return oracle_unreachable_mod.used(); }

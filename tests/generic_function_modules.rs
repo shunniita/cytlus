@@ -58,7 +58,7 @@ fn both_compile_entries_keep_only_storage_used_by_single_source_instances() {
     let source = concat!(
         "struct Phantom<T> {} fn erase<T>() {} ",
         "struct Fixed {} extern \"C\" fn fixed(); ",
-        "fn entry() { erase::<Phantom<i32>>(); } fn main() {}",
+        "#[export] fn entry() { erase::<Phantom<i32>>(); } fn main() {}",
     );
     let input = CompileInput {
         source_name: "main.cyt",

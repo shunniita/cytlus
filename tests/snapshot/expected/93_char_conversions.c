@@ -26,20 +26,20 @@ static inline u32 cytlus_cast_u32_to_char(u32 cytlus_value) {
 }
 
 // Function Prototypes
-u32 code(u32 c);
-u32 widen(u8 b);
-u32 runtime(u32 v);
+static u32 code(u32 c);
+static u32 widen(u8 b);
+static u32 runtime(u32 v);
 static i32 cytlus_entry_body(void);
 
-u32 code(u32 c) {
+static u32 code(u32 c) {
     return c;
 }
 
-u32 widen(u8 b) {
+static u32 widen(u8 b) {
     return (u32)b;
 }
 
-u32 runtime(u32 v) {
+static u32 runtime(u32 v) {
     return cytlus_cast_u32_to_char(v);
 }
 

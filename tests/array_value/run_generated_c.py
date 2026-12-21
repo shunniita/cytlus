@@ -147,7 +147,9 @@ def main():
         )
 
     return_line = "    return "
-    insertion = const_c.rfind(return_line)
+    # The entry body is a separate function; the last return in the file belongs to the generated main.
+    main_start = const_c.find("int main(void)")
+    insertion = const_c.rfind(return_line, 0, main_start if main_start >= 0 else len(const_c))
     checks.append({"check": "const-mutation-insertion-point", "passed": insertion >= 0})
     mutant_files = {}
     if insertion >= 0:

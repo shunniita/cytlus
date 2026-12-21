@@ -42,11 +42,11 @@ static inline i32 cytlus_checked_mul_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 grade(i32 n);
-i32 sign(i32 n);
+static i32 grade(i32 n);
+static i32 sign(i32 n);
 static i32 cytlus_entry_body(void);
 
-i32 grade(i32 n) {
+static i32 grade(i32 n) {
     if (n >= 90) {
         return 4;
     } else if (n >= 80) {
@@ -58,7 +58,7 @@ i32 grade(i32 n) {
     }
 }
 
-i32 sign(i32 n) {
+static i32 sign(i32 n) {
     if (n > 0) {
         return 2;
     } else if (n < 0) {

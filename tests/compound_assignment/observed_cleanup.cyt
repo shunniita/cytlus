@@ -26,3 +26,12 @@ fn update(values: &mut Values, mode: i32) {
     }
     record(3);
 }
+
+// observed_cleanup.c is appended to the generated C, so it calls the static functions above
+// directly; this export only keeps them reachable (unreachable functions are not emitted).
+#[export] fn observed_cleanup_roots(mode: i32) -> i32 {
+    let mut values = Values { items: [0, 0] };
+    initialize(&mut values);
+    update(&mut values, mode);
+    return read_first(&values) + read_second(&values);
+}

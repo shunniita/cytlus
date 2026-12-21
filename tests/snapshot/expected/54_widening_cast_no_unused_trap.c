@@ -22,10 +22,10 @@ static inline i32 cytlus_cast_i8_to_i32(i8 cytlus_value) {
 }
 
 // Function Prototypes
-i32 widen(i8 v);
+static i32 widen(i8 v);
 static i32 cytlus_entry_body(void);
 
-i32 widen(i8 v) {
+static i32 widen(i8 v) {
     return cytlus_cast_i8_to_i32(v);
 }
 

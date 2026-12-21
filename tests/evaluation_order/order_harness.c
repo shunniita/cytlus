@@ -104,7 +104,7 @@ int main(int argc, char **argv) {
     else if (strcmp(argv[1], "aggregate-nested") == 0) result = ag_nested();
     else if (strcmp(argv[1], "aggregate-arguments") == 0) result = ag_arguments();
     else if (strcmp(argv[1], "aggregate-copy") == 0) result = ag_copy();
-    else if (strcmp(argv[1], "aggregate-return") == 0) result = ag_return().a;
+    else if (strcmp(argv[1], "aggregate-return") == 0) result = ag_return_a();
     else if (strcmp(argv[1], "aggregate-scalar") == 0) result = ag_scalar_projection();
     else if (strcmp(argv[1], "aggregate-projection") == 0) result = ag_array_projection();
     else if (strcmp(argv[1], "struct-trap") == 0) result = ag_trap_struct();

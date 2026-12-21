@@ -3689,7 +3689,7 @@ fn test(text: str) {
                     target: int(target_width, target_signed),
                 };
                 let source = format!(
-                    "fn convert(n: {source_name}) -> {target_name} {{ return n as {target_name}; }}"
+                    "#[export] fn convert(n: {source_name}) -> {target_name} {{ return n as {target_name}; }}"
                 );
                 let output = crate::compile(crate::CompileInput {
                     source_name: "cast-pair.cyt",

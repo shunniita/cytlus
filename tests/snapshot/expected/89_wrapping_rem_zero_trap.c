@@ -26,10 +26,10 @@ static inline u8 cytlus_wrapping_rem_u8(u8 cytlus_wrapping_value, u8 cytlus_wrap
 }
 
 // Function Prototypes
-u8 zero(void);
+static u8 zero(void);
 static i32 cytlus_entry_body(void);
 
-u8 zero(void) {
+static u8 zero(void) {
     return 0;
 }
 

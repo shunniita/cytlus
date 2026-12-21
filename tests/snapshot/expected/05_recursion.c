@@ -37,10 +37,10 @@ static inline i32 cytlus_checked_mul_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 factorial(i32 n);
+static i32 factorial(i32 n);
 static i32 cytlus_entry_body(void);
 
-i32 factorial(i32 n) {
+static i32 factorial(i32 n) {
     i32 cytlus_temp0;
     i32 cytlus_temp1;
 

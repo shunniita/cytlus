@@ -60,8 +60,8 @@ typedef struct cytlus_array_f32_2 {
 } cytlus_array_f32_2;
 
 // Function Prototypes
-i32 forward_call(i32 n);
-i32 normal_step(i32 expected);
+static i32 forward_call(i32 n);
+static i32 normal_step(i32 expected);
 i32 export_calls(void);
 i32 export_factorial(i32 n);
 bool export_even(i32 n);
@@ -76,11 +76,11 @@ extern void c_for(i32 value);
 extern i32 c_next(void);
 extern i32 c_sum(i32 a, i32 b);
 
-i32 forward_call(i32 n) {
+static i32 forward_call(i32 n) {
     return export_factorial(n);
 }
 
-i32 normal_step(i32 expected) {
+static i32 normal_step(i32 expected) {
     return c_step(expected);
 }
 

@@ -33,15 +33,15 @@ typedef struct cytlus_array_f32_1 {
 } cytlus_array_f32_1;
 
 // Function Prototypes
-f32 identity_float(f32 x);
-f32 literal_float(void);
+static f32 identity_float(f32 x);
+static f32 literal_float(void);
 static i32 cytlus_entry_body(void);
 
-f32 identity_float(f32 x) {
+static f32 identity_float(f32 x) {
     return x;
 }
 
-f32 literal_float(void) {
+static f32 literal_float(void) {
     return 0xa66666p-22f;
 }
 

@@ -47,10 +47,10 @@ typedef struct cytlus_generic_struct_2 {
 } cytlus_generic_struct_2;
 
 // Function Prototypes
-i32 read(cytlus_generic_struct_0 slot);
+static i32 read(cytlus_generic_struct_0 slot);
 i32 main(void);
 
-i32 read(cytlus_generic_struct_0 slot) {
+static i32 read(cytlus_generic_struct_0 slot) {
     return slot.value;
 }
 

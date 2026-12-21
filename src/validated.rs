@@ -385,6 +385,18 @@ impl<'a> ValidatedProgram<'a> {
             .is_some_and(|function| matches!(function.owner, FunctionOwner::Impl(_)))
     }
 
+    /// root module のトップレベルに定義した `main`。型引数付き・非 root・`#[export]` の `main` は意味解析が拒否する。
+    pub(crate) fn is_public_main(&self, id: FunctionId) -> bool {
+        !self.is_instance(id)
+            && matches!(
+                self.functions[id.0],
+                FunctionDeclaration::Defined(function)
+                    if function.owner == FunctionOwner::TopLevel
+                        && function.module == ModuleId(0)
+                        && function.name.value == "main"
+            )
+    }
+
     pub(crate) fn has_instances(&self) -> bool {
         self.functions.len() > self.program.functions.len() + self.program.extern_functions.len()
     }
@@ -1658,7 +1670,7 @@ fn caller() {
         let mut modules = crate::modules::InMemoryModuleSource::new();
         modules.add_file(
             "root.cyt",
-            "import model; fn take(shared: &[i32], mutable: &mut [i32], again: &mut [i32]) {}",
+            "import model; fn take(shared: &[i32], mutable: &mut [i32], again: &mut [i32]) {} fn main() -> i32 { let a: [i32; 1] = [1]; let mut b: [i32; 1] = [2]; let mut c: [i32; 1] = [3]; take(&a, &mut b, &mut c); return 0; }",
         );
         modules.add_file("model.cyt", "fn unused(xs: &[bool]) {}");
         let loaded = crate::modules::load_program("root.cyt", &modules).unwrap();
@@ -1680,7 +1692,7 @@ fn caller() {
         );
         let keep = crate::reachability::KeepSet::compute(&validated);
         assert!(keep.keeps_type(&shared) && keep.keeps_type(&mutable));
-        let unused = &validated.function_signature(FunctionId(1)).params[0].ty;
+        let unused = &validated.function_signature(FunctionId(2)).params[0].ty;
         assert!(!keep.keeps_type(unused));
         let names = crate::cnames::CNames::build_with_entry_plan(
             &validated,
@@ -1844,6 +1856,49 @@ fn caller() {
     }
 
     #[test]
+    fn public_main_is_only_the_root_top_level_definition() {
+        use crate::modules::{InMemoryModuleSource, load_program};
+        let mut sources = InMemoryModuleSource::new();
+        sources.add_file(
+            "root.cyt",
+            "import lib; trait Run { fn main(); } impl Run for i32 { fn main() {} } \
+             extern \"C\" fn external(); fn generic<T>(x: T) -> T { return x; } \
+             fn helper() {} fn main() { generic::<i32>(1); Run::<i32>::main(); lib.run(); }",
+        );
+        sources.add_file("lib.cyt", "pub fn run() {} fn helper() {}");
+        let loaded = load_program("root.cyt", &sources).unwrap();
+        let validated = generic_validated(&loaded.program);
+        let public: Vec<_> = (0..validated.function_count())
+            .map(FunctionId)
+            .filter(|id| validated.is_public_main(*id))
+            .collect();
+        assert_eq!(public.len(), 1);
+        let FunctionDeclaration::Defined(main) = validated.function(public[0]) else {
+            unreachable!("public main is defined");
+        };
+        assert_eq!(
+            (main.name.value.as_str(), main.module),
+            ("main", ModuleId(0))
+        );
+        assert_eq!(main.owner, FunctionOwner::TopLevel);
+        assert!(validated.has_instances());
+        assert!(validated.defined_functions().any(|(id, f)| {
+            validated.is_impl(id) && f.name.value == "main" && !validated.is_public_main(id)
+        }));
+        assert!(
+            validated
+                .extern_functions()
+                .all(|(id, _)| !validated.is_public_main(id))
+        );
+        assert!(
+            (0..validated.function_count())
+                .map(FunctionId)
+                .filter(|id| validated.is_instance(*id))
+                .all(|id| !validated.is_public_main(id))
+        );
+    }
+
+    #[test]
     fn generic_c_names_use_concrete_ids_and_preserve_singletons() {
         let program = parse_ok(
             "struct Box<T> { value: T } struct Plain { value: i32 }
@@ -1886,7 +1941,7 @@ fn caller() {
             previous = position;
         }
         let kept = crate::reachability::KeepSet::compute(&validated);
-        assert!(!matches!(kept, crate::reachability::KeepSet::All));
+        assert!(!kept.keeps_type(&ResolvedType::Struct(crate::types::StructId(1000))));
         assert_eq!(validated.type_definitions().len(), 8);
         assert!(!names.empty_struct_member().is_empty());
         let repeated = generic_validated(&program);

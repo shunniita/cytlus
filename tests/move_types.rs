@@ -1844,7 +1844,7 @@ int main(void) {
 fn copy_self_assignments_keep_their_c_even_with_a_shadowing_move_local() {
     for prefix in ["", "#[move] struct Handle { n: i32 }"] {
         let source = format!(
-            "{prefix} struct Copy {{ n: i32 }} fn run() -> i32 {{ let mut x = Copy {{ n: 1 }}; x = x; return x.n; }}"
+            "{prefix} struct Copy {{ n: i32 }} #[export] fn run() -> i32 {{ let mut x = Copy {{ n: 1 }}; x = x; return x.n; }}"
         );
         let c = compile(CompileInput {
             source_name: "copy.cyt",
@@ -1855,7 +1855,7 @@ fn copy_self_assignments_keep_their_c_even_with_a_shadowing_move_local() {
     }
     let c = compile(CompileInput {
         source_name: "shadow.cyt",
-        source: "#[move] struct Handle { n: i32 } struct Copy { n: i32 } fn run() -> i32 { let mut x = Copy { n: 1 }; x = x; if true { let mut x = Handle { n: 2 }; x = x; x; } x = x; return x.n; }",
+        source: "#[move] struct Handle { n: i32 } struct Copy { n: i32 } #[export] fn run() -> i32 { let mut x = Copy { n: 1 }; x = x; if true { let mut x = Handle { n: 2 }; x = x; x; } x = x; return x.n; }",
     })
     .unwrap();
     assert_eq!(c.matches("x = x;").count(), 2, "{c}");

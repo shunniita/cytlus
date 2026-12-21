@@ -354,7 +354,7 @@ fn run_c(source: &str, support: &str, expected_code: i32, extra_flags: &[&str]) 
 #[test]
 fn generated_c_for_let_else_option_some() {
     // Requirements: 4.2, 5.1
-    let source = "import std; fn f(o: std.Option<i32>) -> i32 { let std.Option::Some(v) = o else { return 0; }; return v; }";
+    let source = "import std; fn f(o: std.Option<i32>) -> i32 { let std.Option::Some(v) = o else { return 0; }; return v; } fn main() -> i32 { return f(std.Option::<i32>::Some(1)); }";
     let c = compile(CompileInput {
         source_name: "main.cyt",
         source,

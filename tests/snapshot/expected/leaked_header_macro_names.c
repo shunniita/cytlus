@@ -33,10 +33,10 @@ typedef struct Report {
 } Report;
 
 // Function Prototypes
-i32 check(i32 cytlus_errno_0);
+static i32 check(i32 cytlus_errno_0);
 static i32 cytlus_entry_body(void);
 
-i32 check(i32 cytlus_errno_0) {
+static i32 check(i32 cytlus_errno_0) {
     i32 cytlus_temp0;
 
     const i32 cytlus_EINVAL = (cytlus_temp0 = cytlus_errno_0, cytlus_checked_add_i32(cytlus_temp0, 1));

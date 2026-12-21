@@ -17,7 +17,7 @@ fn emit(source: &str) -> String {
 fn fixed_width_and_pending_operands_use_their_final_integer_type() {
     for ty in ["i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64"] {
         let c = emit(&format!(
-            "fn f(x: {ty}) -> {ty} {{ return saturating_sub(saturating_add(x, 1), 2); }}"
+            "#[export] fn f(x: {ty}) -> {ty} {{ return saturating_sub(saturating_add(x, 1), 2); }}"
         ));
         for op in ["add", "sub"] {
             assert_eq!(
@@ -28,14 +28,14 @@ fn fixed_width_and_pending_operands_use_their_final_integer_type() {
             );
         }
         let c = emit(&format!(
-            "fn f() -> {ty} {{ let x = saturating_add(saturating_sub(1, 2), 3) + 4{ty}; return x; }}"
+            "#[export] fn f() -> {ty} {{ let x = saturating_add(saturating_sub(1, 2), 3) + 4{ty}; return x; }}"
         ));
         assert!(
             c.contains(&format!("static inline {ty} cytlus_saturating_add_{ty}(")),
             "{c}"
         );
     }
-    let c = emit("fn f() -> i32 { let x = saturating_add(1, 2); return x; }");
+    let c = emit("#[export] fn f() -> i32 { let x = saturating_add(1, 2); return x; }");
     assert!(
         c.contains("static inline i32 cytlus_saturating_add_i32("),
         "{c}"
@@ -144,7 +144,7 @@ fn constants_functions_and_array_lengths_accept_saturating_calls() {
 #[test]
 fn helpers_share_names_safely_and_follow_instantiated_body_reachability() {
     let c = emit(
-        "fn cytlus_saturating_add_i32() -> i32 { return 1; } fn cytlus_saturating_lhs() -> i32 { return 2; } fn f(x: i32) -> i32 { return saturating_add(saturating_add(x, cytlus_saturating_lhs()), cytlus_saturating_add_i32()); }",
+        "fn cytlus_saturating_add_i32() -> i32 { return 1; } fn cytlus_saturating_lhs() -> i32 { return 2; } #[export] fn f(x: i32) -> i32 { return saturating_add(saturating_add(x, cytlus_saturating_lhs()), cytlus_saturating_add_i32()); }",
     );
     assert_eq!(
         c.lines()

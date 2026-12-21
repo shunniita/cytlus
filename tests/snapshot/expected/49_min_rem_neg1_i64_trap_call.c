@@ -32,10 +32,10 @@ static inline i64 cytlus_checked_sub_i64(i64 lhs, i64 rhs) {
 }
 
 // Function Prototypes
-i64 rem_by(i64 m, i64 d);
+static i64 rem_by(i64 m, i64 d);
 static i32 cytlus_entry_body(void);
 
-i64 rem_by(i64 m, i64 d) {
+static i64 rem_by(i64 m, i64 d) {
     i64 cytlus_temp0;
 
     return cytlus_temp0 = m, cytlus_checked_rem_i64(cytlus_temp0, d);

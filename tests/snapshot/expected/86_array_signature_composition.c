@@ -52,39 +52,39 @@ typedef struct cytlus_array_i32_2 {
 } cytlus_array_i32_2;
 
 // Function Prototypes
-cytlus_array_i32_2 make(void);
-cytlus_array_i32_2 make_n(i32 n);
-i32 take(cytlus_array_i32_2 a);
-i32 index(void);
-cytlus_array_i32_2 trap_array(void);
-cytlus_array_i32_2 rec(i32 n);
+static cytlus_array_i32_2 make(void);
+static cytlus_array_i32_2 make_n(i32 n);
+static i32 take(cytlus_array_i32_2 a);
+static i32 index(void);
+static cytlus_array_i32_2 trap_array(void);
+static cytlus_array_i32_2 rec(i32 n);
 static i32 cytlus_entry_body(void);
 
-cytlus_array_i32_2 make(void) {
+static cytlus_array_i32_2 make(void) {
     cytlus_array_i32_2 cytlus_temp0;
 
     return cytlus_temp0.cytlus_items[0] = 3, cytlus_temp0.cytlus_items[1] = 4, cytlus_temp0;
 }
 
-cytlus_array_i32_2 make_n(i32 n) {
+static cytlus_array_i32_2 make_n(i32 n) {
     i32 cytlus_temp1;
     cytlus_array_i32_2 cytlus_temp2;
 
     return cytlus_temp2.cytlus_items[0] = n, cytlus_temp2.cytlus_items[1] = (cytlus_temp1 = n, cytlus_checked_add_i32(cytlus_temp1, 1)), cytlus_temp2;
 }
 
-i32 take(cytlus_array_i32_2 a) {
+static i32 take(cytlus_array_i32_2 a) {
     i32 cytlus_temp3;
     i32 cytlus_temp4;
 
     return cytlus_temp3 = (cytlus_temp4 = a.cytlus_items[0], cytlus_checked_mul_i32(cytlus_temp4, 10)), cytlus_checked_add_i32(cytlus_temp3, a.cytlus_items[1]);
 }
 
-i32 index(void) {
+static i32 index(void) {
     return 1;
 }
 
-cytlus_array_i32_2 trap_array(void) {
+static cytlus_array_i32_2 trap_array(void) {
     i32 cytlus_temp5;
     cytlus_array_i32_2 cytlus_temp6;
 
@@ -93,7 +93,7 @@ cytlus_array_i32_2 trap_array(void) {
     return cytlus_temp6.cytlus_items[0] = trapped, cytlus_temp6.cytlus_items[1] = 0, cytlus_temp6;
 }
 
-cytlus_array_i32_2 rec(i32 n) {
+static cytlus_array_i32_2 rec(i32 n) {
     i32 cytlus_temp7;
     i32 cytlus_temp8;
     cytlus_array_i32_2 cytlus_temp9;

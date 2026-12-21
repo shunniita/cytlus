@@ -53,66 +53,66 @@ typedef struct cytlus_tuple_1 {
 } cytlus_tuple_1;
 
 // Function Prototypes
-i32 literal(u32 c);
-i32 class(u32 c);
-i32 exhaustive(u32 c);
-i32 guarded(u32 c, bool on);
-i32 slot(cytlus_enum_Slot s);
-i32 pair(Pair p);
-i32 tuple(cytlus_tuple_0 t);
-i32 opt(cytlus_generic_enum_1 o);
-i32 first_lower(u32 c);
+static i32 literal(u32 c);
+static i32 class(u32 c);
+static i32 exhaustive(u32 c);
+static i32 guarded(u32 c, bool on);
+static i32 slot(cytlus_enum_Slot s);
+static i32 pair(Pair p);
+static i32 tuple(cytlus_tuple_0 t);
+static i32 opt(cytlus_generic_enum_1 o);
+static i32 first_lower(u32 c);
 static i32 cytlus_entry_body(void);
 
-i32 literal(u32 c) {
+static i32 literal(u32 c) {
     u32 cytlus_temp0;
 
     return cytlus_temp0 = c, cytlus_temp0 == 120 ? 1 : cytlus_temp0 == 12354 ? 2 : cytlus_temp0 == 128512 ? 3 : cytlus_temp0 == 0 ? 4 : 0;
 }
 
-i32 class(u32 c) {
+static i32 class(u32 c) {
     u32 cytlus_temp1;
 
     return cytlus_temp1 = c, (cytlus_temp1 >= 48 && cytlus_temp1 < 58) ? 1 : (cytlus_temp1 >= 97 && cytlus_temp1 < 122) || (cytlus_temp1 >= 65 && cytlus_temp1 < 91) ? 2 : cytlus_temp1 == 122 ? 3 : (cytlus_temp1 >= 55295 && cytlus_temp1 < 57345) ? 4 : (cytlus_temp1 >= 65536 && cytlus_temp1 < 1114112) ? 5 : 6;
 }
 
-i32 exhaustive(u32 c) {
+static i32 exhaustive(u32 c) {
     u32 cytlus_temp2;
 
     return cytlus_temp2 = c, cytlus_temp2 < 55296 ? 1 : 2;
 }
 
-i32 guarded(u32 c, bool on) {
+static i32 guarded(u32 c, bool on) {
     u32 cytlus_temp3;
 
     return cytlus_temp3 = c, (cytlus_temp3 == 120) && (on) ? 1 : cytlus_temp3 == 120 ? 2 : ((cytlus_temp3 >= 97 && cytlus_temp3 < 103)) && (on) ? 3 : 4;
 }
 
-i32 slot(cytlus_enum_Slot s) {
+static i32 slot(cytlus_enum_Slot s) {
     cytlus_enum_Slot cytlus_temp4;
 
     return cytlus_temp4 = s, (cytlus_temp4.cytlus_tag == UINT64_C(0) && cytlus_temp4.cytlus_payload.cytlus_variant_0.cytlus_field_0 >= 97 && cytlus_temp4.cytlus_payload.cytlus_variant_0.cytlus_field_0 < 110) ? 1 : cytlus_temp4.cytlus_tag == UINT64_C(0) ? 2 : 3;
 }
 
-i32 pair(Pair p) {
+static i32 pair(Pair p) {
     Pair cytlus_temp5;
 
     return cytlus_temp5 = p, (cytlus_temp5.a == 113 && cytlus_temp5.b == 1) ? 1 : (cytlus_temp5.a >= 97 && cytlus_temp5.a < 113) ? 2 : 3;
 }
 
-i32 tuple(cytlus_tuple_0 t) {
+static i32 tuple(cytlus_tuple_0 t) {
     cytlus_tuple_0 cytlus_temp6;
 
     return cytlus_temp6 = t, (((cytlus_temp6.cytlus_element_0 == 97) || (cytlus_temp6.cytlus_element_0 == 98)) && cytlus_temp6.cytlus_element_1) ? 1 : (cytlus_temp6.cytlus_element_0 >= 99 && cytlus_temp6.cytlus_element_0 < 102) ? 2 : !cytlus_temp6.cytlus_element_1 ? 3 : 4;
 }
 
-i32 opt(cytlus_generic_enum_1 o) {
+static i32 opt(cytlus_generic_enum_1 o) {
     cytlus_generic_enum_1 cytlus_temp7;
 
     return cytlus_temp7 = o, (cytlus_temp7.cytlus_tag == UINT64_C(1) && cytlus_temp7.cytlus_payload.cytlus_variant_1.cytlus_field_0 >= 128 && cytlus_temp7.cytlus_payload.cytlus_variant_1.cytlus_field_0 < 1114112) ? 1 : cytlus_temp7.cytlus_tag == UINT64_C(1) ? 2 : 3;
 }
 
-i32 first_lower(u32 c) {
+static i32 first_lower(u32 c) {
     u32 cytlus_temp8;
 
     cytlus_temp8 = c;

@@ -21,7 +21,7 @@ fn assert_prototypes(root_prefix: &str, additional_c: &[&str]) {
 {root_prefix}
 #[repr(C)] struct Point {{ x: i32 }}
 extern "C" fn inspect(read: &Point, write: &mut Point, count: i32, value: Point, index: &u32);
-fn run() {{ api.invoke(); }}
+#[export] fn run() {{ api.invoke(); }}
 "#
     );
     let mut sources = modules(&root, "#[repr(C)] pub struct Segment { x: i32 }");
@@ -447,7 +447,7 @@ fn std_import_preserves_declaration_diagnostics() {
 
 const CUSTOM_GENERIC: &str = "\
 struct Box<T> { value: T }
-fn instantiate() -> i32 { let x = Box::<i32>{ value: 3 }; return x.value; }
+#[export] fn instantiate() -> i32 { let x = Box::<i32>{ value: 3 }; return x.value; }
 ";
 
 #[test]
@@ -534,7 +534,7 @@ fn assert_inspect_prototype(c: &str) {
 
 fn assert_merged_signatures(prefix: &str) {
     let root = format!(
-        "import api; import peer;\n{prefix}\nfn run() -> i32 {{ return api.call() + peer.call(); }}"
+        "import api; import peer;\n{prefix}\n#[export] fn run() -> i32 {{ return api.call() + peer.call(); }}"
     );
     let mut sources = modules(&root, SIGNATURE_TYPES);
     sources.add_file(
@@ -625,7 +625,7 @@ fn ordinary_reachability_keeps_root_and_only_reachable_imported_signatures() {
 #[repr(C)] struct RootOnly { x: i32 }
 #[repr(C)] struct RootArg { x: i32 }
 extern "C" fn root_kept(p: &RootArg);
-fn run() { m.invoke(); }
+#[export] fn run() { m.invoke(); }
 "#;
     let module = r#"
 #[repr(C)] struct Segment { start: Point, end: Point }
@@ -724,6 +724,12 @@ fn assert_borrowing_accepted(prefix: &str, additional_c: &[&str]) {
     c_edit(&mut a, &mut b);
     c_edit(&mut seg.start, &mut seg.end);
     c_step(a, &mut a);
+}
+fn main() -> i32 {
+    let mut a = make();
+    let mut b = make();
+    run(&a, &mut b, 0);
+    return 0;
 }
 "#,
         );
@@ -895,7 +901,7 @@ fn custom_generic_type_preserves_borrowing_and_fixed_signatures() {
 
 const GENERIC_FUNCTION: &str = "\
 fn identity<T>(value: T) -> T { return value; }
-fn instance_control() -> i32 { return identity::<i32>(7); }
+#[export] fn instance_control() -> i32 { return identity::<i32>(7); }
 ";
 
 #[test]
@@ -909,7 +915,7 @@ fn relay{type_param}(value: {ty}, a: &mut S, b: &mut S) -> {ty} {{
     c_edit(&a, {write});
     return value;
 }}
-fn run() -> i32 {{
+#[export] fn run() -> i32 {{
     let mut p = S {{ x: 1 }};
     let mut q = S {{ x: 2 }};
     return relay{type_arg}(7, &mut p, &mut q);
@@ -963,6 +969,10 @@ extern "C" fn c_head() -> i32;
 extern "C" fn c_index() -> i32;
 extern "C" fn c_tail() -> i32;
 extern "C" fn c_apply(head: i32, read: &Packet, value: i32, write: &mut Packet, tail: i32) -> i32;
+#[export] fn try_root(n: i32) -> i32 {
+    try_apply(std.Result::<i32, i32>::Ok(n));
+    return 0;
+}
 fn try_apply(input: std.Result<i32, i32>) -> std.Result<i32, i32> {
     let mut p = Packet { x: 1 };
     let mut points: [Packet; 2] = [p, p];
@@ -1010,6 +1020,7 @@ fn postfix_argument_preserves_borrow_conflicts_declaration_errors_and_fixed_sign
     let ordinary = POSTFIX_CALL
         .replace("import std;\n", "")
         .replace("std.Result<i32, i32>", "i32")
+        .replace("std.Result::<i32, i32>::Ok(n)", "n")
         .replace("input?", "input")
         .replace("std.Result::<i32, i32>::Ok(value)", "value");
     for source in [ordinary.as_str(), POSTFIX_CALL] {

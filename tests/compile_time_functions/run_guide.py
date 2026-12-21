@@ -14,8 +14,9 @@ from run_integration import digest, run, save
 def check_emission(c):
     if any(name in c for name in ("CAPACITY", "THRESHOLD", "WIDE", "SAFE", "SIGNED")):
         raise ValueError("CTFE declarations leaked into runtime initialization")
-    if len(re.findall(r"\bcells\s*\(", c)) != 3 or len(re.findall(r"\bchoose\s*\(", c)) != 2:
-        raise ValueError("expected prototypes, definitions, and one ordinary cells runtime call")
+    # choose is reached only from constants, so it is not emitted at all.
+    if len(re.findall(r"\bcells\s*\(", c)) != 3 or re.search(r"\bchoose\s*\(", c):
+        raise ValueError("expected cells prototype, definition and one runtime call, and no choose")
     if not re.search(r"\bcytlus_items\s*\[\s*6\s*\]", c):
         raise ValueError("the buffer must have a numeric fixed dimension of six")
 

@@ -104,7 +104,7 @@ fn len(bytes: &[u8]) -> i64 { return bytes.len; }
 #[export] fn kept() -> i64 { let text = "text"; return len(&text.bytes[0..1]); }
 "#;
     let used = format!(
-        "{source}\nfn force_whole_view() -> i64 {{ return byte_view_library.whole(\"Hi\"); }}"
+        "{source}\n#[export] fn force_whole_view() -> i64 {{ return byte_view_library.whole(\"Hi\"); }}"
     );
     for (suffix, source, expected) in [("range", source, 0), ("whole", used.as_str(), 2)] {
         let output = compile(&format!("byte-view-kept-{suffix}"), source, true);

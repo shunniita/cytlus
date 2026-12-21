@@ -118,7 +118,7 @@ fn array_foreach_snapshots_values_once_and_preserves_nested_elements() {
 extern "C" fn mark(value: i32);
 fn make() -> [i32; 3] { mark(90); return [1, 2, 3]; }
 fn first(value: &i32) -> i32 { return value; }
-fn run() {
+#[export] fn run() {
     for item in make() { mark(first(&item)); defer mark(item + 10); }
     let mut items: [i32; 3] = [4, 5, 6];
     for item in items { items[1] = 99; mark(item); }
@@ -168,7 +168,7 @@ fn generic<T>(items: [T; 2], fallback: T) -> T {
 fn borrowed(items: &[Cell; 2]) {
     for item in items { mark(read_cell(&item)); mark(read(&item.values)); }
 }
-fn run() {
+#[export] fn run() {
     let item: [Cell; 2] = make();
     for item in item {
         mark(item.values[index(0)]);
@@ -216,7 +216,7 @@ fn make() -> Holder {
 fn mutate(items: &mut [i32; 2]) {
     for item in items { items[1] = 99; mark(item); }
 }
-fn run() {
+#[export] fn run() {
     for item in make().grid[index(1)] { mark(item); }
     for item in Holder { grid: [[index(5), index(6)], [index(7), index(8)]] }.grid[index(0)] {
         mark(item);
@@ -245,7 +245,7 @@ fn run() {
 #[test]
 fn integer_ranges_emit_semantic_sequences_and_stop_before_overflow() {
     let mut source = String::from(
-        "extern \"C\" fn mark(value: i64); extern \"C\" fn mark_unsigned(value: u64); fn run() {",
+        "extern \"C\" fn mark(value: i64); extern \"C\" fn mark_unsigned(value: u64); #[export] fn run() {",
     );
     for ty in ["i8", "i16", "i32", "i64"] {
         source += &format!(
@@ -296,7 +296,7 @@ extern "C" fn mark(value: i32);
 fn read(value: &i32) -> i32 { return value; }
 fn nested<T>() { if true { for i in 0..2 { mark(i); } } }
 fn borrowed(i: &i32) { for i in i..(i + 1) { mark(read(&i)); } mark(i); }
-fn run() -> i32 {
+#[export] fn run() -> i32 {
     let i = 7;
     for i in header(0)..header(3) step header(1) {
         mark(read(&i));
@@ -322,15 +322,15 @@ fn run() -> i32 {
 
 #[test]
 fn dynamic_zero_traps_even_for_empty_range_after_all_headers() {
-    let source = "extern \"C\" fn header(value: i32) -> i32; extern \"C\" fn mark(value: i32); fn abort() -> i32 { return 1; } fn cytlus_trap_handler() -> i32 { return 1; } fn run() { for i in header(2)..header(2) step header(0) { mark(abort()); mark(cytlus_trap_handler()); mark(i); } }";
+    let source = "extern \"C\" fn header(value: i32) -> i32; extern \"C\" fn mark(value: i32); fn abort() -> i32 { return 1; } fn cytlus_trap_handler() -> i32 { return 1; } #[export] fn run() { for i in header(2)..header(2) step header(0) { mark(abort()); mark(cytlus_trap_handler()); mark(i); } }";
     let harness = "#include <stdio.h>\n#include <stdlib.h>\ni32 header(i32 v) { printf(\"h%d,\", v); fflush(stdout); return v; }\nvoid mark(i32 v) { printf(\"body%d,\", v); }\nvoid cytlus_trap_handler(void) { exit(77); }\nint main(void) { run(); puts(\"continued\"); return 0; }";
     for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
         for (case, source) in [
             ("zero", source.to_owned()),
             (
                 "zero-generic",
-                source.replace("fn run() {", "fn iterate<T>() {")
-                    + " fn run() { iterate::<i8>(); }",
+                source.replace("#[export] fn run() {", "fn iterate<T>() {")
+                    + " #[export] fn run() { iterate::<i8>(); }",
             ),
         ] {
             let output = execute(case, &source, harness, profile);
@@ -359,7 +359,7 @@ fn earlier_header_traps_prevent_later_header_effects() {
         ),
     ] {
         let source = format!(
-            "extern \"C\" fn header(value: i32) -> i32; extern \"C\" fn mark(value: i32); fn run() {{ for i in {header} {{ mark(i); }} }}"
+            "extern \"C\" fn header(value: i32) -> i32; extern \"C\" fn mark(value: i32); #[export] fn run() {{ for i in {header} {{ mark(i); }} }}"
         );
         for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
             let output = execute(case, &source, harness, profile);
@@ -375,7 +375,7 @@ fn earlier_header_traps_prevent_later_header_effects() {
 #[test]
 fn inclusive_ranges_emit_endpoints_and_stop_normally_at_integer_limits() {
     let mut source = String::from(
-        "extern \"C\" fn mark(value: i64); extern \"C\" fn mark_unsigned(value: u64); fn run() {",
+        "extern \"C\" fn mark(value: i64); extern \"C\" fn mark_unsigned(value: u64); #[export] fn run() {",
     );
     for ty in ["i8", "i16", "i32", "i64"] {
         source += &format!(
@@ -425,7 +425,7 @@ extern "C" fn header(value: i32) -> i32;
 extern "C" fn mark(value: i32);
 fn read(value: &i32) -> i32 { return value; }
 fn nested<T>() { if true { for i in 0..=1 { mark(i); } } }
-fn run() -> i32 {
+#[export] fn run() -> i32 {
     let i = 7;
     for i in header(1)..=header(3) step header(2) {
         mark(read(&i));
@@ -463,7 +463,7 @@ fn inclusive_dynamic_zero_traps_before_equal_or_reverse_range_entry() {
         ),
     ] {
         let source = format!(
-            "extern \"C\" fn header(value: i32) -> i32; extern \"C\" fn mark(value: i32); fn iterate<T>() {{ for i in header(2)..=header({end}) step {stride} {{ mark(i); }} }} fn run() {{ iterate::<i8>(); }}"
+            "extern \"C\" fn header(value: i32) -> i32; extern \"C\" fn mark(value: i32); fn iterate<T>() {{ for i in header(2)..=header({end}) step {stride} {{ mark(i); }} }} #[export] fn run() {{ iterate::<i8>(); }}"
         );
         for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
             let output = execute(case, &source, harness, profile);
@@ -494,7 +494,7 @@ fn inclusive_ranges_keep_header_and_binding_diagnostics() {
         ),
         ("0..=2", "i = 1;", "immutable", "i = 1"),
     ] {
-        let source = format!("fn run() {{ for i in {header} {{ {body} }} }}");
+        let source = format!("#[export] fn run() {{ for i in {header} {{ {body} }} }}");
         let failure = compile_with_profile(
             CompileInput {
                 source_name: "inclusive.cyt",

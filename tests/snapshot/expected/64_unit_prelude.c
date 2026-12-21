@@ -22,14 +22,14 @@ typedef struct Record {
 } Record;
 
 // Function Prototypes
-void explicit(void);
-void omitted(void);
+static void explicit(void);
+static void omitted(void);
 static i32 cytlus_entry_body(void);
 
-void explicit(void) {
+static void explicit(void) {
 }
 
-void omitted(void) {
+static void omitted(void) {
     explicit();
 }
 

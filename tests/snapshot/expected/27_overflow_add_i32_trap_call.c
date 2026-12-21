@@ -27,10 +27,10 @@ static inline i32 cytlus_checked_add_i32(i32 lhs, i32 rhs) {
 }
 
 // Function Prototypes
-i32 overflow_add(void);
+static i32 overflow_add(void);
 static i32 cytlus_entry_body(void);
 
-i32 overflow_add(void) {
+static i32 overflow_add(void) {
     i32 cytlus_temp0;
 
     const i32 a = 2147483647;

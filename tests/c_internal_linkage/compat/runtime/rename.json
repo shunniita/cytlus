@@ -1,0 +1,13 @@
+{
+ "compiler": "gcc",
+ "exit_code": 0,
+ "flags": [
+  "-std=c11",
+  "-Wall",
+  "-Wextra",
+  "-Werror"
+ ],
+ "input": "tests/c_internal_linkage/compat/inputs/rename.cyt",
+ "profile": "hosted",
+ "stdout": ""
+}

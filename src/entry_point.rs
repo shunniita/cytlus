@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
 use crate::TargetProfile;
-use crate::ast::{FunctionOwner, ModuleId};
 use crate::cmacros::{LimitsMacroKind, limits_macro_kind};
 use crate::diagnostic::{Diagnostic, Span};
 use crate::reachability::KeepSet;
@@ -55,12 +54,10 @@ pub(crate) fn plan_entry_point(
             Ok(EntryPointPlan::None)
         };
     }
-    let Some((id, function)) = validated.defined_functions().find(|(id, function)| {
-        !validated.is_instance(*id)
-            && function.owner == FunctionOwner::TopLevel
-            && function.module == ModuleId(0)
-            && function.name.value == "main"
-    }) else {
+    let Some((id, function)) = validated
+        .defined_functions()
+        .find(|(id, _)| validated.is_public_main(*id))
+    else {
         return Ok(EntryPointPlan::HostedLibrary {
             names: plan_limits_names(validated, keep_set, locate, uses_c_int)?,
         });
@@ -306,7 +303,10 @@ mod tests {
             let loaded = load_program("root.cyt", &sources).unwrap();
             let validated = validate_program(&loaded.program).unwrap();
             let keep = KeepSet::compute(&validated);
-            assert_eq!(matches!(keep, KeepSet::All), !imports);
+            assert_eq!(
+                keep.keeps_type(&ResolvedType::Struct(crate::types::StructId(100))),
+                !imports
+            );
             let errors = plan_entry_point(
                 &validated,
                 TargetProfile::Hosted,
@@ -384,9 +384,12 @@ mod tests {
         assert!(!c.contains("CHAR_BIT"));
         assert!(!c.contains("LONG_WIDTH"));
 
-        let errors = plan_entry_point(&validated, TargetProfile::Hosted, &KeepSet::All, &|_| {
-            String::new()
-        })
+        let errors = plan_entry_point(
+            &validated,
+            TargetProfile::Hosted,
+            &KeepSet::compute_for_entry(&validated, true),
+            &|_| String::new(),
+        )
         .unwrap_err();
         assert_eq!(
             errors,
@@ -396,7 +399,7 @@ mod tests {
             )]
         );
         let c = crate::codegen::CodeGenerator::new(&validated)
-            .with_keep_set(KeepSet::All)
+            .with_keep_set(KeepSet::compute_for_entry(&validated, true))
             .generate();
         assert!(c.contains("extern void CHAR_BIT(void);"));
         assert!(c.contains("extern void LONG_WIDTH(void);"));

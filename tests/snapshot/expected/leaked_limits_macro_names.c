@@ -36,10 +36,10 @@ typedef struct cytlus_CHAR_BIT {
 } cytlus_CHAR_BIT;
 
 // Function Prototypes
-i32 increment(i32 cytlus_SCHAR_MIN);
+static i32 increment(i32 cytlus_SCHAR_MIN);
 static void cytlus_entry_body(void);
 
-i32 increment(i32 cytlus_SCHAR_MIN) {
+static i32 increment(i32 cytlus_SCHAR_MIN) {
     i32 cytlus_temp0;
 
     return cytlus_temp0 = cytlus_SCHAR_MIN, cytlus_checked_add_i32(cytlus_temp0, 1);

@@ -1,0 +1,5 @@
+extern "C" fn big() -> i32;
+
+fn bump(x: i32) -> i32 { return x + 1; }
+
+fn main() -> i32 { return bump(big()); }

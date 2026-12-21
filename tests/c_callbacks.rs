@@ -936,9 +936,9 @@ fn callback_arguments_compare_the_full_abi_signature() {
 fn callback_selection_is_body_scoped_for_generic_and_literal_bodies() {
     use cytlus::types::{BodyId, BodyOwner, FunctionId};
     for source in [
-        "extern \"C\" fn install(handler: fn() -> Unit); #[callback] fn handler() {} fn caller<T>(value: T) { install(handler); } fn entry() { caller::<i32>(1); caller::<bool>(false); }",
-        "extern \"C\" fn install(handler: fn() -> Unit); #[callback] fn handler() {} fn invoke(f: fn() -> Unit) { f(); } fn caller<T>(value: T) { invoke(fn() -> Unit { install(handler); }); } fn entry() { caller::<i32>(1); caller::<bool>(false); }",
-        "extern \"C\" fn install(handler: fn() -> Unit); #[callback] fn handler() {} fn invoke(f: fn() -> Unit) { f(); } fn caller() { invoke(fn() -> Unit { install(handler); }); }",
+        "extern \"C\" fn install(handler: fn() -> Unit); #[callback] fn handler() {} fn caller<T>(value: T) { install(handler); } #[export] fn entry() { caller::<i32>(1); caller::<bool>(false); }",
+        "extern \"C\" fn install(handler: fn() -> Unit); #[callback] fn handler() {} fn invoke(f: fn() -> Unit) { f(); } fn caller<T>(value: T) { invoke(fn() -> Unit { install(handler); }); } #[export] fn entry() { caller::<i32>(1); caller::<bool>(false); }",
+        "extern \"C\" fn install(handler: fn() -> Unit); #[callback] fn handler() {} fn invoke(f: fn() -> Unit) { f(); } #[export] fn caller() { invoke(fn() -> Unit { install(handler); }); }",
     ] {
         let mut parser = Parser::new(Lexer::new(source.to_string()));
         let program = parser.parse_program();
@@ -1080,7 +1080,7 @@ fn callback_states_reuse_borrow_move_and_full_expression_checks() {
 fn callback_selection_with_effectful_siblings_emits_the_static_entry() {
     for suffix in ["", GENERIC_PATH] {
         let source = format!(
-            "extern \"C\" fn install(before: i32, handler: fn(&mut i32) -> Unit, #[callback_data(handler)] state: &mut i32, after: i32); #[callback] fn handler(state: &mut i32) {{}} fn effect() -> i32 {{ return 1; }} fn caller() {{ let mut state = 0; install(effect(), handler, &mut state, effect()); state = 2; }}{suffix}"
+            "extern \"C\" fn install(before: i32, handler: fn(&mut i32) -> Unit, #[callback_data(handler)] state: &mut i32, after: i32); #[callback] fn handler(state: &mut i32) {{}} fn effect() -> i32 {{ return 1; }} #[export] fn caller() {{ let mut state = 0; install(effect(), handler, &mut state, effect()); state = 2; }}{suffix}"
         );
         let mut parser = Parser::new(Lexer::new(source.clone()));
         let program = parser.parse_program();
@@ -1103,6 +1103,14 @@ extern "C" type Handle;
 extern "C" fn mixed(before: i32, #[length_of(bytes)] n: i8, cb: fn(c_int, &mut Handle) -> c_int, #[callback_data(cb)] state: &mut Handle, bytes: &[u8], text: str, other: &Handle, after: i32) -> std.Option<Handle>;
 #[callback] fn handler(value: c_int, state: &mut Handle) -> c_int { return value; }
 extern "C" fn mark(value: i32) -> i32;
+extern "C" fn open() -> Handle;
+fn main() -> i32 {
+    let mut state: Handle = open();
+    let other: Handle = open();
+    ordinary(&mut state, &other);
+    let kept = propagated(&mut state, &other);
+    return 0;
+}
 fn next() -> std.Option<i32> { return std.Option::<i32>::Some(mark(2)); }
 fn ordinary(state: &mut Handle, other: &Handle) {
     let bytes: [u8; 1] = [1];

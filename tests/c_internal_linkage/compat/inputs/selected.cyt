@@ -1,0 +1,8 @@
+// 6.6 hosted accepts, freestanding rejects io import: keep main. Drop dead, io, bounds checks and c_int requirements.
+import io;
+fn dead(i: i32) -> i32 {
+    let xs: [i32; 2] = [1, 2];
+    io.print(xs[i]);
+    return i as c_int as i32;
+}
+fn main() -> i32 { return 0; }

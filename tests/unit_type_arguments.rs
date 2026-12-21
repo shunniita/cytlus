@@ -452,6 +452,7 @@ fn run(c: bool) -> std.Result<i32, i32> {
     (if c { match (c) { true => log(3), false => log(4) } } else { log(0) });
     return r();
 }
+fn main() -> i32 { run(true); return 0; }
 "#;
     let c = compile(CompileInput {
         source_name: "main.cyt",
@@ -1050,9 +1051,17 @@ fn bundled_unit_propagation_checks_the_operand_and_destination() {
 
 #[test]
 fn bundled_unit_statements_save_only_the_input_before_testing_the_tag() {
-    for (input, output) in [
-        ("std.Result<Unit,i32>", "std.Result<i32,i32>"),
-        ("std.Option<Unit>", "std.Option<i32>"),
+    for (input, output, arguments) in [
+        (
+            "std.Result<Unit,i32>",
+            "std.Result<i32,i32>",
+            "std.Result::<Unit, i32>::Err(1), std.Result::<i32, i32>::Ok(2)",
+        ),
+        (
+            "std.Option<Unit>",
+            "std.Option<i32>",
+            "std.Option::<Unit>::None(), std.Option::<i32>::Some(3)",
+        ),
     ] {
         let source = format!(
             "extern \"C\" fn mark(n: i32);
@@ -1062,7 +1071,8 @@ fn bundled_unit_statements_save_only_the_input_before_testing_the_tag() {
                  write(x)?;
                  mark(4);
                  return y;
-             }}"
+             }}
+             fn main() -> i32 {{ run({arguments}); return 0; }}"
         );
         let c = compile(CompileInput {
             source_name: "main.cyt",

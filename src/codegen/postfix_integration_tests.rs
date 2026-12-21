@@ -44,6 +44,7 @@ fn unit_calls_materialize_once_only_in_value_contexts() {
             pair(next(), next());
             s.update(next(), next());
         }
+        fn main() -> i32 { run(fn() -> Unit {}, S { x: 1 }, "a"); return 0; }
     "#;
     analyze(&[("main.cyt", source)], |validated| {
         let body = function_body(validated, "run");

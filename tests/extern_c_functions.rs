@@ -55,8 +55,8 @@ fn all_integer_boundaries_use_the_external_parameters_expected_type() {
         let source = format!(
             r#"
 extern "C" fn c_identity(value: {ty}) -> {ty};
-fn before() -> {ty} {{ return c_identity({minimum}); }}
-fn after() -> {ty} {{ return c_identity({maximum}); }}
+#[export] fn before() -> {ty} {{ return c_identity({minimum}); }}
+#[export] fn after() -> {ty} {{ return c_identity({maximum}); }}
 "#
         );
         let generated = generate(&source);

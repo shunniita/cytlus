@@ -198,7 +198,7 @@ fn input_runtime_sections_follow_reached_leaf() {
         let mut files = InMemoryModuleSource::new();
         files.add_file(
             "main.cyt",
-            format!("import io; fn f() {{ let mut b: [u8; 1] = [0]; {call} }}"),
+            format!("import io; #[export] fn f() {{ let mut b: [u8; 1] = [0]; {call} }}"),
         );
         let (mut loaded, std) = crate::modules::resolve_with_test_io(
             "main.cyt",
@@ -409,8 +409,9 @@ fn float_input_sections_replace_placeholder_bodies() {
         ("io.parse_f32(&b); io.parse_f64(&b);", true, true),
         ("", false, false),
     ] {
-        let source =
-            format!("import io; import hidden; fn f() {{ let b: [u8; 1] = [0]; {calls} }}");
+        let source = format!(
+            "import io; import hidden; #[export] fn f() {{ let b: [u8; 1] = [0]; {calls} }}"
+        );
         let (output, needs, leaves) = float_pipeline(&source, |_| {}).unwrap();
         assert!(leaves.contains(&"ParseF32".to_owned()) && leaves.contains(&"ParseF64".to_owned()));
         assert_eq!(
@@ -631,7 +632,7 @@ fn float_input_generated_c_observes_success_and_both_errors() {
     for ty in ["f32", "f64"] {
         let source = format!(
             r#"import io;
-fn probe() -> i32 {{
+#[export] fn probe() -> i32 {{
     let b: [u8; 5] = [120, 49, 46, 53, 121];
     let std.Result::Ok(value) = io.parse_{ty}(&b[1..4]) else {{ return 1; }};
     if value != 1.5{ty} {{ return 2; }}
@@ -675,12 +676,16 @@ fn float_input_runtime_identifiers_are_all_collision_safe() {
         .iter()
         .map(|name| format!("fn {name}() {{}}\n"))
         .collect();
+    let calls: String = names.iter().map(|name| format!("{name}(); ")).collect();
     let source = format!(
-        "import io; {declarations} fn probe() -> i32 {{ let b: [u8; 1] = [49]; let std.Result::Ok(a) = io.parse_f32(&b) else {{ return 1; }}; let std.Result::Ok(wide) = io.parse_f64(&b) else {{ return 2; }}; if a != 1.0f32 || wide != 1.0f64 {{ return 3; }} return 0; }}"
+        "import io; {declarations} #[export] fn probe() -> i32 {{ {calls} let b: [u8; 1] = [49]; let std.Result::Ok(a) = io.parse_f32(&b) else {{ return 1; }}; let std.Result::Ok(wide) = io.parse_f64(&b) else {{ return 2; }}; if a != 1.0f32 || wide != 1.0f64 {{ return 3; }} return 0; }}"
     );
     let output = public_float_output(&source);
     for name in names {
-        assert!(output.c.contains(&format!("{name}_")), "{name}");
+        // Runtime identifiers are shortened to the 31 significant characters of C99 before
+        // the disambiguating suffix is added.
+        let runtime = &name[..name.len().min(29)];
+        assert!(output.c.contains(&format!("{runtime}_")), "{name}");
     }
     run_float_generated_c(&output.c, "collisions");
 }
@@ -699,7 +704,7 @@ fn float_input_runtime_entrypoints_avoid_external_names() {
 extern "C" fn cytlus_io_parse_float();
 extern "C" fn cytlus_io_parse_f32();
 extern "C" fn cytlus_io_parse_f64();
-fn probe() -> i32 {
+#[export] fn probe() -> i32 {
     let b: [u8; 1] = [49];
     let std.Result::Ok(a) = io.parse_f32(&b) else { return 1; };
     let std.Result::Ok(wide) = io.parse_f64(&b) else { return 2; };
@@ -736,7 +741,7 @@ fn public_float_path_generates_only_reached_widths() {
         ("", false, false),
     ] {
         let output = public_float_output(&format!(
-            "import io; fn probe() -> i32 {{ let b: [u8; 1] = [49]; {calls} return b[0] as i32 - 49; }}"
+            "import io; #[export] fn probe() -> i32 {{ let b: [u8; 1] = [49]; {calls} return b[0] as i32 - 49; }}"
         ));
         assert_eq!(
             output
@@ -771,7 +776,7 @@ fn public_float_path_generates_only_reached_widths() {
 fn public_float_type_and_unreached_calls_have_no_runtime() {
     for source in [
         "import io; fn f(e: io.ParseFloatError) {}",
-        "import io; import hidden; fn probe() -> i32 { return 0; }",
+        "import io; import hidden; #[export] fn probe() -> i32 { return 0; }",
     ] {
         let output = public_float_output(source);
         assert!(!output.c.contains("cytlus_io_parse_float"));
@@ -803,7 +808,7 @@ fn public_float_respects_local_io_and_freestanding() {
         let mut files = InMemoryModuleSource::new();
         files.add_file(
             "main.cyt",
-            "import io; fn probe() -> i32 { return io.parse_f32(); }",
+            "import io; #[export] fn probe() -> i32 { return io.parse_f32(); }",
         );
         files.add_file("io.cyt", "pub fn parse_f32() -> i32 { return 0; }");
         let output = crate::compile_program_with_header("main.cyt", &files, profile).unwrap();
