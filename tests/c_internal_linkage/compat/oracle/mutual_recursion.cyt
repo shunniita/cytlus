@@ -1,0 +1,7 @@
+// kept: main, ping, pong
+// edges: main->ping, ping->pong, pong->ping
+// old: main, ping, pong, lonely
+fn lonely() -> i32 { return 3; }
+fn ping() -> i32 { return pong(); }
+fn pong() -> i32 { return ping(); }
+fn main() -> i32 { return ping(); }

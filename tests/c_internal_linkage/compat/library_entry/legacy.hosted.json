@@ -1,0 +1,14 @@
+{
+ "functions": [
+  {
+   "c_name": "cytlus_entry_body",
+   "definition": "static i32 cytlus_entry_body(void) {",
+   "id": 1,
+   "prototype": "static i32 cytlus_entry_body(void);",
+   "static": true
+  }
+ ],
+ "kept": [
+  1
+ ]
+}

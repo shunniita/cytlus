@@ -18,13 +18,14 @@
   - 環境変数なしの結果がパッチなしの `cytlusc` と一致すること、`CYTLUS_KEEP_FUNCTIONS` に比較基準の保持集合をそのまま渡した結果も比較基準と一致すること、`CYTLUS_LIBRARY_ENTRY=1` の結果がパッチなしの worktree の `compile_with_profile` と一致することを、1.1 の入力と既存の E2E の入力で確かめられる。
   - _Requirements: 6.6, 6.7_
   - _Depends: 1.1_
-- [ ] 1.3 凍結器で比較基準と参照出力を保存する
+- [x] 1.3 凍結器で比較基準と参照出力を保存する
   - `tests/c_internal_linkage/freeze_baseline.py` を書く。`char-type` の1,174入力（`git show 9808ecd:<path>`）と 1.1 の入力について、hosted と freestanding で、比較基準・事実・Python で求めた期待する保持・参照出力（終了コード・stderr・生成 C・header・関数の情報）を `compat/inventory.json.gz` に保存する。保持の計算より前の拒否は比較基準だけを記録する。
   - 旧 `All` の条件が入口ごとに違う入力は、`CYTLUS_LIBRARY_ENTRY=1` の参照出力を gzip しない固定ファイル（`compat/library_entry/<入力>.<profile>.{c,json}`）にも書く（Rust の試験は外部のクレートなしで読むため）。
   - 要件 6.5 の入力は、比較基準の生成 C を gcc で build・実行した終了コードと stdout も固定ファイル（`compat/runtime/<入力>.json`）に書く（CI で比較基準のバイナリなしに比べるため）。
   - 凍結時に、受理した入力の生成 C の SHA-256 が `char-type` の一覧と一致すること、参照出力の実際の保持集合が期待する保持と完全に一致すること、保持が変わらない入力で参照出力が比較基準と一致することを確かめる。受理・診断が比較基準と違う入力を `intended_changes` に列挙し、1件ずつ確かめた印を付ける。
   - 手で求めた辺と保持の集合を持つ小さな入力（自己再帰・相互再帰・無名関数の本体からだけ呼ぶ関数・callback としてだけ使う関数・関数と同名の局所変数・旧規則でも出力しなかった非 root の関数）で、Python の到達計算が手計算と一致する。
   - 一覧に作成元の版・パッチと `cytlusc` の SHA-256・保持が変わる入力の件数が記録され、同じ版で再実行すると一致する。
+  - 2026-12-21 追記: 一覧の再現は、展開した中身の一致で判定する（gzip のバイト列は zlib の版で変わる）。`collision_partial.cyt` は `offsetof` の型を `size_t` から `i32` に直した（`size_t` 自体が `c_int` の使用に数えられ、比較基準で何も消えなかったため）。freestanding では `c_int` が両方の衝突を引き起こすので、一部だけ消える入力は hosted の `collision_partial` が担う。
   - _Requirements: 3.1, 3.2, 6.6, 6.7_
   - _Depends: 1.2_
 - [ ] 1.4 比較器を用意する

@@ -1,0 +1,13 @@
+{
+ "compiler": "gcc",
+ "exit_code": 1,
+ "flags": [
+  "-std=c11",
+  "-Wall",
+  "-Werror"
+ ],
+ "input": "tests/c_internal_linkage/compat/inputs/callable.cyt",
+ "note": "-Wextra dropped: the baseline C trips -Wunused-parameter",
+ "profile": "hosted",
+ "stdout": ""
+}

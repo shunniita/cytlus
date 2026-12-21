@@ -1,0 +1,14 @@
+{
+ "functions": [
+  {
+   "c_name": "main",
+   "definition": "void main(void) {",
+   "id": 1,
+   "prototype": "void main(void);",
+   "static": false
+  }
+ ],
+ "kept": [
+  1
+ ]
+}

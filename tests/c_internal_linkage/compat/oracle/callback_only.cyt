@@ -1,0 +1,7 @@
+// kept: main, handler
+// edges: main->handler
+// old: main, handler, spare
+extern "C" fn dispatch(cb: fn(i32) -> i32) -> i32;
+#[callback] fn handler(x: i32) -> i32 { return x; }
+fn spare() {}
+fn main() -> i32 { return dispatch(handler); }
