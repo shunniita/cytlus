@@ -42,6 +42,8 @@ C_INT_DEMAND = ("cytlus_cast_i32_to_c_int", "cytlus_cast_c_int_to_i32", "cytlus_
 BOUNDS_DEMAND = ("cytlus_index_i64", "cytlus_cast_i64_to_i32", "cytlus_checked_add_i32", "cytlus_trap(", "cytlus_callback_0")
 IO_DEMAND = ("cytlus_io_read_line", "cytlus_io_read_byte", "cytlus_io_peek_byte", "cytlus_io_stdin_eof")
 DEMAND = {
+    ("selected.cyt", "hosted"): ("cytlus_cast_i32_to_c_int", "cytlus_index_i64", "cytlus_io_", "#include <stddef.h>"),
+    ("rename.cyt", "hosted"): ("cytlus_close(", "_setmode("),
     # dead() alone casts to c_int, indexes an array and calls a callback; main() uses none of it.
     ("demand.cyt", "hosted"): C_INT_DEMAND + BOUNDS_DEMAND,
     # Freestanding additionally checks <limits.h> names and declares the trap handler only for that demand.
@@ -155,6 +157,8 @@ def check_observation(inventory, key, current):
     path, profile = key.split("|")
     observation = inventory["observations"][key]
     baseline, reference = observation["baseline"], observation.get("reference")
+    if current.exit != 0 and current.header is not None:
+        return [(1, "header emitted on rejection")]
     if reference is None:
         failures = [(1, m) for m in check_status(baseline["exit"], baseline["stderr"], current)]
         return failures + ([(1, "stdout is not empty for an input rejected before keep computation")] if current.stdout else [])
@@ -189,7 +193,8 @@ class Runner:
         path, profile = key.split("|")
         arguments = [str(self.compiler), *(["--freestanding"] if profile == "freestanding" else []), path]
         header = None
-        if HEADER_MARK in self.inventory["files"][path]:
+        facts = self.inventory["observations"][key].get("facts", {})
+        if HEADER_MARK in self.inventory["files"][path] or any(f["export"] for f in facts.get("functions", [])):
             header = self.scratch / f"header{next(self.counter)}.h"
             arguments += ["--emit-header", str(header)]
         child = subprocess.run(arguments, cwd=self.stage, env=self.env, capture_output=True, timeout=120)
@@ -318,30 +323,73 @@ def categories(inventory):
     return found
 
 
+def check_static_fixture():
+    signature = "struct Tag *adapt(int (*cb)(int))"
+    function = {"id": 0, "c_name": "adapt", "static": False, "prototype": signature + ";", "definition": signature + " {"}
+    source = signature + ";", signature + " {", "    return 0;", "}"
+    observation = {"facts": {"functions": []},
+                   "reference": {"functions": [function], "stdout": "\n".join(source)}}
+    expected = "\n".join(["static " + source[0], "static " + source[1], *source[2:]])
+    if add_statics(observation) != (expected, [0, 1], []):
+        return ["pointer return and callback signature mismatch"]
+    observation["reference"]["stdout"] += "\n" + source[0]
+    return [] if add_statics(observation)[2] else ["duplicate prototype accepted"]
+
+
+def check_fixture_coverage(inventory):
+    failures = check_static_fixture()
+    for (name, profile), tokens in DEMAND.items():
+        baseline = inventory["observations"][f"{freezer.NEW_INPUTS}/{name}|{profile}"]["baseline"]
+        failures.extend(f"{name}: missing baseline demand {t}" for t in tokens if t not in baseline["stdout"])
+    for key, observation in inventory["observations"].items():
+        reference = observation.get("reference")
+        if reference and not reference["exit"] and public_ids(observation["facts"])[0] and reference["header"] is None:
+            failures.append(f"{key}: no reference header for exported functions")
+    return failures
+
+
+def mutation_sample(observations, wanted):
+    sample = {k for keys in wanted.values() for k in keys[:3]}
+    accepted = [k for k, o in observations.items() if o.get("reference") and not o["reference"]["exit"]]
+    sample.update(accepted[::25])
+    for key, observation in observations.items():
+        if observation.get("keep_changed") or len(freezer.diagnostic_blocks(observation["baseline"]["stderr"])) >= 2:
+            sample.add(key)
+    return sample
+
+
+def test_mutations(observation, current, sampled):
+    if current.exit:
+        yield "header on rejection", current._replace(header="")
+    elif current.header is not None:
+        yield "missing export header", current._replace(header=None)
+    if not sampled:
+        return
+    if observation.get("reference") is None:
+        yield "C on stdout of a rejected input", current._replace(stdout="int x;\n")
+    else:
+        yield from mutations(observation, current)
+
+
 def self_test(inventory):
-    keys = list(inventory["observations"])
-    failures = []
-    for key in keys:
-        failures += [f"{key}: accepted correct output rejected: {f}" for f in check_observation(inventory, key, expected_current(inventory, key))]
-    print(f"correct output accepted for {len(keys) - len(failures)} of {len(keys)} observations")
+    observations = inventory["observations"]
+    failures = check_fixture_coverage(inventory)
     wanted = categories(inventory)
-    sample = {k for keys_ in wanted.values() for k in keys_[:3]}
-    accepted = [k for k in keys if inventory["observations"][k].get("reference") and inventory["observations"][k]["reference"]["exit"] == 0]
-    sample |= set(accepted[::25]) | {k for k in keys if len(freezer.diagnostic_blocks(inventory["observations"][k]["baseline"]["stderr"])) >= 2}
-    sample |= {k for k in keys if inventory["observations"][k].get("keep_changed")}
+    sample = mutation_sample(observations, wanted)
     applied, rejected = defaultdict(int), defaultdict(int)
-    for key in sorted(sample):
-        observation = inventory["observations"][key]
-        if observation.get("reference") is None:
-            candidates = [("C on stdout of a rejected input", expected_current(inventory, key)._replace(stdout="int x;\n"))]
-        else:
-            candidates = mutations(observation, expected_current(inventory, key))
-        for name, mutant in candidates:
+    passed = 0
+    for key, observation in observations.items():
+        current = expected_current(inventory, key)
+        problems = check_observation(inventory, key, current)
+        passed += not problems
+        failures.extend(f"{key}: accepted correct output rejected: {f}" for f in problems)
+        for name, mutant in test_mutations(observation, current, key in sample):
             applied[name] += 1
             if check_observation(inventory, key, mutant):
                 rejected[name] += 1
             else:
                 failures.append(f"{key}: mutation not detected: {name}")
+    print(f"correct output accepted for {passed} of {len(observations)} observations")
     unreviewed = {**inventory, "intended_changes": [{**c, "reviewed": False} for c in inventory["intended_changes"]]}
     for change in inventory["intended_changes"]:
         key = f"{change['input']}|{change['profile']}"

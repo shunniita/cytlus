@@ -659,6 +659,20 @@ mod tests {
 
     #[test]
     fn closure_declarations_define_aggregates_used_only_by_signature() {
+        let program = parse("fn main(f: fn([i16;3])->([i32;5], bool)) {}");
+        let validated = analyze_program(&program, None, None).unwrap();
+        let mut generator = CodeGenerator::with_profile(&validated, TargetProfile::Freestanding);
+        generator.generate_declarations();
+        let c = generator.output.join("\n");
+        assert_eq!(c.matches("(*").count(), 1, "{c}");
+        assert_eq!(c.matches("typedef struct").count(), 4, "{c}");
+        assert!(c.find("[5]").unwrap() < c.find("(*").unwrap());
+        assert!(c.find("[3]").unwrap() < c.find("(*").unwrap());
+        assert!(c.contains("void main(cytlus_callable_0 f);"), "{c}");
+    }
+
+    #[test]
+    fn closure_declarations_keep_literal_and_receiver() {
         let program = parse(
             "fn receive(f: fn([i16;3])->([i32;5], bool)) {} fn main() { receive(fn(xs: [i16;3]) -> ([i32;5], bool) { return ([0, 0, 0, 0, 0], true); }); }",
         );

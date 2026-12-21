@@ -149,6 +149,13 @@ class Freezer:
             self.problem(label, "the facts run changed the observable output")
         if probe.facts is None:
             return {"baseline": baseline.record()}
+        if not library and not flags["header"] and any(f["export"] for f in probe.facts["functions"]):
+            # Imports can export functions even when the root has no attributes.
+            flags["header"] = True
+            with_header = self.run(path, profile, **flags)
+            if with_header[:3] != baseline[:3]:
+                self.problem(label, "requesting a header changed the compilation")
+            baseline = with_header
         expected = expected_keep(probe.facts)
         old_kept = sorted(f["id"] for f in probe.facts["functions"] if f["kept_in_baseline"])
         ref = self.run(path, profile, keep=expected, reference=True, **flags)

@@ -669,8 +669,12 @@ fn mixed_helpers_keep_original_order_and_select_string_operations_independently(
             for candidate in ["cytlus_str_eq", "cytlus_str_at_i64", "cytlus_str_at_u64"] {
                 assert_eq!(output.contains(candidate), candidate == helper, "{output}");
             }
-            assert!(output.contains("cytlus_float_div_f64"));
-            assert!(output.contains("cytlus_float_add_f64"));
+            let order = |c: &str| {
+                let div = c.find("cytlus_float_div_f64").unwrap();
+                let add = c.find("cytlus_float_add_f64").unwrap();
+                div.cmp(&add)
+            };
+            assert_eq!(order(&output), order(&all));
             compile_c(&format!("mixed-{name}"), profile_name, &output);
         }
     }

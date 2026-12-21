@@ -98,11 +98,11 @@ function Invoke-Program([string]$Exe, [string]$Dir) {
 }
 
 # --- 6.1, 6.2, 6.4, 3.7: link cases -------------------------------------------------------------
-$CoexistOut = "c: helper=1001 cb_fn=2001 shared=3001 char=4001`n"
+$CoexistOut = "c: helper=1001 cb_fn=2001 shared=3001 char=4001`nroot_pub=5002 local_fn=6002`n"
 $LinkCases = @(
     @{ Name = 'coexist'; Cyt = 'coexist/main.cyt'
-        hosted = @{ C = @('coexist/side.c'); Exit = 179; Out = $CoexistOut }
-        freestanding = @{ C = @('coexist/side.c', 'handler.c'); Exit = 179; Out = $CoexistOut } },
+        hosted = @{ C = @('coexist/side.c'); Exit = 191; Out = $CoexistOut }
+        freestanding = @{ C = @('coexist/side.c', 'handler.c'); Exit = 191; Out = $CoexistOut } },
     @{ Name = 'export'; Cyt = 'export/main.cyt'
         hosted = @{ C = @('export/side.c'); Exit = 18; Out = '' }
         freestanding = @{ C = @('export/side.c', 'export/entry.c', 'handler.c'); Exit = 0; Out = ''
@@ -134,33 +134,36 @@ foreach ($compiler in $Compilers.Keys) {
             if ($case.Name -ne 'coexist') { continue }
             # Negative control: without `static` the colliding functions clash with the C side.
             $text = [IO.File]::ReadAllText("$dir/generated.c")
-            $stripped = [regex]::Replace($text, '(?m)^static (i32 (helper|cb_fn)\()', '$1')
-            $removed = [regex]::Matches($text, '(?m)^static i32 (helper|cb_fn)\(').Count
+            $stripped = [regex]::Replace($text, '(?m)^static (i32 (helper|cb_fn|root_pub|local_fn)\()', '$1')
+            $removed = [regex]::Matches($text, '(?m)^static i32 (helper|cb_fn|root_pub|local_fn)\(').Count
             $negDir = "$dir/negative"
             $null = [IO.Directory]::CreateDirectory($negDir)
             [IO.File]::WriteAllText("$negDir/generated.c", $stripped, $Utf8)
             $units[0].Src = "$negDir/generated.c"
             $n = Build-Exe $negDir $compiler $units $Flags
-            Add-Observation "$label/negative-non-static" (($removed -eq 4) -and $n.Stage -eq 'link' -and $n.Text -match 'multiple definition|duplicate symbol') `
+            Add-Observation "$label/negative-non-static" (($removed -eq 8) -and $n.Stage -eq 'link' -and $n.Text -match 'multiple definition|duplicate symbol') `
                 "stripped=$removed stage=$($n.Stage) $($n.Text)"
         }
     }
 }
 
 # --- 3.8: input accepted only after the unreachable function stops colliding -------------------
-foreach ($compiler in $Compilers.Keys) {
-    $label = "$compiler/freestanding/collision_all"
-    $dir = "$LogDirectory/$label"
-    $header = "$dir/collision_all.h"
-    $null = [IO.Directory]::CreateDirectory($dir)
-    $t = Convert-Cytlus "$Compat/inputs/collision_all.cyt" 'freestanding' $dir $header
-    if (-not ((Test-Completed $t) -and $t.StderrText.Length -eq 0)) { Add-Observation $label $false "transpile exit=$($t.ExitCode)"; continue }
-    $units = @((Get-GeneratedUnit 'freestanding'), @{ Src = "$Compat/inputs/collision_all.c"; Flags = @("-I$dir") })
-    $units[0].Src = "$dir/generated.c"
-    $b = Build-Exe $dir $compiler $units $Flags
-    if (-not $b.Ok) { Add-Observation $label $false "$($b.Stage) failed: $($b.Text)"; continue }
-    $r = Invoke-Program $b.Exe $dir
-    Add-Observation $label ($r.Started -and $r.Exit -eq 0) "exit=$($r.Exit)"
+foreach ($name in @('collision_all', 'collision_partial')) {
+    $caller = if ($name -eq 'collision_all') { "$Compat/inputs/$name.c" } else { "$LinkDir/$name.c" }
+    foreach ($compiler in $Compilers.Keys) {
+        $label = "$compiler/freestanding/$name"
+        $dir = "$LogDirectory/$label"
+        $header = "$dir/$name.h"
+        $null = [IO.Directory]::CreateDirectory($dir)
+        $t = Convert-Cytlus "$Compat/inputs/$name.cyt" 'freestanding' $dir $header
+        if (-not ((Test-Completed $t) -and $t.StderrText.Length -eq 0)) { Add-Observation $label $false "transpile exit=$($t.ExitCode)"; continue }
+        $units = @((Get-GeneratedUnit 'freestanding'), @{ Src = $caller; Flags = @("-I$dir", '-ffreestanding', '-fno-builtin') })
+        $units[0].Src = "$dir/generated.c"
+        $b = Build-Exe $dir $compiler $units $Flags
+        if (-not $b.Ok) { Add-Observation $label $false "$($b.Stage) failed: $($b.Text)"; continue }
+        $r = Invoke-Program $b.Exe $dir
+        Add-Observation $label ($r.Started -and $r.Exit -eq 0) "exit=$($r.Exit)"
+    }
 }
 $hostedDir = "$LogDirectory/hosted-collision_all"
 $h = Convert-Cytlus "$Compat/inputs/collision_all.cyt" 'hosted' $hostedDir
@@ -171,23 +174,25 @@ function Test-Frozen($Frozen, [string]$Exit, [string]$Out) { ([int]$Frozen.exit_
 
 foreach ($name in @('callable', 'io_live', 'mixed', 'rename')) {
     $frozen = Get-Content -LiteralPath "$Compat/runtime/$name.json" -Raw | ConvertFrom-Json
-    $label = "frozen/$name"
-    $dir = "$LogDirectory/$label"
-    $null = [IO.Directory]::CreateDirectory($dir)
-    $sidecar = "$Compat/inputs/$name.c"
-    $hasSidecar = Test-Path -LiteralPath $sidecar -PathType Leaf
-    $t = Convert-Cytlus "$ProjectRoot/$($frozen.input)" $frozen.profile $dir $(if ($hasSidecar) { "$dir/$name.h" } else { '' })
-    if (-not ((Test-Completed $t) -and $t.StderrText.Length -eq 0)) { Add-Observation $label $false "transpile exit=$($t.ExitCode)"; continue }
-    $units = @(@{ Src = "$dir/generated.c"; Flags = @() })
-    if ($hasSidecar) { $units += @{ Src = $sidecar; Flags = @("-I$dir") } }
-    $b = Build-Exe $dir $frozen.compiler $units @($frozen.flags)
-    if (-not $b.Ok) { Add-Observation $label $false "$($b.Stage) failed: $($b.Text)"; continue }
-    $r = Invoke-Program $b.Exe $dir
-    Add-Observation $label ($r.Started -and (Test-Frozen $frozen $r.Exit $r.Out)) "exit=$($r.Exit) stdout=[$($r.Out)] frozen exit=$($frozen.exit_code) stdout=[$($frozen.stdout)]"
-    # One changed character of the frozen stdout (or an added one when it is empty) must be caught.
-    $tampered = [pscustomobject]@{ exit_code = $frozen.exit_code
-        stdout = if ($frozen.stdout.Length -gt 0) { ([string][char](([int]$frozen.stdout[0]) + 1)) + $frozen.stdout.Substring(1) } else { 'x' } }
-    Add-Observation "$label/negative-tampered-stdout" ($r.Started -and -not (Test-Frozen $tampered $r.Exit $r.Out)) 'tampered stdout was accepted'
+    foreach ($compiler in $Compilers.Keys) {
+        $label = "frozen/$compiler/$name"
+        $dir = "$LogDirectory/$label"
+        $null = [IO.Directory]::CreateDirectory($dir)
+        $sidecar = "$Compat/inputs/$name.c"
+        $hasSidecar = Test-Path -LiteralPath $sidecar -PathType Leaf
+        $t = Convert-Cytlus "$ProjectRoot/$($frozen.input)" $frozen.profile $dir $(if ($hasSidecar) { "$dir/$name.h" } else { '' })
+        if (-not ((Test-Completed $t) -and $t.StderrText.Length -eq 0)) { Add-Observation $label $false "transpile exit=$($t.ExitCode)"; continue }
+        $units = @(@{ Src = "$dir/generated.c"; Flags = @() })
+        if ($hasSidecar) { $units += @{ Src = $sidecar; Flags = @("-I$dir") } }
+        $b = Build-Exe $dir $compiler $units $Flags
+        if (-not $b.Ok) { Add-Observation $label $false "$($b.Stage) failed: $($b.Text)"; continue }
+        $r = Invoke-Program $b.Exe $dir
+        Add-Observation $label ($r.Started -and (Test-Frozen $frozen $r.Exit $r.Out)) "exit=$($r.Exit) stdout=[$($r.Out)] frozen exit=$($frozen.exit_code) stdout=[$($frozen.stdout)]"
+        # One changed character of the frozen stdout (or an added one when it is empty) must be caught.
+        $tampered = [pscustomobject]@{ exit_code = $frozen.exit_code
+            stdout = if ($frozen.stdout.Length -gt 0) { ([string][char](([int]$frozen.stdout[0]) + 1)) + $frozen.stdout.Substring(1) } else { 'x' } }
+        Add-Observation "$label/negative-tampered-stdout" ($r.Started -and -not (Test-Frozen $tampered $r.Exit $r.Out)) 'tampered stdout was accepted'
+    }
 }
 
 # --- 6.6 / 3.2: inputs whose old whole-file entry kept unused functions build without unused-function --

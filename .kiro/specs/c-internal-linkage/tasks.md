@@ -4,7 +4,7 @@
 
 タスク1（比較基準の凍結）は、コンパイラと既存の入力を変える前に終える。完了条件は段階で変わる。タスク1は各項目に書いた確認を通す。2.x は変更したモジュールの単体試験と `cargo build`、`cargo clippy --all-targets -- -D warnings` を通す（使わない関数や `static` のない出力を前提にした既存の試験は 3.1・3.2 で直すので、2.x の時点では失敗してよい）。3.1 以降は `cargo fmt --check` と `cargo test --all-targets`、3.2 以降は snapshot、3.4 以降は `compat.py` の全件成功も通す。変更した関数の複雑度は cccc で変更前後を確かめる。実行したコマンド、対象の版、構成、終了コード、ログを残す。
 
-- [ ] 1. 比較基準を固定する
+- [x] 1. 比較基準を固定する
 - [x] 1.1 追加の入力を作る
   - `tests/c_internal_linkage/compat/inputs/` に、要件 6.3・6.5・6.6 の事例を `.cyt` で置く: `import` のない単一ファイルの呼ばれない root の関数、到達できない自己再帰と相互再帰、呼ばれない `#[export]` 関数、`#[callback]` としてだけ使う関数、無名関数の本体からだけ呼ぶ関数、`main` も `#[export]` もない正常な入力と誤りを含む入力の対、freestanding の `main`、使わない関数が先にあり保持する関数と別の具体化・無名関数・callback・slice・io・条件付きの標準ヘッダの名前を使う入力、条件付きの衝突がすべて消える入力と一部だけ消える入力、旧 `All` の入口の例（`extern "C" type spare;`、`struct Box<T>`、`fn take(cb: fn(i32) -> i32)`）、使わない関数の中だけに `c_int`・検査・文字列の演算・callback・評価の計画・io がある入力、callable の番号が入れ替わる入力（`fn dead(f: fn(i32) -> i32) {}` と、`main` で `let b = fn() -> i32 { return 1; }; let a = fn(x: i32) -> i32 { return x; }; return a(b());`）。
   - 要件 6.5 の入力のうち header を C 側で include して呼ぶ事例は、呼び出し側の C を `compat/inputs/<入力>.c` に置く（1.3 の凍結と 4.2 の試験が同じ C を使う）。
@@ -36,7 +36,7 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.8, 6.6, 6.7_
   - _Depends: 1.3_
 
-- [ ] 2. コンパイラを変える
+- [x] 2. コンパイラを変える
 - [x] 2.1 公開の `main` の判定を共通にする
   - `src/validated.rs` に `is_public_main` を足し、`src/entry_point.rs` の `plan_entry_point` の `main` の判定をこれに置き換える。
   - 単体試験で、root のトップレベルの `main`、非 root の関数、impl のメソッド、汎用関数の具体化、外部関数の真偽が確かめられ、既存の入口の試験が変わらず通る。
@@ -59,11 +59,12 @@
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
   - _Depends: 2.3_
 
-- [ ] 3. 既存の試験を移行する
+- [x] 3. 既存の試験を移行する
 - [x] 3.1 Rust の試験を新しい規則に直す
   - `src/**` と `tests/*.rs` の、`static` のない prototype や使わない root の関数が残ることを前提にした確認を直す。`tests/c_export_functions.rs` の `unused_ordinary` は「出力されない」に改める。`tests/reachability.rs` は比較基準の単位に `static` を補って比べ、新しい出力にない関数をケースごとに列挙して確かめる。
   - 2.x のレビューで挙がった次の点も直す: `src/codegen/c_callbacks.rs` の2つの試験に `compute_for_entry(&validated, true)` で callback の入口が広がらない確認を戻す（または名前を直す）、`src/lib.rs` の印の注釈を旧 `All` の条件どおりに直す、`selected_for_test` の `extern_canon` の長さ、旧 `All` の入口で型定義（`str` を持つ使わない struct など）が残ることの単体試験。
   - `cargo test --all-targets` が通り、直した確認の一覧（ファイルと理由）が記録される。
+  - 2026-12-22 追記: freestanding の main は関数型の引数を取れるため、タスク6でシグネチャだけが集約型を使う試験を復元した。
   - 2026-12-21 追記: 新しい規則で成り立たなくなった確認を2件弱めた。`src/codegen/closures.rs` のシグネチャだけで使う集約型の場面（`fn` の仮引数を持つ関数は無名関数を渡す呼び出しでしか保持されない）と、`tests/compile_time_functions_guide.rs` の `choose(` の数（定数からだけ呼ぶ関数は出力されない。文書の更新で注記を検討する）。`compound_assignment`（4件）と `readonly_array_slices`（1件）は試験用 C の移行が要るので 3.4 に回した。
   - _Requirements: 2.2, 3.3_
   - _Depends: 2.4_
@@ -85,7 +86,7 @@
   - _Requirements: 5.8_
   - _Depends: 3.3_
 
-- [ ] 4. 新しい試験を加える
+- [x] 4. 新しい試験を加える
 - [x] 4.1 リンクと停止の試験を作る
   - `tests/c_internal_linkage/run_link.ps1` と `link/*.{cyt,c}` を作る。gcc と clang、hosted と freestanding で、同名の関数との共存（要件 6.1）、`#[export]` と freestanding の `main` の外部からの呼び出しと hosted の `main` の起動（6.2）、外部実装と `cytlus_trap_handler` を省いたリンク（6.4）、保持する関数の検査が失敗する入力が hosted では異常終了し freestanding では handler を呼んで停止すること（3.7）を確かめる。
   - Windows と WSL Ubuntu で成功し、同名の関数を `static` でなくした生成 C ではリンクが失敗することを負例で確かめられる。
@@ -112,7 +113,7 @@
   - _Requirements: 3.6, 6.8_
   - _Depends: 4.4_
 
-- [ ] 5. 文書を更新する
+- [x] 5. 文書を更新する
 - [x] 5.1 言語仕様を更新する (P)
   - `docs/LANGUAGE_SPEC.md` の 1557・1838・2040・5199・5205-5216・5263 付近を新しい規則に直し、リンケージと移行の節を足す。内容は要件 5.1–5.11 のとおり。
   - `python3 -B tests/run_docs.py` が通り、要件 5.1–5.11 の各項目に対応する段落を列挙できる。
@@ -126,18 +127,18 @@
   - _Boundary: README.md, README.ja.md, .kiro/steering/tech.md_
   - _Depends: 2.4_
 
-- [ ] 6. 検証して記録する
-- [ ] 6.1 互換比較と実行の比較を全入力で行う
+- [x] 6. 検証して記録する
+- [x] 6.1 互換比較と実行の比較を全入力で行う
   - `compat.py` を全入力で実行し、保持が変わる入力の件数、`intended_changes` の件数、新たに受理した入力の一覧を記録する。`compat/inputs` の各入力について、先頭のコメントの期待（残る関数・消える関数）と現在の生成 C を照合する。4.1・4.2・4.5 の結果を合わせて記録する。
   - `compat.py` が全入力で成功し、`compat/inputs` の期待がすべて満たされる。
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 6.3, 6.5, 6.6, 6.7, 6.8_
   - _Depends: 4.5, 5.1, 5.2_
-- [ ] 6.2 標準検証と文書検査を通して記録する
+- [x] 6.2 標準検証と文書検査を通して記録する
   - Windows と WSL Ubuntu で `tests/run_compact.ps1` と `tests/run_docs.py` を成功させ、`.kiro/specs/c-internal-linkage/verification.md` に、対象の版・compiler の版・完全な command・終了コード・各構成の結果と、要件ごとの確認箇所を記録する。
   - 両環境の全段が成功し、検証の記録が要件の全 ID を覆う。
   - _Requirements: 6.9_
   - _Depends: 6.1_
-- [ ] 6.3 後続の比較基準を保存する
+- [x] 6.3 後続の比較基準を保存する
   - 本機能の版で、1.3 と同じ形式の一覧（生成 C・header・stderr・事実）を作って保存し、`.kiro/steering/roadmap.md` の 1.5 の状態と負債 #2 の記録を更新する。
   - 一覧が保存され、同じ版で再実行すると一致する。
   - _Requirements: 6.10_

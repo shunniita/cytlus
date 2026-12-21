@@ -27,18 +27,9 @@ fn generate_ok(source: &str) -> String {
 fn float_use_matches_widths_in_generated_programs() {
     for (source, expected) in [
         ("fn main() -> i32 { return 0; }", (false, false)),
-        (
-            "extern \"C\" fn f(x: f32) -> f32; fn main() -> i32 { let r: f32 = f(1.0); return 0; }",
-            (true, false),
-        ),
-        (
-            "extern \"C\" fn f(x: f64) -> f64; fn main() -> i32 { let r: f64 = f(1.0); return 0; }",
-            (false, true),
-        ),
-        (
-            "extern \"C\" fn f(x: f32) -> f64; fn main() -> i32 { let r: f64 = f(1.0); return 0; }",
-            (true, true),
-        ),
+        ("extern \"C\" fn f(x: f32) -> f32;", (true, false)),
+        ("extern \"C\" fn f(x: f64) -> f64;", (false, true)),
+        ("extern \"C\" fn f(x: f32) -> f64;", (true, true)),
         (
             "fn main() -> i32 { if 1.0f32 == 1.0f32 {} return 0; }",
             (true, false),

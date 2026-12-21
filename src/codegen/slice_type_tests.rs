@@ -95,7 +95,7 @@ fn slice_type_definitions_follow_complete_elements_and_share_value_signatures() 
 #[test]
 fn slice_reachability_keeps_signature_only_elements_and_no_unused_helpers_or_names() {
     let loaded = load(
-        "import model; fn inspect(xs: &[model.A]) -> i64 { return xs.len; } fn main() -> i32 { let a: [model.A; 1] = [model.A { value: 1 }]; inspect(&a); return 0; }",
+        "import model; fn main(xs: &[model.A]) -> i64 { return xs.len; }",
         "pub struct A { value: i32 } pub struct B { value: i32 } fn unused(xs: &[B], i: u64) { xs[i]; }",
     );
     let validated = validate_program(&loaded.program).unwrap();
@@ -106,14 +106,15 @@ fn slice_reachability_keeps_signature_only_elements_and_no_unused_helpers_or_nam
         element: Box::new(b.clone()),
         access: crate::types::ReferenceAccess::Shared
     }));
-    let unused = FunctionId(2);
+    let unused = FunctionId(1);
     assert!(!keep.keeps_function(unused));
-    let mut generator = CodeGenerator::new(&validated).with_keep_set(keep);
+    let mut generator =
+        CodeGenerator::with_profile(&validated, TargetProfile::Freestanding).with_keep_set(keep);
     assert!(generator.bounds_helper_plans().is_empty());
     let b_name = generator.names.struct_c_name(StructId(1)).to_string();
     let unused_name = generator.names.function_c_name(unused).to_string();
     let output = generator.generate();
-    assert_eq!(output.matches("i64 inspect(").count(), 2);
+    assert_eq!(output.matches("i64 main(").count(), 2);
     let a_name = generator.names.struct_c_name(StructId(0));
     let slice = &validated.function_signature(FunctionId(0)).params[0].ty;
     let descriptor = generator.names.slice_type(slice);

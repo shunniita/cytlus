@@ -1,1 +1,2 @@
-pub fn shared(x: i32) -> i32 { return x + 100; }
+fn local_fn(x: i32) -> i32 { return x + 7; }
+pub fn shared(x: i32) -> i32 { return local_fn(x) + 100; }

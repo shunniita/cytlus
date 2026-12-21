@@ -315,7 +315,7 @@ fn dedicated_float_uses_emit_their_width_checks() {
         ),
         (
             "enum payload",
-            "enum Sample { Number(f32), Empty } fn check(value: Sample) {} fn main() -> i32 { check(Sample::Number(1.0)); return 0; }",
+            "enum Sample { Number(f32), Empty } fn main() -> i32 { return 0; }",
             (true, false),
         ),
         (
