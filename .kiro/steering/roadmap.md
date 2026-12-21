@@ -27,7 +27,7 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 |---|---|---|
 | 1 | `char-type` | `char` 型と文字リテラル `'a'`、エスケープ、比較、`match` の pattern、`u32` との相互変換（範囲外は失敗）、`io` での出力 |
 | 1.5 | `c-internal-linkage` | 公開の `main` と `#[export]` 以外の定義済み関数を内部リンケージで出力し、到達しない関数は root module からも除く。2026-12-22 に [PR #14](https://github.com/shunniita/cytlus/pull/14) で main に統合。[要件](../specs/c-internal-linkage/requirements.md)・[検証記録](../specs/c-internal-linkage/verification.md) |
-| 2 | `str-operations` | 文字境界を検査する `str` の部分文字列、文字単位の走査、`&[u8]` からUTF-8を検査して `str` を得る変換、辞書順の比較 |
+| 2 | `str-operations` | 文字境界を検査した部分文字列と UTF-8 検査済みの `&[u8]` を成功分岐で借用文字列として扱う。文字単位の走査と辞書順比較も含む。[要件案](../specs/str-operations/requirements.md) |
 | 3 | `allocator` | allocator の型と確保・解放の契約、hosted用の同梱 allocator、固定領域から確保する allocator |
 | 4 | `owned-string` | 所有する文字列型。allocator から確保して伸ばし、追加・`str` としての読み出し・解放を行う |
 
