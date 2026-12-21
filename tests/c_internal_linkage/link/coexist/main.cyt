@@ -1,0 +1,18 @@
+import lib;
+import std;
+
+extern "C" fn dispatch(cb: fn(i32) -> i32) -> i32;
+
+fn helper(x: i32) -> i32 { return x + 1; }
+
+#[callback] fn cb_fn(x: i32) -> i32 { return x * 2; }
+
+#[export] fn api() -> i32 {
+    let n = match (std.char_from_u32(65u32)) {
+        std.Option::Some(c) => (c as u32) as i32,
+        std.Option::None() => 0,
+    };
+    return helper(1) + lib.shared(2) + dispatch(cb_fn) + n;
+}
+
+fn main() -> i32 { return api(); }

@@ -1,0 +1,5 @@
+extern "C" fn missing(x: i32) -> i32;
+
+fn unused_fn(x: i32) -> i32 { return missing(x) + 1; }
+
+fn main() -> i32 { return 7; }

@@ -524,6 +524,11 @@ jobs:
         shell: pwsh
         run: ./tests/reachability/run_freestanding.ps1
 
+      # 非公開関数を static にした生成 C が、同名の外部関数と link でき、公開関数を外部から呼べること。
+      - name: Internal linkage link and run
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/c_internal_linkage/run_link.ps1
+
       - name: Pack and verify test evidence
         id: evidence
         if: always()
