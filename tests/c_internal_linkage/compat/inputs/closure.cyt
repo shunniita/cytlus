@@ -1,0 +1,7 @@
+// 6.3 accept: keep main and only_in_closure. Drop unused.
+fn unused() -> i32 { return 1; }
+fn only_in_closure() -> i32 { return 0; }
+fn main() -> i32 {
+    let f = fn() -> i32 { return only_in_closure(); };
+    return f();
+}

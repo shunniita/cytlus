@@ -1,0 +1,4 @@
+// 6.6 accept: keep main and opaque declaration. Drop take.
+extern "C" type spare;
+fn take(cb: fn(i32) -> i32) -> i32 { return cb(1); }
+fn main() -> i32 { return 0; }

@@ -1,0 +1,5 @@
+// 6.6 accept: keep main, drop unused. Library retains spare despite generic Box.
+extern "C" type spare;
+struct Box<T> { item: T }
+fn unused() {}
+fn main() {}

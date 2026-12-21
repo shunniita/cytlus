@@ -1,0 +1,2 @@
+// 6.3 reject: type error in hidden even without roots. No C.
+fn hidden() -> i32 { return true; }

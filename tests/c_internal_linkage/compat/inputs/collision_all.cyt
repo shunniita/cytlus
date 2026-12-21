@@ -1,0 +1,3 @@
+// 6.6 baseline rejects CHAR_BIT. Dropping dead leaves api CHAR_BIT and permits compilation.
+fn dead(x: i32) -> i32 { return x as c_int as i32; }
+#[export] fn CHAR_BIT() -> i32 { return 7; }

@@ -1,0 +1,4 @@
+// 6.6 reject: drop dead and its CHAR_BIT conflict, retain the offsetof conflict.
+fn dead(x: i32) -> i32 { return x as c_int as i32; }
+#[export] fn CHAR_BIT() -> i32 { return 7; }
+#[export] fn offsetof(x: size_t) -> size_t { return x; }

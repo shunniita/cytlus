@@ -1,0 +1,2 @@
+// 6.3 accept: drop hidden, no definitions survive.
+fn hidden() -> i32 { return 1; }

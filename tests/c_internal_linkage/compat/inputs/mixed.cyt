@@ -1,0 +1,19 @@
+// 6.5 accept: keep api, live, second and id<i32>. Drop dead, first and id<u8>.
+extern "C" fn dispatch(cb: fn(i32) -> i32) -> i32;
+fn id<T>(x: T) -> T { return x; }
+#[callback] fn first(x: i32) -> i32 { return x + 1; }
+fn dead(xs: &[u8]) -> i32 {
+    let value = xs[0];
+    let f = fn() -> u8 { return id(value); };
+    return (dispatch(first) + (f() as i32));
+}
+#[callback] fn second(x: i32) -> i32 { return x; }
+fn live(xs: &[i32]) -> i32 {
+    let value = xs[0];
+    let f = fn() -> i32 { return id(value); };
+    return dispatch(second) + f();
+}
+#[export] fn api() -> i32 {
+    let xs: [i32; 1] = [7];
+    return live(&xs);
+}

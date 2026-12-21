@@ -1,0 +1,10 @@
+// 6.5 hosted accepts: keep main and print, drop dead and read_line. Freestanding rejects io.
+import io;
+fn dead() {
+    let mut buffer: [u8; 2] = [0u8, 0u8];
+    io.read_line(&mut buffer);
+}
+fn main() -> i32 {
+    io.print(42);
+    return 0;
+}

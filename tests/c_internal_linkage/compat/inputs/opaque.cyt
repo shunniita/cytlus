@@ -1,0 +1,3 @@
+// 6.6 accept: retain main and spare on both paths. No function removed.
+extern "C" type spare;
+fn main() {}

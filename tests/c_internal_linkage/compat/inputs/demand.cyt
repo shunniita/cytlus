@@ -1,0 +1,9 @@
+// 6.6 accept: keep only main. Drop dead, bump, callback and their runtime checks.
+extern "C" fn visit(cb: fn(i32) -> i32) -> i32;
+#[callback] fn callback(x: i32) -> i32 { return x; }
+fn bump(x: i32) -> i32 { return x + 1; }
+fn dead(i: i32) -> i32 {
+    let texts: [str; 2] = ["a", "bc"];
+    return (bump(texts[i].len as i32) + visit(callback)) as c_int as i32;
+}
+fn main() -> i32 { return 0; }

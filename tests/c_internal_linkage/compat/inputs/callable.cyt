@@ -1,0 +1,7 @@
+// 6.5 accept: drop dead, keep main and both closures despite callable renumbering.
+fn dead(f: fn(i32) -> i32) {}
+fn main() -> i32 {
+    let b = fn() -> i32 { return 1; };
+    let a = fn(x: i32) -> i32 { return x; };
+    return a(b());
+}

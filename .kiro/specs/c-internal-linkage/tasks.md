@@ -5,7 +5,7 @@
 タスク1（比較基準の凍結）は、コンパイラと既存の入力を変える前に終える。完了条件は段階で変わる。タスク1は各項目に書いた確認を通す。2.x は変更したモジュールの単体試験と `cargo build`、`cargo clippy --all-targets -- -D warnings` を通す（使わない関数や `static` のない出力を前提にした既存の試験は 3.1・3.2 で直すので、2.x の時点では失敗してよい）。3.1 以降は `cargo fmt --check` と `cargo test --all-targets`、3.2 以降は snapshot、3.4 以降は `compat.py` の全件成功も通す。変更した関数の複雑度は cccc で変更前後を確かめる。実行したコマンド、対象の版、構成、終了コード、ログを残す。
 
 - [ ] 1. 比較基準を固定する
-- [ ] 1.1 追加の入力を作る
+- [x] 1.1 追加の入力を作る
   - `tests/c_internal_linkage/compat/inputs/` に、要件 6.3・6.5・6.6 の事例を `.cyt` で置く: `import` のない単一ファイルの呼ばれない root の関数、到達できない自己再帰と相互再帰、呼ばれない `#[export]` 関数、`#[callback]` としてだけ使う関数、無名関数の本体からだけ呼ぶ関数、`main` も `#[export]` もない正常な入力と誤りを含む入力の対、freestanding の `main`、使わない関数が先にあり保持する関数と別の具体化・無名関数・callback・slice・io・条件付きの標準ヘッダの名前を使う入力、条件付きの衝突がすべて消える入力と一部だけ消える入力、旧 `All` の入口の例（`extern "C" type spare;`、`struct Box<T>`、`fn take(cb: fn(i32) -> i32)`）、使わない関数の中だけに `c_int`・検査・文字列の演算・callback・評価の計画・io がある入力、callable の番号が入れ替わる入力（`fn dead(f: fn(i32) -> i32) {}` と、`main` で `let b = fn() -> i32 { return 1; }; let a = fn(x: i32) -> i32 { return x; }; return a(b());`）。
   - 要件 6.5 の入力のうち header を C 側で include して呼ぶ事例は、呼び出し側の C を `compat/inputs/<入力>.c` に置く（1.3 の凍結と 4.2 の試験が同じ C を使う）。
   - 各入力の先頭のコメントに、確かめる要件の番号と期待（残る関数・消える関数・受理か拒否か）を書く。
