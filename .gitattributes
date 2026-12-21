@@ -31,3 +31,7 @@ tests/checked_shifts/compat/** text eol=lf
 # char-type の互換比較は開始版のbyte列をhashで固定するので、checkoutでも改行を変えない。
 tests/char_type/** text eol=lf
 tests/char_type/compat/inventory.json.gz binary
+# 比較基準の patch と入力はバイト単位で比べるので、Windows のチェックアウトでも LF に保つ。
+tests/c_internal_linkage/*.patch          text eol=lf
+tests/c_internal_linkage/compat/inputs/*  text eol=lf
+tests/c_internal_linkage/compat/**/*.gz   binary
