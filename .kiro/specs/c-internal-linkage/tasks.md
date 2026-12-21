@@ -72,15 +72,16 @@
   - snapshot の試験が通り、`static` の追加以外の差分がある snapshot が列挙されて、すべて保持が変わる入力に当たる。
   - _Requirements: 3.3, 3.4_
   - _Depends: 3.1_
-- [ ] 3.3 非公開関数を呼ぶ試験用 C を移行する（その1）
+- [x] 3.3 非公開関数を呼ぶ試験用 C を移行する（その1）
   - `tests/e2e/cases/export_names.{cyt,c}`（同名の関数は置かない）、`tests/float/{numeric,literals,stop}.cyt` と runner・`stop_harness.c`、`tests/evaluation_order/` の一式（`run_order.ps1` の正規表現と `static` の検査を含む）を、`#[export]` の付与か `#[export]` 関数で包む形に直す。`stop.cyt` の未使用の `abort`・`exit` の意図を確かめ、停止試験の計装と負例が働き続けることを確かめる。
   - 対象の runner がすべて成功し、停止試験の負例が従来どおり失敗を検出する。
   - _Requirements: 5.8_
   - _Depends: 3.2_
-- [ ] 3.4 非公開関数を呼ぶ試験用 C を移行する（その2）と全実行試験の確認
+- [x] 3.4 非公開関数を呼ぶ試験用 C を移行する（その2）と全実行試験の確認
   - `tests/readonly_array_slices/harness.c`、`tests/references/harness.c`、`tests/arithmetic_bounds/matrix/float_values_driver.c`、`tests/generic_functions/codegen_order_driver.c`、`tests/compound_assignment/observed_cleanup.c` と対応する `.cyt` を同じ方針で直す。
   - `tests/arith/run_arith.ps1` を含む全実行試験を走らせ、リンクに失敗したものを同じ方針で移行する。
   - 全実行試験と `compat.py` が成功し、移行したファイルと方法（`#[export]` の付与か、包む関数か）の一覧が記録される。
+  - 2026-12-21 追記: 全実行試験の確認で、名前の検索に掛からなかった `tests/compile_time_functions/run_guide.py`・`tests/array_value/run_generated_c.py`・`tests/array_value/stack_slots.cyt`・`tests/std_core_functions/matrix/float-selection.cyt` も移行した。生成 C を比較基準とバイト単位で比べる `tests/mutable_array_slices/runtime.py`（標準検証と CI の外）は `static` の追加で失敗する。扱いは 6.1 で決める。
   - _Requirements: 5.8_
   - _Depends: 3.3_
 

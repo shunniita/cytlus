@@ -26,7 +26,7 @@ fn add(left: i32, right: i32) -> i32 {
     return left + right;
 }
 
-fn call_result_slots() -> i32 {
+#[export] fn call_result_slots() -> i32 {
     let first: i32 = make_payload(1).marker;
     let second: i32 = make_payload(2).marker;
     let third: i32 = make_payload(3).marker;
@@ -34,7 +34,7 @@ fn call_result_slots() -> i32 {
     return first + second + third + simultaneous;
 }
 
-fn array_literal_slots() -> i32 {
+#[export] fn array_literal_slots() -> i32 {
     let mut values: [i32; 64] = [
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
