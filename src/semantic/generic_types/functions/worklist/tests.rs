@@ -1622,3 +1622,96 @@ fn inferred_different_key_reentry_matches_explicit_abstract_and_concrete_types()
         }
     }
 }
+
+#[test]
+fn borrow_completion_final_instances_detect_absent_and_incomplete_models() {
+    let source = "fn f(s: str) { if let t = s[0..1] {} else {} } fn g(s: str) { if let u = s[0..1] {} else {} }";
+    let program = parse(source);
+    let mut result = analyze(&program);
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    assert!(result.check_borrow_completion(&program).is_empty());
+    result.bodies.insert(FunctionId(0), None);
+    result
+        .bodies
+        .get_mut(&FunctionId(1))
+        .unwrap()
+        .as_mut()
+        .unwrap()
+        .moves
+        .completed_bodies
+        .clear();
+    let expected: Vec<_> = source
+        .match_indices("if let")
+        .map(|(start, _)| {
+            SemanticDiagnostic::new(
+                "internal error: borrow text move analysis did not complete",
+                Span::new(start, start + 2),
+            )
+        })
+        .collect();
+    assert_eq!(result.check_borrow_completion(&program), expected);
+    result
+        .diagnostics
+        .push(SemanticDiagnostic::new("existing error", Span::new(0, 2)));
+    assert!(result.check_borrow_completion(&program).is_empty());
+}
+
+#[test]
+fn borrow_completion_final_instances_keep_generic_and_closure_identity() {
+    for closure in [false, true] {
+        let statement = "if let t = s[0..1] {} else {}";
+        let body = if closure {
+            format!("let cb = fn(s: str) -> Unit {{ {statement} }}; cb(s);")
+        } else {
+            statement.to_owned()
+        };
+        let source = format!(
+            "fn f<T>(s: str, x: T) {{ {body} }} fn main() {{ f(\"a\", 1); f(\"b\", true); }}"
+        );
+        let program = parse(&source);
+        let mut result = analyze(&program);
+        assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+        assert!(result.check_borrow_completion(&program).is_empty());
+        let ids: Vec<_> = result
+            .bodies
+            .keys()
+            .copied()
+            .filter(|id| id.0 >= 2)
+            .collect();
+        assert_eq!(ids.len(), 2);
+        if closure {
+            let id = *result
+                .body_analyses
+                .typed_literals
+                .keys()
+                .find(|id| id.owner() == crate::types::BodyOwner::Concrete(ids[1]))
+                .unwrap();
+            result
+                .body_analyses
+                .typed_literals
+                .get_mut(&id)
+                .unwrap()
+                .moves
+                .completed_bodies
+                .clear();
+        } else {
+            result
+                .bodies
+                .get_mut(&ids[1])
+                .unwrap()
+                .as_mut()
+                .unwrap()
+                .moves
+                .completed_bodies
+                .clear();
+        }
+        let start = source.find("if let").unwrap();
+        assert_eq!(
+            result.check_borrow_completion(&program),
+            vec![SemanticDiagnostic::new(
+                "internal error: borrow text move analysis did not complete",
+                Span::new(start, start + 2)
+            )]
+        );
+    }
+}

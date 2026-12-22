@@ -214,6 +214,14 @@ impl BodyTable {
                         .locals
                         .extend(names.iter().map(|name| name.token.span));
                 }
+                Statement::BorrowText {
+                    name, failure_name, ..
+                } => {
+                    facts.locals.push(name.token.span);
+                    facts
+                        .locals
+                        .extend(failure_name.iter().map(|name| name.token.span));
+                }
                 Statement::Match { arms, .. } => {
                     for arm in arms {
                         pattern_locals(&arm.pattern, &mut facts.locals);

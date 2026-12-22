@@ -51,7 +51,8 @@ fn copy_type(
                 .all(|ty| copy_type(ty, cx, seen, copy_arguments));
         }
         ResolvedType::Array { element, .. } => return copy_type(element, cx, seen, copy_arguments),
-        ResolvedType::Function { .. }
+        ResolvedType::StrView
+        | ResolvedType::Function { .. }
         | ResolvedType::Slice { .. }
         | ResolvedType::OpaqueParameter { .. }
         | ResolvedType::Unknown => return false,

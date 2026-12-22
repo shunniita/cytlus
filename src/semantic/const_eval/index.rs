@@ -423,6 +423,7 @@ fn statement_start(statement: &Statement) -> Span {
         | Statement::For { token, .. }
         | Statement::ForEach { token, .. }
         | Statement::Expression { token, .. }
+        | Statement::BorrowText { token, .. }
         | Statement::Match { token, .. }
         | Statement::Break { token }
         | Statement::Continue { token } => token.span,

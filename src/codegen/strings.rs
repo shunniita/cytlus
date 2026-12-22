@@ -147,6 +147,8 @@ mod tests {
             eq: None,
             compare: None,
             next_char: None,
+            scalar: Some("cytlus_str_scalar".to_string()),
+            remaining: Some("cytlus_str_remaining".to_string()),
             at_signed: None,
             at_unsigned: None,
             bytes_view: None,
@@ -222,20 +224,28 @@ pub(super) fn next_char_helper(names: &StringNames, helper: &str) -> String {
         index,
         ..
     } = names;
+    let scalar = names
+        .scalar
+        .as_deref()
+        .expect("the decoder scalar is named");
+    let remaining = names
+        .remaining
+        .as_deref()
+        .expect("the decoder counter is named");
     format!(
         "static u32 {helper}({ty} {value}, i64 *{index}) {{\n    \
-         u32 scalar = {value}.{bytes}[*{index}];\n    \
+         u32 {scalar} = {value}.{bytes}[*{index}];\n    \
          *{index} = *{index} + 1;\n    \
-         if (scalar < 0x80u) {{ return scalar; }}\n    \
-         unsigned int remaining;\n    \
-         if (scalar < 0xE0u) {{ scalar = scalar & 0x1Fu; remaining = 1; }}\n    \
-         else if (scalar < 0xF0u) {{ scalar = scalar & 0x0Fu; remaining = 2; }}\n    \
-         else {{ scalar = scalar & 0x07u; remaining = 3; }}\n    \
-         while (remaining != 0) {{\n        \
-         scalar = (scalar << 6) | ({value}.{bytes}[*{index}] & 0x3Fu);\n        \
+         if ({scalar} < 0x80u) {{ return {scalar}; }}\n    \
+         unsigned int {remaining};\n    \
+         if ({scalar} < 0xE0u) {{ {scalar} = {scalar} & 0x1Fu; {remaining} = 1; }}\n    \
+         else if ({scalar} < 0xF0u) {{ {scalar} = {scalar} & 0x0Fu; {remaining} = 2; }}\n    \
+         else {{ {scalar} = {scalar} & 0x07u; {remaining} = 3; }}\n    \
+         while ({remaining} != 0) {{\n        \
+         {scalar} = ({scalar} << 6) | ({value}.{bytes}[*{index}] & 0x3Fu);\n        \
          *{index} = *{index} + 1;\n        \
-         remaining = remaining - 1;\n    \
+         {remaining} = {remaining} - 1;\n    \
          }}\n    \
-         return scalar;\n}}"
+         return {scalar};\n}}"
     )
 }

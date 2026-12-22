@@ -219,7 +219,7 @@ fn join_display_path(dir: &str, file_name: &str) -> String {
 /// Cytlus のキーワード・予約型名・明示的オーバーフロー接頭辞・C予約名であるか判定します。
 fn is_reserved_module_name(name: &str) -> bool {
     !matches!(lookup_ident(name), TokenType::Ident(_))
-        || matches!(name, "Unit" | "str")
+        || matches!(name, "Unit" | "str" | "strview")
         || name.starts_with("wrapping_")
         || name.starts_with("checked_")
         || name.starts_with("saturating_")
@@ -393,6 +393,7 @@ struct Loader<'a> {
     recovery: ModuleRecovery,
     iterator_replay: &'a Replays,
     iterator_candidates: Vec<LocatedCandidate>,
+    value_if_let_sites: HashSet<Span>,
 }
 
 impl<'a> Loader<'a> {
@@ -442,6 +443,7 @@ impl<'a> Loader<'a> {
             recovery: ModuleRecovery::default(),
             iterator_replay,
             iterator_candidates: Vec::new(),
+            value_if_let_sites: HashSet::new(),
         }
     }
 
@@ -710,8 +712,17 @@ impl<'a> Loader<'a> {
         if self.std_blocked || !self.programs.iter().any(program_needs_bundled_std) {
             return None;
         }
+        let needs_substr_error = self
+            .programs
+            .iter()
+            .any(references::program_needs_substr_error);
         let span = self.std_diagnostic_span();
         let module = self.load_file(ModuleInput::BundledStd, Some(span), IMPLICIT_STD_MODULE)?;
+        if !needs_substr_error {
+            self.programs[module.0]
+                .enums
+                .retain(|def| def.name.value != "SubstrError");
+        }
         for mod_idx in 0..module.0 {
             let mod_id = ModuleId(mod_idx);
             let imports = &mut self.programs[mod_idx].imports;
@@ -750,6 +761,8 @@ impl<'a> Loader<'a> {
     fn parse_module(&mut self, parser: &mut Parser, file_name: &str, base: usize) -> Program {
         let (program, candidates) =
             parser.parse_with_iterator_replay(base, self.iterator_replay.get(file_name));
+        self.value_if_let_sites
+            .extend(parser.value_if_let_sites.drain());
         self.iterator_candidates.extend(
             candidates
                 .into_iter()
@@ -814,7 +827,7 @@ pub(crate) fn load_for_compilation(
 }
 
 #[cfg(test)]
-fn load_with_recovery(
+pub(crate) fn load_with_recovery(
     root_path: &str,
     sources: &dyn ModuleSource,
 ) -> Result<(LoadedProgram, Option<BundledStd>, SelfPathMatches), ProgramFailure> {
@@ -917,6 +930,7 @@ fn load_provisional_iterators_with_check(
         bundled_std,
         diagnostics: loader.diagnostics,
         candidates: loader.iterator_candidates,
+        value_if_let_sites: loader.value_if_let_sites,
     }
 }
 
@@ -1110,6 +1124,18 @@ mod tests {
             let (_, span) = loaded.sources.locate(declaration.token.span);
             assert_eq!(&file.source[span.start..span.end], "extern");
         }
+    }
+
+    #[test]
+    fn strview_is_a_reserved_module_name() {
+        let mut parser = Parser::new(Lexer::new("fn strview() {}".into()));
+        let program = parser.parse_program();
+        let error = validate_module_name(&program.functions[0].name).unwrap_err();
+        assert_eq!(
+            error.message,
+            "`strview` is a reserved name and cannot be used as a module name"
+        );
+        assert_eq!(error.span, Span::new(3, 10));
     }
 
     #[test]
@@ -1749,3 +1775,6 @@ pub enum Result<T, E> { Ok(T), Err(E) }\n"
         );
     }
 }
+
+#[cfg(test)]
+mod substr_error_tests;

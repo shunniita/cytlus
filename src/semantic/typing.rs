@@ -566,6 +566,7 @@ fn render_type<'a, 'b>(
         ResolvedType::CInt(kind) => kind.cytlus_name().to_string(),
         ResolvedType::Float(width) => float_type_name(*width).to_string(),
         ResolvedType::Str => "str".to_string(),
+        ResolvedType::StrView => "strview".to_string(),
         ResolvedType::Char => "char".to_string(),
         ResolvedType::Enum(_) | ResolvedType::Struct(_) => {
             let id = match ty {
@@ -2026,6 +2027,22 @@ pub(crate) fn type_expression(
     result
 }
 
+pub(super) fn text_operand(
+    expression: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    if let Expression::Identifier(name) = expression
+        && cx.scopes.resolved_binding_type(&name.value) == Some(&ResolvedType::StrView)
+    {
+        cx.references.record_use(name, cx.scopes);
+        cx.defer_names.record_local(name, cx.scopes);
+        let ty = cx.scopes.resolve(name, cx.diagnostics)?;
+        record_known_expression(expression.span(), &ty, cx);
+        return Some(ty);
+    }
+    operand_type(expression, None, cx)
+}
+
 fn record_known_expression(site: Span, ty: &ResolvedType, cx: &mut TypingContext<'_>) {
     super::record_used_type(cx.used_types, ty);
     cx.record_expression_type(site, ty);
@@ -2166,7 +2183,25 @@ fn type_expression_inner(
             variant,
             arguments,
             ..
-        } => super::tagged_unions::type_constructor(expr.span(), type_name, variant, arguments, cx),
+        } => {
+            if matches!(type_name, TypeSyntax::Named { name, module: None, arguments, .. } if name == "strview" && arguments.is_empty())
+                && variant.value == "from_utf8"
+            {
+                cx.report(
+                    "the result of `strview::from_utf8` must be handled by `if let`".into(),
+                    expr.span(),
+                );
+                TypeResult::Poisoned
+            } else {
+                super::tagged_unions::type_constructor(
+                    expr.span(),
+                    type_name,
+                    variant,
+                    arguments,
+                    cx,
+                )
+            }
+        }
         Expression::UnitLiteral { .. } => TypeResult::Known(ResolvedType::Unit),
         Expression::Boolean { .. } => TypeResult::Known(ResolvedType::Bool),
         Expression::CharLiteral { .. } => TypeResult::Known(ResolvedType::Char),
@@ -2211,6 +2246,13 @@ fn type_expression_inner(
                 None | Some(ResolvedType::Unknown) => TypeResult::Poisoned,
                 Some(ResolvedType::Function { .. }) => {
                     report_callable_binding(identifier.token.span, cx);
+                    TypeResult::Poisoned
+                }
+                Some(ResolvedType::StrView) => {
+                    cx.report(
+                        "a borrowed string cannot be stored or used as a value".into(),
+                        identifier.token.span,
+                    );
                     TypeResult::Poisoned
                 }
                 Some(ResolvedType::Slice { .. }) => {
@@ -3126,12 +3168,31 @@ fn type_bytes_argument<'a>(
     Some(BytesArgument::Member(typed))
 }
 
+fn reject_text_reference(argument: &Expression, cx: &mut TypingContext<'_>) -> bool {
+    if let Expression::ReferenceArgument { place, token, .. } = argument
+        && matches!(place.as_ref(), Expression::Identifier(name)
+            if cx.scopes.resolved_binding_type(&name.value) == Some(&ResolvedType::StrView))
+    {
+        cx.report("a borrowed string cannot be referenced".into(), token.span);
+        return true;
+    }
+    false
+}
+
 pub(super) fn type_argument(
     argument: &Expression,
     declared: Option<&ParameterType>,
     generic_call: bool,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
+    if reject_text_reference(argument, cx) {
+        return None;
+    }
+    if declared
+        .is_some_and(|p| p.ty == ResolvedType::StrView && p.passing == ParameterPassing::Value)
+    {
+        return text_operand(argument, cx);
+    }
     let typed_bytes_member = match type_bytes_argument(argument, declared, cx) {
         Some(BytesArgument::Str(bytes)) => {
             return type_str_bytes_argument(bytes, declared, display_type, cx);

@@ -17,6 +17,7 @@ mod tagged_unions;
 mod traits;
 
 pub(crate) mod associated_paths;
+mod borrow_text;
 #[cfg(test)]
 mod value_if_tests;
 
@@ -153,6 +154,7 @@ pub struct Parser {
     /// 条件の直後の`名前 {}`は空の本体と区別できないため、ここでは空のstructリテラルとして読まない。
     in_condition: bool,
     in_value_branch: bool,
+    pub(crate) value_if_let_sites: std::collections::HashSet<Span>,
     const_syntax: Option<ConstSyntax>,
     const_context: bool,
     const_depth: usize,
@@ -205,6 +207,7 @@ impl Parser {
             import_names: vec![],
             in_condition: false,
             in_value_branch: false,
+            value_if_let_sites: Default::default(),
             const_syntax: None,
             const_context: false,
             const_depth: 0,
@@ -1711,6 +1714,9 @@ impl Parser {
 
     /// `if` 文を解析します。
     fn parse_if_statement(&mut self) -> PResult<Statement> {
+        if self.peek_token_is(&TokenType::Let) {
+            return self.with_const_depth(|parser| parser.parse_borrow_text());
+        }
         let if_expr = self.parse_if_expression()?;
         // 式としての `if` は末尾の `}` で止まる。文の位置では次の文へ進めておく
         let token = self.cur_token.clone();
@@ -2450,6 +2456,10 @@ impl Parser {
                 )));
             }
         };
+        // 値の分岐内では、入れ子の条件が既存の let … in 式で始まることがある。
+        if matches!(condition, Expression::LetIn { .. }) {
+            self.value_if_let_sites.insert(token.span);
+        }
         Ok(Expression::ValueIf {
             token,
             condition: Box::new(condition),
@@ -6236,3 +6246,6 @@ mod tests {
 
 #[cfg(test)]
 mod const_syntax_tests;
+
+#[cfg(test)]
+mod borrow_text_tests;

@@ -12,6 +12,8 @@ import std;
 extern "C" fn tick(expected: i32) -> i32;
 fn source() -> str { if tick(0) != 0 { return "bad"; } return "A\0e\u{301}日😀"; }
 fn cytlus_str_next_char() -> i32 { return 7; }
+fn cytlus_str_scalar() -> i32 { return 8; }
+fn cytlus_str_remaining() -> i32 { return 9; }
 fn generic<T>(text: str) -> i32 { let mut n = 0; for c in text { let scalar: char = c; if scalar == c { n += 1; } } return n; }
 fn return_early() -> i32 { for c in "ab" { defer { tick(7); } return 1; } return 0; }
 fn failure() -> std.Option<str> { return std.Option::<str>::None(); }
@@ -39,6 +41,7 @@ fn main() -> i32 {
     if std.is_some::<i32>(&result) || tick(9) != 9 { return 8; }
     for a in "x" { for b in "y" { if a != 'x' || b != 'y' { return 9; } } }
     if documented_example() != 0 { return 11; }
+    if cytlus_str_scalar() != 8 || cytlus_str_remaining() != 9 { return 12; }
     let values: [i32; 2] = [2, 3];
     count = 0;
     for n in values { count += n; }
@@ -46,7 +49,8 @@ fn main() -> i32 {
     return 0;
 }
 "#;
-    let example = include_str!("../../docs/LANGUAGE_SPEC.md")
+    let documentation = include_str!("../../docs/LANGUAGE_SPEC.md").replace("\r\n", "\n");
+    let example = documentation
         .split_once("<!-- str-iteration-example -->\n```cyt\n")
         .expect("documented iteration example")
         .1
@@ -92,6 +96,11 @@ fn main() -> i32 {
             .generate();
         assert!(
             output.contains("static u32 cytlus_str_next_char_"),
+            "{output}"
+        );
+        assert!(output.contains("u32 cytlus_str_scalar_"), "{output}");
+        assert!(
+            output.contains("unsigned int cytlus_str_remaining_"),
             "{output}"
         );
         assert!(!output.contains("cytlus_str_compare("), "{output}");

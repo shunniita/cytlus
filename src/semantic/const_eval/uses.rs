@@ -397,6 +397,25 @@ impl<'a> Collector<'a> {
                 }
                 self.push(Node::Block(body), module, &shadows);
             }
+            Statement::BorrowText {
+                name,
+                failure_name,
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                for value in source.expressions() {
+                    self.push(Node::Expression(value), module, &shadows);
+                }
+                let mut success_shadows = shadows.clone();
+                success_shadows.insert(name.value.clone());
+                self.push(Node::Block(success), module, &success_shadows);
+                if let Some(name) = failure_name {
+                    shadows.insert(name.value.clone());
+                }
+                self.push(Node::Block(failure), module, &shadows);
+            }
             Statement::Match {
                 scrutinee, arms, ..
             } => {

@@ -681,6 +681,20 @@ impl EvaluationPlanner<'_> {
 
     fn statement(&mut self, statement: &Statement) -> bool {
         match statement {
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                let mut sensitive = false;
+                for value in source.expressions() {
+                    sensitive |= self.expression(value);
+                }
+                sensitive |= self.block(success);
+                sensitive |= self.block(failure);
+                sensitive
+            }
             Statement::Match {
                 token,
                 scrutinee,
@@ -1180,7 +1194,7 @@ impl EvaluationPlanner<'_> {
             let reference = operand_reference(self.model, call_operand, operand.span);
             if reference.is_some_and(|reference| reference.kind != ReferenceArgumentKind::Address) {
                 assert_slice_type(&operand.ty);
-            } else {
+            } else if operand.ty != ResolvedType::StrView {
                 assert_value_type(&operand.ty);
             }
             if candidate.required_left_capture() == Some(operand.span) {
@@ -1397,6 +1411,18 @@ pub(super) fn walk_node_pruned<'a>(
             return;
         }
         match value {
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                for value in source.expressions() {
+                    expression(value, result);
+                }
+                block(success, result);
+                block(failure, result);
+            }
             Statement::Match {
                 scrutinee, arms, ..
             } => {
@@ -1621,7 +1647,9 @@ fn assert_slice_type(ty: &ResolvedType) {
 }
 
 fn assert_temp_type(request: &EvaluationTempRequest) {
-    if request.key.role == TempRole::SliceDescriptor
+    if request.key.role == TempRole::OperandValue && request.ty == ResolvedType::StrView {
+        assert_eq!(request.kind, EvaluationTempKind::Value);
+    } else if request.key.role == TempRole::SliceDescriptor
         || request.key.role == TempRole::SubsliceBase
             && matches!(request.ty, ResolvedType::Slice { .. })
         || matches!(
@@ -1638,7 +1666,8 @@ fn assert_temp_type(request: &EvaluationTempRequest) {
 
 fn assert_value_type(ty: &ResolvedType) {
     match ty {
-        ResolvedType::Slice { .. }
+        ResolvedType::StrView
+        | ResolvedType::Slice { .. }
         | ResolvedType::CCallback { .. }
         | ResolvedType::Unknown
         | ResolvedType::OpaqueParameter { .. } => {
@@ -2172,10 +2201,17 @@ impl EvaluationTable {
             }
         }
         for (site, owner, _) in &model.references.arguments {
-            let expression = expression_at(*owner)
-                .call_operands()
-                .and_then(|mut operands| operands.find(|operand| operand.span() == *site))
-                .expect("reference must be a direct call operand");
+            let owner_expression = expression_at(*owner);
+            let expression = if owner == site
+                && matches!(owner_expression, Expression::ReferenceArgument { .. })
+            {
+                owner_expression
+            } else {
+                owner_expression
+                    .call_operands()
+                    .and_then(|mut operands| operands.find(|operand| operand.span() == *site))
+                    .expect("reference must be a direct call operand")
+            };
             self.validate_reference_completeness(expression, None, model, sensitive);
         }
         for (operand, _) in &model.references.implicit_arguments {
@@ -5251,5 +5287,44 @@ mod postfix_syntax_tests {
             1
         );
         assert!(nested.iter().any(|expression| matches!(expression, Expression::Identifier(name) if name.value == "nested")));
+    }
+}
+
+#[cfg(test)]
+mod borrow_text_walk_tests {
+    use super::*;
+    use crate::{lexer::Lexer, parser::Parser};
+
+    #[test]
+    fn borrow_text_walk_visits_header_both_blocks_and_defer_in_order() {
+        let source = "fn f() { defer if let t = rows[lo..hi] { if let u = strview::from_utf8(&buf) { yes; } else { no; } } else e { failed; } after; }";
+        let mut parser = Parser::new(Lexer::new(source.into()));
+        let program = parser.parse_program();
+        assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+        let names: Vec<_> = body_expressions(&program.functions[0].body)
+            .into_iter()
+            .filter_map(|expr| {
+                if let Expression::Identifier(name) = expr {
+                    Some(name.value.as_str())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(
+            names,
+            ["rows", "lo", "hi", "buf", "yes", "no", "failed", "after"]
+        );
+        let mut count = 0;
+        for statement in &program.functions[0].body.statements {
+            walk_node_pruned(BodyNode::Statement(statement), &mut |node| {
+                if matches!(node, BodyNode::Statement(Statement::BorrowText { .. })) {
+                    count += 1;
+                    return false;
+                }
+                true
+            });
+        }
+        assert_eq!(count, 1);
     }
 }

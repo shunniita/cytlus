@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::diagnostic::Diagnostic;
+use crate::diagnostic::{Diagnostic, Span};
 use crate::modules::{self, BundledStd, InMemoryModuleSource, LoadedProgram, ModuleSource};
 use crate::parser::iterator_for::{Candidate, CandidateKind, Replay};
 use crate::semantic::{SourceClassification, classify_provisional_sources};
@@ -35,6 +35,7 @@ pub(crate) struct ProvisionalSyntax {
     pub(crate) bundled_std: Option<BundledStd>,
     pub(crate) diagnostics: Vec<Diagnostic>,
     pub(crate) candidates: Vec<LocatedCandidate>,
+    pub(crate) value_if_let_sites: HashSet<Span>,
 }
 
 impl ProvisionalSyntax {
@@ -83,7 +84,12 @@ impl ProvisionalSyntax {
         )
     }
 
-    fn finish(self) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
+    fn finish(mut self) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
+        let gated =
+            crate::text_feature_gate::diagnostics(&self.loaded.sources, &self.value_if_let_sites);
+        if !gated.is_empty() {
+            self.diagnostics = gated;
+        }
         if self.diagnostics.is_empty() {
             Ok((self.loaded, self.bundled_std))
         } else {
@@ -225,6 +231,7 @@ fn parse_single(
         },
         bundled_std: None,
         diagnostics: parser.diagnostics,
+        value_if_let_sites: parser.value_if_let_sites,
         candidates: candidates
             .into_iter()
             .map(|candidate| LocatedCandidate::new(input.source_name, 0, candidate))

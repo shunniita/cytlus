@@ -100,6 +100,18 @@ impl LoopHead<'_> {
 }
 
 #[derive(Clone)]
+struct Loan<'a> {
+    path: ReferencePlacePath,
+    name: &'a crate::ast::Identifier,
+}
+
+#[derive(Clone, Default)]
+struct Frame<'a> {
+    deferred: Vec<Deferred<'a>>,
+    loan: Option<Loan<'a>>,
+}
+
+#[derive(Clone)]
 struct Deferred<'a> {
     body: &'a DeferBody,
     condition: &'a DeferCondition,
@@ -334,6 +346,18 @@ fn statement_uses<'a>(
                 expression_uses(update, UseMode::Value, inputs, uses)?;
             }
         }
+        Statement::BorrowText {
+            source,
+            success,
+            failure,
+            ..
+        } => {
+            for value in source.expressions() {
+                expression_uses(value, UseMode::Value, inputs, uses)?;
+            }
+            block_uses(success, inputs, uses)?;
+            block_uses(failure, inputs, uses)?;
+        }
         Statement::Match {
             scrutinee, arms, ..
         } => {
@@ -380,6 +404,7 @@ pub(in crate::semantic) fn check_literal(
     let mut flow = MoveFlow::new(inputs, standard_result, recovering);
     let complete = flow.check_block(body).is_some() && !recovering;
     if complete {
+        super::completion::record(&mut checked, body);
         diagnostics.extend(flow.diagnostics);
     } else {
         checked = MoveCheck::default();
@@ -487,6 +512,7 @@ pub(in crate::semantic) fn check_functions(
             }
         }
         if flow.check_block(&function.body).is_some() && !recovering {
+            super::completion::record(&mut checked, &function.body);
             results.extend(flow.diagnostics);
             checked
                 .discarded_values
@@ -613,6 +639,18 @@ impl FlowInputs<'_> {
                 if let Some(update) = update {
                     self.check_discard_inputs(update, checked)?;
                 }
+            }
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                for value in source.expressions() {
+                    self.check_expression_inputs(value, checked)?;
+                }
+                self.check_block_inputs(success, checked)?;
+                self.check_block_inputs(failure, checked)?;
             }
             Statement::Match {
                 token,
@@ -1082,7 +1120,7 @@ struct MoveFlow<'a> {
     state: FlowState,
     diagnostics: Vec<Diagnostic>,
     conflicting_roots: Vec<Span>,
-    frames: Vec<Vec<Deferred<'a>>>,
+    frames: Vec<Frame<'a>>,
     observed_guards: Vec<ReferencePlacePath>,
     loop_stack: Vec<LoopFlowContext>,
     recovering: bool,
@@ -1176,7 +1214,7 @@ impl<'a> MoveFlow<'a> {
         for (index, argument) in operands.enumerate() {
             if let Some(reference) = self.inputs.implicit_receiver(call, index) {
                 if reference.access == ReferenceAccess::Mutable {
-                    self.check_guard_write(&reference.path, argument.span());
+                    self.check_protected_write(&reference.path, argument.span());
                 }
                 self.check_expression(argument, UseMode::PlaceRead)?;
             } else {
@@ -1219,7 +1257,7 @@ impl<'a> MoveFlow<'a> {
             }
             captured_roots.push(path.root_declaration);
         }
-        self.frames.last_mut()?.push(Deferred {
+        self.frames.last_mut()?.deferred.push(Deferred {
             body,
             condition,
             captured_roots,
@@ -1229,7 +1267,7 @@ impl<'a> MoveFlow<'a> {
 
     fn unwind(&mut self, depth: usize) -> Option<FlowExit> {
         while self.frames.len() > depth {
-            if let Some(deferred) = self.frames.last_mut()?.pop() {
+            if let Some(deferred) = self.frames.last_mut()?.deferred.pop() {
                 let exit = match deferred.body {
                     DeferBody::Statement(statement) => self.check_child_statement(statement)?,
                     DeferBody::Block(block) => self.check_block(block)?,
@@ -1264,7 +1302,9 @@ impl<'a> MoveFlow<'a> {
         if success {
             // 成功時は、実行しない登録をすべて外してから通常deferのmoveを検査する
             for frame in &mut self.frames {
-                frame.retain(|deferred| *deferred.condition == DeferCondition::Always);
+                frame
+                    .deferred
+                    .retain(|deferred| *deferred.condition == DeferCondition::Always);
             }
         }
         self.unwind(0)
@@ -1274,7 +1314,7 @@ impl<'a> MoveFlow<'a> {
         let conditional = self
             .frames
             .iter()
-            .flatten()
+            .flat_map(|frame| &frame.deferred)
             .any(|deferred| *deferred.condition == DeferCondition::OnError);
         if !conditional {
             if let Some(value) = value {
@@ -1335,7 +1375,7 @@ impl<'a> MoveFlow<'a> {
     fn check_block(&mut self, block: &'a BlockStatement) -> Option<FlowExit> {
         let outer = self.state.bindings.len();
         let depth = self.frames.len();
-        self.frames.push(Vec::new());
+        self.frames.push(Frame::default());
         let result = (|| {
             for statement in &block.statements {
                 match self.check_child_statement(statement)? {
@@ -1354,6 +1394,40 @@ impl<'a> MoveFlow<'a> {
         })();
         self.frames.truncate(depth);
         result
+    }
+
+    fn check_text_header(
+        &mut self,
+        source: &'a crate::ast::TextSource,
+        name: &'a crate::ast::Identifier,
+    ) -> Option<()> {
+        let (base, endpoints) = match source {
+            crate::ast::TextSource::Substring { place, start, end } => {
+                (place.as_ref(), Some((start.as_ref(), end.as_ref())))
+            }
+            crate::ast::TextSource::Utf8 { argument } => {
+                let Expression::ReferenceArgument { place, .. } = argument.as_ref() else {
+                    return None;
+                };
+                match place.as_ref() {
+                    Expression::SliceAccess {
+                        array, start, end, ..
+                    } => (array.as_ref(), Some((start.as_ref(), end.as_ref()))),
+                    base => (base, None),
+                }
+            }
+        };
+        self.check_expression(base, UseMode::PlaceRead)?;
+        let path = self.inputs.references.place_path(base)?;
+        self.frames.push(Frame {
+            deferred: Vec::new(),
+            loan: Some(Loan { path, name }),
+        });
+        if let Some((start, end)) = endpoints {
+            self.check_expression(start, UseMode::Value)?;
+            self.check_expression(end, UseMode::Value)?;
+        }
+        Some(())
     }
 
     fn check_statement(&mut self, statement: &'a Statement) -> Option<FlowExit> {
@@ -1385,14 +1459,14 @@ impl<'a> MoveFlow<'a> {
             }
             Statement::TupleAssign { names, value, .. } => {
                 self.check_expression(value, UseMode::Value)?;
-                if !self.observed_guards.is_empty() {
+                if self.has_protected_places() {
                     for name in names {
                         let span = name.token.span;
                         let path = ReferencePlacePath {
                             root_declaration: self.inputs.references.recorded_declaration(span)?,
                             projections: Vec::new(),
                         };
-                        self.check_guard_write(&path, span);
+                        self.check_protected_write(&path, span);
                     }
                 }
             }
@@ -1508,6 +1582,23 @@ impl<'a> MoveFlow<'a> {
                 condition,
             } => {
                 self.register_defer(body, condition, token.span)?;
+            }
+            Statement::BorrowText {
+                name,
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                let frames = self.frames.clone();
+                self.check_text_header(source, name)?;
+                let entry = self.state.clone();
+                let success_exit = self.check_block(success)?;
+                self.state = entry;
+                self.frames = frames.clone();
+                let failure_exit = self.check_block(failure)?;
+                self.frames = frames;
+                return Some(success_exit.join(failure_exit));
             }
             Statement::Match {
                 token,
@@ -1687,14 +1778,34 @@ impl<'a> MoveFlow<'a> {
         result
     }
 
-    fn check_guard_write(&mut self, path: &ReferencePlacePath, span: Span) -> bool {
-        let overlaps = self
+    fn has_protected_places(&self) -> bool {
+        !self.observed_guards.is_empty() || self.frames.iter().any(|frame| frame.loan.is_some())
+    }
+
+    fn check_protected_write(&mut self, path: &ReferencePlacePath, span: Span) -> bool {
+        let mut overlaps = self
             .observed_guards
             .iter()
             .any(|observed| observed.overlaps(path));
         if overlaps {
             self.report(
                 "`match` guard cannot change or consume the observed place",
+                span,
+            );
+        }
+        let names: Vec<_> = self
+            .frames
+            .iter()
+            .filter_map(|frame| frame.loan.as_ref())
+            .filter(|loan| loan.path.overlaps(path))
+            .map(|loan| loan.name.value.clone())
+            .collect();
+        for name in names {
+            overlaps = true;
+            self.report(
+                &format!(
+                    "cannot change, mutably borrow or move this place while `{name}` borrows it"
+                ),
                 span,
             );
         }
@@ -1823,7 +1934,7 @@ impl<'a> MoveFlow<'a> {
             }
             LoopHead::Iterator(resolved, site) => {
                 if let Receiver::Place(reference) = &resolved.selected.receiver {
-                    self.check_guard_write(&reference.path, *site);
+                    self.check_protected_write(&reference.path, *site);
                     if !self.path_is_available(&reference.path)? {
                         self.report_moved_at(&reference.path, *site);
                     }
@@ -1928,9 +2039,9 @@ impl<'a> MoveFlow<'a> {
                 }
             }
             Expression::ReferenceArgument { place, access, .. } => {
-                if *access == ReferenceAccess::Mutable && !self.observed_guards.is_empty() {
+                if *access == ReferenceAccess::Mutable && self.has_protected_places() {
                     let path = self.inputs.references.place_path(place)?;
-                    self.check_guard_write(&path, expression.span());
+                    self.check_protected_write(&path, expression.span());
                 }
                 self.check_expression(place, UseMode::PlaceRead)?;
             }
@@ -2065,7 +2176,7 @@ impl<'a> MoveFlow<'a> {
             return Some(());
         }
         let path = self.inputs.references.place_path(expression)?;
-        if mode == UseMode::Value && self.check_guard_write(&path, expression.span()) {
+        if mode == UseMode::Value && self.check_protected_write(&path, expression.span()) {
             return Some(());
         }
         if matches!(
@@ -2101,7 +2212,7 @@ impl<'a> MoveFlow<'a> {
             let protector = self
                 .frames
                 .iter()
-                .flatten()
+                .flat_map(|frame| &frame.deferred)
                 .find(|deferred| {
                     deferred.captured_roots.contains(&path.root_declaration)
                         && (*deferred.condition == DeferCondition::Always
@@ -2163,7 +2274,7 @@ impl<'a> MoveFlow<'a> {
 
     fn check_assignment(&mut self, left: &Expression, value: &Expression) -> Option<()> {
         let path = self.inputs.references.place_path(left)?;
-        if self.check_guard_write(&path, left.span()) {
+        if self.check_protected_write(&path, left.span()) {
             self.check_place_inputs(left)?;
             return self.check_expression(value, UseMode::Value);
         }
@@ -2212,7 +2323,7 @@ impl<'a> MoveFlow<'a> {
         let path = self.inputs.references.place_path(left)?;
         let bounded = self.inputs.is_bound_arithmetic(site);
         let [left_mode, right_mode] = self.inputs.compound_operand_modes(left, right, bounded);
-        if self.check_guard_write(&path, left.span()) {
+        if self.check_protected_write(&path, left.span()) {
             self.check_place_inputs(left)?;
             return self.check_expression(right, right_mode);
         }
@@ -2250,6 +2361,22 @@ fn keep_guard_fallback(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn borrow_completion_is_recorded() {
+        with_typed(
+            "fn f(s: str) { if let t = s[0..1] {} else {} }",
+            |program, inputs| {
+                let mut diagnostics = Vec::new();
+                let checked = check(program, &inputs, &mut diagnostics);
+                assert!(diagnostics.is_empty());
+                assert_ne!(
+                    checked,
+                    MoveCheck::default(),
+                    "completed borrow body needs a completion record"
+                );
+            },
+        );
+    }
     use super::*;
     use crate::lexer::Lexer;
     use crate::parser::Parser;
@@ -2303,6 +2430,46 @@ mod tests {
                 standard_results: &bodies.standard_results,
             },
         );
+    }
+
+    #[test]
+    fn borrow_missing_inputs_fail_closed_and_recheck_can_complete() {
+        let source = "fn f(s: str) { if let t = s[0..1] {} else {} }";
+        with_typed(source, |program, inputs| {
+            let missing = DeclarationTypes::default();
+            let incomplete = FlowInputs {
+                declarations: &missing,
+                ..inputs
+            };
+            let mut diagnostics = Vec::new();
+            let checked = check(program, &incomplete, &mut diagnostics);
+            assert!(checked.completed_bodies.is_empty());
+            super::super::check_completion(
+                &program.functions[0].body,
+                crate::types::BodyOwner::Concrete(FunctionId(0)),
+                &checked,
+                inputs.body_analyses,
+                &mut diagnostics,
+            );
+            let start = source.find("if let").unwrap();
+            assert_eq!(
+                diagnostics,
+                vec![Diagnostic::new(
+                    "internal error: borrow text move analysis did not complete",
+                    Span::new(start, start + 2)
+                )]
+            );
+            let mut diagnostics = Vec::new();
+            let checked = check(program, &inputs, &mut diagnostics);
+            super::super::check_completion(
+                &program.functions[0].body,
+                crate::types::BodyOwner::Concrete(FunctionId(0)),
+                &checked,
+                inputs.body_analyses,
+                &mut diagnostics,
+            );
+            assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        });
     }
 
     #[test]

@@ -22,6 +22,9 @@ mod io;
 pub use io::IoLeaf;
 mod iterator_for;
 pub(crate) use iterator_for::{SourceClassification, classify_provisional_sources};
+mod borrow_text;
+#[cfg(test)]
+mod borrow_text_tests;
 mod moves;
 #[cfg(test)]
 mod mutable_array_slices;
@@ -1435,6 +1438,9 @@ fn analyze_prepared_function_instances(
     diagnostics.append(&mut instances.diagnostics);
     diagnostics.extend_from_slice(preparation_errors);
     if diagnostics.is_empty() {
+        diagnostics.extend(instances.check_borrow_completion(program));
+    }
+    if diagnostics.is_empty() {
         let mut analysis = instances.into_codegen(program);
         analysis
             .semantic
@@ -1559,6 +1565,27 @@ fn finish_model(
     moves: moves::MoveCheck,
 ) -> Result<SemanticModel, Vec<crate::diagnostic::Diagnostic>> {
     let mut inputs = inputs;
+    let mut diagnostics = Vec::new();
+    for (index, function) in program
+        .functions
+        .iter()
+        .enumerate()
+        .filter(|(_, function)| function.type_parameters.is_empty())
+    {
+        let mut body_diagnostics = Vec::new();
+        moves::check_completion(
+            &function.body,
+            crate::types::BodyOwner::Concrete(FunctionId(index)),
+            &moves,
+            &bodies.body_analyses,
+            &mut body_diagnostics,
+        );
+        diagnostics.extend(body_diagnostics);
+    }
+    if !diagnostics.is_empty() {
+        diagnostics.sort_by_key(|diagnostic| (diagnostic.span.start, diagnostic.span.end));
+        return Err(compilation_errors(program, diagnostics));
+    }
     check_object_sizes(
         &inputs.globals,
         &inputs.order,
@@ -1733,7 +1760,7 @@ fn object_size_lower_bound(ty: &ResolvedType, named_sizes: &HashMap<NamedTypeId,
         | ResolvedType::Slice { .. } => {
             unreachable!("a parameter-only type is not a stored object")
         }
-        ResolvedType::Str => 9,
+        ResolvedType::Str | ResolvedType::StrView => 9,
         ResolvedType::Char => 4,
         // 型が未確定でも、同じ構造体の他のフィールドはサイズ検査を続ける。
         ResolvedType::OpaqueParameter { .. } | ResolvedType::Unknown => 0,
@@ -2099,6 +2126,10 @@ pub(crate) enum TypePosition {
 }
 
 impl TypePosition {
+    const fn allows_strview(self) -> bool {
+        matches!(self, Self::Parameter)
+    }
+
     const fn allows_unit(self) -> bool {
         matches!(
             self,
@@ -3916,6 +3947,13 @@ fn resolve_named(
     diagnostics: &mut Vec<Diagnostic>,
 ) -> ResolvedType {
     if let Some(primitive) = primitive_type(name) {
+        if primitive == ResolvedType::StrView && !position.allows_strview() {
+            diagnostics.push(Diagnostic::new(
+                "`strview` is only allowed as a function parameter type",
+                span,
+            ));
+            return ResolvedType::Unknown;
+        }
         if let ResolvedType::CInt(kind) = primitive
             && !position.allows_c_int(kind)
         {
@@ -3975,6 +4013,7 @@ fn primitive_type(name: &str) -> Option<ResolvedType> {
         "f64" => Some(ResolvedType::Float(FloatWidth::F64)),
         "bool" => Some(ResolvedType::Bool),
         "str" => Some(ResolvedType::Str),
+        "strview" => Some(ResolvedType::StrView),
         "char" => Some(ResolvedType::Char),
         "c_char" => Some(ResolvedType::CInt(CIntKind::Char)),
         "c_schar" => Some(ResolvedType::CInt(CIntKind::SChar)),
@@ -3994,7 +4033,7 @@ fn primitive_type(name: &str) -> Option<ResolvedType> {
 
 /// lexerのキーワードではない組み込み型名です。宣言名には使わせません。
 pub(super) fn is_reserved_type_name(name: &str) -> bool {
-    matches!(name, "Unit" | "str" | "char")
+    matches!(name, "Unit" | "str" | "char" | "strview")
 }
 
 fn is_c_int_type_name(name: &str) -> bool {
@@ -5210,6 +5249,9 @@ fn analyze_statements<'a>(
                     &mut context(scopes, globals, names, out),
                 );
             }
+            Statement::BorrowText { .. } => {
+                borrow_text::analyze(statement, scopes, globals, names, return_type, out)
+            }
             Statement::Match {
                 token,
                 scrutinee,
@@ -5381,6 +5423,136 @@ mod tests {
             parser.diagnostics
         );
         program
+    }
+
+    #[test]
+    fn strview_parameter_declarations() {
+        for source in [
+            "fn accept(t: strview) {}",
+            "fn accept<T>(t: strview, x: T) {}",
+            "struct S {} impl S { fn accept(s: &Self, t: strview) {} }",
+        ] {
+            let program = parse_ok(source);
+            assert!(
+                crate::validated::analyze_program(&program, None, None).is_ok(),
+                "{source}: {:?}",
+                crate::validated::analyze_program(&program, None, None).err()
+            );
+        }
+        assert_eq!(primitive_type("strview"), Some(ResolvedType::StrView));
+        assert_eq!(
+            object_size_lower_bound(&ResolvedType::StrView, &HashMap::new()),
+            9
+        );
+    }
+
+    #[test]
+    fn strview_declaration_positions_reject_unused_signatures() {
+        for source in [
+            "fn f() -> strview {}",
+            "fn f<T>(x: T) -> strview {}",
+            "fn f(x: &strview) {}",
+            "fn f(x: &mut strview) {}",
+            "fn f<T>(x: &strview, y: T) {}",
+            "fn f<T>(x: &mut strview, y: T) {}",
+            "fn f(x: [strview; 2]) {}",
+            "fn f<T>(x: [strview; 2], y: T) {}",
+            "fn f(x: &[strview]) {}",
+            "fn f<T>(x: &[strview], y: T) {}",
+            "fn f(x: (strview, i32)) {}",
+            "fn f<T>(x: (strview, T)) {}",
+            "struct S { x: strview }",
+            "struct S<T> { x: strview, y: T }",
+            "enum E { V(strview) }",
+            "enum E<T> { V(strview), W(T) }",
+            "struct S<T> { x: T } fn f(x: S<strview>) {}",
+            "fn f<T>() {} fn main() { f::<strview>(); }",
+            "fn main() { let x: strview = 0; }",
+            "fn main() { let f = fn(x: strview) -> Unit {}; }",
+            "fn main() { let f = fn() -> strview {}; }",
+            "fn f(x: fn(strview) -> Unit) {}",
+            "fn f<T>(x: fn(strview) -> Unit, y: T) {}",
+            "extern \"C\" fn f(x: strview);",
+            "#[export] fn f(x: strview) {}",
+        ] {
+            let program = parse_ok(source);
+            let diagnostics = crate::validated::analyze_program(&program, None, None).unwrap_err();
+            let start = source.find("strview").unwrap();
+            let actual: Vec<_> = diagnostics
+                .iter()
+                .map(|d| (d.message.as_str(), d.span))
+                .collect();
+            assert_eq!(
+                actual,
+                [(
+                    "`strview` is only allowed as a function parameter type",
+                    Span::new(start, start + 7)
+                )],
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn strview_is_reserved_at_declaration_names() {
+        for (source, expected) in [
+            (
+                "struct strview {}",
+                "reserved type name `strview` cannot be used as a struct name",
+            ),
+            (
+                "enum strview { V }",
+                "reserved type name `strview` cannot be used as a enum name",
+            ),
+            (
+                "fn strview() {}",
+                "reserved type name `strview` cannot be used as a function name",
+            ),
+            (
+                "fn f(strview: i32) {}",
+                "reserved type name `strview` cannot be used as a parameter name",
+            ),
+            (
+                "fn f<strview>() {}",
+                "reserved type name `strview` cannot be used as a type parameter name",
+            ),
+            (
+                "enum E { strview }",
+                "reserved type name `strview` cannot be used as a variant name",
+            ),
+            (
+                "fn main() { let strview = 0; }",
+                "reserved type name `strview` cannot be used as a variable name",
+            ),
+        ] {
+            let program = parse_ok(source);
+            let diagnostics = crate::validated::analyze_program(&program, None, None).unwrap_err();
+            let start = source.find("strview").unwrap();
+            let actual: Vec<_> = diagnostics
+                .iter()
+                .map(|d| (d.message.as_str(), d.span))
+                .collect();
+            assert_eq!(
+                actual,
+                [(expected, Span::new(start, start + 7))],
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn strview_mutable_parameter_is_rejected() {
+        for source in [
+            "fn f(mut t: strview) {}",
+            "fn f<T>(mut t: strview, x: T) {}",
+        ] {
+            let program = parse_ok(source);
+            let diagnostics = crate::validated::analyze_program(&program, None, None).unwrap_err();
+            let start = source.find("mut").unwrap();
+            assert_eq!(diagnostics.len(), 1, "{source}: {diagnostics:?}");
+            assert_eq!(diagnostics[0].span, Span::new(start, start + 3));
+            assert_eq!(diagnostics[0].message, "mutable parameter is unsupported");
+        }
     }
 
     fn named_type_name(ty: &TypeSyntax) -> &str {

@@ -142,6 +142,8 @@ pub(crate) struct StringNames {
     pub eq: Option<String>,
     pub compare: Option<String>,
     pub next_char: Option<String>,
+    pub scalar: Option<String>,
+    pub remaining: Option<String>,
     pub at_signed: Option<String>,
     pub at_unsigned: Option<String>,
     pub bytes_view: Option<String>,
@@ -676,6 +678,12 @@ impl CNames {
                     .any(|(_, check)| matches!(check, ExternArgumentCheck::CString)),
                 "cytlus_str_c_string",
             );
+            let scalar = next_char
+                .as_ref()
+                .map(|_| registry.allocate("cytlus_str_scalar", NamePosition::BlockScope));
+            let remaining = next_char
+                .as_ref()
+                .map(|_| registry.allocate("cytlus_str_remaining", NamePosition::BlockScope));
             StringNames {
                 ty: registry.allocate("cytlus_str", NamePosition::FileScope),
                 bytes: registry.allocate("cytlus_bytes", NamePosition::Member),
@@ -683,6 +691,8 @@ impl CNames {
                 eq,
                 compare,
                 next_char,
+                scalar,
+                remaining,
                 at_signed,
                 at_unsigned,
                 bytes_view,
@@ -1735,6 +1745,7 @@ fn array_type_candidate(ty: &ResolvedType, validated: &ValidatedProgram<'_>) -> 
         ResolvedType::Float(FloatWidth::F32) => "f32".to_string(),
         ResolvedType::Float(FloatWidth::F64) => "f64".to_string(),
         ResolvedType::Str => "str".to_string(),
+        ResolvedType::StrView => "strview".to_string(),
         ResolvedType::Char => "char".to_string(),
         ResolvedType::Tuple(_) => "tuple".to_string(),
         ResolvedType::Struct(id) => validated.struct_name(*id).to_string(),
@@ -1953,6 +1964,16 @@ fn collect_statement_expressions<'a>(
             }
         }
         Statement::Expression { expression, .. } => expressions.push(expression),
+        Statement::BorrowText {
+            source,
+            success,
+            failure,
+            ..
+        } => {
+            expressions.extend(source.expressions());
+            collect_full_expressions(success, expressions);
+            collect_full_expressions(failure, expressions);
+        }
         Statement::Match {
             scrutinee, arms, ..
         } => {
@@ -2786,6 +2807,26 @@ fn collect_statement_declarations<'a>(
         }
         Statement::Expression { expression, .. } => {
             collect_expression_declarations(expression, declarations);
+        }
+        Statement::BorrowText {
+            name,
+            failure_name,
+            source,
+            success,
+            failure,
+            ..
+        } => {
+            for name in std::iter::once(name).chain(failure_name) {
+                declarations.push(SourceDeclaration {
+                    spelling: &name.value,
+                    position: NamePosition::BlockScope,
+                });
+            }
+            for value in source.expressions() {
+                collect_expression_declarations(value, declarations);
+            }
+            collect_block_declarations(success, declarations);
+            collect_block_declarations(failure, declarations);
         }
         Statement::Match {
             scrutinee, arms, ..

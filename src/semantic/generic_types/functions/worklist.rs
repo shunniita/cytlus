@@ -377,6 +377,34 @@ pub(in crate::semantic) struct InstanceAnalysis {
 }
 
 impl InstanceAnalysis {
+    pub(in crate::semantic) fn check_borrow_completion(
+        &self,
+        program: &Program,
+    ) -> Vec<Diagnostic> {
+        if !self.diagnostics.is_empty() {
+            return Vec::new();
+        }
+        let mut diagnostics = Vec::new();
+        let first_instance = program.functions.len() + program.extern_functions.len();
+        for (&id, model) in &self.bodies {
+            let declaration =
+                id.0.checked_sub(first_instance)
+                    .map_or(id, |index| self.instance_declarations[index]);
+            let empty = moves::MoveCheck::default();
+            let moves = model.as_ref().map_or(&empty, |model| &model.moves);
+            let mut body_diagnostics = Vec::new();
+            moves::check_completion(
+                &program.functions[declaration.0].body,
+                crate::types::BodyOwner::Concrete(id),
+                moves,
+                &self.body_analyses,
+                &mut body_diagnostics,
+            );
+            diagnostics.extend(body_diagnostics);
+        }
+        diagnostics.sort_by_key(|diagnostic| (diagnostic.span.start, diagnostic.span.end));
+        diagnostics
+    }
     fn plan_evaluations(&mut self, program: &Program) {
         let first_instance = program.functions.len() + program.extern_functions.len();
         for (&id, body) in &mut self.bodies {

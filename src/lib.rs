@@ -22,6 +22,7 @@ mod struct_graph;
 #[cfg(test)]
 #[path = "../tests/iterator_for/run_c.rs"]
 mod test_c_runner;
+mod text_feature_gate;
 pub mod token;
 mod trait_paths;
 pub mod types;

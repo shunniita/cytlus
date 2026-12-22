@@ -709,6 +709,13 @@ impl TypeDeclarations<'_> {
         }
         if qualifier.is_none() {
             if let Some(ty) = primitive_type(name) {
+                if ty == ResolvedType::StrView && !position.allows_strview() {
+                    diagnostics.push(Diagnostic::new(
+                        "`strview` is only allowed as a function parameter type",
+                        span,
+                    ));
+                    return None;
+                }
                 if let ResolvedType::CInt(kind) = ty
                     && !position.allows_c_int(kind)
                 {
