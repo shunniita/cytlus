@@ -1,3 +1,4 @@
+use crate::types::StringComparison;
 mod closures;
 mod io;
 pub(crate) use io::io_header_conflict;
@@ -139,6 +140,7 @@ pub(crate) struct StringNames {
     pub bytes: String,
     pub len: String,
     pub eq: Option<String>,
+    pub compare: Option<String>,
     pub at_signed: Option<String>,
     pub at_unsigned: Option<String>,
     pub bytes_view: Option<String>,
@@ -622,7 +624,7 @@ impl CNames {
             };
             let eq = helper(
                 validated.emission_body_models().any(|body| {
-                    body.strings().has_comparisons()
+                    body.strings().has_comparisons(StringComparison::Equality)
                         || body.match_sites().iter().any(|(_, site)| {
                             site.arms.iter().any(|arm| arm.pattern.has_string_literal())
                         })
@@ -631,6 +633,12 @@ impl CNames {
                             .any(|arm| arm.pattern.has_string_literal())
                 }),
                 "cytlus_str_eq",
+            );
+            let compare = helper(
+                validated
+                    .emission_body_models()
+                    .any(|body| body.strings().has_comparisons(StringComparison::Ordering)),
+                "cytlus_str_compare",
             );
             let at_signed = helper(
                 validated
@@ -664,6 +672,7 @@ impl CNames {
                 bytes: registry.allocate("cytlus_bytes", NamePosition::Member),
                 len: registry.allocate("cytlus_len", NamePosition::Member),
                 eq,
+                compare,
                 at_signed,
                 at_unsigned,
                 bytes_view,

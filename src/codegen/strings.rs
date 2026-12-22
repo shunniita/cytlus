@@ -4,6 +4,7 @@ use std::fmt::Write;
 #[derive(Clone, Copy)]
 pub(super) struct StringHelperNeeds {
     pub eq: bool,
+    pub compare: bool,
     pub at_signed: bool,
     pub at_unsigned: bool,
     pub c_string: bool,
@@ -40,6 +41,9 @@ pub(super) fn string_support(
              }}\n    \
              return true;\n}}"
         ));
+    }
+    if let Some(compare) = names.compare.as_deref().filter(|_| needs.compare) {
+        parts.push(order_helper(names, compare));
     }
     let trap = || trap.expect("a string index implies the trap entry");
     if let Some(at) = names.at_signed.as_ref().filter(|_| needs.at_signed) {
@@ -137,6 +141,7 @@ mod tests {
             bytes: "cytlus_bytes".to_string(),
             len: "cytlus_len".to_string(),
             eq: None,
+            compare: None,
             at_signed: None,
             at_unsigned: None,
             bytes_view: None,
@@ -176,8 +181,6 @@ mod tests {
 #[path = "strings_order_tests.rs"]
 mod order_tests;
 
-// Task 2.1 is internal-only; Task 2.2 connects naming, reachability and emission.
-#[cfg(test)]
 pub(super) fn order_helper(names: &StringNames, helper: &str) -> String {
     let StringNames {
         ty,

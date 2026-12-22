@@ -257,10 +257,8 @@ fn str_never_converts_to_or_from_other_types() {
 }
 
 #[test]
-fn operators_other_than_equality_do_not_accept_str() {
-    for operator in [
-        "<", "<=", ">", ">=", "+", "-", "*", "/", "%", "<<", ">>", "&", "|", "^",
-    ] {
+fn non_comparison_operators_do_not_accept_str() {
+    for operator in ["+", "-", "*", "/", "%", "<<", ">>", "&", "|", "^"] {
         rejects(
             &format!("fn f(s: str) -> bool {{ let r = s {operator} 1; return true; }}"),
             &format!("`{operator}` does not accept `str`"),
@@ -435,4 +433,16 @@ fn a_unicode_escape_is_emitted_as_utf8_bytes_and_a_bad_one_is_reported_at_the_es
         "\\u{D800}",
         "\\u{D800}",
     );
+}
+
+#[test]
+fn ordering_requires_matching_string_operands() {
+    for operator in ["<", "<=", ">", ">="] {
+        rejects(
+            &format!("fn f(s: str) -> bool {{ return s {operator} 1; }}"),
+            "expected `str`, found `i32`",
+            &format!("s {operator} 1"),
+            operator,
+        );
+    }
 }

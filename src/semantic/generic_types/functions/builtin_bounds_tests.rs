@@ -165,7 +165,8 @@ fn concrete_builtin_bound_classification_uses_validated_storage() {
             ][..],
             [true, true, true],
         ),
-        (&["bool", "str"][..], [true, true, false]),
+        (&["bool"][..], [true, true, false]),
+        (&["str"][..], [true, true, true]),
         (
             &["Plain", "Choice", "[str; 2]", "Tag<Owned>"][..],
             [true, false, false],

@@ -138,3 +138,40 @@ Task 2.1の範囲では新helperを `#[cfg(test)]` に限定した。公開CLI�
 `cccc` 1.8.0、解析エラー0。既存 `strings.rs` はfunction_count 14→15、認知合計7→7、循環合計27→28。追加 `order_helper` は認知0/循環1（C本文はRustの文字列なのでこの値はRust emitterの計測）。新規試験は認知15/循環10、内部closure込み循環14。変更後はfile_count=2、function_count=20、parse_error_count=0。既存 `string_support` は認知4/循環5のまま。変更前には新規試験ファイルが存在しないため、既存ファイルの前後と新規ファイルの値を区別した。
 
 索引世代 `2026-12-22T03:46:05Z` はreadyだが `strings.rs` のcoverage freshnessはmetadata_changedだったため、該当ソース全体を直接読んで補った。`git diff --check` と変更ファイルのLFを確認。tasks.md・spec.json・承認記録は変更せず、コミットも作成していない。今回のコードと設計の食い違いはない。compact・WSLの再実行はこのタスクでは行っていない。
+
+## Task 2.2 — 順序比較と Ord の公開接続（2026-12-22）
+
+対象は `fe2474b2826895fd984de1413f95be1d39261443` に対する作業差分。要件7.1〜7.4・8.2、設計「C補助関数」「5. 比較と Ord」「6. 既存出力の維持」、Testing Strategy 1 に照合した。借用文字列と文字走査は後続タスクの範囲。
+
+`StringComparison::{Equality, Ordering}` を位置とともに記録し、型判定、補助関数の名前割当、保持する本体の需要、C生成で共有する。順序演算は既存の左右評価計画で退避し、既存の符号なしバイト比較を呼んで0と比較する。等値だけの出力と既存補助関数の本文・順序を維持する。
+
+`src/codegen/string_comparison_tests.rs` は以下を検証する。
+
+- 空、接頭部分、NUL後、0x7Fと多バイト、合成済みと結合文字の順序。
+- 利用者の `T: Ord` と `std.min`・`max`・`clamp` の明示・推論。標準関数の各戻り値を上下両方向の比較で期待値に限定する。
+- 左右の副作用を1回ずつ順番に実行し、左辺の `?` が返却した場合は右辺を呼ばない。
+- 利用者の `cytlus_str_compare` と補助関数の名前衝突、順序だけの入力に等値補助関数を出さないこと、未使用順序比較を保持しないこと。
+- hosted/freestanding の双方を利用可能なGCC・Clangで `-std=c11 -pedantic-errors -Wall -Wextra -Werror`（freestandingはさらに `-ffreestanding`）でコンパイルし終了値0。今回は両コンパイラの4構成すべて成功。
+
+`tests/string_literals.rs` は従来の順序比較拒否を切り替え、異なる型との順序比較を診断1件・メッセージ・演算子位置で拒否する。`docs/LANGUAGE_SPEC.md` の Ord 一覧・文字列の演算表と禁止記述、`docs/GENERIC_FUNCTIONS.md` の Ord 一覧・比較規則、`docs/STD.md` の str 拒否例を更新した。STDのstr例は実行結果を検査する受理例に変更し、Ordの拒否例には引き続きboolを使う。boolの診断位置・件数・順序も文書検査で照合した。
+
+証拠は外部作業フォルダー `str-task22-20261222` 以下。公開文書には個人の絶対パスを含めない。
+
+| 検証 | 結果・証拠 |
+|---|---|
+| RED `cargo test --lib string_ordering_public_runtime_and_demand` | 基準版のソースに正式ロード・解析経路の受け入れ試験を当ててexit 101。strの順序比較・Ord拒否。`red-final.log`。測定後に作業差分を復元 |
+| GREEN `cargo test --lib string_comparison_tests` | exit 0、2試験成功。`green-final.log` |
+| `cargo fmt --all --check` | exit 0、`fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0、`clippy.log` |
+| `cargo test` | 最終版exit 0、`test-verified.log`。`CYTLUS_UNIT_TEST_OUTPUT` は新規 `verified-unit` |
+| `cargo build` | exit 0、`build.log` |
+| `python3 tests/run_docs.py` | exit 0、20/20チェッカー成功、`docs.log`。Python 3.14.7の実体で実行 |
+| `python3 tests/str_operations/compat.py <current compiler> --through 2.2 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0、`compat.log` と `compat/summary.json`。事前列挙した2観測のみ新規受理。期待値の再生成なし |
+| `cccc --no-cache --table` とJSON | exit 0、`cccc-before.*`・`cccc-after.*`・`cccc-final.*`。型・既存試験の基準ソースは `baseline-sources` と `cccc-baseline-remaining.*` |
+| LF・BOMと `git diff --check` | exit 0、`lf.json`。変更内容はLF、BOMなし |
+
+`cccc` 1.8.0、最終Rust対象9ファイル・1,471関数・解析エラー0。主要5ファイルは1,359→1,369関数。変更した主要関数の認知/循環は `finish_infix` 31/30→34/31、`render_infix` 7/7→9/10、`string_support` 4/5→5/6。`build_with_entry_plan` 36/24、`generate` 18/26、`order_helper` 0/1は不変。比較記録の取得・判定は0/1。新規試験は `string_ordering_public_runtime_and_demand` 6/4、`string_comparison_helpers_follow_only_kept_kinds` 3/3。C本文はRust文字列なのでRust側指標からCの複雑度は評価しない。
+
+初回の全Rust試験では既存move試験のログ書込みがOSのアクセス拒否で失敗したが、同じ公開checkoutでの最終実行は全件成功。追加拒否試験の位置指定が戻り型の矢印にも一致したため、比較式を目印に限定し、期待する演算子位置を保持したまま最終実行で成功した。
+
+索引世代は `2026-12-22T03:46:05Z`。対象の変更済み・未追跡範囲は直接ソースを読んで補完した。今回の実測はWindowsのみ。WSL、標準compact、feature全体の承認はこのタスクの判定に含めない。タスクのチェックボックス・承認記録・固定比較の期待値は変更していない。
