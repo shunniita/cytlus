@@ -131,7 +131,7 @@ pub(super) fn string_literal(value: &str, names: &StringNames) -> String {
 mod tests {
     use super::*;
 
-    fn names() -> StringNames {
+    pub(super) fn names() -> StringNames {
         StringNames {
             ty: "cytlus_str".to_string(),
             bytes: "cytlus_bytes".to_string(),
@@ -170,4 +170,32 @@ mod tests {
             "(cytlus_str){ (const unsigned char *)\"\\0007\\177\", 3 }"
         );
     }
+}
+
+#[cfg(test)]
+#[path = "strings_order_tests.rs"]
+mod order_tests;
+
+// Task 2.1 is internal-only; Task 2.2 connects naming, reachability and emission.
+#[cfg(test)]
+pub(super) fn order_helper(names: &StringNames, helper: &str) -> String {
+    let StringNames {
+        ty,
+        bytes,
+        len,
+        left,
+        right,
+        index,
+        ..
+    } = names;
+    format!(
+        "static int {helper}({ty} {left}, {ty} {right}) {{\n    \
+         for (i64 {index} = 0; {index} < {left}.{len} && {index} < {right}.{len}; {index} = {index} + 1) {{\n        \
+         if ({left}.{bytes}[{index}] < {right}.{bytes}[{index}]) {{ return -1; }}\n        \
+         if ({left}.{bytes}[{index}] > {right}.{bytes}[{index}]) {{ return 1; }}\n    \
+         }}\n    \
+         if ({left}.{len} < {right}.{len}) {{ return -1; }}\n    \
+         if ({left}.{len} > {right}.{len}) {{ return 1; }}\n    \
+         return 0;\n}}"
+    )
 }

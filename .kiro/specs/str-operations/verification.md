@@ -113,3 +113,28 @@ compactのRust失敗は既存 `tests/unit_type_arguments.rs:1958` の `record_ch
 固定比較はWindows→WSLの順に直列実行した。WSLの `CARGO_TARGET_DIR` は証拠フォルダー内 `linux-target` に分離。初回WSLラッパーは変数参照の引用処理で実行パスが `/debug/cytlusc` となりFileNotFoundでexit 1になったため、ビルド済みcompilerの絶対パスを使って比較だけを再実行した。最終結果は両環境とも差分0。基準・期待値は再生成していない。
 
 `git diff --check` と変更3ファイルのLFを確認。tasks.md、spec.json、承認状態を変更せず、コミットも作成していない。設計138行はcontinue経路のみを説明しているが、承認済みTask 1.3の指定に従い、同じ問題を持つ通常終了経路にも入口frameの復元を適用した。
+
+## Task 2.1 等値と順序の比較処理の分離
+
+基点 `d33136c`。要件7.2、7.3、8.2、設計の補助関数表 `compare`、比較と `Ord`、既存出力の維持、Testing Strategy 1を確認した。`src/codegen/strings.rs::order_helper` は `unsigned char` の先頭から最初の相違まで比較し、一致した接頭部分だけなら長さで負・0・正を返す。`memcmp`、ロケール、正規化、大文字小文字変換は使わない。既存 `string_support` の本文・順序・名前割り当ては変更していない。
+
+Task 2.1の範囲では新helperを `#[cfg(test)]` に限定した。公開CLI・ライブラリの順序比較や `Ord` は有効化しない。Task 2.2で名前・到達性・型検査・生成を接続する際にこの制限を外す。左右の式の評価順序はその統合タスクの対象であり、本試験は値として受け取った左右のバイト比較を検証する。
+
+`src/codegen/strings_order_tests.rs::order_helper_compiles_and_runs` は生成helper実体を独立したCハーネスに挿入し、12組の固定期待符号を左右入れ替えも含め24回検証する。空・同値・接頭部分・NUL後・0x7F/0x80・0x7F/有効UTF-8先頭・複数バイト文字・合成済みと結合文字・大小文字を含む。WindowsでGCCとClangの両方に `-std=c99 -pedantic-errors -Wall -Wextra -Werror` を指定し、hostedとヘッダーなしのfreestanding（`-ffreestanding`）でコンパイル・実行成功。通常のテスト実行では利用可能なGCC/Clangを使用し、どちらもなければ失敗する。ここでのfreestanding検証はCハーネスであり、公開Cytlus入力による統合試験はTask 2.2で行う。
+
+証拠フォルダー名は `str-order-21-20261222`（外部の一時作業領域）。以下はすべてWindowsの実測。
+
+| 検証 | 結果とログ |
+|---|---|
+| RED `cargo test order_helper_compiles_and_runs` | exit 101。未実装 `order_helper` のE0425、`red.log` |
+| GREEN 同試験 | exit 0、`green.log`。最終ケースは全体の `test.log` でも成功 |
+| `cargo fmt --all --check` | exit 0、`fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0、`clippy.log` |
+| `cargo test` | exit 0、`test.log`。`CYTLUS_UNIT_TEST_OUTPUT` を新規 `unit` に指定 |
+| `cargo build` | exit 0、`build.log` |
+| `python3 tests/str_operations/compat.py <current compiler> --through 1.2 --scratch <evidence>/compat` | exit 0、2,382観測・差分0。`compat.log`、`compat/summary.json`。等値専用・順序比較拒否を含め全観測バイト一致。期待値の再生成なし |
+| `cccc --no-cache --table` とJSON | 両形式exit 0、`cccc-before.*`、`cccc-after.*` |
+
+`cccc` 1.8.0、解析エラー0。既存 `strings.rs` はfunction_count 14→15、認知合計7→7、循環合計27→28。追加 `order_helper` は認知0/循環1（C本文はRustの文字列なのでこの値はRust emitterの計測）。新規試験は認知15/循環10、内部closure込み循環14。変更後はfile_count=2、function_count=20、parse_error_count=0。既存 `string_support` は認知4/循環5のまま。変更前には新規試験ファイルが存在しないため、既存ファイルの前後と新規ファイルの値を区別した。
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが `strings.rs` のcoverage freshnessはmetadata_changedだったため、該当ソース全体を直接読んで補った。`git diff --check` と変更ファイルのLFを確認。tasks.md・spec.json・承認記録は変更せず、コミットも作成していない。今回のコードと設計の食い違いはない。compact・WSLの再実行はこのタスクでは行っていない。
