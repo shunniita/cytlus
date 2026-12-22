@@ -622,3 +622,16 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 - Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,573件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
 
 独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 5.2 を `VERIFIED` とした。
+
+## Task 5.3　借用文字列の長さ、添字、共有バイト列（2026-12-23）
+
+開始版は `bc0b27b`、作業ツリーに変更なし。要件5.4〜5.7と9.1〜9.6を、設計「型 strview と使える位置」に照らして確認した。証拠は外部作業領域 `str53-1797979001032/` の `code.patch`、`changes.json`、`exits.txt` と各ログに保存した。
+
+長さ・添字・バイト列の基底では借用名を読み取れる。基底の型は `StrView` のまま記録し、既存の添字検査、共有スライスと部分範囲の生成を使う。代入・個別参照の拒否には、既存の長さと添字の位置を参照する。公開制限は継続した。
+
+- `cargo test --lib borrowed_bytes_ -- --nocapture` は実装前に基底の名前が値として拒否されて3件失敗（`red.log`、exit 101）、接続後に3件成功（`first.log`）。追加した `t[at()?]` が伝播処理の一時領域の検査で停止した（`propagate.log`、exit 101）。値用の一時領域に限り、添字の伝播と部分範囲の基底にも `StrView` を保持できるようにした。最終版は4件成功（`green.log`、exit 0）。
+- GCC・Clang × hosted・freestanding で、埋め込み NUL、空範囲、継続バイト、符号付き・符号なし添字、副作用の回数、長さとバイトの返却、`defer` 内の読み取り、`?` を含む添字と部分範囲、長さ付きの C への引き渡しを確認。負の添字、長さと同じ添字、u64 の最大値、空範囲の添字0は、hosted の SIGABRT と freestanding の停止ハンドラーを試験側で終了値99として検出した。書き込み・参照・直接の C 文字列渡しの9例は診断全文、位置、件数を比較した。
+- cccc 1.8.0 の `--no-cache --table` と JSON は前後とも exit 0。5ファイル、996→1,002関数、解析エラー0。認知/循環は `access` 19/20→19/21、`projection_base_type` 2/3、`execute_modes` 12/6。`type_index_access` 22/21、`type_member_of` 16/13、`type_str_bytes_argument` 12/11、`assert_temp_type` 7/8、`subslice_base_capture` 2/6、`subslice_result` 2/5 は不変。詳細は `before.table`、`after.table` と JSON。
+- Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,577件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 5.3 を `VERIFIED` とした。

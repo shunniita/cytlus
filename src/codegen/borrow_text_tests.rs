@@ -14,6 +14,10 @@ fn generate(source: &str, profile: TargetProfile) -> String {
 }
 
 fn execute(case: &str, source: &str, harness: &str) {
+    execute_modes(case, source, harness, &[0]);
+}
+
+fn execute_modes(case: &str, source: &str, harness: &str, expected: &[i32]) {
     let root = std::env::var_os("CYTLUS_UNIT_TEST_OUTPUT")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target"));
@@ -56,13 +60,15 @@ fn execute(case: &str, source: &str, harness: &str) {
                 "{file:?} {}",
                 String::from_utf8_lossy(&built.stderr)
             );
-            let run = Command::new(&exe).output().unwrap();
-            assert!(
-                run.status.success(),
-                "{file:?} {cc}: {} {}",
-                run.status,
-                String::from_utf8_lossy(&run.stderr)
-            );
+            for (mode, &code) in expected.iter().enumerate() {
+                let run = Command::new(&exe).arg(mode.to_string()).output().unwrap();
+                assert_eq!(
+                    run.status.code(),
+                    Some(code),
+                    "{file:?} {cc} mode {mode}: {}",
+                    String::from_utf8_lossy(&run.stderr)
+                );
+            }
             tested = true;
         }
         assert!(tested);
@@ -223,4 +229,105 @@ fn substring_reuses_string_parameters_only_when_reached() {
         let live = generate(&format!("{check} fn main() {{ check(\"x\"); }}"), profile);
         assert_eq!(live.matches("static int cytlus_str_sub(cytlus_str cytlus_str_value, i64 cytlus_str_left, i64 cytlus_str_right, cytlus_str *cytlus_str_index)").count(), 1);
     }
+}
+
+#[test]
+fn borrowed_bytes_lengths_and_c_ranges() {
+    execute(
+        "bytes",
+        r#"
+extern "C" fn inspect(b: &[u8], #[length_of(b)] n: i64) -> i32;
+extern "C" fn next() -> u64;
+fn length(t: strview) -> i64 { return t.len; }
+fn byte(t: strview, i: i64) -> u8 { return t[i]; }
+fn head(b: &[u8]) -> u8 { return b[0]; }
+fn read(t: strview) -> i32 {
+    if length(t) != 4 || byte(t, 0) != 227 || t[next()] != 129 || t[2u8] != 130 || t[3] != 0 { return 1; }
+    if head(&t.bytes) != 227 || head(&t.bytes[1..3]) != 129 { return 2; }
+    if inspect(&t.bytes) != 4 || inspect(&t.bytes[1..3]) != 2 { return 3; }
+    if let inner = strview::from_utf8(&t.bytes[0..3]) {
+        if inner.len != 3 { return 4; }
+    } else { return 5; }
+    if let empty = t[t.len..t.len] {
+        if empty.len != 0 || inspect(&empty.bytes) != 0 { return 6; }
+    } else { return 7; }
+    return 0;
+}
+#[export] fn probe() -> i32 {
+    let s = "Aあ\0B";
+    if let t = s[1..5] { return read(t); } else { return 8; }
+}
+"#,
+        r#"
+static unsigned calls;
+u64 next(void) { ++calls; return 1; }
+i32 inspect(const u8 *b, i64 n) {
+    if (n == 4 && b[0] == 227 && b[1] == 129 && b[2] == 130 && b[3] == 0) return 4;
+    if (n == 2 && b[0] == 129 && b[1] == 130) return 2;
+    return n == 0 ? 0 : -1;
+}
+int main(void) { return probe() || calls != 1; }
+"#,
+    );
+}
+
+#[test]
+fn borrowed_bytes_trap_before_reading_outside_the_view() {
+    execute_modes(
+        "index-trap",
+        r#"
+#[export] fn probe(mode: i32) -> u8 {
+    let s = "AあB";
+    if let t = s[1..4] {
+        if mode == 1 { return t[-1]; }
+        if mode == 2 { return t[3u64]; }
+        if mode == 3 { return t[18446744073709551615u64]; }
+        if let empty = t[0..0] { return empty[0]; } else { return 2; }
+    } else { return 1; }
+}
+"#,
+        r#"
+#include <signal.h>
+static void stopped(int sig) { (void)sig; _Exit(99); }
+int main(int argc, char **argv) {
+    if (argc != 2 || signal(SIGABRT, stopped) == SIG_ERR) return 4;
+    (void)probe(argv[1][0] - '0');
+    return 3;
+}
+"#,
+        &[99, 99, 99, 99],
+    );
+}
+
+#[test]
+fn borrowed_bytes_propagating_indices_and_deferred_reads() {
+    execute(
+        "propagate-bytes",
+        r#"
+import std;
+extern "C" fn record(n: i64);
+fn at() -> std.Option<i64> { return std.Option::<i64>::Some(1); }
+fn head(b: &[u8]) -> u8 { return b[0]; }
+fn read(t: strview) -> std.Option<u8> {
+    defer record(t.len);
+    if head(&t.bytes[at()?..t.len]) != 129 { return std.Option::<u8>::None(); }
+    return std.Option::<u8>::Some(t[at()?]);
+}
+#[export] fn probe() -> u8 {
+    let mut s = "AあB";
+    let mut result = 0u8;
+    if let t = s[1..4] {
+        defer record(t[2] as i64);
+        result = std.unwrap_or::<u8>(read(t), 0);
+    } else { return 0; }
+    s = "";
+    return result;
+}
+"#,
+        r#"
+static unsigned trace;
+void record(i64 n) { trace = trace * 1000 + (unsigned)n; }
+int main(void) { return probe() != 129 || trace != 3130; }
+"#,
+    );
 }

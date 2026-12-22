@@ -31,7 +31,9 @@ impl CodeGenerator<'_> {
         let length = match &plan.base.ty {
             ResolvedType::Array { length, .. } => format!("{length}u"),
             ResolvedType::Slice { .. } => format!("{base}.{}", self.names.slice_members().1),
-            ResolvedType::Str => format!("{base}.{}", self.names.string_names().len),
+            ResolvedType::Str | ResolvedType::StrView => {
+                format!("{base}.{}", self.names.string_names().len)
+            }
             _ => unreachable!("subslice base must have a length"),
         };
         vec![
@@ -65,7 +67,9 @@ impl CodeGenerator<'_> {
         let data = match plan.base.ty {
             ResolvedType::Array { .. } => format!("{base}->{}", self.names.array_items()),
             ResolvedType::Slice { .. } => format!("{base}.{}", self.names.slice_members().0),
-            ResolvedType::Str => format!("{base}.{}", self.names.string_names().bytes),
+            ResolvedType::Str | ResolvedType::StrView => {
+                format!("{base}.{}", self.names.string_names().bytes)
+            }
             _ => unreachable!("subslice base must have data"),
         };
         let descriptor = self.names.slice_type(&reference.ty);

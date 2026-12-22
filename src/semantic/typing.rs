@@ -2156,7 +2156,7 @@ fn type_expression_inner(
             ..
         } => {
             if let Some(typed) = type_bytes_object(array, cx) {
-                if typed.object_type == ResolvedType::Str {
+                if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
                     cx.report(
                         "borrow the bytes of a `str` as `&s.bytes`".to_string(),
                         expr.span(),
@@ -3124,6 +3124,7 @@ struct StrBytesArgument<'a> {
     access: ReferenceAccess,
     place: &'a Expression,
     object: &'a Expression,
+    object_type: ResolvedType,
 }
 
 enum BytesArgument<'a> {
@@ -3147,13 +3148,14 @@ fn type_bytes_argument<'a>(
     let diagnostics_before = cx.diagnostics.len();
     let coverage_before = cx.matches.coverage_diagnostics.len();
     let typed = type_bytes_object(slice_parts(place).0, cx)?;
-    if typed.object_type == ResolvedType::Str {
+    if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
         return Some(BytesArgument::Str(StrBytesArgument {
             argument: argument.span(),
             amp: token.span,
             access: *access,
             place,
             object: typed.object,
+            object_type: typed.object_type,
         }));
     }
     if declared.is_some_and(|parameter| {
@@ -3354,6 +3356,7 @@ fn type_str_bytes_argument(
         access,
         place,
         object,
+        object_type,
     } = bytes;
     if cx.references.place_path(object).is_none() {
         cx.report(
@@ -3396,7 +3399,7 @@ fn type_str_bytes_argument(
         return None;
     }
     let (_, mut reference) =
-        reference_place(amp, access, object, true, Some(ResolvedType::Str), cx)?;
+        reference_place(amp, access, object, true, Some(object_type.clone()), cx)?;
     let (view, range) = slice_parts(place);
     reference.kind = if let Some((start, end, range)) = range {
         let (start_type, end_type) = (type_subslice_end(start, cx), type_subslice_end(end, cx));
@@ -3410,7 +3413,7 @@ fn type_str_bytes_argument(
                 access,
                 base: TypedOperand {
                     span: object.span(),
-                    ty: ResolvedType::Str,
+                    ty: object_type,
                 },
                 start: TypedOperand {
                     span: start.span(),
@@ -5097,7 +5100,12 @@ fn format_reference_type(
         "&"
     };
     let ty = match type_bytes_object(base, cx) {
-        Some(member) if member.object_type == ResolvedType::Str => {
+        Some(member)
+            if matches!(
+                member.object_type,
+                ResolvedType::Str | ResolvedType::StrView
+            ) =>
+        {
             return Some(format!("{prefix}[u8]"));
         }
         Some(member) => known_type(&member.type_member(base.span(), cx))?,
@@ -5953,7 +5961,7 @@ fn type_index_access(
     let before = cx.diagnostics.len();
     let coverage_before = cx.matches.coverage_diagnostics.len();
     let array_type = if let Some(typed) = type_bytes_object(array, cx) {
-        if typed.object_type == ResolvedType::Str {
+        if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
             cx.report(
                 "index the `str` directly with `s[i]` to read one byte".to_string(),
                 chain,
@@ -5962,14 +5970,14 @@ fn type_index_access(
         }
         known_type(&typed.type_member(array.span(), cx))
     } else {
-        slice_place_type(array, cx)
+        projection_base_type(array, cx)
     };
     let index_type = operand_type(index, None, cx);
 
     let element = match &array_type {
         Some(ResolvedType::Array { element, .. }) => Some(element.as_ref().clone()),
         Some(ResolvedType::Slice { element, .. }) => Some(element.as_ref().clone()),
-        Some(ResolvedType::Str) => Some(ResolvedType::Int {
+        Some(ResolvedType::Str | ResolvedType::StrView) => Some(ResolvedType::Int {
             width: IntWidth::W8,
             signed: false,
         }),
@@ -6047,7 +6055,7 @@ fn type_index_access(
                     },
                 ));
             }
-            if *array_type == ResolvedType::Str {
+            if matches!(array_type, ResolvedType::Str | ResolvedType::StrView) {
                 let signed = index_type
                     .as_ref()
                     .is_some_and(ResolvedType::is_signed_integer);
@@ -6090,6 +6098,16 @@ impl TypedMember<'_> {
     }
 }
 
+// Only projections may read a borrowed name here. Ordinary places still use slice_place_type.
+fn projection_base_type(base: &Expression, cx: &mut TypingContext<'_>) -> Option<ResolvedType> {
+    if let Expression::Identifier(name) = base
+        && cx.scopes.resolved_binding_type(&name.value) == Some(&ResolvedType::StrView)
+    {
+        return text_operand(base, cx);
+    }
+    slice_place_type(base, cx)
+}
+
 fn type_bytes_object<'a>(
     place: &'a Expression,
     cx: &mut TypingContext<'_>,
@@ -6100,7 +6118,7 @@ fn type_bytes_object<'a>(
     (member.value == "bytes").then(|| TypedMember {
         object,
         member,
-        object_type: slice_place_type(object, cx).unwrap_or(ResolvedType::Unknown),
+        object_type: projection_base_type(object, cx).unwrap_or(ResolvedType::Unknown),
     })
 }
 
@@ -6111,7 +6129,7 @@ fn type_member_access(
     member: &Identifier,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
-    let Some(object_type) = slice_place_type(object, cx) else {
+    let Some(object_type) = projection_base_type(object, cx) else {
         return TypeResult::Poisoned;
     };
     type_member_of(chain, object, object_type, member, cx)
@@ -6175,7 +6193,7 @@ fn type_member_of(
         );
         return TypeResult::Poisoned;
     }
-    if object_type == ResolvedType::Str {
+    if matches!(object_type, ResolvedType::Str | ResolvedType::StrView) {
         if member.value == "bytes" {
             cx.report(
                 "borrow the bytes of a `str` as `&s.bytes`".to_string(),
