@@ -7,15 +7,20 @@ use std::{fs, process::Command};
 
 const MESSAGE: &str = "borrowed string features are not yet available";
 
-#[test]
-fn public_borrowed_text_gate_covers_cli_and_library() {
+fn gate_directory(name: &str) -> std::path::PathBuf {
     let root = std::env::var_os("CYTLUS_UNIT_TEST_OUTPUT")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
             std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test-output")
         })
-        .join(format!("strview-gate-{}", std::process::id()));
+        .join(format!("strview-{name}-{}", std::process::id()));
     fs::create_dir_all(&root).unwrap();
+    root
+}
+
+#[test]
+fn public_borrowed_text_gate_covers_cli_and_library() {
+    let root = gate_directory("gate");
     for (index, fragment) in [
         "fn unused(t: strview) {}",
         "fn unused() { if let t = strview::from_utf8(&buf) {} else {} }",
@@ -131,4 +136,47 @@ fn main() -> i32 {
         )
         .unwrap();
     }
+}
+
+#[test]
+fn public_gate_distinguishes_value_if_let_in_from_borrow_statements() {
+    let source = "fn main() -> i32 { return if true { if let x = 1 in x == 1 { 0 } else { 1 } } else { 2 }; }";
+    let mut files = InMemoryModuleSource::new();
+    files.add_file("root.cyt", source);
+    let root = gate_directory("let-in");
+    fs::write(root.join("root.cyt"), source).unwrap();
+    let mut dependency = InMemoryModuleSource::new();
+    dependency.add_file("root.cyt", "import dep; fn main() -> i32 { return 0; }");
+    dependency.add_file("dep.cyt", source.replace("main()", "nested()"));
+    let mixed = format!("{source} fn f(s: str) {{ if let t = s[0..1] {{}} else {{}} }}");
+    let start = mixed.rfind("if let").unwrap();
+    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+        let compile = |source| {
+            compile_with_profile(
+                CompileInput {
+                    source_name: "root.cyt",
+                    source,
+                },
+                profile,
+            )
+        };
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cytlusc"));
+        if profile == TargetProfile::Freestanding {
+            command.arg("--freestanding");
+        }
+        let output = command.current_dir(&root).arg("root.cyt").output().unwrap();
+        assert!(output.status.success(), "{:?}", output.stderr);
+        assert!(!output.stdout.is_empty());
+        compile(source).unwrap();
+        compile_program("root.cyt", &files, profile).unwrap();
+        compile_program_with_header("root.cyt", &dependency, profile).unwrap();
+        assert_eq!(
+            compile(&mixed).unwrap_err().diagnostics,
+            [cytlus::diagnostic::Diagnostic::new(
+                MESSAGE,
+                Span::new(start, start + 6)
+            )]
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
 }

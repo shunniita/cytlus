@@ -393,6 +393,7 @@ struct Loader<'a> {
     recovery: ModuleRecovery,
     iterator_replay: &'a Replays,
     iterator_candidates: Vec<LocatedCandidate>,
+    value_if_let_sites: HashSet<Span>,
 }
 
 impl<'a> Loader<'a> {
@@ -442,6 +443,7 @@ impl<'a> Loader<'a> {
             recovery: ModuleRecovery::default(),
             iterator_replay,
             iterator_candidates: Vec::new(),
+            value_if_let_sites: HashSet::new(),
         }
     }
 
@@ -759,6 +761,8 @@ impl<'a> Loader<'a> {
     fn parse_module(&mut self, parser: &mut Parser, file_name: &str, base: usize) -> Program {
         let (program, candidates) =
             parser.parse_with_iterator_replay(base, self.iterator_replay.get(file_name));
+        self.value_if_let_sites
+            .extend(parser.value_if_let_sites.drain());
         self.iterator_candidates.extend(
             candidates
                 .into_iter()
@@ -926,6 +930,7 @@ fn load_provisional_iterators_with_check(
         bundled_std,
         diagnostics: loader.diagnostics,
         candidates: loader.iterator_candidates,
+        value_if_let_sites: loader.value_if_let_sites,
     }
 }
 

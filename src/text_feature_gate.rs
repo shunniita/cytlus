@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use crate::{
     diagnostic::{Diagnostic, Span},
@@ -9,11 +9,17 @@ use crate::{
 
 pub(crate) const MESSAGE: &str = "borrowed string features are not yet available";
 
-fn gated_span(tokens: &VecDeque<Token>, previous: Option<&TokenType>) -> Option<Span> {
+fn gated_span(
+    tokens: &VecDeque<Token>,
+    previous: Option<&TokenType>,
+    value_if_let_sites: &HashSet<Span>,
+) -> Option<Span> {
     let token = tokens.front()?;
     let next = tokens.get(1).map(|t| &t.token_type);
     match &token.token_type {
-        TokenType::If if next == Some(&TokenType::Let) => {
+        TokenType::If
+            if next == Some(&TokenType::Let) && !value_if_let_sites.contains(&token.span) =>
+        {
             Some(Span::new(token.span.start, tokens[1].span.end))
         }
         TokenType::Ident(name)
@@ -37,7 +43,10 @@ fn gated_span(tokens: &VecDeque<Token>, previous: Option<&TokenType>) -> Option<
     }
 }
 
-pub(crate) fn diagnostics(sources: &SourceMap) -> Vec<Diagnostic> {
+pub(crate) fn diagnostics(
+    sources: &SourceMap,
+    value_if_let_sites: &HashSet<Span>,
+) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for file in sources.files() {
         if !["if", "strview", "SubstrError"]
@@ -56,7 +65,7 @@ pub(crate) fn diagnostics(sources: &SourceMap) -> Vec<Diagnostic> {
             if tokens[0].token_type == TokenType::Eof {
                 break;
             }
-            if let Some(span) = gated_span(&tokens, previous.as_ref()) {
+            if let Some(span) = gated_span(&tokens, previous.as_ref(), value_if_let_sites) {
                 diagnostics.push(Diagnostic::new(MESSAGE, span));
             }
             previous = tokens.pop_front().map(|token| token.token_type);

@@ -1572,16 +1572,18 @@ fn finish_model(
         .enumerate()
         .filter(|(_, function)| function.type_parameters.is_empty())
     {
+        let mut body_diagnostics = Vec::new();
         moves::check_completion(
             &function.body,
             crate::types::BodyOwner::Concrete(FunctionId(index)),
             &moves,
             &bodies.body_analyses,
-            &mut diagnostics,
+            &mut body_diagnostics,
         );
+        diagnostics.extend(body_diagnostics);
     }
     if !diagnostics.is_empty() {
-        diagnostics.sort_by_key(|diagnostic| diagnostic.span.start);
+        diagnostics.sort_by_key(|diagnostic| (diagnostic.span.start, diagnostic.span.end));
         return Err(compilation_errors(program, diagnostics));
     }
     check_object_sizes(

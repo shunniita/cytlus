@@ -572,3 +572,21 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 全体試験の初回は既定のPATHで生成Cのコンパイルを含む28件が失敗した（exit 101、`cargo-test-default-path.log`）。最小のCプログラムでも同じGCCがexit 1となり、UCRT64とClang64のbinをプロセスのPATHの先頭に置くとコンパイル・実行ともexit 0になった（`gcc-default.log`、`gcc-explicit.log`、`probe.log`）。試験の期待値は変更していない。
 
 `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` はexit 0。上記PATHと新規の `CYTLUS_UNIT_TEST_OUTPUT` で `cargo test` は91群・3,563件成功、失敗・無視とも0、初回に失敗した28件もすべて成功した。`cargo build` と `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` もexit 0、固定基準との比較は2,382観測・想定外差分0。証拠は `fmt.log`、`clippy.log`、`cargo-test.log`、`build.log`、`compat.log`、`exits.txt`。
+
+### Task 3.1・4.3 追加検証（公開制限と複数本体の診断）
+
+開始版 `19d1a7a`。独立レビューの2件を再現して修正した。検証ログは外部作業領域の `str43-neon-20261223/` に保存した。
+
+1. 設計の「`if let` は今の構文では必ず誤りになる」という前提には例外がある。値を返す `if` の分岐内で、入れ子の `if` の条件に既存の `let … in` 式を使える。`fn main() -> i32 { return if true { if let x = 1 in x == 1 { 0 } else { 1 } } else { 2 }; }` は基準版 `e25b757` のCLIでexit 0、開始版でexit 1（`before.err`、36..42が公開制限に該当）。ライブラリ試験でも同じ誤拒否を再現した（`red-gate.log`、exit 101）。構文解析で条件が `Expression::LetIn` と確定した値の `if` の位置だけを記録し、その位置を公開制限から除いた。承認済み設計文書は変更していない。
+2. 通常経路で2関数の完了記録を省くと、先頭の15..17だけが報告され、次の62..64が欠落した（`red-completion.log`、exit 101）。各本体の検査に空の診断列を渡し、結果を集めて開始・終了位置で整列する。既存診断がある場合の抑止は維持した。
+
+| 検証 | 結果 |
+|---|---|
+| `cargo test --lib completion_entry_` | exit 0、5件。通常・汎用両経路で2関数分の文言・位置・件数・順序を確認（`green-completion.log`） |
+| `cargo test --test str_operations` | exit 0、3件。両出力でCLI・単一ファイル・モジュール経由・依存先・借用文との混在を確認（`green-gate-cli.log`） |
+| CLIの生成C比較 | 通常の例と `if` と `let` の間に行コメントを置く例の2入力 × hosted・freestandingの両出力で `e25b757` とバイト一致（`probe.log`）。通常例のhosted出力をGCCでコンパイル・実行し、いずれもexit 0。混在例は両出力で借用文の位置（1行108列）のみ拒否し、標準出力は空 |
+| `cccc --no-cache --table` とJSON | 変更前後ともexit 0。Rust 7ファイル、1,144→1,149関数、解析エラー0。認知/循環は `parse_value_if_expression_inner` 1/3→2/4、`gated_span` 3/9→4/10。新規の公開制限試験は3/3、`gate_directory` と複数本体の試験は各0/1。他の変更関数は不変（`finish_model` 3/4、`diagnostics` 14/7、`finish` 3/3、`parse_single` 4/5、`parse_module` 0/1、`load_provisional_iterators_with_check` 3/4、`Loader::new` 0/1、`with_implicit_std` 1/2、`assert_entry_rejects_incomplete` 0/1、既存の公開制限試験27/9） |
+| 全体 | `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`、`cargo build` はexit 0。Clippy初回は追加試験の不要な参照を指摘し、修正後に成功。Rust試験は91群・3,565件成功、失敗・無視とも0。WindowsでUCRT64・Clang64をPATHの先頭に指定し、新規の `CYTLUS_UNIT_TEST_OUTPUT` を使用 |
+| `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0（`compat.log`、`compat/summary.json`） |
+
+変更したRustファイルのハッシュと改行は `changes.json`、各検証の終了値は `exits.txt` に記録した。今回の追加検証にはcompact・WSL・借用文字列の生成Cの検証は含まない。

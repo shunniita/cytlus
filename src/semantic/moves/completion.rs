@@ -85,7 +85,23 @@ mod tests {
         OMIT_COMPLETION.set(true);
         let errors = analyze();
         OMIT_COMPLETION.set(false);
-        assert_eq!(errors, Some(vec![expected(source).diagnostic]));
+        let expected = source
+            .match_indices("if let")
+            .map(|(start, _)| {
+                crate::diagnostic::Diagnostic::new(
+                    "internal error: borrow text move analysis did not complete",
+                    crate::diagnostic::Span::new(start, start + 2),
+                )
+            })
+            .collect();
+        assert_eq!(errors, Some(expected));
+    }
+
+    #[test]
+    fn completion_entry_reports_both_incomplete_functions_in_order() {
+        let source = "fn f(s: str) { if let t = s[0..1] {} else {} } fn g(s: str) { if let u = s[0..1] {} else {} }";
+        assert_entry_rejects_incomplete(source, false);
+        assert_entry_rejects_incomplete(&format!("{source} fn unused<T>(x: T) {{}}"), true);
     }
 
     #[test]
