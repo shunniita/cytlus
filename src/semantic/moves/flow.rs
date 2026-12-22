@@ -654,7 +654,7 @@ impl FlowInputs<'_> {
         expression: &Expression,
         checked: &mut MoveCheck,
     ) -> Option<()> {
-        if self.is_callback_argument(expression.span()) {
+        if self.names_no_place(expression.span()) {
             return Some(());
         }
         self.aggregate_type(expression)?;
@@ -701,12 +701,13 @@ impl FlowInputs<'_> {
                 if matches!(
                     (&**left, &**value),
                     (Expression::Identifier(_), Expression::Identifier(_))
-                ) && self.references.place_path(left)?.root_declaration
-                    == self.references.place_path(value)?.root_declaration
-                    && self
-                        .aggregate_type(left)?
-                        .as_ref()
-                        .is_some_and(|ty| self.kinds.contains_move(ty))
+                ) && self
+                    .aggregate_type(left)?
+                    .as_ref()
+                    .is_some_and(|ty| self.kinds.contains_move(ty))
+                    // 所有値の代入に絞った後なので、右辺が場所を持たない定数になることはない
+                    && self.references.place_path(left)?.root_declaration
+                        == self.references.place_path(value)?.root_declaration
                 {
                     checked.self_assignments.push(expression.span());
                 }
@@ -922,18 +923,20 @@ impl FlowInputs<'_> {
         }
     }
 
-    fn is_callback_argument(&self, site: Span) -> bool {
+    // 束縛を持たない名前。場所を求めると情報の欠落と誤認し、本体全体の所有検査が黙って飛ぶ。
+    fn names_no_place(&self, site: Span) -> bool {
         self.body_facts.is_some_and(|facts| {
-            facts
-                .callback_arguments
-                .iter()
-                .any(|(argument, _)| *argument == site)
+            facts.constants.contains_key(&site)
+                || facts
+                    .callback_arguments
+                    .iter()
+                    .any(|(argument, _)| *argument == site)
         })
     }
 
     // 内側のNoneは所有に関係しないscalar式、外側のNoneは解決情報の欠落を表す
     fn aggregate_type(&self, expression: &Expression) -> Option<Option<ResolvedType>> {
-        if self.is_callback_argument(expression.span()) {
+        if self.names_no_place(expression.span()) {
             return Some(None);
         }
         let ty = match expression {
