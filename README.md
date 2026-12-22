@@ -20,7 +20,7 @@ The compiler has a working lexer, parser, semantic analyzer, validated-program b
 | Functions and local variables | Implemented | Includes calls, recursion, and forward calls |
 | Fixed-width scalar types | Implemented | `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, `bool`, and `Unit` |
 | Type checking and inference | Implemented | Includes explicit integer casts with range checks |
-| Control flow | Implemented | `if`/`else`, `while`, C-style three-clause `for`, and iteration over fixed arrays or integer ranges (`lo..hi` and `lo..=hi`). [For-each loops](docs/LANGUAGE_SPEC.md#範囲と固定長配列のfor-each) |
+| Control flow | Implemented | `if`/`else`, `while`, C-style three-clause `for`, and iteration over Unicode scalar values in `str`, fixed arrays, or integer ranges (`lo..hi` and `lo..=hi`). [For-each loops](docs/LANGUAGE_SPEC.md#範囲と固定長配列のfor-each) |
 | Expression evaluation order | Implemented | Required subexpressions are evaluated left to right, each once; short-circuiting is preserved |
 | Structs and fixed arrays | Implemented | Fixed arrays have value semantics and can be passed to and returned from functions by value |
 | Array slice parameters | Locally validated | Pass arrays of different lengths to one function. Pass `&a[start..end]` to read a range or `&mut a[start..end]` to update that range in place. [Read-only slices](docs/LANGUAGE_SPEC.md#読み取り専用スライス引数) · [Mutable slices](docs/LANGUAGE_SPEC.md#可変スライス引数) |
@@ -31,7 +31,7 @@ The compiler has a working lexer, parser, semantic analyzer, validated-program b
 | Floating-point fidelity | Implemented | `f32`/`f64` are IEEE binary32/binary64, each operation is rounded, and division by positive or negative zero stops before dividing |
 | C identifier safety | Implemented | Source and compiler-generated names avoid supported C reserved-name conflicts |
 | Meaning-preserving E2E tests | Implemented | Generated C is compiled and executed with gcc and clang |
-| Immutable strings | Implemented | `str` literals with seven escapes, including `\u{...}`, `s.len`, range-checked byte reads `s[i]`, and `==`/`!=`. Owned strings wait for Phase 4 ownership |
+| Immutable strings | Implemented | `str` literals with seven escapes, including `\u{...}`, `s.len`, range-checked byte reads `s[i]`, `==`/`!=`, and UTF-8 byte-order comparison with `<`/`<=`/`>`/`>=` and `Ord`. `for c in s` yields Unicode scalar values. Owned strings wait for Phase 4 ownership |
 | Characters | Implemented | `char` is one Unicode scalar value. Supports `'a'` literals with `\u{...}` escapes, comparison, `match` ranges, `as` conversion with `u32` and `u8`, `std.char_from_u32`, and `%c` output. [Characters](docs/LANGUAGE_SPEC.md#文字型-char) |
 | Calls to external C functions | Implemented | `extern "C" fn` accepts C integer types, floats, compatible structs, handles, buffers, strings, and callbacks. [C interop](docs/C_INTEROP_ACCEPTANCE.md) |
 | Functions callable from C | Implemented | `#[export]` publishes a fixed C symbol. `--emit-header <path>` writes its declaration and required type definitions. |

@@ -142,6 +142,8 @@ pub(crate) struct StringNames {
     pub eq: Option<String>,
     pub compare: Option<String>,
     pub next_char: Option<String>,
+    pub scalar: Option<String>,
+    pub remaining: Option<String>,
     pub at_signed: Option<String>,
     pub at_unsigned: Option<String>,
     pub bytes_view: Option<String>,
@@ -676,6 +678,12 @@ impl CNames {
                     .any(|(_, check)| matches!(check, ExternArgumentCheck::CString)),
                 "cytlus_str_c_string",
             );
+            let scalar = next_char
+                .as_ref()
+                .map(|_| registry.allocate("cytlus_str_scalar", NamePosition::BlockScope));
+            let remaining = next_char
+                .as_ref()
+                .map(|_| registry.allocate("cytlus_str_remaining", NamePosition::BlockScope));
             StringNames {
                 ty: registry.allocate("cytlus_str", NamePosition::FileScope),
                 bytes: registry.allocate("cytlus_bytes", NamePosition::Member),
@@ -683,6 +691,8 @@ impl CNames {
                 eq,
                 compare,
                 next_char,
+                scalar,
+                remaining,
                 at_signed,
                 at_unsigned,
                 bytes_view,
