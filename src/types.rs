@@ -1085,6 +1085,7 @@ pub(crate) enum BoundArithmetic {
 
 #[derive(Debug, PartialEq, Eq, Clone, Default)]
 pub struct BodyAnalysis {
+    pub(crate) validates_utf8: bool,
     pub(crate) constants: std::collections::HashMap<Span, crate::semantic::const_eval::ConstantUse>,
     pub parent: Option<BodyId>,
     pub standard_result: Option<StandardResult>,

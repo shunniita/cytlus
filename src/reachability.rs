@@ -5,7 +5,7 @@ use crate::types::{BodyId, BodyOwner, CallTarget, FunctionId, ResolvedType};
 use crate::validated::{FunctionDeclaration, IoLeaf, ValidatedProgram};
 use std::collections::HashSet;
 
-/// Runtime pieces the retained bundled io leaves depend on.
+/// Runtime pieces needed by retained io leaves and UTF-8 borrows.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct IoRuntimeNeeds {
     pub signed_fmt: bool,
@@ -164,6 +164,7 @@ impl KeepSet {
             }
         }
 
+        let mut io_needs = IoRuntimeNeeds::default();
         let mut bodies = HashSet::new();
         let mut kept_ranges = Vec::new();
         let mut type_worklist = Vec::new();
@@ -184,6 +185,7 @@ impl KeepSet {
                 let facts = validated
                     .body_analysis(body_id)
                     .expect("validated body has an analysis");
+                io_needs.utf8_validate |= facts.validates_utf8;
                 type_worklist.extend(facts.used_types.iter().cloned());
                 type_worklist.extend(facts.signature.iter().cloned());
                 type_worklist.extend(facts.captures.iter().map(|capture| capture.ty.clone()));
@@ -240,7 +242,6 @@ impl KeepSet {
                 .map(ResolvedType::Enum),
         );
         let (types, uses_str) = used_type_closure(validated, type_worklist);
-        let mut io_needs = IoRuntimeNeeds::default();
         for (index, _) in functions.iter().enumerate().filter(|(_, kept)| **kept) {
             if let Some(leaf) = validated.io_leaf(FunctionId(index)) {
                 io_needs.add(leaf);

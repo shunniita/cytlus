@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use crate::ast::{
     BlockStatement, Expression, ForEachBinding, FunctionDef, Parameter, Pattern, Statement,
+    TextSource,
 };
 use crate::diagnostic::Span;
 use crate::types::{BodyAnalysis, BodyId, BodyOwner, FunctionId};
@@ -215,8 +216,12 @@ impl BodyTable {
                         .extend(names.iter().map(|name| name.token.span));
                 }
                 Statement::BorrowText {
-                    name, failure_name, ..
+                    name,
+                    source,
+                    failure_name,
+                    ..
                 } => {
+                    facts.validates_utf8 |= matches!(source, TextSource::Utf8 { .. });
                     facts.locals.push(name.token.span);
                     facts
                         .locals

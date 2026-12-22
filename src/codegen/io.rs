@@ -1,4 +1,6 @@
 mod input;
+#[cfg(test)]
+mod utf8_tests;
 use super::CodeGenerator;
 use crate::ast::{ModuleId, Parameter};
 use crate::io_format::spec::{Conversion, FormatKind, FormatPlan, Piece};
@@ -108,7 +110,14 @@ impl CodeGenerator<'_> {
                     .map(|&(section, _, allocated)| (section, allocated)),
             )
             .filter(|(_, allocated)| allocated.is_some())
-            .map(|(name, _)| rename_runtime_identifiers(section(name), &replacements))
+            .map(|(name, _)| {
+                let code = rename_runtime_identifiers(section(name), &replacements);
+                if name == "validate_utf8" && self.profile == crate::TargetProfile::Freestanding {
+                    rename_runtime_identifiers(&code, &[("size_t".to_owned(), "u64")])
+                } else {
+                    code
+                }
+            })
             .collect()
     }
 

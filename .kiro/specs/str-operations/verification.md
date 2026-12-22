@@ -590,3 +590,21 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 | `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0（`compat.log`、`compat/summary.json`） |
 
 変更したRustファイルのハッシュと改行は `changes.json`、各検証の終了値は `exits.txt` に記録した。今回の追加検証にはcompact・WSL・借用文字列の生成Cの検証は含まない。
+
+## Task 5.1　両出力で共有する UTF-8 検査（2026-12-23）
+
+`feat/strview-codegen` の開始版は `14c5304990f9d11517238540fbf63e6f09be2240`。開始時の作業ツリーに変更なし。要件3.1〜3.3、8.1と設計「生成と実行時の判定」のうち、UTF-8 検査関数の選択と動作を確認した。証拠は外部作業領域の `str51-1797979001032/` に保存した。対象6ファイルの差分は `code.patch`、SHA-256 は `changes.json`、実行環境は `versions.txt`、終了値は `exits.txt` に記録した。
+
+`BodyTable::analyze_body` が本体ごとに `from_utf8` の使用を記録する。`KeepSet::compute_for_entry` は到達した本体の記録だけを `io.print_bytes` と同じフラグに集約する。`io_runtime.c` の検査本体は変更せず、freestanding の検査セクションだけで型名 `size_t` を `u64` に置き換えた。公開 CLI とライブラリの制限は維持した。
+
+| 検証 | 実測 |
+|---|---|
+| `cargo test --lib codegen::io::utf8_tests` | 実装前は単独使用で検査関数が0個（期待1個）、入出力併用は1個で成功。全体は exit 101（`red-fixed.log`）。実装後は `-- --nocapture` で3件成功、exit 0（`green.log`）。無名関数、複数の具体化、未到達の関数と部分文字列だけの入力も確認 |
+| 生成した検査関数の実行 | Windows の GCC 16.2.0・Clang 23.1.6 × hosted・freestanding、C11で全4構成成功。各構成で全スカラー値1,112,064件、先頭2バイト65,536組を長さ2・3・4で各1回、個別15件の計1,308,687件を Rust の `str::from_utf8` と照合した。各入力を前後に保護ページを置いた領域の先頭と末尾で試し、反対側には不正バイトを置いた。戻り値（成功0・失敗1）と入力の不変を確認 |
+| 複雑度 | cccc 1.8.0 の `--no-cache --table` と JSON は全て exit 0。既存4ファイルは前後とも225関数、新規2ファイルは11関数、解析エラー0。認知/循環は `compute_for_entry` 28/21、`analyze_body` 1/2（内側11/14）、`io_runtime` 0/1 が不変。セクション変換のクロージャーは0/1→3/3。新規試験の最大値は認知11（`guarded_page`）、循環9（C の `main`）。詳細は `before.table`、`after.table`、`new.table` と同名の JSON |
+| 全体 | Windows で `C:\msys64\ucrt64\bin` と `C:\msys64\clang64\bin` を PATH の先頭に追加。`CYTLUS_UNIT_TEST_OUTPUT` に対象試験用と全体用で別の新規ディレクトリを指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。Rust 試験は公開制限の3件を含む91群・3,568件成功、失敗・無視とも0件 |
+| 固定比較 | `python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0。2,382観測、想定外差分0件（`compat.log`、`compat/summary.json`）。期待値は変更していない |
+
+初回の `red.log` には関連パスの解決を経ないローダーでの失敗も含まれたため、通常の解決を通して公開制限の直前で解析する内部試験に直した。`green-first.log` では部分文字列をリテラルから直接借りた試験入力が拒否され、変数に束縛してから借りる形に直した。借用文全体の C 生成は5.2、公開と次の標準検証は5.4で扱う。今回の実測に WSL は含まない。
+
+独立レビューは `APPROVED`。検証対象6ファイルのハッシュと実行ログを再確認し、Task 5.1 の完了判定は `VERIFIED`。機能全体の判定は保留。
