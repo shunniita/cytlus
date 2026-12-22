@@ -5,6 +5,14 @@ use crate::semantic::bodies::BodyTable;
 use crate::semantic::evaluation::{BodyNode, walk_body};
 use crate::types::{BodyId, BodyOwner};
 
+pub(super) fn record(moves: &mut MoveCheck, body: &BlockStatement) {
+    #[cfg(test)]
+    if tests::OMIT_COMPLETION.get() {
+        return;
+    }
+    moves.completed_bodies.insert(body.token.span);
+}
+
 pub(in crate::semantic) fn check(
     body: &BlockStatement,
     owner: BodyOwner,
@@ -58,6 +66,56 @@ fn collect(
 mod tests {
     use super::*;
     use crate::types::FunctionId;
+
+    thread_local! {
+        pub(super) static OMIT_COMPLETION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    fn assert_entry_rejects_incomplete(source: &str, generic_path: bool) {
+        let mut files = crate::modules::InMemoryModuleSource::new();
+        files.add_file("main.cyt", source);
+        let (loaded, _, _) = crate::modules::load_with_recovery("main.cyt", &files).unwrap();
+        let program = &loaded.program;
+        assert_eq!(
+            crate::validated::requires_function_instances(program),
+            generic_path
+        );
+        let analyze = || crate::validated::analyze_program(program, None, None).err();
+        assert_eq!(analyze(), None);
+        OMIT_COMPLETION.set(true);
+        let errors = analyze();
+        OMIT_COMPLETION.set(false);
+        assert_eq!(errors, Some(vec![expected(source).diagnostic]));
+    }
+
+    #[test]
+    fn completion_entry_ordinary_function() {
+        assert_entry_rejects_incomplete("fn f(s: str) { if let t = s[0..1] {} else {} }", false);
+    }
+
+    #[test]
+    fn completion_entry_ordinary_function_on_instance_path() {
+        assert_entry_rejects_incomplete(
+            "fn g<T>(x: T) {} fn f(s: str) { if let t = s[0..1] {} else {} }",
+            true,
+        );
+    }
+
+    #[test]
+    fn completion_entry_generic_instance() {
+        assert_entry_rejects_incomplete(
+            "fn f<T>(s: str, x: T) { if let t = s[0..1] {} else {} } fn main() { f(\"a\", 1); }",
+            true,
+        );
+    }
+
+    #[test]
+    fn completion_entry_literal() {
+        assert_entry_rejects_incomplete(
+            "fn f() { let cb = fn(s: str) -> Unit { if let t = s[0..1] {} else {} }; cb(\"a\"); }",
+            false,
+        );
+    }
 
     fn instances(source: &str) -> (crate::ast::Program, crate::semantic::FunctionInstances) {
         let mut files = crate::modules::InMemoryModuleSource::new();

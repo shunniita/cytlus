@@ -404,7 +404,7 @@ pub(in crate::semantic) fn check_literal(
     let mut flow = MoveFlow::new(inputs, standard_result, recovering);
     let complete = flow.check_block(body).is_some() && !recovering;
     if complete {
-        checked.completed_bodies.insert(body.token.span);
+        super::completion::record(&mut checked, body);
         diagnostics.extend(flow.diagnostics);
     } else {
         checked = MoveCheck::default();
@@ -512,7 +512,7 @@ pub(in crate::semantic) fn check_functions(
             }
         }
         if flow.check_block(&function.body).is_some() && !recovering {
-            checked.completed_bodies.insert(function.body.token.span);
+            super::completion::record(&mut checked, &function.body);
             results.extend(flow.diagnostics);
             checked
                 .discarded_values

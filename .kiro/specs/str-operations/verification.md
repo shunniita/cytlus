@@ -521,7 +521,7 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 
 原因は `check_functions` と `check_literal` が情報不足による中断を通常の空の `MoveCheck` と区別せず返していたこと。`MoveCheck.completed_bodies` に完了した本体を記録し、通常経路は `finish_model`、汎用呼び出し経路は `InstanceAnalysis::check_borrow_completion` で確認する。無名関数は `BodyId::Literal { owner, site }` の表を再帰的に参照する。汎用関数の記録は具体化ごとのモデルに保持するため、同じspanの別具体化が未完了でも、別の具体化の成功で隠れない。診断は `internal error: borrow text move analysis did not complete`、位置は対象本体で最初の借用分岐の `if`。既存の診断がある場合は追加しない。
 
-`borrow_missing_inputs_fail_closed_and_recheck_can_complete` は宣言型情報を欠かして解析を中断させ、正確な診断を確認し、情報を戻した再検査が成功することを確認する。`completion.rs` の試験は通常・汎用具体化・無名関数ごとの完了情報欠落を検出する。`borrow_completion_final_instances_*` は具体化後の実入口で、通常本体のモデル欠落と完了欠落、複数診断の位置・件数・順序、既存診断との重複抑止、同じspanの別具体化と無名関数の分離を確認する。`borrow_text_completion_constants_inference_and_returns` は名前付き定数を使う通常・汎用・無名関数の貸出違反、推論した `std.min`、returnとcontinueが併存するfor更新式の保護、未使用の汎用宣言、具体化後の無名関数の再検査成功を確認する。拒否例は診断全文・span・件数・順序を固定する。
+`borrow_missing_inputs_fail_closed_and_recheck_can_complete` は宣言型情報を欠かして解析を中断させ、正確な診断を確認し、情報を戻した再検査が成功することを確認する。`completion.rs` の試験は通常・汎用具体化・無名関数ごとの完了情報欠落を検出する。`borrow_completion_final_instances_*` は具体化後の集約済みデータを使って `InstanceAnalysis::check_borrow_completion` を直接呼び、通常本体のモデル欠落と完了欠落、複数診断の位置・件数・順序、既存診断との重複抑止、同じspanの別具体化と無名関数の分離を確認する。`borrow_text_completion_constants_inference_and_returns` は名前付き定数を使う通常・汎用・無名関数の貸出違反、推論した `std.min`、returnとcontinueが併存するfor更新式の保護、未使用の汎用宣言、具体化後の無名関数の再検査成功を確認する。拒否例は診断全文・span・件数・順序を固定する。
 
 証拠フォルダは外部作業領域の `str43-20261223/`（以下 `<evidence>`）。検証は直列実行した。
 
@@ -530,7 +530,7 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 | RED `cargo test --lib borrow_completion_is_recorded` | exit 101。完了記録がなく通常の空の結果と一致するassertionで失敗。`red.log` |
 | 初回GREEN 同コマンド | exit 0、1件成功。`green-initial.log` |
 | `cargo test --lib borrow_` | exit 0、38件成功。`borrow-green.log` |
-| `cargo test --lib completion` | exit 0、7件成功。具体化後の実入口の追加試験を含む。`final-route.log` |
+| `cargo test --lib completion` | exit 0、7件成功。集約後の検査メソッドを直接呼ぶ試験を含む。`final-route.log` |
 | `cargo fmt --check` | exit 0。`fmt-final.log` |
 | `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy-final.log` |
 | `cargo test` | exit 0、91 suites、3,559 passed、failed 0、ignored 0。fresh `CYTLUS_UNIT_TEST_OUTPUT`。`cargo-test.log` |
@@ -550,3 +550,25 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 | 新規 `completion::collect` | — | 2/3 |
 
 索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象はmetadata_changedまたはnot_trackedであり、引き継いだグラフ上の呼び出し情報と実ソースを照合した。公開CLI・ライブラリ共通の制限試験も全Rust試験で成功。仕様と実装に食い違いは見つからなかった。tasks.md、spec.json、承認記録、固定比較の期待値は変更せず、コミットは作成していない。compact、WSL、借用のC生成・実行時検証、feature全体の完了判定は今回の対象外。
+
+### Task 4.3 追加検証（解析入口からの回帰試験）
+
+開始版 `8915282`。レビューで、完了検査を呼ぶ2か所を無効にしても従来のライブラリ試験1,930件が成功すると判明した。検査メソッドを直接呼ぶ試験だけでは、解析経路との接続が失われても検出できなかった。
+
+`completion_entry_*` の4件は `validated::analyze_program` から同じ入力を2回解析する。対象の経路と通常時の成功を確認し、次にテスト時だけ実行スレッド内で本体の完了記録を省く。診断が1件だけで、全文と最初の借用分岐の `if` の位置が一致することを確認する。製品ビルドでは記録を省く分岐を含めない。
+
+証拠は外部作業領域の `str43-entry-20261223-ops/` に保存した。隔離コピーの初回ビルドは `include_str!` の参照先4件のコピー漏れで失敗し、下記の検証結果から除いた。開始版から参照先を補い、各変更を独立に適用した。
+
+| `cargo test --lib completion_entry_` の条件 | 結果 |
+|---|---|
+| 記録を省く処理の接続前 | 診断がなく4件とも失敗、exit 101（`red.log`） |
+| 接続後 | 4件成功、exit 0（`green.log`） |
+| 隔離コピーで `finish_model` の確認対象を0件にする | 通常経路の通常関数と無名関数だけが失敗、exit 101（`ordinary.log`） |
+| 隔離コピーで `check_borrow_completion` の戻り値を捨てる | 汎用経路の通常関数と汎用関数の具体化だけが失敗、exit 101（`instance.log`） |
+| 両方を復元 | 4件成功、exit 0（`restored.log`） |
+
+`cccc --no-cache --table` とJSONは変更前後ともexit 0。Rust 2ファイル、234→241関数、解析エラー0。認知/循環は `check_literal` 6/6、`check_functions` 23/18で不変。新設の `record` は1/2、試験用ヘルパーと4試験は各0/1。
+
+全体試験の初回は既定のPATHで生成Cのコンパイルを含む28件が失敗した（exit 101、`cargo-test-default-path.log`）。最小のCプログラムでも同じGCCがexit 1となり、UCRT64とClang64のbinをプロセスのPATHの先頭に置くとコンパイル・実行ともexit 0になった（`gcc-default.log`、`gcc-explicit.log`、`probe.log`）。試験の期待値は変更していない。
+
+`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` はexit 0。上記PATHと新規の `CYTLUS_UNIT_TEST_OUTPUT` で `cargo test` は91群・3,563件成功、失敗・無視とも0、初回に失敗した28件もすべて成功した。`cargo build` と `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` もexit 0、固定基準との比較は2,382観測・想定外差分0。証拠は `fmt.log`、`clippy.log`、`cargo-test.log`、`build.log`、`compat.log`、`exits.txt`。
