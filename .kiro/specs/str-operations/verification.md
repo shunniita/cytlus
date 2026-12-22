@@ -87,3 +87,29 @@ Task 1.2は全件不変。Task 2.2では `tests/char_type/compat/docs/blocks/STD
 Rustソースの変更はなく、Task 1.1の同一Rustに対するWindows `cargo fmt --check`・`cargo clippy --all-targets -- -D warnings`・`cargo test` の完全ログを再利用する。言語動作を変えない比較ハーネスの追加のためコンパイラ挙動のREDは対象外。比較器の失敗側は上記の破損・欠落負例で確認した。基準版と内部リンケージ変更後記録との差は両OSで0件であり、PR #15に起因する追加差分はなかった。
 
 ヘッダー要求条件を既存Runnerと一致させた後に全比較を再実行した。WSLの初回ラッパーでは終了値ファイルが空になる引用問題があったため、実ファイルの `run-linux.sh` で最終再実行し、明示的なexit 0を保存した。基準の再生成・tasks.mdの変更・コミット・承認状態の変更は行っていない。
+
+## Task 1.3: ループ更新式の後始末 frame 復元（2026-12-22）
+
+対象版は `5a86aee` に今回の差分を加えたもの。Task 1.3 の全項目、要件4.1・4.3・4.5、設計の `for` 更新式（138行）と Testing Strategy 2 のうち、この段階で必要な既存deferの前提修正を対象にした。借用文字列そのものの実装・公開は含まない。
+
+`MoveFlow::check_loop` の通常終了経路と各continue経路で、経路固有の所有状態を設定した直後、更新式の検査前に入口の `frames` だけを復元する。所有状態は復元しない。回帰試験はcontinueと別経路return、通常終了と別経路return、両更新経路が共存する本体を使い、更新式で外側deferの保護対象を消費すると `cannot move a value protected by defer` が正しい位置に1件だけ出ることを確認する。正常な再初期化は通り、本体で移動した値は更新式と次周回本体で引き続き拒否する（更新式、本体の順に2件、文言・spanも照合）。
+
+証拠は `%USERPROFILE%/AI-Temp/work/str-task13-20261222-loop/`。`cargo test --test move_types loop_update_` の実装修正前REDはexit 101（`red.log`）。主たる保護試験は誤受理ではなく、期待した保護診断1件に対し `use of moved value` 2件（span 721..722、743..744）が出た失敗だった。別の所有状態試験の初版は次周回本体の診断を数え忘れて1件を期待していたため、独立に更新式と次周回本体の2件へ訂正した。この期待値訂正と、defer保護の挙動修正は区別する。
+
+WindowsのUCRT64/Clang64をPATHへ指定した `cargo test --test move_types` は77件成功、exit 0（`green.log`）。初回はPATH不足によるCコンパイラ実行失敗1件があり、環境を指定した再実行で解消した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` はexit 0（`fmt.log`、`clippy.log`）。
+
+`cccc` 1.8.0で同じ2ファイルを変更前後に `--no-cache --table` とJSONで測定した。両方exit 0、file_count=2、function_count=300→302、parse_error_count=0。`check_loop` 自体は認知0/循環1、内部closureは38/14で前後不変。新規試験 `loop_update_restores_outer_defer_frames_after_return` は1/2、`loop_update_preserves_path_ownership_and_allows_valid_updates` は3/3。全体の認知680→684、循環796→801（`cccc-before.json`、`cccc-after.json`、`cccc-after-table.txt`）。制御分岐は増やしていない。
+### Task 1.3 統合検証の結果
+
+| 検証 | 実測結果・証拠 |
+|---|---|
+| Windows `pwsh -NoProfile -File tests/run_compact.ps1` | exit 1。Rust群は3,509成功・2失敗、他の全群は成功。完全ログは `target/test-logs/20261222T090540651Z-839383bab8f7416e809db2c460f96074/`、外側ログは証拠フォルダーの `compact.log` |
+| 必要範囲の再試験 `cargo test --test unit_type_arguments unit_chain_` | exit 0、2成功。`unit-rerun.log`、`unit-rerun.exit` |
+| 現在のWindows compilerとの固定比較 `compat.py <current compiler> --through 1.2 --scratch <evidence>/windows` | exit 0、2,382観測、差分0。`build-windows.log`、`compat-windows.log`、`windows/summary.json`、各exitファイル |
+| 同じ差分をWSL Ubuntuでビルドし固定比較 | exit 0、2,382観測、差分0。`build-linux.log`、`compat-linux-rerun.log`、`linux-rerun.exit`、`linux/summary.json` |
+
+compactのRust失敗は既存 `tests/unit_type_arguments.rs:1958` の `record_chain_depth` における `depth.txt` 書き込みのPermissionDenied（OS code 5）だった。既存の出力を削除・変更せず、`CYTLUS_UNIT_TEST_OUTPUT` を証拠フォルダーの新規 `unit-output` に設定し、失敗した `unit_chain_depth_and_order` と `unit_chain_propagation_and_trap` の2件だけを再試験して成功した。成功済みの全範囲は再利用する。compact自体のexit 1を全体exit 0と読み替えない。Rust検証にはcompact内の `cargo test --all-targets --no-fail-fast` を使用した。
+
+固定比較はWindows→WSLの順に直列実行した。WSLの `CARGO_TARGET_DIR` は証拠フォルダー内 `linux-target` に分離。初回WSLラッパーは変数参照の引用処理で実行パスが `/debug/cytlusc` となりFileNotFoundでexit 1になったため、ビルド済みcompilerの絶対パスを使って比較だけを再実行した。最終結果は両環境とも差分0。基準・期待値は再生成していない。
+
+`git diff --check` と変更3ファイルのLFを確認。tasks.md、spec.json、承認状態を変更せず、コミットも作成していない。設計138行はcontinue経路のみを説明しているが、承認済みTask 1.3の指定に従い、同じ問題を持つ通常終了経路にも入口frameの復元を適用した。
