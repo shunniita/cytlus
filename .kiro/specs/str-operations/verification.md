@@ -443,3 +443,43 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 | `borrow_text::analyze` | 18/13 | 18/13 |
 
 索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象はmetadata_changed/not_trackedのため全対象を実ソースで確認した。3.1の未使用宣言違反と公開ゲートのCLI/ライブラリ両経路の試験も全Rust試験で成功。仕様文書と今回のコードの食い違いはない。tasks.md、spec.json、承認記録、固定期待値は変更せず、コミットは作成していない。compact、WSL、C生成の接続、機能全体の完了判定は今回の対象外。
+
+## Task 4.1 後始末と借用の終了順（2026-12-23）
+
+対象は `feat/strview`、開始版 `fef622c`。要件1.4、1.6、4.1、4.2、4.3、4.4、4.5、設計 Architecture「貸出の検査」の手順0〜5を確認した。基底を `PlaceRead` で検査してから貸出だけの `Frame` を積み、端点を値として検査する。UTF-8入力の範囲は基底と端点に分ける。成功側のブロックが積む後始末のframeより外側に貸出を置き、内側のdeferを検査し終えてから貸出を外す。失敗側の前と分岐の後には保存した外側のframeを復元するため、入れ子の成功側がreturnしても外側の貸出を失わない。
+
+`check_guard_write` を `check_protected_write` に広げ、既存の7経路と検査の省略条件を貸出にも適用した。7経路×抜け方の全行列・負対照は4.2、flow完了の強制は4.3の対象として残す。公開CLI・ライブラリの共通ゲートは維持した。C生成・実行時の借用機能の公開は行っていない。
+
+実装上の表現差: 設計の `Loan.name: Span` に対し、実装はASTの `Identifier` への参照を保持する。識別子のspanは `name.token.span` に保持され、診断名は `name.value` から得る。flowがソース本文を保持しない既存構造に合わせたもので、貸出は設計どおりframe内だけに置く。端点で所有者を移動する既存の拒否例1件は、暫定の完全式診断から設計で定める貸出診断へ変更し、位置も借用元 `s.text` から移動する `s` の105..106へ厳密に更新した。
+
+証拠フォルダは外部作業領域の `str-task41-20261223/`（以下 `<evidence>`）。公開文書に個人の絶対パスは記載しない。
+
+| 検査 | 実測と証拠 |
+|---|---|
+| RED `cargo test --lib borrow_text_loan_lifetime_rejections` | exit 101。成功側の `s = "x"` が診断なしで通り、期待した ``cannot change, mutably borrow or move this place while `t` borrows it``、span49..50に不一致。`red.log` |
+| `cargo test --lib borrow_text` | exit 0、20件成功。`green.log`。拒否6入力は診断全文・位置・件数・順序を照合し、入れ子のreturn後の失敗側と後続文では2診断の順序も固定。成功側の通常/defer/return、空範囲の入れ子、UTF-8入力の範囲外要素の保護を確認 |
+| 再利用と基底の読み取り | 許可5入力で成功側deferの読み取り、外側deferでの書き換え、失敗側・分岐後・次の反復・再借用を確認。移動済み所有者の `h.s` からの借用は `use of moved value`、span55..58を厳密照合。全Rust試験でも成功 |
+| `cargo fmt --check` | exit 0。`fmt-check.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy.log` |
+| `cargo test` | exit 0、91 suites、3,548 passed、failed 0、ignored 0。fresh `CYTLUS_UNIT_TEST_OUTPUT`。`cargo-test.log` |
+| `cargo build` | exit 0。`build.log` |
+| `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0。`compat.log`、`compat/summary.json` |
+| cccc 1.8.0 `--no-cache --table` とJSON | 同じ2ファイルを開始版/変更後の同じ相対階層・既定設定で測定。全コマンドexit 0、227→235関数、解析エラーは前後とも0。`cccc-before.*`、`cccc-after.*`、`metrics.log` |
+| LF/BOM | 変更Rust2ファイルはLF・BOMなし。`source-state.json` |
+
+| 変更関数（認知/循環） | 前 | 後 |
+|---|---|---|
+| `check_text_header` | 5/6 | 4/5 |
+| `check_guard_write` → `check_protected_write` | 1/2 | 2/3 |
+| 新規 `has_protected_places` | — | 1/2 |
+| `check_statement` | 51/39 | 51/39 |
+| `unwind` | 10/7 | 10/7 |
+| `unwind_return` | 3/3 | 3/3 |
+| `check_return` | 10/9 | 10/9 |
+| `register_defer` | 8/10 | 8/10 |
+| `check_call` | 17/11 | 17/11 |
+| `check_identifier` | 12/12 | 12/12 |
+| `check_assignment` | 9/9 | 9/9 |
+| `check_compound_assignment` | 7/7 | 7/7 |
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが、flowはmetadata_changed、借用関連ファイルはnot_trackedであり、グラフのsnippetも現在の行位置と一致しないため対象を実ソースで確認した。公開CLIとライブラリのゲート試験も全Rust試験で成功。tasks.md、spec.json、承認記録、固定比較の期待値は変更せず、コミットは作成していない。compact、WSL、4.2の全経路行列、4.3の完了検査、feature全体の完了判定は今回の対象外。

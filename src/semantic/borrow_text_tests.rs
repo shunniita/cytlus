@@ -70,9 +70,9 @@ fn borrow_text_rejections_have_exact_diagnostics() {
         (
             "#[move] struct S { text: str } fn take(s: S) -> i64 { return 0; } fn f(s: S) { if let t = s.text[0..take(s)] {} else {} }",
             &[(
-                "cannot change or move the borrowed place in the same full expression",
-                90,
-                96,
+                "cannot change, mutably borrow or move this place while `t` borrows it",
+                105,
+                106,
             )],
         ),
         (
@@ -313,4 +313,73 @@ fn borrow_text_diagnostic_order_and_retransmission() {
     assert_eq!(diagnostics(source), expected);
     let source = "fn take(t: strview) {} fn relay<T>(t: strview, x: T) { take(t); } fn f(t: strview) { relay(t, 1); relay::<bool>(t, true); take(t); }";
     assert!(diagnostics(source).is_empty(), "{:?}", diagnostics(source));
+}
+
+#[test]
+fn borrow_text_loan_lifetime_rejections() {
+    use crate::diagnostic::{Diagnostic, Span};
+    for marked in [
+        "fn f() { let mut s = \"abc\"; if let t = s[0..1] { @s@ = \"x\"; } else {} }",
+        "fn f() { let mut s = \"abc\"; if let t = s[0..1] { defer { @s@ = \"x\"; } } else {} }",
+        "fn f() { let mut s = \"abc\"; if let t = s[0..1] { defer { @s@ = \"x\"; } return; } else {} }",
+        "fn f() { let mut s = \"abc\"; if let t = s[0..1] { if let u = t[0..1] { return; } else { @s@ = \"x\"; } @s@ = \"y\"; } else {} }",
+        "fn f() { let mut b: [u8; 2] = [0, 1]; if let t = strview::from_utf8(&b[0..1]) { @b[1]@ = 0; } else {} }",
+        "fn f() { let mut s = \"abc\"; if let t = s[0..1] { if let u = t[0..0] {} else {} @s@ = \"x\"; } else {} }",
+    ] {
+        let mut source = String::new();
+        let mut spans = Vec::new();
+        let mut start = None;
+        for c in marked.chars() {
+            if c == '@' {
+                if let Some(begin) = start.take() {
+                    spans.push(Span::new(begin, source.len()));
+                } else {
+                    start = Some(source.len());
+                }
+            } else {
+                source.push(c);
+            }
+        }
+        let expected: Vec<_> = spans
+            .into_iter()
+            .map(|span| {
+                Diagnostic::new(
+                    "cannot change, mutably borrow or move this place while `t` borrows it",
+                    span,
+                )
+            })
+            .collect();
+        assert_eq!(diagnostics(&source), expected, "{source}");
+    }
+}
+
+#[test]
+fn borrow_text_loan_lifetime_acceptances() {
+    for source in [
+        "fn read(t: strview) {} fn f() { let mut s = \"abc\"; defer { s = \"outer\"; } if let t = s[0..1] { defer read(t); } else { s = \"failure\"; } s = \"after\"; }",
+        "fn read(t: strview) {} fn f() { let mut s = \"abc\"; defer { s = \"outer\"; } if let t = s[0..1] { defer read(t); return; } else { s = \"failure\"; } s = \"after\"; }",
+        "fn f() { let mut b: [u8; 2] = [0, 1]; if let t = strview::from_utf8(&b[0..0]) {} else { b[0] = 1; } b[1] = 2; if let u = strview::from_utf8(&b) {} else {} }",
+        "fn f() { let mut s = \"abc\"; while true { if let t = s[0..1] { break; } else { s = \"failure\"; } s = \"next\"; } s = \"after\"; }",
+        "fn f() { let mut s = \"abc\"; if let t = s[0..1] { if let u = t[0..1] { return; } else {} } else { s = \"failure\"; } s = \"after\"; }",
+    ] {
+        assert!(
+            diagnostics(source).is_empty(),
+            "{source}: {:?}",
+            diagnostics(source)
+        );
+    }
+}
+
+#[test]
+fn borrow_text_moved_base_is_rejected() {
+    use crate::diagnostic::{Diagnostic, Span};
+    let source = "#[move] struct H { s: str } fn f(h: H) { h; if let t = h.s[0..1] {} else {} }";
+    let start = source.find("h.s").unwrap();
+    assert_eq!(
+        diagnostics(source),
+        vec![Diagnostic::new(
+            "use of moved value",
+            Span::new(start, start + 3)
+        )]
+    );
 }
