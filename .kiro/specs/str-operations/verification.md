@@ -608,3 +608,17 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 初回の `red.log` には関連パスの解決を経ないローダーでの失敗も含まれたため、通常の解決を通して公開制限の直前で解析する内部試験に直した。`green-first.log` では部分文字列をリテラルから直接借りた試験入力が拒否され、変数に束縛してから借りる形に直した。借用文全体の C 生成は5.2、公開と次の標準検証は5.4で扱う。今回の実測に WSL は含まない。
 
 独立レビューは `APPROVED`。検証対象6ファイルのハッシュと実行ログを再確認し、Task 5.1 の完了判定は `VERIFIED`。機能全体の判定は保留。
+
+## Task 5.2　部分文字列と UTF-8 の分岐（2026-12-23）
+
+開始版は `82f7c79`（作業ツリーに変更なし）。要件1.2〜1.4、2.1〜2.4、3.1、4.3、4.6、5.1と設計「生成と実行時の判定」を対象にした。証拠は外部作業領域 `str52-1797979001032/` の `code.patch`、`changes.json`、`exits.txt` と各ログに保存した。
+
+元と両端は文ごとの C ブロック内に順に退避し、範囲外を先に、継続バイトを次に判定する。成功時だけ出力先に書き、失敗理由は標準列挙型のバリアント名から組み立てる。UTF-8 側もスライスを一度評価して判定し、成功時に既存の文字列構造体を組み立てる。両分岐は既存のブロック生成を通す。公開制限は継続した。
+
+- `cargo test --lib codegen::borrow_text_tests -- --nocapture` は実装前に2件が借用文生成の未実装で失敗（`red.log`、exit 101）。実装後は2件成功（`branches1.log`）。追加した汎用関数の試験入力で引数が未使用になり GCC が拒否（`branches2.log`）。成功・失敗の返却値に型引数を使い分け、警告をエラーとする設定を保って4件成功（`green.log`、exit 0）。
+- Windows の GCC・Clang × hosted・freestanding、C11・最適化ありで各4入力を実行。端点の最小・最大値、範囲外と境界違反の競合、空範囲、入れ子、転送・再転送、添字変数変更後の借用、スライスの不正入力と再利用を確認。呼び出し履歴 `1234567` と `12312345678789` で式の評価順、早期脱出、両分岐と各種脱出での後始末を確認した。
+- cccc 1.8.0 の `--no-cache --table` と JSON は全て exit 0。既存6ファイル912→913関数、新規2ファイル12関数、解析エラー0。認知/循環は `string_support` 6/7→7/8、`with_keep_set` 2/6→2/7、`analyze_body` 内のクロージャー11/14→14/16。新規の `generate_borrow_text` は4/5、`emit_text_binding` は0/1、試験の `execute` は9/5。詳細は `before.table`、`after.table`、`new.table` と JSON。
+- 初版の生成 C は `substring` の仮引数にも専用名を割り当てていた。設計「既存出力の維持」の共有規則に反するため、仮引数を既存の `value`、`left`、`right`、`index` に変更し、文内の退避変数だけを専用名とした。到達時の宣言と未使用時の省略を検査する試験で、初版は宣言の一致0件（期待1件、exit 101）、修正後は5試験成功。修正版の差分・ハッシュ・複雑度・全検証は `str52-1797979001032-review/` に保存した（`red-names.log`、`green.log` ほか）。
+- Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,573件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 5.2 を `VERIFIED` とした。

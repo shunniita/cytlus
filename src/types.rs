@@ -1086,6 +1086,7 @@ pub(crate) enum BoundArithmetic {
 #[derive(Debug, PartialEq, Eq, Clone, Default)]
 pub struct BodyAnalysis {
     pub(crate) validates_utf8: bool,
+    pub(crate) takes_substring: bool,
     pub(crate) constants: std::collections::HashMap<Span, crate::semantic::const_eval::ConstantUse>,
     pub parent: Option<BodyId>,
     pub standard_result: Option<StandardResult>,
@@ -1304,10 +1305,10 @@ impl ResolvedType {
         }
     }
 
-    /// 配列の要素型を含めて `str` を含むかを返します。structのfieldは辿りません。
+    /// 配列の要素型を含めて文字列の C 表現を使うかを返します。structのfieldは辿りません。
     pub fn contains_str(&self) -> bool {
         match self {
-            Self::Str => true,
+            Self::Str | Self::StrView => true,
             Self::Tuple(elements) => elements.iter().any(Self::contains_str),
             Self::Array { element, .. } | Self::Slice { element, .. } => element.contains_str(),
             _ => false,

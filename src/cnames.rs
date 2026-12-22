@@ -132,10 +132,21 @@ pub(crate) struct SaturatingHelperNames {
     pub right: String,
 }
 
+#[derive(Clone)]
+pub(crate) struct SubstringNames {
+    pub helper: String,
+    pub input: String,
+    pub start: String,
+    pub end: String,
+    pub view: String,
+    pub status: String,
+}
+
 /// 文字列のsupport sectionに割り当てた生成 C の識別子です。
 ///
 /// helper名は使う演算がある場合だけ持ちます。引数名はhelperごとに別スコープなので共有します。
 pub(crate) struct StringNames {
+    pub substring: Option<SubstringNames>,
     pub ty: String,
     pub bytes: String,
     pub len: String,
@@ -685,6 +696,14 @@ impl CNames {
                 .as_ref()
                 .map(|_| registry.allocate("cytlus_str_remaining", NamePosition::BlockScope));
             StringNames {
+                substring: keep_set.needs_substring.then(|| SubstringNames {
+                    helper: registry.allocate("cytlus_str_sub", NamePosition::FileScope),
+                    input: registry.allocate("cytlus_sub_input", NamePosition::BlockScope),
+                    start: registry.allocate("cytlus_sub_start", NamePosition::BlockScope),
+                    end: registry.allocate("cytlus_sub_end", NamePosition::BlockScope),
+                    view: registry.allocate("cytlus_sub_view", NamePosition::BlockScope),
+                    status: registry.allocate("cytlus_sub_status", NamePosition::BlockScope),
+                }),
                 ty: registry.allocate("cytlus_str", NamePosition::FileScope),
                 bytes: registry.allocate("cytlus_bytes", NamePosition::Member),
                 len: registry.allocate("cytlus_len", NamePosition::Member),

@@ -122,6 +122,7 @@ pub struct KeepSet {
     types: Vec<ResolvedType>,
     kept_ranges: Vec<Span>,
     uses_str: bool,
+    pub(crate) needs_substring: bool,
     io_needs: IoRuntimeNeeds,
 }
 
@@ -165,6 +166,7 @@ impl KeepSet {
         }
 
         let mut io_needs = IoRuntimeNeeds::default();
+        let mut needs_substring = false;
         let mut bodies = HashSet::new();
         let mut kept_ranges = Vec::new();
         let mut type_worklist = Vec::new();
@@ -186,6 +188,7 @@ impl KeepSet {
                     .body_analysis(body_id)
                     .expect("validated body has an analysis");
                 io_needs.utf8_validate |= facts.validates_utf8;
+                needs_substring |= facts.takes_substring;
                 type_worklist.extend(facts.used_types.iter().cloned());
                 type_worklist.extend(facts.signature.iter().cloned());
                 type_worklist.extend(facts.captures.iter().map(|capture| capture.ty.clone()));
@@ -257,6 +260,7 @@ impl KeepSet {
             types,
             kept_ranges,
             uses_str,
+            needs_substring,
             io_needs,
         }
     }
@@ -275,6 +279,7 @@ impl KeepSet {
             types: vec![],
             kept_ranges,
             uses_str: false,
+            needs_substring: false,
             io_needs: Default::default(),
         }
     }
@@ -403,7 +408,7 @@ fn used_type_closure(
             ResolvedType::Array { element, .. } | ResolvedType::Slice { element, .. } => {
                 worklist.push((**element).clone());
             }
-            ResolvedType::Str => {
+            ResolvedType::Str | ResolvedType::StrView => {
                 uses_str = true;
                 continue;
             }

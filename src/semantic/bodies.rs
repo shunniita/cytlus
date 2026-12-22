@@ -221,7 +221,10 @@ impl BodyTable {
                     failure_name,
                     ..
                 } => {
-                    facts.validates_utf8 |= matches!(source, TextSource::Utf8 { .. });
+                    match source {
+                        TextSource::Utf8 { .. } => facts.validates_utf8 = true,
+                        TextSource::Substring { .. } => facts.takes_substring = true,
+                    }
                     facts.locals.push(name.token.span);
                     facts
                         .locals
