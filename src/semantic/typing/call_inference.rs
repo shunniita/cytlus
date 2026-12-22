@@ -236,6 +236,9 @@ impl Inference<'_> {
         if !self.globals.depends_on_type_parameter(&param.ty) {
             return Argument::Concrete;
         }
+        if super::reject_text_reference(arg, cx) {
+            return Argument::Typed(Outcome::Uncertain);
+        }
         let before = Checkpoint::at(cx);
         let member = match type_bytes_argument(arg, Some(param), cx) {
             Some(BytesArgument::Str(bytes)) => {

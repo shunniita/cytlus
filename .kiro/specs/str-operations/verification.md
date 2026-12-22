@@ -406,3 +406,40 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 | 新規 `borrow_text::analyze_branch` | — | 1/2 |
 
 索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象はmetadata_changedまたはnot_trackedのため実ソースで補完した。仕様文書と今回のコードの食い違いはない。定数逆順から失敗側へ進む実行結果は生成を接続する5.2で確認する。tasks.md・spec.json・承認記録・固定期待値は変更せず、コミットは作成していない。compact、WSL、feature全体の完了判定は今回の対象外。
+
+
+## Task 3.5 借用名の転送と持ち出し禁止（2026-12-22）
+
+対象は `feat/strview`、開始版 `7c2aec5`。要件5.1、5.2、5.3、5.6、5.7、5.8、5.9、設計 Components and Interfaces 1 を確認した。借用名の識別子を値の型付け入口で既定拒否し、`text_operand` を仮引数への転送と部分文字列の元で使う。名前の使用と defer の参照を既存と同じ表に記録する。無名関数の copy 捕捉から `StrView` を除外し、参照取得は通常呼び出しと汎用推論で同じ拒否を使う。未使用宣言の型位置検査は3.1の規則を維持する。
+
+有効な内部転送を評価計画へ渡すと、従来の `assert_value_type` が失敗したため、呼び出しの operand と `OperandValue` 一時値に限って `StrView` を許した。通常の保存型を検査する `assert_value_type` は拒否を維持する。副作用のある後続引数と組み合わせた転送も内部解析で確認した。比較・走査・len・添字・bytes の接続は5.3/5.4、C生成は5.2以降の担当とする。公開CLI・ライブラリの共通ゲートは維持し、未完成機能の公開受理は行っていない。
+
+証拠フォルダは外部作業領域の `str-task35-20261222/`（以下 `<evidence>`）。公開文書に個人の絶対パスは記載しない。
+
+| 検査 | 実測と証拠 |
+|---|---|
+| RED `cargo test --lib borrow_text_value_escape_matrix` | exit 101。`fn f(t: strview) { t; }` の実診断が空で、期待した `a borrowed string cannot be stored or used as a value`、span 56..57 に不一致。`red.log` |
+| 拒否行列 | 23式×仮引数/成功束縛の46入力。保存、str変換、複合値、Option/Result、型推論、明示型引数、match、条件、演算、再代入を診断全文・位置・件数・順序まで照合。参照取得4経路、許可位置からの捕捉、複数診断3件の順序も照合 |
+| 転送 | 通常・汎用の推論/明示・メソッド・defer・再転送と副作用引数を内部解析で確認。`borrow_text_forwarding_internal`、`borrow_text_diagnostic_order_and_retransmission` |
+| `cargo test --lib borrow_text_` | exit 0、17件成功。`green-matrix.log`。最後に追加した副作用引数ケースは下記全Rust試験でも成功 |
+| `cargo fmt --check` | exit 0。`fmt-check.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy.log` |
+| `cargo test` | exit 0、91 suites、3,545 passed、failed 0、ignored 0。fresh `CYTLUS_UNIT_TEST_OUTPUT`。`cargo-test.log` |
+| `cargo build` | exit 0。`build.log` |
+| `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0。`compat.log`、`compat/summary.json` |
+| `git diff --check`・LF/BOM | exit 0、変更Rust6ファイルは全てLF・BOMなし。`diff-check.log`、`source-state.json` |
+| cccc 1.8.0 `--no-cache --table` とJSON | 開始版/変更後の同じ6ファイルを同じ相対階層・既定設定で測定。全コマンドexit 0、1,058→1,066関数、解析エラーは前後とも0。`cccc-before-all.*`、`cccc-after-all.*` |
+
+| 変更関数（認知/循環） | 前 | 後 |
+|---|---|---|
+| `type_expression_inner` | 30/50 | 30/51 |
+| `type_argument` | 23/17 | 25/19 |
+| 新規 `text_operand` | — | 2/3 |
+| 新規 `reject_text_reference` | — | 2/3 |
+| `Inference::classify` | 19/24 | 20/25 |
+| `copy_type` | 5/9 | 5/9 |
+| `EvaluationPlanner::values` | 11/8 | 11/9 |
+| `assert_temp_type` | 5/6 | 7/8 |
+| `borrow_text::analyze` | 18/13 | 18/13 |
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象はmetadata_changed/not_trackedのため全対象を実ソースで確認した。3.1の未使用宣言違反と公開ゲートのCLI/ライブラリ両経路の試験も全Rust試験で成功。仕様文書と今回のコードの食い違いはない。tasks.md、spec.json、承認記録、固定期待値は変更せず、コミットは作成していない。compact、WSL、C生成の接続、機能全体の完了判定は今回の対象外。

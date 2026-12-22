@@ -198,3 +198,119 @@ fn borrow_text_utf8_requires_a_branch() {
         );
     }
 }
+
+#[test]
+fn borrow_text_value_escape_matrix() {
+    use crate::diagnostic::{Diagnostic, Span};
+    let message = "a borrowed string cannot be stored or used as a value";
+    for body in [
+        "@t@;",
+        "let x = @t@;",
+        "let x: str = @t@;",
+        "let mut x = \"\"; x = @t@;",
+        "return @t@;",
+        "let x = (@t@, 1);",
+        "let x: [str; 1] = [@t@];",
+        "let x = @t@ as str;",
+        "id(@t@);",
+        "id::<str>(@t@);",
+        "take(@t@);",
+        "match (@t@) { _ => {} }",
+        "match (@t@) { \"a\" => {}, _ => {} }",
+        "if @t@ {}",
+        "while @t@ {}",
+        "@t@ + 1;",
+        "!@t@;",
+        "@t@ = 1;",
+        "@t@ += 1;",
+        "let x = S { value: @t@ };",
+        "E::V(@t@);",
+        "std.Option::<str>::Some(@t@);",
+        "std.Result::<str, i32>::Ok(@t@);",
+    ] {
+        for header in ["fn f(t: strview) {", "fn f(s: str) { if let t = s[0..1] {"] {
+            let prefix = format!(
+                "import std; struct S {{ value: str }} enum E {{ V(str) }} fn id<T>(x: T) {{}} fn take(x: str) {{}} {header} "
+            );
+            let start = prefix.len() + body.find('@').unwrap();
+            let suffix = if header.contains("if let") {
+                "} else {} }"
+            } else {
+                "}"
+            };
+            let source = format!("{prefix}{} {suffix}", body.replace('@', ""));
+            assert_eq!(
+                diagnostics(&source),
+                vec![Diagnostic::new(message, Span::new(start, start + 1))],
+                "{source}"
+            );
+        }
+    }
+}
+
+#[test]
+fn borrow_text_forwarding_internal() {
+    for source in [
+        "fn a(t: strview) {} fn b(t: strview) { a(t); defer a(t); } fn f(s: str) { if let t = s[0..1] { b(t); } else {} }",
+        "fn a<T>(t: strview, x: T) {} fn f(t: strview) { a(t, 1); a::<i32>(t, 1); }",
+        "struct S {} impl S { fn a(s: &Self, t: strview) {} } fn f(s: &S, t: strview) { s.a(t); }",
+        "fn next() -> i32 { return 1; } fn a(t: strview, x: i32) {} fn f(t: strview) { a(t, next()); }",
+    ] {
+        assert!(
+            diagnostics(source).is_empty(),
+            "{source}: {:?}",
+            diagnostics(source)
+        );
+    }
+}
+
+#[test]
+fn borrow_text_reference_and_capture_rejections() {
+    use crate::diagnostic::{Diagnostic, Span};
+    for body in [
+        "id(@&@t);",
+        "id(@&@mut t);",
+        "take(@&@t);",
+        "take(@&@mut t);",
+    ] {
+        let prefix = "fn id<T>(x: T) {} fn take(x: strview) {} fn f(t: strview) { ";
+        let start = prefix.len() + body.find('@').unwrap();
+        let width = body[body.find('@').unwrap() + 1..].find('@').unwrap();
+        let source = format!("{prefix}{} }}", body.replace('@', ""));
+        assert_eq!(
+            diagnostics(&source),
+            vec![Diagnostic::new(
+                "a borrowed string cannot be referenced",
+                Span::new(start, start + width)
+            )],
+            "{source}"
+        );
+    }
+    let source = "fn take(t: strview) {} fn f(t: strview) { let cb = fn() -> Unit { take(t); }; }";
+    let start = source.rfind("t);").unwrap();
+    assert_eq!(
+        diagnostics(source),
+        vec![Diagnostic::new(
+            "captured bindings must be initialized concrete copy values, not references or callable bindings",
+            Span::new(start, start + 1)
+        )]
+    );
+}
+
+#[test]
+fn borrow_text_diagnostic_order_and_retransmission() {
+    use crate::diagnostic::{Diagnostic, Span};
+    let source = "fn f(t: strview) { t + t; let x = t; }";
+    let expected: Vec<_> = [19, 23, 34]
+        .into_iter()
+        .map(|start| {
+            Diagnostic::new(
+                "a borrowed string cannot be stored or used as a value",
+                Span::new(start, start + 1),
+            )
+        })
+        .collect();
+    assert_eq!(diagnostics(source), expected);
+    let source = "fn take(t: strview) {} fn relay<T>(t: strview, x: T) { take(t); } fn f(t: strview) { relay(t, 1); relay::<bool>(t, true); take(t); }";
+    assert!(diagnostics(source).is_empty(), "{:?}", diagnostics(source));
+}

@@ -23,7 +23,7 @@ pub(super) fn analyze(
     match source {
         TextSource::Substring { place, start, end } => {
             let mut cx = context(scopes, globals, names, out);
-            let ty = typing::operand_type(place, None, &mut cx);
+            let ty = typing::text_operand(place, &mut cx);
             if let Some(ty) = ty {
                 if !matches!(ty, ResolvedType::Str | ResolvedType::StrView) {
                     cx.report(

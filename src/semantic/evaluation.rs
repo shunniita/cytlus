@@ -1194,7 +1194,7 @@ impl EvaluationPlanner<'_> {
             let reference = operand_reference(self.model, call_operand, operand.span);
             if reference.is_some_and(|reference| reference.kind != ReferenceArgumentKind::Address) {
                 assert_slice_type(&operand.ty);
-            } else {
+            } else if operand.ty != ResolvedType::StrView {
                 assert_value_type(&operand.ty);
             }
             if candidate.required_left_capture() == Some(operand.span) {
@@ -1647,7 +1647,9 @@ fn assert_slice_type(ty: &ResolvedType) {
 }
 
 fn assert_temp_type(request: &EvaluationTempRequest) {
-    if request.key.role == TempRole::SliceDescriptor
+    if request.key.role == TempRole::OperandValue && request.ty == ResolvedType::StrView {
+        assert_eq!(request.kind, EvaluationTempKind::Value);
+    } else if request.key.role == TempRole::SliceDescriptor
         || request.key.role == TempRole::SubsliceBase
             && matches!(request.ty, ResolvedType::Slice { .. })
         || matches!(
