@@ -515,3 +515,24 @@ fn borrow_text_nested_exits_preserve_outer_loan() {
     let source = "fn read(t: strview) {} fn f() { let mut rows: [str; 2] = [\"a\", \"b\"]; let mut i: i64 = 0; if let t = rows[i][0..0] { i = 1; read(t); } else {} rows[0] = \"x\"; if let u = rows[i][0..0] { read(u); } else {} }";
     assert!(diagnostics(source).is_empty(), "{:?}", diagnostics(source));
 }
+
+#[test]
+fn borrow_text_completion_constants_inference_and_returns() {
+    for source in [
+        "const END: i64 = 1; fn f() { let mut s = \"abc\"; if let t = s[0..END] { @s@ = \"x\"; } else {} }",
+        "const END: i64 = 1; fn f<T>(x: T) { let mut s = \"abc\"; if let t = s[0..END] { @s@ = \"x\"; } else {} } fn main() { f(1); }",
+        "const END: i64 = 1; fn f() { let cb = fn() -> Unit { let mut s = \"abc\"; if let t = s[0..END] { @s@ = \"x\"; } else {} }; cb(); }",
+        "import std; fn f() { let mut s = \"abc\"; if let t = s[0..1] { let x = std.min(s, \"z\"); @s@ = x; } else {} }",
+        "fn f(flag: bool) { let mut s = \"abc\"; if let t = s[0..1] { for (; true; @s@ = \"x\") { if flag { return; } continue; } } else {} }",
+    ] {
+        assert_loan_markers(source);
+    }
+    for source in [
+        "fn f<T>(s: str, x: T) { if let t = s[0..1] {} else {} } fn main() {}",
+        "import std; fn f(s: str) { if let t = s[0..1] { let x = std.min(s, \"z\"); return; } else {} }",
+        "import std; fn f() { let cb = fn(s: str) -> Unit { if let t = s[0..1] { let x = std.min(s, \"z\"); return; } else {} }; cb(\"a\"); }",
+        "import std; fn f<T>(s: str, x: T) { let cb = fn(s: str) -> Unit { if let t = s[0..1] { let x = std.min(s, \"z\"); return; } else {} }; cb(s); } fn main() { f(\"a\", 1); f(\"b\", true); }",
+    ] {
+        assert_eq!(diagnostics(source), [], "{source}");
+    }
+}

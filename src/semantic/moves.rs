@@ -5,11 +5,14 @@ use crate::ast::Program;
 use crate::diagnostic::{SemanticDiagnostic as Diagnostic, Span};
 use crate::types::{EnumSchema, FunctionId, ResolvedType, StructSchema, TypeSyntax};
 
+mod completion;
 mod flow;
+pub(super) use completion::check as check_completion;
 pub(super) use flow::{FlowInputs, check, check_functions, check_literal};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct MoveCheck {
+    pub(super) completed_bodies: HashSet<Span>,
     discarded_values: Vec<Span>,
     self_assignments: Vec<Span>,
     pub(super) invalid_iterator_headers: HashSet<Span>,

@@ -514,3 +514,39 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 | `borrow_text_nested_exits_preserve_outer_loan` | 1/2 |
 
 元から通る検査への試験追加であり、製品の挙動変更に先立つ通常のREDは対象外。各検査の欠落を検出するREDは上記7経路の個別無効化で取得した。公開CLI・ライブラリ共通の制限試験も全Rust試験に含まれる。仕様文書と今回の試験に食い違いはない。tasks.md、spec.json、承認記録、固定比較の期待値は変更せず、コミットは作成していない。compact、WSL、生成・実行時の借用検証、4.3の完了検査、feature全体の完了判定は今回の対象外。
+
+## Task 4.3 本体ごとの借用検査完了（2026-12-23）
+
+対象は `feat/strview`、開始版 `53077c2`。Task Brief: 要件1.6、4.1、4.3、4.5と設計の「検査できないときに受理しない」および Testing Strategy 2 に従い、借用分岐を含む出力対象本体の移動解析が未完了なら、既存診断の集約・具体化完了後に内部診断で拒否する。未具体化の汎用宣言と、後の再検査で完了する本体は拒否しない。
+
+原因は `check_functions` と `check_literal` が情報不足による中断を通常の空の `MoveCheck` と区別せず返していたこと。`MoveCheck.completed_bodies` に完了した本体を記録し、通常経路は `finish_model`、汎用呼び出し経路は `InstanceAnalysis::check_borrow_completion` で確認する。無名関数は `BodyId::Literal { owner, site }` の表を再帰的に参照する。汎用関数の記録は具体化ごとのモデルに保持するため、同じspanの別具体化が未完了でも、別の具体化の成功で隠れない。診断は `internal error: borrow text move analysis did not complete`、位置は対象本体で最初の借用分岐の `if`。既存の診断がある場合は追加しない。
+
+`borrow_missing_inputs_fail_closed_and_recheck_can_complete` は宣言型情報を欠かして解析を中断させ、正確な診断を確認し、情報を戻した再検査が成功することを確認する。`completion.rs` の試験は通常・汎用具体化・無名関数ごとの完了情報欠落を検出する。`borrow_completion_final_instances_*` は具体化後の実入口で、通常本体のモデル欠落と完了欠落、複数診断の位置・件数・順序、既存診断との重複抑止、同じspanの別具体化と無名関数の分離を確認する。`borrow_text_completion_constants_inference_and_returns` は名前付き定数を使う通常・汎用・無名関数の貸出違反、推論した `std.min`、returnとcontinueが併存するfor更新式の保護、未使用の汎用宣言、具体化後の無名関数の再検査成功を確認する。拒否例は診断全文・span・件数・順序を固定する。
+
+証拠フォルダは外部作業領域の `str43-20261223/`（以下 `<evidence>`）。検証は直列実行した。
+
+| 検証 | 実測と証拠 |
+|---|---|
+| RED `cargo test --lib borrow_completion_is_recorded` | exit 101。完了記録がなく通常の空の結果と一致するassertionで失敗。`red.log` |
+| 初回GREEN 同コマンド | exit 0、1件成功。`green-initial.log` |
+| `cargo test --lib borrow_` | exit 0、38件成功。`borrow-green.log` |
+| `cargo test --lib completion` | exit 0、7件成功。具体化後の実入口の追加試験を含む。`final-route.log` |
+| `cargo fmt --check` | exit 0。`fmt-final.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy-final.log` |
+| `cargo test` | exit 0、91 suites、3,559 passed、failed 0、ignored 0。fresh `CYTLUS_UNIT_TEST_OUTPUT`。`cargo-test.log` |
+| `cargo build` | exit 0。`build.log` |
+| `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0。`compat.log`、`compat/summary.json`、`compat/observations.json` |
+| cccc 1.8.0 `--no-cache --table` とJSON | 全コマンドexit 0。同条件・既定設定で既存6ファイルの開始版と変更後、新規1ファイルを測定。6→7ファイル、1,152→1,180関数、解析エラー前後0。`cccc-before*`、`cccc-after*` |
+| LF/BOM・差分 | 変更Rust7ファイルと今回の文書追記はLF・BOMなし。`source-state.json`。`git diff --check` exit 0 |
+
+| 変更関数（認知/循環） | 前 | 後 |
+|---|---|---|
+| `check_literal` | 6/6 | 6/6 |
+| `check_functions` | 23/18 | 23/18 |
+| `analyze_prepared_function_instances` | 2/3 | 3/4 |
+| `finish_model` | 1/2 | 3/4 |
+| 新規 `InstanceAnalysis::check_borrow_completion` | — | 2/3 |
+| 新規 `completion::check` | — | 1/2 |
+| 新規 `completion::collect` | — | 2/3 |
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象はmetadata_changedまたはnot_trackedであり、引き継いだグラフ上の呼び出し情報と実ソースを照合した。公開CLI・ライブラリ共通の制限試験も全Rust試験で成功。仕様と実装に食い違いは見つからなかった。tasks.md、spec.json、承認記録、固定比較の期待値は変更せず、コミットは作成していない。compact、WSL、借用のC生成・実行時検証、feature全体の完了判定は今回の対象外。

@@ -1438,6 +1438,9 @@ fn analyze_prepared_function_instances(
     diagnostics.append(&mut instances.diagnostics);
     diagnostics.extend_from_slice(preparation_errors);
     if diagnostics.is_empty() {
+        diagnostics.extend(instances.check_borrow_completion(program));
+    }
+    if diagnostics.is_empty() {
         let mut analysis = instances.into_codegen(program);
         analysis
             .semantic
@@ -1562,6 +1565,25 @@ fn finish_model(
     moves: moves::MoveCheck,
 ) -> Result<SemanticModel, Vec<crate::diagnostic::Diagnostic>> {
     let mut inputs = inputs;
+    let mut diagnostics = Vec::new();
+    for (index, function) in program
+        .functions
+        .iter()
+        .enumerate()
+        .filter(|(_, function)| function.type_parameters.is_empty())
+    {
+        moves::check_completion(
+            &function.body,
+            crate::types::BodyOwner::Concrete(FunctionId(index)),
+            &moves,
+            &bodies.body_analyses,
+            &mut diagnostics,
+        );
+    }
+    if !diagnostics.is_empty() {
+        diagnostics.sort_by_key(|diagnostic| diagnostic.span.start);
+        return Err(compilation_errors(program, diagnostics));
+    }
     check_object_sizes(
         &inputs.globals,
         &inputs.order,

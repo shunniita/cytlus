@@ -404,6 +404,7 @@ pub(in crate::semantic) fn check_literal(
     let mut flow = MoveFlow::new(inputs, standard_result, recovering);
     let complete = flow.check_block(body).is_some() && !recovering;
     if complete {
+        checked.completed_bodies.insert(body.token.span);
         diagnostics.extend(flow.diagnostics);
     } else {
         checked = MoveCheck::default();
@@ -511,6 +512,7 @@ pub(in crate::semantic) fn check_functions(
             }
         }
         if flow.check_block(&function.body).is_some() && !recovering {
+            checked.completed_bodies.insert(function.body.token.span);
             results.extend(flow.diagnostics);
             checked
                 .discarded_values
@@ -2359,6 +2361,22 @@ fn keep_guard_fallback(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn borrow_completion_is_recorded() {
+        with_typed(
+            "fn f(s: str) { if let t = s[0..1] {} else {} }",
+            |program, inputs| {
+                let mut diagnostics = Vec::new();
+                let checked = check(program, &inputs, &mut diagnostics);
+                assert!(diagnostics.is_empty());
+                assert_ne!(
+                    checked,
+                    MoveCheck::default(),
+                    "completed borrow body needs a completion record"
+                );
+            },
+        );
+    }
     use super::*;
     use crate::lexer::Lexer;
     use crate::parser::Parser;
@@ -2412,6 +2430,46 @@ mod tests {
                 standard_results: &bodies.standard_results,
             },
         );
+    }
+
+    #[test]
+    fn borrow_missing_inputs_fail_closed_and_recheck_can_complete() {
+        let source = "fn f(s: str) { if let t = s[0..1] {} else {} }";
+        with_typed(source, |program, inputs| {
+            let missing = DeclarationTypes::default();
+            let incomplete = FlowInputs {
+                declarations: &missing,
+                ..inputs
+            };
+            let mut diagnostics = Vec::new();
+            let checked = check(program, &incomplete, &mut diagnostics);
+            assert!(checked.completed_bodies.is_empty());
+            super::super::check_completion(
+                &program.functions[0].body,
+                crate::types::BodyOwner::Concrete(FunctionId(0)),
+                &checked,
+                inputs.body_analyses,
+                &mut diagnostics,
+            );
+            let start = source.find("if let").unwrap();
+            assert_eq!(
+                diagnostics,
+                vec![Diagnostic::new(
+                    "internal error: borrow text move analysis did not complete",
+                    Span::new(start, start + 2)
+                )]
+            );
+            let mut diagnostics = Vec::new();
+            let checked = check(program, &inputs, &mut diagnostics);
+            super::super::check_completion(
+                &program.functions[0].body,
+                crate::types::BodyOwner::Concrete(FunctionId(0)),
+                &checked,
+                inputs.body_analyses,
+                &mut diagnostics,
+            );
+            assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        });
     }
 
     #[test]
