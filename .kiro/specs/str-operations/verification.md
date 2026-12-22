@@ -483,3 +483,34 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 | `check_compound_assignment` | 7/7 | 7/7 |
 
 索引世代 `2026-12-22T03:46:05Z` はreadyだが、flowはmetadata_changed、借用関連ファイルはnot_trackedであり、グラフのsnippetも現在の行位置と一致しないため対象を実ソースで確認した。公開CLIとライブラリのゲート試験も全Rust試験で成功。tasks.md、spec.json、承認記録、固定比較の期待値は変更せず、コミットは作成していない。compact、WSL、4.2の全経路行列、4.3の完了検査、feature全体の完了判定は今回の対象外。
+
+## Task 4.2 書き込みと消費の全経路（2026-12-23）
+対象は `feat/strview`、開始版 `4ff35f4`。要件1.6、4.1、4.2、4.3、4.4、4.5、4.6、設計 Testing Strategy 2 と tasks.md 冒頭の段階別検証・公開制限を確認した。変更は `src/semantic/borrow_text_tests.rs` の内部試験のみ。診断ヘルパーを bundled std を含む `analyze_loaded` に接続し、`?` とイテレータを標準型で検査する。
+
+`borrow_text_seven_routes_five_exits` は通常代入・複合代入・組代入・可変引数・可変レシーバ・イテレータ・移動の7経路を、正常終了・return・?・break・continue の5種類と組み合わせる。各組で本体の変更拒否、内側 defer の変更拒否、内側 defer の読み取り許可、外側 defer での再利用を確認する。拒否は全文・span・件数・順序を `assert_loan_markers` で照合する。
+`borrow_text_overlap_boundaries` は親の置換、別フィールド、定数添字、動的添字、添字変数の変更、空範囲、最後の読み取り後の保護、失敗側・次の反復・終了後の再借用を確認する。`borrow_text_nested_exits_preserve_outer_loan` は5種類の抜け方で内側の失敗側と後続文に外側の保護が残ることを確認する。要件4.6の実行時の場所固定は生成を接続する5.2の範囲であり、今回は添字変更後も競合を保守的に拒否する内部解析を確認した。
+
+証拠フォルダは外部作業領域の `str-task42-20261223-001513/`（以下 `<evidence>`）。以下の既存ログを再利用し、重い試験は再実行していない。
+
+| 検証 | 実測と証拠 |
+|---|---|
+| 7経路の個別無効化 | 外部コピーのflow検査を1経路ずつ無効化し、`cargo test --lib borrow_text_seven_routes_five_exits -- --nocapture` が7回すべてexit 101、期待した診断比較のassertionで失敗。`mutate.py`、`mutations.json`、`mutation-*.log`。各失敗ログを再確認し、復元後のflowが作業ツリーとバイト一致することも確認 |
+| 復元後 `cargo test --lib borrow_text -- --nocapture` | exit 0、外部コピーで22件成功（`scratch-green.log`）。入れ子の脱出試験を加えた公開作業ツリーでは23件成功、`green.log` |
+| `cargo fmt --check` | exit 0、`fmt-check.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0、`clippy.log` |
+| `cargo test` | exit 0、91 suites、3,551 passed、failed 0、ignored 0。専用 `CYTLUS_UNIT_TEST_OUTPUT`。`cargo-test.log` |
+| `cargo build` | exit 0、`build.log` |
+| `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | 外側セッションは中断してexit 1。比較自体の元の終了コードは記録できておらず、成功終了したとは扱わない。保存済み `compat/summary.json` は2,382観測・差分0・through 2.4で、`compat/observations.json` も全件保存済み |
+| 保存観測の独立再照合 | `tests/str_operations/compat.py` の `check_all` を保存済み全観測のバイト列へ再適用しexit 0、2,382観測・差分0・through 2.4。固定inventory、現在のコンパイラ、変更RustファイルのSHA256も記録と一致。`compat-recheck.log`。元の中断セッションの終了コードを補完するものではない |
+| cccc 1.8.0 `--no-cache --table` とJSON | 開始版/変更後の同じ1ファイルを同条件で測定。各コマンドexit 0、17→23関数、解析エラー前後0。認知合計32→47、循環合計35→51。`cccc-before*`、`cccc-after*`、`source-state.json` |
+| LF/BOM | 変更RustはLF、BOMなし。`source-state.json`。今回追記した文書もLF、BOMなし |
+
+| 追加関数（認知/循環） | 値 |
+|---|---|
+| `loan_matrix_source` | 1/3 |
+| `assert_loan_markers` | 8/4 |
+| `borrow_text_seven_routes_five_exits` | 3/3 |
+| `borrow_text_overlap_boundaries` | 2/3 |
+| `borrow_text_nested_exits_preserve_outer_loan` | 1/2 |
+
+元から通る検査への試験追加であり、製品の挙動変更に先立つ通常のREDは対象外。各検査の欠落を検出するREDは上記7経路の個別無効化で取得した。公開CLI・ライブラリ共通の制限試験も全Rust試験に含まれる。仕様文書と今回の試験に食い違いはない。tasks.md、spec.json、承認記録、固定比較の期待値は変更せず、コミットは作成していない。compact、WSL、生成・実行時の借用検証、4.3の完了検査、feature全体の完了判定は今回の対象外。

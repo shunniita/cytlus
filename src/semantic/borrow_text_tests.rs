@@ -1,8 +1,8 @@
 fn diagnostics(source: &str) -> Vec<crate::diagnostic::Diagnostic> {
     let mut files = crate::modules::InMemoryModuleSource::new();
     files.add_file("main.cyt", source);
-    let (loaded, _, _) = crate::modules::load_with_recovery("main.cyt", &files).unwrap();
-    crate::validated::analyze_program(&loaded.program, None, None)
+    let (mut loaded, bundled, _) = crate::modules::load_with_recovery("main.cyt", &files).unwrap();
+    crate::validated::analyze_loaded(&mut loaded, bundled)
         .err()
         .unwrap_or_default()
 }
@@ -382,4 +382,136 @@ fn borrow_text_moved_base_is_rejected() {
             Span::new(start, start + 3)
         )]
     );
+}
+
+fn loan_matrix_source(route: usize, exit: &str, operation: &str, outer: &str) -> String {
+    let (setup, input) = match route {
+        1 => (
+            "let mut b: [u8; 2] = [0, 1];",
+            "strview::from_utf8(&b[0..0])",
+        ),
+        2 => ("let mut s = \"abc\"; let mut n = 0;", "s[0..0]"),
+        _ => ("let mut h = H { text: \"abc\", n: 0 };", "h.text[0..0]"),
+    };
+    format!(
+        "import std; #[move] struct H {{ text: str, n: i32 }}
+         impl H {{ fn change(h: &mut Self) {{ h.n += 1; }}
+         fn next(h: &mut Self) -> std.Option<i32> {{ return std.Option::<i32>::None(); }} }}
+         fn take(h: H) {{}} fn change(s: &mut str) {{}} fn read(t: strview) {{}}
+         fn maybe() -> std.Result<i32, i32> {{ return std.Result::<i32, i32>::Err(1); }}
+         fn f(flag: bool) -> std.Result<i32, i32> {{ {setup} defer {{ {outer} }}
+         while flag {{ if let t = {input} {{ defer read(t); {operation} {exit} }} else {{}} break; }}
+         return std.Result::<i32, i32>::Ok(0); }}"
+    )
+}
+
+fn assert_loan_markers(marked: &str) {
+    use crate::diagnostic::{Diagnostic, Span};
+    let mut source = String::new();
+    let mut spans = Vec::new();
+    let mut start = None;
+    for c in marked.chars() {
+        if c == '@' {
+            if let Some(begin) = start.take() {
+                spans.push(Span::new(begin, source.len()));
+            } else {
+                start = Some(source.len());
+            }
+        } else {
+            source.push(c);
+        }
+    }
+    assert!(start.is_none(), "unpaired marker");
+    let expected: Vec<_> = spans
+        .into_iter()
+        .map(|span| {
+            Diagnostic::new(
+                "cannot change, mutably borrow or move this place while `t` borrows it",
+                span,
+            )
+        })
+        .collect();
+    assert_eq!(diagnostics(&source), expected, "{source}");
+}
+
+#[test]
+fn borrow_text_seven_routes_five_exits() {
+    let routes = [
+        "@h.text@ = \"x\";",
+        "@b[1]@ += 1;",
+        "(@s@, n) = (\"x\", 1);",
+        "change(@&mut h.text@);",
+        "@h@.change();",
+        "for item in @h@ {}",
+        "take(@h@);",
+    ];
+    let exits = [
+        "",
+        "return std.Result::<i32, i32>::Ok(0);",
+        "maybe()?;",
+        "break;",
+        "continue;",
+    ];
+    for (route, operation) in routes.into_iter().enumerate() {
+        for exit in exits {
+            assert_loan_markers(&loan_matrix_source(route, exit, operation, ""));
+            assert_loan_markers(&loan_matrix_source(
+                route,
+                exit,
+                &format!("defer {{ {operation} }}"),
+                "",
+            ));
+            let accepted = loan_matrix_source(route, exit, "", &operation.replace('@', ""));
+            assert!(
+                diagnostics(&accepted).is_empty(),
+                "{accepted}: {:?}",
+                diagnostics(&accepted)
+            );
+        }
+    }
+}
+
+#[test]
+fn borrow_text_overlap_boundaries() {
+    for marked in [
+        "struct P { text: str, other: i32 } fn f() { let mut p = P { text: \"a\", other: 0 }; if let t = p.text[0..0] { @p@ = P { text: \"b\", other: 1 }; } else {} }",
+        "fn f(i: i64) { let mut rows: [str; 2] = [\"a\", \"b\"]; if let t = rows[i][0..0] { @rows[0]@ = \"x\"; } else {} }",
+        "fn f() { let mut rows: [str; 2] = [\"a\", \"b\"]; let mut i: i64 = 0; if let t = rows[i][0..0] { i = 1; @rows[1]@ = \"x\"; } else {} }",
+        "fn read(t: strview) {} fn f() { let mut s = \"a\"; if let t = s[0..0] { read(t); @s@ = \"x\"; } else {} }",
+        "fn f() { let mut b: [u8; 2] = [0, 1]; if let t = strview::from_utf8(&b[0..0]) { @b[1]@ = 2; } else {} }",
+    ] {
+        assert_loan_markers(marked);
+    }
+    for source in [
+        "struct P { text: str, other: i32 } fn f() { let mut p = P { text: \"a\", other: 0 }; if let t = p.text[0..0] { p.other = 1; if let u = p.text[0..0] {} else {} } else {} }",
+        "fn f() { let mut rows: [str; 2] = [\"a\", \"b\"]; if let t = rows[0][0..0] { rows[1] = \"x\"; } else {} }",
+        "fn read(s: &str) {} fn f() { let mut s = \"a\"; while true { s = \"next\"; if let t = s[0..0] { read(&s); continue; } else { s = \"failure\"; break; } } s = \"after\"; if let u = s[0..0] {} else {} }",
+    ] {
+        assert!(
+            diagnostics(source).is_empty(),
+            "{source}: {:?}",
+            diagnostics(source)
+        );
+    }
+}
+
+#[test]
+fn borrow_text_nested_exits_preserve_outer_loan() {
+    for exit in [
+        "",
+        "return std.Result::<i32, i32>::Ok(0);",
+        "maybe()?;",
+        "break;",
+        "continue;",
+    ] {
+        let marked = format!(
+            "import std; fn maybe() -> std.Result<i32, i32> {{ return std.Result::<i32, i32>::Err(1); }}
+             fn f(flag: bool) -> std.Result<i32, i32> {{ let mut s = \"abc\";
+             if let t = s[0..1] {{ while flag {{ if let u = t[0..0] {{ {exit} }} else {{ @s@ = \"failure\"; }} break; }}
+             @s@ = \"outer\"; }} else {{ s = \"released\"; }} return std.Result::<i32, i32>::Ok(0); }}"
+        );
+        assert_loan_markers(&marked);
+    }
+    let source = "fn read(t: strview) {} fn f() { let mut rows: [str; 2] = [\"a\", \"b\"]; let mut i: i64 = 0; if let t = rows[i][0..0] { i = 1; read(t); } else {} rows[0] = \"x\"; if let u = rows[i][0..0] { read(u); } else {} }";
+    assert!(diagnostics(source).is_empty(), "{:?}", diagnostics(source));
 }
