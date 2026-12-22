@@ -2167,7 +2167,25 @@ fn type_expression_inner(
             variant,
             arguments,
             ..
-        } => super::tagged_unions::type_constructor(expr.span(), type_name, variant, arguments, cx),
+        } => {
+            if matches!(type_name, TypeSyntax::Named { name, module: None, arguments, .. } if name == "strview" && arguments.is_empty())
+                && variant.value == "from_utf8"
+            {
+                cx.report(
+                    "the result of `strview::from_utf8` must be handled by `if let`".into(),
+                    expr.span(),
+                );
+                TypeResult::Poisoned
+            } else {
+                super::tagged_unions::type_constructor(
+                    expr.span(),
+                    type_name,
+                    variant,
+                    arguments,
+                    cx,
+                )
+            }
+        }
         Expression::UnitLiteral { .. } => TypeResult::Known(ResolvedType::Unit),
         Expression::Boolean { .. } => TypeResult::Known(ResolvedType::Bool),
         Expression::CharLiteral { .. } => TypeResult::Known(ResolvedType::Char),

@@ -362,3 +362,47 @@ cccc 1.8.0、同じ設定で既存3ファイルの関数数205→208、新規試
 | `public_borrowed_text_gate_covers_cli_and_library` | 27/9 | 27/9 |
 
 索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象はmetadata_changedまたはnot_trackedだったため実ソースで補完した。仕様文書と今回のコードの食い違いはない。tasks.md・spec.json・承認記録・固定期待値は変更せず、コミットは作成していない。compact、WSL、feature全体の完了判定はこの段階の対象外。
+
+
+## Task 3.4 分岐入力の型と各ブロックの名前（2026-12-22）
+
+開始版は `feat/strview` の `a1a107b`。承認済み要件1.1–1.6・2.1・2.2・2.5・3.1・8.3、設計Components and Interfaces §2と「完全式の競合」に従う。
+
+Task Brief: 内部の `if let` に限り、`str` の場所または `strview` の名前と `i64` 両端、既存の共有 `&[u8]` 実引数を検査する。定数の逆順を拒否しない。元・開始・終了を一つの完全式として競合検査し、成功名と失敗名を各ブロックだけに不変で宣言する。両側の返却と既存の移動検査を保つ。公開CLI・ライブラリの共通ゲートは維持する。
+
+`semantic/borrow_text.rs` を追加し、成功名を `StrView`、失敗名を暗黙または明示importの標準 `SubstrError` で宣言する。UTF-8実引数には既存の `typing::type_argument` を使用し、引数自身のspanを参照表の鍵とする。評価計画の整合検証もこの引数に接続した。`strview::from_utf8(...)` を分岐の外で値として使う場合は設計§2の専用診断にする。
+
+`references::check_expression_group` によりヘッダ全体の可変参照呼び出しを検査する。MoveFlowはヘッダ中の直接変更・重なる所有値の消費を確認し、両分岐で所有状態と後始末frameを保存・復元して合流する。成功ブロック全体の永続loan、借用値の保存・転送制限、C生成はそれぞれ後続タスクの対象。
+
+新規内部試験は6件。定数逆順、再切り出し、共有スライス・配列・文字列bytes、失敗名の列挙型と両側return、スコープとshadowing、独立field・定数添字、defer、具体化と無名関数を確認した。拒否例ではリテラル・呼び出し直接入力、異なる端点型、型違反、反対側と分岐後の名前、ヘッダ内の可変借用と所有値消費、既存のsubslice範囲診断の文言・位置・件数・順序を固定する。`&xs`・`&xs[lo..hi]`・`&s.bytes`・`&s.bytes[lo..hi]` 各形の分岐後にも `h; h;` を置き、二度目の `h` だけに `use of moved value` が出ることを検証した。
+
+証拠フォルダは外部作業領域の `str34-20261222-97b8c0d5`。個人環境の絶対パスは公開文書に記載しない。
+
+| 検査 | 実測 |
+|---|---|
+| RED: `cargo test --lib borrow_text_internal_inputs_and_returns` | exit 101。正しい定数逆順入力が既存の `borrowed string features are not yet available` で拒否された。`red.log` |
+| `cargo test --lib borrow_text_` | exit 0、13件成功（既存7＋新規6）。`targeted-final.log` |
+| `cargo fmt --check` | exit 0。`fmt-check.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy.log` |
+| `cargo test` | exit 0、91 suites / 3541 passed / failed 0 / ignored 0。fresh `CYTLUS_UNIT_TEST_OUTPUT`。`cargo-test-final.log` |
+| `cargo build` | exit 0。`build-final.log` |
+| `compat.py <compiler> --through 2.4 --scratch <evidence>/compat-final` | exit 0、2,382観測・想定外差分0。`compat-final.log`・`compat-final/summary.json` |
+| `git diff --check`・LF/BOM | exit 0、変更Rust8ファイルすべてLF・BOMなし。`diff-check.log`・`source-state.json` |
+| cccc 1.8.0 `--no-cache --table` とJSON | 全コマンドexit 0。既存6ファイルは2,042→2,049関数、新規2ファイルは14関数、解析エラーは全て0。`cccc-before-all.*`・`cccc-after-all.*`・`cccc-new.*` |
+
+ccccは同じ設定・バージョンで、開始版と変更後を外部証拠フォルダの同じ相対階層へ複製して比較した。
+
+| 変更関数（認知/循環） | 前 | 後 |
+|---|---|---|
+| `analyze_statements` | 35/32 | 35/32 |
+| `type_expression_inner` | 26/48 | 30/50 |
+| `validate_completeness_with` | 24/23 | 28/25 |
+| `references::check_statement` | 22/21 | 20/20 |
+| `check_full_expression` | 18/10 | 13/6 |
+| 新規 `check_expression_group` | — | 6/6 |
+| `MoveFlow::check_statement` | 51/39 | 51/39 |
+| 新規 `check_text_header` | — | 5/6 |
+| 新規 `borrow_text::analyze` | — | 18/13 |
+| 新規 `borrow_text::analyze_branch` | — | 1/2 |
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象はmetadata_changedまたはnot_trackedのため実ソースで補完した。仕様文書と今回のコードの食い違いはない。定数逆順から失敗側へ進む実行結果は生成を接続する5.2で確認する。tasks.md・spec.json・承認記録・固定期待値は変更せず、コミットは作成していない。compact、WSL、feature全体の完了判定は今回の対象外。

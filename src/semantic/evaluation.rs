@@ -2199,10 +2199,17 @@ impl EvaluationTable {
             }
         }
         for (site, owner, _) in &model.references.arguments {
-            let expression = expression_at(*owner)
-                .call_operands()
-                .and_then(|mut operands| operands.find(|operand| operand.span() == *site))
-                .expect("reference must be a direct call operand");
+            let owner_expression = expression_at(*owner);
+            let expression = if owner == site
+                && matches!(owner_expression, Expression::ReferenceArgument { .. })
+            {
+                owner_expression
+            } else {
+                owner_expression
+                    .call_operands()
+                    .and_then(|mut operands| operands.find(|operand| operand.span() == *site))
+                    .expect("reference must be a direct call operand")
+            };
             self.validate_reference_completeness(expression, None, model, sensitive);
         }
         for (operand, _) in &model.references.implicit_arguments {

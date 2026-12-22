@@ -22,6 +22,9 @@ mod io;
 pub use io::IoLeaf;
 mod iterator_for;
 pub(crate) use iterator_for::{SourceClassification, classify_provisional_sources};
+mod borrow_text;
+#[cfg(test)]
+mod borrow_text_tests;
 mod moves;
 #[cfg(test)]
 mod mutable_array_slices;
@@ -5222,10 +5225,9 @@ fn analyze_statements<'a>(
                     &mut context(scopes, globals, names, out),
                 );
             }
-            Statement::BorrowText { token, .. } => out.diagnostics.push(Diagnostic::new(
-                crate::text_feature_gate::MESSAGE,
-                token.span,
-            )),
+            Statement::BorrowText { .. } => {
+                borrow_text::analyze(statement, scopes, globals, names, return_type, out)
+            }
             Statement::Match {
                 token,
                 scrutinee,

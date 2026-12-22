@@ -1380,6 +1380,42 @@ impl<'a> MoveFlow<'a> {
         result
     }
 
+    fn check_text_header(&mut self, source: &'a crate::ast::TextSource) -> Option<()> {
+        let base = match source {
+            crate::ast::TextSource::Substring { place, .. } => place.as_ref(),
+            crate::ast::TextSource::Utf8 { argument } => {
+                let Expression::ReferenceArgument { place, .. } = argument.as_ref() else {
+                    return None;
+                };
+                place.as_ref()
+            }
+        };
+        let path = self.inputs.references.place_path(base)?;
+        for expression in source.expressions() {
+            let mut uses = Vec::new();
+            expression_uses(expression, UseMode::PlaceRead, self.inputs, &mut uses)?;
+            let mut consumed = Vec::new();
+            self.inputs
+                .consumed_roots(expression, UseMode::PlaceRead, &mut consumed)?;
+            let writes = uses.iter().any(|(place, mode)| {
+                matches!(mode, UseMode::AssignmentPlace)
+                    && self
+                        .inputs
+                        .references
+                        .place_path(place)
+                        .is_some_and(|other| path.overlaps(&other))
+            });
+            if writes || consumed.iter().any(|other| path.overlaps(other)) {
+                self.report(
+                    "cannot change or move the borrowed place in the same full expression",
+                    base.span(),
+                );
+            }
+            self.check_expression(expression, UseMode::PlaceRead)?;
+        }
+        Some(())
+    }
+
     fn check_statement(&mut self, statement: &'a Statement) -> Option<FlowExit> {
         match statement {
             Statement::PatternLet { token, value, .. } => {
@@ -1533,7 +1569,22 @@ impl<'a> MoveFlow<'a> {
             } => {
                 self.register_defer(body, condition, token.span)?;
             }
-            Statement::BorrowText { .. } => return None,
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                self.check_text_header(source)?;
+                let entry = self.state.clone();
+                let frames = self.frames.clone();
+                let success_exit = self.check_block(success)?;
+                self.state = entry;
+                self.frames = frames.clone();
+                let failure_exit = self.check_block(failure)?;
+                self.frames = frames;
+                return Some(success_exit.join(failure_exit));
+            }
             Statement::Match {
                 token,
                 scrutinee,

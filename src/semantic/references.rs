@@ -230,9 +230,7 @@ impl ReferenceTable {
                 failure,
                 ..
             } => {
-                for value in source.expressions() {
-                    self.check_full_expression(value, diagnostics);
-                }
+                self.check_expression_group(&source.expressions().collect::<Vec<_>>(), diagnostics);
                 self.check_block(success, diagnostics);
                 self.check_block(failure, diagnostics);
             }
@@ -279,21 +277,37 @@ impl ReferenceTable {
             }
             return;
         }
-        let full = expression.span();
+        self.check_expression_group(&[expression], diagnostics);
+    }
+
+    fn check_expression_group(
+        &self,
+        expressions: &[&Expression],
+        diagnostics: &mut Vec<Diagnostic>,
+    ) {
         let mutations: Vec<_> = self
             .call_references()
-            .filter(|(call, arg)| arg.access == ReferenceAccess::Mutable && contains(full, *call))
+            .filter(|(call, arg)| {
+                arg.access == ReferenceAccess::Mutable
+                    && expressions
+                        .iter()
+                        .any(|expression| contains(expression.span(), *call))
+            })
             .collect();
         if mutations.is_empty() {
             return;
         }
         let mut uses = Vec::new();
-        self.collect_uses(expression, &mut uses);
+        for expression in expressions {
+            self.collect_uses(expression, &mut uses);
+        }
         for (site, evaluation, path) in uses {
             if mutations.iter().any(|(call, arg)| {
                 !contains(*call, evaluation)
                     && path.overlaps(&arg.path)
-                    && !separated_by_evaluation(expression, evaluation, *call)
+                    && !expressions
+                        .iter()
+                        .any(|expression| separated_by_evaluation(expression, evaluation, *call))
             }) && !diagnostics.iter().any(|diagnostic| diagnostic.span == site)
             {
                 diagnostics.push(Diagnostic::new(

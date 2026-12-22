@@ -823,7 +823,7 @@ pub(crate) fn load_for_compilation(
 }
 
 #[cfg(test)]
-fn load_with_recovery(
+pub(crate) fn load_with_recovery(
     root_path: &str,
     sources: &dyn ModuleSource,
 ) -> Result<(LoadedProgram, Option<BundledStd>, SelfPathMatches), ProgramFailure> {
