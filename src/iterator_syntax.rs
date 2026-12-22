@@ -83,7 +83,11 @@ impl ProvisionalSyntax {
         )
     }
 
-    fn finish(self) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
+    fn finish(mut self) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
+        let gated = crate::text_feature_gate::diagnostics(&self.loaded.sources);
+        if !gated.is_empty() {
+            self.diagnostics = gated;
+        }
         if self.diagnostics.is_empty() {
             Ok((self.loaded, self.bundled_std))
         } else {

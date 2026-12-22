@@ -1169,6 +1169,8 @@ pub enum ResolvedType {
     Float(FloatWidth),
     /// 不変のUTF-8テキスト。値は静的storageのbyte列と長さの組です。
     Str,
+    /// A parameter-only borrowed UTF-8 string.
+    StrView,
     /// Unicodeスカラー値。数値型ではありません。
     Char,
     Struct(StructId),

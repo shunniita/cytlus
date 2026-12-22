@@ -566,6 +566,7 @@ fn render_type<'a, 'b>(
         ResolvedType::CInt(kind) => kind.cytlus_name().to_string(),
         ResolvedType::Float(width) => float_type_name(*width).to_string(),
         ResolvedType::Str => "str".to_string(),
+        ResolvedType::StrView => "strview".to_string(),
         ResolvedType::Char => "char".to_string(),
         ResolvedType::Enum(_) | ResolvedType::Struct(_) => {
             let id = match ty {

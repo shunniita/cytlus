@@ -1638,7 +1638,8 @@ fn assert_temp_type(request: &EvaluationTempRequest) {
 
 fn assert_value_type(ty: &ResolvedType) {
     match ty {
-        ResolvedType::Slice { .. }
+        ResolvedType::StrView
+        | ResolvedType::Slice { .. }
         | ResolvedType::CCallback { .. }
         | ResolvedType::Unknown
         | ResolvedType::OpaqueParameter { .. } => {

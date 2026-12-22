@@ -231,3 +231,40 @@ Task 2.1の範囲では新helperを `#[cfg(test)]` に限定した。公開CLI�
 Windows 標準 `pwsh -NoProfile -File tests/run_compact.ps1` は20:10 JSTに開始。新規の `compact-unit` を `CYTLUS_UNIT_TEST_OUTPUT` に指定し、他の検証と競合させず実行している。結果は下に追記する。WSL実行、feature全体の判定、PR作成・承認・タスクのチェックは今回の実装担当の判定に含めない。
 
 標準 compact の最終結果は exit 0、全32群成功、失敗・スキップ0。Rust は3,518試験成功・ignored 0。snapshot 136件、算術9,564件、GCC・Clang の通常/O2 E2E各136件、C23各2件、MSVC E2E136件・算術4,782件を含む。Cバッファ・文字列はGCC/Clang 112件とMSVC 28件が成功した。標準出力・書式付き出力・入力も各18件成功。`compact.log`・`compact.exit` と、リポジトリ内 `target/test-logs/20261222T111023073Z-2f5131c3339f4f4c8323c4cd5af3b92d/` に全ログを保存した。最終確認でも実装と文書例の11ファイルの内容ハッシュは対象試験・固定比較・文書検査の時点から変わっていない。
+
+
+## Task 3.1 — 借用型の宣言位置と公開前の共通検査（2026-12-22）
+
+対象版は `feat/strview` の `53d7103f19d40ffa71fe8b20250d02aea337ad85`。要件5.1・5.2・5.3・5.6・5.7・5.8、設計「1. 型 strview と使える位置」とタスク冒頭の公開前制限に照合した。`ResolvedType::StrView` を追加し、`primitive_type("strview")` で解決する。通常の型解決と汎用宣言の型解決が共通の `TypePosition::allows_strview` を呼び、通常関数・汎用関数・メソッドの値渡し仮引数だけを許す。`mut` は既存の不変仮引数の検査で拒否する。予約名判定とモジュール名判定へ追加し、大きさの下限は str と同じ9とした。型表示とC型の分岐も新しい型を明示して扱う。借用値の式としての扱い、転送、貸出の検査、公開有効化は後続タスクに残る。
+
+共通の構文解決完了時に、読み込んだ全ソースを対象に `if let`、組み込みの `strview`、`std.SubstrError` を検出し、`borrowed string features are not yet available` で拒否する。専用診断があれば、未実装構文による構文診断に代えて返す。候補語のないファイルは走査せず、候補のあるファイルは既存の字句解析器で3トークンだけ先読みする。文字列・コメントは名前として扱わず、フィールド名と `obj.std.SubstrError` のようなフィールド列も除外する。内部試験は Parser と validated の意味解析へ直接進むので、この公開制限を通らず実際の StrView の型位置を検査する。
+
+内部試験は通常・汎用・メソッドの受理、25種類の未使用宣言での拒否、可変仮引数、予約名、モジュール名を確認する。位置制限の拒否は文言・span・件数を完全一致で照合する。公開試験は3機能の単独・全組合せ、未使用の汎用関数・field・式だけの言及を、rootと未使用のimport先、hosted/freestandingで確認する。CLIの40入力について終了値1・C出力なし・整形済み診断の完全一致を検査し、ライブラリの単一入力・モジュール入力・ヘッダー付き入力でも診断の文言・位置・件数・順序を照合する。合法な文字列・コメント・field名の入力は両profileで受理した。
+
+証拠は外部作業フォルダー `str31-20261222-decl` に保存した。
+
+| 検証 | 結果・証拠 |
+|---|---|
+| RED `cargo test --lib strview_parameter_declarations` | exit 101。`fn accept(t: strview) {}` の内部意味解析が受理されない。`red.log`。初回のPython shimによる0件実行はREDに数えず、実体指定後の1件の失敗を保存 |
+| 内部対象試験 `cargo test --lib strview_` | 最終版は全Rust試験に含まれ5件成功。対象試験の途中結果は `targeted.log` |
+| 公開対象試験 `cargo test --test str_operations` | 全組合せを含む最終版は全Rust試験に含まれ2件成功。追加前の対象試験は `public.log` |
+| `cargo fmt --all -- --check` | exit 0。`fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy.log` |
+| `cargo test` | exit 0。3,525件成功・失敗0・ignored 0。新規 `full-test-output` を `CYTLUS_UNIT_TEST_OUTPUT` に指定し、Windows GCC/ClangのPATHを設定。`test.log` |
+| `cargo build` | exit 0。`build.log` |
+| `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | exit 0。2,382観測・想定外差分0。MSYS UCRTのPython3実体を使用。`compat.log`・`compat/summary.json` |
+| `cccc --no-cache --table` とJSON | 前後ともexit 0。`cccc-before.*`・`cccc-after.*` |
+| LF・BOM・`git diff --check` | 変更したRust12ファイルはLF・BOMなし、差分検査exit 0。`source-state.json` |
+
+`cccc` 1.8.0、同じ設定で変更前HEADの10ファイルと変更後12ファイルを測定した。関数数2,623→2,642、解析エラー0。変更関数の認知/循環は `resolve_named` 10/11→13/13、汎用の `bind_named` 31/22→35/24、構文完了の `finish` 2/2→3/3、`primitive_type` 1/26→1/27、`array_type_candidate` 2/15→2/16。`object_size_lower_bound` 2/15、`is_reserved_module_name` 1/6、`is_reserved_type_name` 0/1、`c_base_type` 3/19、型表示の `render` 0/1、`assert_value_type` 9/8は前後同値。新規 `allows_strview` は0/1、`gated_span` は3/9、公開制限の `diagnostics` は14/7。公開経路を組み合わせて検査する新規試験は27/9で、関数内部のclosureもJSONに記録している。
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが、既存の対象はmetadata_changed、新規2ファイルはnot_trackedのため実ソースで補完した。仕様文書と今回のコードの食い違いはない。tasks.md・spec.json・承認記録・固定期待値を変更せず、コミットも作成していない。標準compact・WSL試験・feature全体の判定はこの段階の対象外。
+
+
+### Task 3.1 のレビュー指摘修正 — 予約名診断の完全一致
+
+`strview_is_reserved_at_declaration_names` の部分一致を廃止し、struct・enum・関数・仮引数・型仮引数・enum variant・局所変数の7例ごとに、宣言種別を含む診断全文・span・件数・順序を `assert_eq!` で固定した。期待する診断は各例に文字列リテラルで記載している。既存の `a enum name` という文言も現在の診断に合わせて固定し、製品コードの文言は変更していない。
+
+修正差分はこの試験関数と本追記だけ。試験関数を除いた `semantic.rs` はレビュー前の内容と一致する。修正後の `cargo fmt --all -- --check`、`cargo test --lib strview_`（5件成功）、`cargo clippy --all-targets -- -D warnings`、`git diff --check` はすべてexit 0。証拠は外部作業フォルダー `str-review-31-1797946776930/diagnostic-repair` の `fmt.log`・`targeted.log`・`clippy.log` と各 `.exit`、`repair.patch`・`source-state.json` に保存した。全Rust試験・build・固定比較は前項の結果を再利用し、今回の試験修正については対象試験で検証した。
+
+同じcccc 1.8.0で `--no-cache --table` とJSONを前後計測し、すべてexit 0。対象1ファイルの関数数は713→714（診断を列挙するclosureを1つ追加）、解析エラー0。変更した試験関数の認知/循環は1/2→1/2、追加closureは0/1。変更対象Rust12ファイル全体の最終計測は2,643関数・解析エラー0、認知合計3,466・循環合計5,826。`cccc-before.*`・`cccc-after.*`・`cccc-all-after.json` に保存し、Rust12ファイルのLF/BOM確認と最終ハッシュも更新した。

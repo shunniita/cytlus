@@ -219,7 +219,7 @@ fn join_display_path(dir: &str, file_name: &str) -> String {
 /// Cytlus のキーワード・予約型名・明示的オーバーフロー接頭辞・C予約名であるか判定します。
 fn is_reserved_module_name(name: &str) -> bool {
     !matches!(lookup_ident(name), TokenType::Ident(_))
-        || matches!(name, "Unit" | "str")
+        || matches!(name, "Unit" | "str" | "strview")
         || name.starts_with("wrapping_")
         || name.starts_with("checked_")
         || name.starts_with("saturating_")
@@ -1110,6 +1110,18 @@ mod tests {
             let (_, span) = loaded.sources.locate(declaration.token.span);
             assert_eq!(&file.source[span.start..span.end], "extern");
         }
+    }
+
+    #[test]
+    fn strview_is_a_reserved_module_name() {
+        let mut parser = Parser::new(Lexer::new("fn strview() {}".into()));
+        let program = parser.parse_program();
+        let error = validate_module_name(&program.functions[0].name).unwrap_err();
+        assert_eq!(
+            error.message,
+            "`strview` is a reserved name and cannot be used as a module name"
+        );
+        assert_eq!(error.span, Span::new(3, 10));
     }
 
     #[test]

@@ -366,7 +366,7 @@ fn c_base_type(ty: &ResolvedType, validated: &ValidatedProgram, names: &CNames) 
             FloatWidth::F32 => "f32".to_string(),
             FloatWidth::F64 => "f64".to_string(),
         },
-        ResolvedType::Str => names.string_names().ty.clone(),
+        ResolvedType::Str | ResolvedType::StrView => names.string_names().ty.clone(),
         ResolvedType::Char => "u32".to_string(),
         ResolvedType::Struct(id) => names.struct_c_name(*id).to_string(),
         ResolvedType::Enum(id) => names.enum_c_name(*id).to_string(),
