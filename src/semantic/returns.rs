@@ -47,6 +47,9 @@ fn statement_leaves(statement: &Statement, mode: Exits) -> bool {
                 },
             ..
         } => block_leaves(consequence, mode) && block_leaves(alternative, mode),
+        Statement::BorrowText {
+            success, failure, ..
+        } => block_leaves(success, mode) && block_leaves(failure, mode),
         Statement::Match { arms, .. } => {
             !arms.is_empty() && arms.iter().all(|arm| block_leaves(&arm.body, mode))
         }
@@ -83,6 +86,25 @@ mod tests {
 
     fn leaves(source: &str) -> bool {
         block_always_leaves(&body_of(source))
+    }
+
+    #[test]
+    fn borrow_text_requires_both_branches_to_leave() {
+        assert!(returns(
+            "fn f() { if let t = s[0..1] { return 1; } else e { return 2; } }"
+        ));
+        assert!(!returns(
+            "fn f() { if let t = s[0..1] { return 1; } else {} }"
+        ));
+        assert!(!returns(
+            "fn f() { if let t = s[0..1] {} else e { return 2; } }"
+        ));
+        assert!(leaves(
+            "fn f() { if let t = strview::from_utf8(&buf) { break; } else { continue; } }"
+        ));
+        assert!(!returns(
+            "fn f() { defer if let t = s[0..1] { return 1; } else { return 2; } }"
+        ));
     }
 
     #[test]

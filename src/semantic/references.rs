@@ -224,6 +224,18 @@ impl ReferenceTable {
                 }
                 self.check_block(body, diagnostics);
             }
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                for value in source.expressions() {
+                    self.check_full_expression(value, diagnostics);
+                }
+                self.check_block(success, diagnostics);
+                self.check_block(failure, diagnostics);
+            }
             Statement::Match {
                 scrutinee, arms, ..
             } => {

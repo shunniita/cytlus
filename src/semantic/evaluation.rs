@@ -681,6 +681,20 @@ impl EvaluationPlanner<'_> {
 
     fn statement(&mut self, statement: &Statement) -> bool {
         match statement {
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                let mut sensitive = false;
+                for value in source.expressions() {
+                    sensitive |= self.expression(value);
+                }
+                sensitive |= self.block(success);
+                sensitive |= self.block(failure);
+                sensitive
+            }
             Statement::Match {
                 token,
                 scrutinee,
@@ -1397,6 +1411,18 @@ pub(super) fn walk_node_pruned<'a>(
             return;
         }
         match value {
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                for value in source.expressions() {
+                    expression(value, result);
+                }
+                block(success, result);
+                block(failure, result);
+            }
             Statement::Match {
                 scrutinee, arms, ..
             } => {
@@ -5252,5 +5278,44 @@ mod postfix_syntax_tests {
             1
         );
         assert!(nested.iter().any(|expression| matches!(expression, Expression::Identifier(name) if name.value == "nested")));
+    }
+}
+
+#[cfg(test)]
+mod borrow_text_walk_tests {
+    use super::*;
+    use crate::{lexer::Lexer, parser::Parser};
+
+    #[test]
+    fn borrow_text_walk_visits_header_both_blocks_and_defer_in_order() {
+        let source = "fn f() { defer if let t = rows[lo..hi] { if let u = strview::from_utf8(&buf) { yes; } else { no; } } else e { failed; } after; }";
+        let mut parser = Parser::new(Lexer::new(source.into()));
+        let program = parser.parse_program();
+        assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+        let names: Vec<_> = body_expressions(&program.functions[0].body)
+            .into_iter()
+            .filter_map(|expr| {
+                if let Expression::Identifier(name) = expr {
+                    Some(name.value.as_str())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(
+            names,
+            ["rows", "lo", "hi", "buf", "yes", "no", "failed", "after"]
+        );
+        let mut count = 0;
+        for statement in &program.functions[0].body.statements {
+            walk_node_pruned(BodyNode::Statement(statement), &mut |node| {
+                if matches!(node, BodyNode::Statement(Statement::BorrowText { .. })) {
+                    count += 1;
+                    return false;
+                }
+                true
+            });
+        }
+        assert_eq!(count, 1);
     }
 }

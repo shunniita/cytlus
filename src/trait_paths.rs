@@ -122,6 +122,18 @@ impl<F: FnMut(&mut Expression)> ConstructorWalker<F> {
                 }
                 self.block(body);
             }
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                for value in source.expressions_mut() {
+                    self.expression(value);
+                }
+                self.block(success);
+                self.block(failure);
+            }
             Statement::Match {
                 scrutinee, arms, ..
             } => {
@@ -588,5 +600,25 @@ mod tests {
         let before = program.clone();
         rewrite(&mut program);
         assert_eq!(program, before);
+    }
+}
+
+#[cfg(test)]
+mod borrow_text_walk_tests {
+    use super::*;
+    use crate::{lexer::Lexer, parser::Parser};
+
+    #[test]
+    fn borrow_text_rewrites_constructors_in_inputs_and_both_deferred_branches() {
+        let mut parser = Parser::new(Lexer::new("fn f() { defer if let t = s[A::lo()..B::hi()] { C::yes(); } else e { D::no(); } if let u = strview::from_utf8(E::bytes()) {} else {} }".into()));
+        let mut program = parser.parse_program();
+        assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+        let mut names = Vec::new();
+        rewrite_paths(&mut program, |expr, _, _, _, _| {
+            if let Expression::Constructor { variant, .. } = expr {
+                names.push(variant.value.clone());
+            }
+        });
+        assert_eq!(names, ["lo", "hi", "yes", "no", "bytes"]);
     }
 }

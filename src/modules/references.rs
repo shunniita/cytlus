@@ -268,6 +268,16 @@ impl Search<'_> {
                     || self.block(body)
             }
             Statement::Expression { expression, .. } => self.expression(expression),
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                source.expressions().any(|value| self.expression(value))
+                    || self.block(success)
+                    || self.block(failure)
+            }
             Statement::Match {
                 scrutinee, arms, ..
             } => {
@@ -440,5 +450,27 @@ impl Search<'_> {
             .any(|item| self.trait_ref(item))
             || self.signature(&function.params, function.return_type.as_ref())
             || self.block(&function.body)
+    }
+}
+
+#[cfg(test)]
+mod borrow_text_walk_tests {
+    use super::*;
+    use crate::{lexer::Lexer, parser::Parser};
+
+    #[test]
+    fn borrow_text_module_mentions_in_header_and_either_block() {
+        for body in [
+            "if let t = s[std.min(0, 1)..2] {} else {}",
+            "if let t = s[0..2] { std.min(0, 1); } else {}",
+            "defer if let t = s[0..2] {} else e { std.min(0, 1); }",
+            "if let t = strview::from_utf8(&std.foo) {} else {}",
+        ] {
+            let source = format!("import std; fn f() {{ {body} }}");
+            let mut parser = Parser::new(Lexer::new(source));
+            let program = parser.parse_program();
+            assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+            assert!(program_needs_bundled_std(&program), "{body}");
+        }
     }
 }

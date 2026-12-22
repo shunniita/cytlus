@@ -5222,6 +5222,10 @@ fn analyze_statements<'a>(
                     &mut context(scopes, globals, names, out),
                 );
             }
+            Statement::BorrowText { token, .. } => out.diagnostics.push(Diagnostic::new(
+                crate::text_feature_gate::MESSAGE,
+                token.span,
+            )),
             Statement::Match {
                 token,
                 scrutinee,

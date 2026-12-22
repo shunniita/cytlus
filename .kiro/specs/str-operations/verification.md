@@ -268,3 +268,55 @@ Windows 標準 `pwsh -NoProfile -File tests/run_compact.ps1` は20:10 JSTに開�
 修正差分はこの試験関数と本追記だけ。試験関数を除いた `semantic.rs` はレビュー前の内容と一致する。修正後の `cargo fmt --all -- --check`、`cargo test --lib strview_`（5件成功）、`cargo clippy --all-targets -- -D warnings`、`git diff --check` はすべてexit 0。証拠は外部作業フォルダー `str-review-31-1797946776930/diagnostic-repair` の `fmt.log`・`targeted.log`・`clippy.log` と各 `.exit`、`repair.patch`・`source-state.json` に保存した。全Rust試験・build・固定比較は前項の結果を再利用し、今回の試験修正については対象試験で検証した。
 
 同じcccc 1.8.0で `--no-cache --table` とJSONを前後計測し、すべてexit 0。対象1ファイルの関数数は713→714（診断を列挙するclosureを1つ追加）、解析エラー0。変更した試験関数の認知/循環は1/2→1/2、追加closureは0/1。変更対象Rust12ファイル全体の最終計測は2,643関数・解析エラー0、認知合計3,466・循環合計5,826。`cccc-before.*`・`cccc-after.*`・`cccc-all-after.json` に保存し、Rust12ファイルのLF/BOM確認と最終ハッシュも更新した。
+
+
+## Task 3.2 — 成功・失敗の文の内部構文解析（2026-12-22）
+
+開始版は `feat/strview` の `4c753ae`。要件1.1・1.3・1.4・2.1・3.1と設計「言語の形」（76–90行）、AST・各段の担当表に従い、`Statement::BorrowText` と `TextSource::{Substring, Utf8}` を追加した。`parse_if_statement` は直後が `let` の場合だけ専用 parser に進み、`defer if let` も同じ入口を使う。右辺は既存の `parse_condition` で解析する。両端のある範囲と、引数1個の `strview::from_utf8` を区別し、`else` は必須、失敗名は部分文字列だけで省略可能とした。
+
+| 要件・境界 | 証拠 |
+|---|---|
+| 1.1：両側必須、値の位置を拒否 | `borrow_text_rejections` がelse欠落、値の位置、通常ifからのelse if let、借用分岐からのelse if letを拒否。10例すべて診断全文・byte span・件数・順序を固定期待で比較 |
+| 1.3・1.4：両ブロック・名前・入れ子 | `borrow_text_ast_preserves_forms_names_and_continuation` が成功名・失敗名、両ブロックと後続文を検査。`borrow_text_syntax_acceptance` が入れ子と失敗名省略、defer内の両形式を受理 |
+| 2.1：部分文字列の両端 | 範囲の基底・開始・終了をASTに保持し、端点省略は既存subslice診断で拒否。逆順の定数端点も構文として受理。i64型検査と実行時の分岐は後続タスク |
+| 3.1：UTF-8検査の形式 | `Utf8` に共有引数式を保持。失敗名を専用診断で拒否し、0個・2個の実引数も拒否。バイト検証そのものは後続タスク |
+| 既存の文の走査とdefer | `walk_node_pruned`、評価計画、型実体化・patternの共通walk、body局所名、参照、move入力・使用収集、定数型使用、モジュール言及、可変constructor walk、C名・宣言収集に入力と両側を接続。`borrow_text_walk_visits_header_both_blocks_and_defer_in_order`、`borrow_text_module_mentions_in_header_and_either_block`、`borrow_text_rewrites_constructors_in_inputs_and_both_deferred_branches` が訪問順・枝・deferを確認。`borrow_text_requires_both_branches_to_leave` が両側の終了判定を確認 |
+| 公開前の境界 | 共通 `text_feature_gate` は維持。公開CLI・ライブラリの両profile・依存モジュール・未使用関数を試す既存試験にUTF-8、defer、入れ子を追加。内部の意味解析も未提供診断で拒否し、MoveFlowは未完了、生成は到達不可とする。貸出・束縛の型検査・生成は実装していない。定数関数の既存single-return制約も維持 |
+
+証拠は外部作業フォルダー `str-task32-20261222` に保存した。
+
+| 検証 | 結果・証拠 |
+|---|---|
+| RED `cargo test --lib borrow_text_syntax_acceptance` | exit 101、1件失敗。``expected an expression, found `let` ``、span 12..15。`red.log`。初回Python shimによる0件実行はREDに数えない |
+| `cargo test --lib borrow_text` | exit 0、7件成功。`green-final.log` |
+| `cargo fmt --all -- --check` | exit 0。`fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy.log` |
+| `cargo test` | exit 0、91群・3,532件成功・失敗0・ignored 0。新規 `unit-output` を `CYTLUS_UNIT_TEST_OUTPUT` に設定、Windows GCC/ClangのPATHを設定。`cargo-test.log`・`cargo-test-summary.json` |
+| `cargo build` | exit 0。`build.log` |
+| `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0。`compat.log`・`compat/summary.json` |
+| `cccc --no-cache --table` とJSON | HEADから復元した既存15ファイルと変更後17ファイル、前後ともexit 0。`cccc-before-table.log`・`cccc-before-files.json`・`cccc-after-table.log`・`cccc-after-files.json` |
+| LF・BOM・差分 | Rust17ファイルはLF・BOMなし、`git diff --check` exit 0。`source-state.json`・`diff-check.log` |
+
+cccc 1.8.0、同じ設定で関数数2,555→2,572、解析エラー0。新規ファイル2つを除く15ファイルは同一対象で比較した。変更関数の認知/循環は下表のとおり。高い既存関数は責務を変える分割を行わず、必要な文の分岐と走査を追加した。
+
+| 関数 | 前 | 後 |
+|---|---|---|
+| `parse_if_statement` | 0/1 | 1/2 |
+| 新規 `parse_borrow_text` | — | 4/3 |
+| 新規 `text_source` | — | 2/6 |
+| 新規 `TextSource::expressions` / `expressions_mut` | — | 各1/3 |
+| `collect_statement_expressions` | 17/20 | 17/21 |
+| `collect_statement_declarations` | 26/26 | 30/29 |
+| `ConstructorWalker::statement` | 23/21 | 25/23 |
+| モジュール言及 `statement` | 11/28 | 12/31 |
+| 定数型使用 `statement` | 24/26 | 28/29 |
+| 評価計画 `statement` | 11/19 | 13/21 |
+| `statement_uses` | 17/18 | 19/20 |
+| `check_statement_inputs` | 35/29 | 37/31 |
+| MoveFlow `check_statement` | 51/38 | 51/39 |
+| 参照 `check_statement` | 20/19 | 22/21 |
+| `statement_leaves` | 3/8 | 4/10 |
+| `analyze_statements` | 35/31 | 35/32 |
+| `generate_statement` | 23/23 | 23/24 |
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが対象ファイルはmetadata_changedのため実ソースで補完した。仕様文書と今回のコードの食い違いはない。tasks.md・spec.json・承認記録・固定期待値は変更せず、コミットは作成していない。compact、WSL、feature全体の完了判定はこの段階の対象外。

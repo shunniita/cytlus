@@ -18,6 +18,9 @@ fn public_borrowed_text_gate_covers_cli_and_library() {
     fs::create_dir_all(&root).unwrap();
     for (index, fragment) in [
         "fn unused(t: strview) {}",
+        "fn unused() { if let t = strview::from_utf8(&buf) {} else {} }",
+        "fn unused() { defer if let t = text[0..1] {} else e {} }",
+        "fn unused() { if let t = text[0..1] { if let u = t[0..1] {} else {} } else {} }",
         "fn unused() { if let t = text[0..1] {} else {} }",
         "fn unused(t: std.SubstrError) {}",
         "fn unused(t: strview, e: std.SubstrError) { if let x = t[0..1] {} else {} }",

@@ -17,6 +17,7 @@ mod tagged_unions;
 mod traits;
 
 pub(crate) mod associated_paths;
+mod borrow_text;
 #[cfg(test)]
 mod value_if_tests;
 
@@ -1711,6 +1712,9 @@ impl Parser {
 
     /// `if` 文を解析します。
     fn parse_if_statement(&mut self) -> PResult<Statement> {
+        if self.peek_token_is(&TokenType::Let) {
+            return self.with_const_depth(|parser| parser.parse_borrow_text());
+        }
         let if_expr = self.parse_if_expression()?;
         // 式としての `if` は末尾の `}` で止まる。文の位置では次の文へ進めておく
         let token = self.cur_token.clone();
@@ -6236,3 +6240,6 @@ mod tests {
 
 #[cfg(test)]
 mod const_syntax_tests;
+
+#[cfg(test)]
+mod borrow_text_tests;

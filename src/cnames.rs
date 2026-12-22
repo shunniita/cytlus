@@ -1964,6 +1964,16 @@ fn collect_statement_expressions<'a>(
             }
         }
         Statement::Expression { expression, .. } => expressions.push(expression),
+        Statement::BorrowText {
+            source,
+            success,
+            failure,
+            ..
+        } => {
+            expressions.extend(source.expressions());
+            collect_full_expressions(success, expressions);
+            collect_full_expressions(failure, expressions);
+        }
         Statement::Match {
             scrutinee, arms, ..
         } => {
@@ -2797,6 +2807,26 @@ fn collect_statement_declarations<'a>(
         }
         Statement::Expression { expression, .. } => {
             collect_expression_declarations(expression, declarations);
+        }
+        Statement::BorrowText {
+            name,
+            failure_name,
+            source,
+            success,
+            failure,
+            ..
+        } => {
+            for name in std::iter::once(name).chain(failure_name) {
+                declarations.push(SourceDeclaration {
+                    spelling: &name.value,
+                    position: NamePosition::BlockScope,
+                });
+            }
+            for value in source.expressions() {
+                collect_expression_declarations(value, declarations);
+            }
+            collect_block_declarations(success, declarations);
+            collect_block_declarations(failure, declarations);
         }
         Statement::Match {
             scrutinee, arms, ..

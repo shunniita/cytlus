@@ -334,6 +334,18 @@ fn statement_uses<'a>(
                 expression_uses(update, UseMode::Value, inputs, uses)?;
             }
         }
+        Statement::BorrowText {
+            source,
+            success,
+            failure,
+            ..
+        } => {
+            for value in source.expressions() {
+                expression_uses(value, UseMode::Value, inputs, uses)?;
+            }
+            block_uses(success, inputs, uses)?;
+            block_uses(failure, inputs, uses)?;
+        }
         Statement::Match {
             scrutinee, arms, ..
         } => {
@@ -613,6 +625,18 @@ impl FlowInputs<'_> {
                 if let Some(update) = update {
                     self.check_discard_inputs(update, checked)?;
                 }
+            }
+            Statement::BorrowText {
+                source,
+                success,
+                failure,
+                ..
+            } => {
+                for value in source.expressions() {
+                    self.check_expression_inputs(value, checked)?;
+                }
+                self.check_block_inputs(success, checked)?;
+                self.check_block_inputs(failure, checked)?;
             }
             Statement::Match {
                 token,
@@ -1509,6 +1533,7 @@ impl<'a> MoveFlow<'a> {
             } => {
                 self.register_defer(body, condition, token.span)?;
             }
+            Statement::BorrowText { .. } => return None,
             Statement::Match {
                 token,
                 scrutinee,

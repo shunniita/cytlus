@@ -1577,6 +1577,9 @@ impl<'a> CodeGenerator<'a> {
             Statement::Defer {
                 condition, body, ..
             } => self.render_defer(condition.clone(), body),
+            Statement::BorrowText { .. } => {
+                unreachable!("borrowed string generation is not yet available")
+            }
             Statement::Match {
                 token,
                 scrutinee,

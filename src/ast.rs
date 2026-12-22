@@ -501,9 +501,57 @@ impl ForEachSource {
     }
 }
 
+#[derive(Debug, PartialEq, Clone)]
+pub enum TextSource {
+    Substring {
+        place: Box<Expression>,
+        start: Box<Expression>,
+        end: Box<Expression>,
+    },
+    Utf8 {
+        argument: Box<Expression>,
+    },
+}
+
+impl TextSource {
+    pub(crate) fn expressions(&self) -> impl Iterator<Item = &Expression> {
+        match self {
+            Self::Substring { place, start, end } => [
+                Some(place.as_ref()),
+                Some(start.as_ref()),
+                Some(end.as_ref()),
+            ],
+            Self::Utf8 { argument } => [Some(argument.as_ref()), None, None],
+        }
+        .into_iter()
+        .flatten()
+    }
+
+    pub(crate) fn expressions_mut(&mut self) -> impl Iterator<Item = &mut Expression> {
+        match self {
+            Self::Substring { place, start, end } => [
+                Some(place.as_mut()),
+                Some(start.as_mut()),
+                Some(end.as_mut()),
+            ],
+            Self::Utf8 { argument } => [Some(argument.as_mut()), None, None],
+        }
+        .into_iter()
+        .flatten()
+    }
+}
+
 /// 文 (Statement) を表す列挙型
 #[derive(Debug, PartialEq, Clone)]
 pub enum Statement {
+    BorrowText {
+        token: Token,
+        name: Identifier,
+        source: TextSource,
+        success: BlockStatement,
+        failure_name: Option<Identifier>,
+        failure: BlockStatement,
+    },
     Defer {
         token: Token,
         condition: DeferCondition,
