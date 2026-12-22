@@ -1,0 +1,233 @@
+# str-operations 検証記録
+
+## Task 1.1 — 環境と基準版の固定
+
+2026-12-22 実測。対象 checkout は `7519e8c069cadc5a4e0a7194a73dfa6679229372`。
+基準は統合版 `ffe4857075591a0a278b90d4c71b0c2bab48be9c` を `git archive` で独立展開したソースであり、checkout の `src/`・`Cargo.toml`・`Cargo.lock` との差分は空だった。
+仕様承認や後続タスクの完了判定とは別の、挙動を変えない直接検証である。
+
+証拠ルート（後続タスクでも保持）:
+`%USERPROFILE%/AI-Temp/work/str-operations-1.1-20261222-173740/`
+
+| 保存物 | SHA256 |
+|---|---|
+| `baseline/windows/cytlusc.exe` | `E4D77EC0D10BABFE7F2A7CF403400832B28CF3514C219D537FCE954EAC1EBD30` |
+| `baseline/linux/cytlusc` | `7FB06B926A1351DD487AC5ADA70BD9AF210BE3EF8198583E241720CD4821B6F6` |
+| `source.tar` | `28CA18D27BD333E58C6533A0213C359192DDC1BBBB169DF8B7E6BD9E6A3EF45A` |
+
+両バイナリは `cargo build --release`（各終了値0）で別々に生成した。ビルド用 `source/target/` と上記保存コピーを区別し、比較では保存コピーを使う。完全ログは `windows-build.log`・`linux-build.log`、終了値は同名 `.exit` に保存した。WSL ではログインシェルで既存の Cargo PATH を取得する。
+
+### 環境
+
+| ツール | Windows | WSL Ubuntu 26.04.1 LTS / x86_64 |
+|---|---|---|
+| Rust / Cargo | 1.100.1 / 1.100.1、x86_64-pc-windows-msvc | 1.100.1 / 1.100.1、x86_64-unknown-linux-gnu |
+| Python | `%USERPROFILE%/.local/bin/python3.exe` 3.14.7 | python3 3.14.4 |
+| PowerShell | 7.7.1 | 7.7.0 |
+| GCC | MSYS2 ucrt64 16.2.0 Rev7 | 15.2.0 |
+| Clang | ucrt64 / clang64 とも23.1.6 | 未導入（command not found） |
+| MSVC | cl 19.44.35230、ツールセット14.44.35207 | 対象外 |
+
+詳細は `windows-tools.log`・`linux-tools.log`・`msvc-version.log`。Windows の検証PATHは `C:/msys64/ucrt64/bin;C:/msys64/clang64/bin` を先頭に追加した。Python の一般名は環境により実体が異なるため、Windowsケース実行は上記実体を明示する。
+
+空の `int main(void) { return 0; }` を各サニタイザーでビルドし、成功時だけ実行した。
+
+| 構成 | ASan build/run | UBSan build/run |
+|---|---|---|
+| Windows ucrt64 GCC | 1 / 未実行（libasan欠落） | 1 / 未実行（libubsan欠落） |
+| Windows ucrt64 Clang | 1 / 未実行（runtime thunk欠落） | 0 / 0 |
+| Windows clang64 Clang | 0 / 0 | 0 / 0 |
+| Windows MSVC | 2 / 未実行（ASan runtime thunk lib欠落） | このツールでは試行対象外 |
+| Linux GCC | 0 / 0 | 0 / 0 |
+| Linux Clang | 127 / 未実行（コンパイラ未導入） | 127 / 未実行 |
+
+完全ログは `*-address-build.log`・`*-undefined-build.log` と成功構成の `*-run.log`、Windows集計は `windows-sanitizers.json`。MSVCの実行試行は成果物がなく9009であり、サニタイザー実行成功には数えない。これは環境可用性の確認であり、文字列操作の境界検証や検出能力の検証は後続タスクで行う。
+
+### 名前付き定数と移動検査
+
+`cases.py` は基準CLIへ渡す入力、生成C、標準エラー、終了値を保存する。`const K: i32 = 1` を読む本体と、`let mut x: i32 = 0; x = K;` を行う本体について、通常関数・実体化した汎用関数・呼び出される無名関数の3種類を実行した。
+
+各組合せで move 型 `Handle` を `eat(h); eat(h);` と二重消費する入力は終了値1かつ `use of moved value`、生成Cなし。2回目の消費だけを取り除いた正例は終了値0かつ生成Cあり。Windows・Linuxとも12/12成功した（各6拒否・6受理）。完全な入力は `regular-*.cyt`・`generic-*.cyt`・`closure-*.cyt`、診断とSHA256は `windows-cases.json`・`linux-cases.json`、生成結果は各プラットフォーム接頭辞の `.c`・`.stderr`。
+
+既存の `tests/move_types.rs::named_constants_do_not_disable_ownership_checks` も Windows全試験およびLinux対象実行で成功した。同試験は定数の読み取り・直接代入を含む8本体×3種類について正例と拒否例を検査し、拒否診断の件数1と正確なspanを照合する。
+
+### 品質ゲートと適用範囲
+
+| コマンド | 対象 | 終了値 / 証拠 |
+|---|---|---|
+| `cargo fmt --check` | checkout 7519e8c / Windows | 0 / `windows-fmt.log`・`.exit` |
+| `cargo clippy --all-targets -- -D warnings` | 同上 | 0 / `windows-clippy.log`・`.exit` |
+| `cargo test` | 同上 | 0 / `windows-test.log`・`.exit` |
+| `cargo test --test move_types named_constants_do_not_disable_ownership_checks -- --exact` | ffe4857 archive / Linux | 0、1 passed / `linux-targeted.log`・`.exit` |
+
+Windowsの3ゲートは直列実行。Linux対象試験はWindows完了後に直列で再確認した。Linux全標準検証と1,191入力×2環境の固定比較は本タスクでは実施せず、Task 1.2以降に残す。初回のPython呼出しとWSL非ログインシェル呼出しは環境PATHで失敗し、実体指定・ログインシェルで修正して上記成功を得た。
+
+対応する契約は要件1.6・4.1・8.2、設計 Testing Strategy 1–2。本タスクは借用文字列の保護処理を実装せず、前提となる既存move検査と環境を固定する。変更はこの検証記録のみで、REDおよびコード複雑度測定は非挙動変更・コード変更なしのため対象外。
+
+## Task 1.2 — 既存入力と段階別期待の固定（2026-12-22）
+
+Task Brief: 内部リンケージ変更後の埋込入力・依存を復元して終了値・診断・生成C・ヘッダーの全バイトを照合し、Task 2.2 / 2.4 の許容変更と独立した新規受理の期待を先に固定する。対象は要件6.1・7.4・8.1・8.2・8.3、設計 Testing Strategy 1。
+
+`tests/str_operations/compat.py` と同ディレクトリの README を追加した。基準 `tests/c_internal_linkage/compat/after.json.gz` の SHA256 は `b79831b797c478938c3eb132f3c8f286a4cf254e778cbde21176df1cdfdc6981`。1,196ファイル、1,191入力×hosted/freestandingの2,382観測、受理1,680件、ヘッダー319件を固定する。旧Runnerと同じ344観測でヘッダーを要求し、拒否25件でヘッダーが出ないことも比較する。復元は既存Runner、読み込みは `load_inventory(path=...)` を再利用し、実行結果は標準出力・診断・ヘッダーとも生バイトで取得する。既存scratchの古いヘッダーを実行前に除去する。
+
+Task 1.2は全件不変。Task 2.2では `tests/char_type/compat/docs/blocks/STD/007.cyt` の両profileだけをOrd拒否から受理へ切り替え、残り2,380件を不変とする。Task 2.4は追加0件で同じ期待を維持する。基準の for-each 拒否は `Box<i32>` の走査のみで、設計が示す `range_foreach.rs` の文字列拒否はRust内部試験のため基準外。基準のファイルに `strview` の綴りはない。新規受理時のC内容制約と、元入力の終了値0および `selected == first` で「先」の選択を観測する追加プローブを実装した。文字列の新規受理そのものはTask 2.2以降の検証対象であり、今回の基準では拒否を維持する。
+
+証拠フォルダーは `%USERPROFILE%/AI-Temp/work/str-operations-1.2-20261222-compat/`。保存コンパイラは Task 1.1 の `baseline/windows/cytlusc.exe` と `baseline/linux/cytlusc` を使用。WindowsはPython実体とUCRT64/Clang64のPATH、Linuxは `wsl -d Ubuntu bash -lc` を使い、全比較を直列実行した。
+
+| 検証 | 結果とログ |
+|---|---|
+| `python3 tests/str_operations/compat.py <saved-compiler> --through 1.2 --scratch <evidence>/windows` | exit 0、2,382件、差分0。`windows.log`、`windows.exit`、`windows/{summary,observations}.json` |
+| WSLの同じ比較（`run-linux.sh`） | exit 0、2,382件、差分0。`linux.log`、`linux.exit`、`linux/{summary,observations}.json` |
+| `python3 tests/str_operations/compat.py --self-test --scratch <evidence>/self-test` | exit 0、正常2,382件受理、1バイト変更・観測欠落・終了値変更など9,847負例検出。`self-test.log`、`.exit` |
+| `python3 -O ... --self-test ...` | 意図したexit 1。assert無効化による偽成功を明示的に拒否。`optimized-python.log`、`.exit` |
+| `check_integer_oracle.py`（証拠フォルダー内） | exit 0。整数minの同形入力を両profileで生成し、C内容4tokenの実在と削除8件の検出、元入力と選択値プローブのC実行4件exit 0を確認。`integer-oracle.log`、`.exit`、`integer-oracle/*.run.json` |
+| `cccc --no-cache --table tests/str_operations/compat.py` とJSON出力 | exit 0。file_count=1、function_count=10、parse_error_count=0。self_testは認知17/循環10、mainは認知14/循環12。`cccc-table.log`、`cccc.json`、各`.exit` |
+| `git diff --check`、追加2ファイルのLF・末尾改行 | 成功 |
+
+Rustソースの変更はなく、Task 1.1の同一Rustに対するWindows `cargo fmt --check`・`cargo clippy --all-targets -- -D warnings`・`cargo test` の完全ログを再利用する。言語動作を変えない比較ハーネスの追加のためコンパイラ挙動のREDは対象外。比較器の失敗側は上記の破損・欠落負例で確認した。基準版と内部リンケージ変更後記録との差は両OSで0件であり、PR #15に起因する追加差分はなかった。
+
+ヘッダー要求条件を既存Runnerと一致させた後に全比較を再実行した。WSLの初回ラッパーでは終了値ファイルが空になる引用問題があったため、実ファイルの `run-linux.sh` で最終再実行し、明示的なexit 0を保存した。基準の再生成・tasks.mdの変更・コミット・承認状態の変更は行っていない。
+
+## Task 1.3: ループ更新式の後始末 frame 復元（2026-12-22）
+
+対象版は `5a86aee` に今回の差分を加えたもの。Task 1.3 の全項目、要件4.1・4.3・4.5、設計の `for` 更新式（138行）と Testing Strategy 2 のうち、この段階で必要な既存deferの前提修正を対象にした。借用文字列そのものの実装・公開は含まない。
+
+`MoveFlow::check_loop` の通常終了経路と各continue経路で、経路固有の所有状態を設定した直後、更新式の検査前に入口の `frames` だけを復元する。所有状態は復元しない。回帰試験はcontinueと別経路return、通常終了と別経路return、両更新経路が共存する本体を使い、更新式で外側deferの保護対象を消費すると `cannot move a value protected by defer` が正しい位置に1件だけ出ることを確認する。正常な再初期化は通り、本体で移動した値は更新式と次周回本体で引き続き拒否する（更新式、本体の順に2件、文言・spanも照合）。
+
+証拠は `%USERPROFILE%/AI-Temp/work/str-task13-20261222-loop/`。`cargo test --test move_types loop_update_` の実装修正前REDはexit 101（`red.log`）。主たる保護試験は誤受理ではなく、期待した保護診断1件に対し `use of moved value` 2件（span 721..722、743..744）が出た失敗だった。別の所有状態試験の初版は次周回本体の診断を数え忘れて1件を期待していたため、独立に更新式と次周回本体の2件へ訂正した。この期待値訂正と、defer保護の挙動修正は区別する。
+
+WindowsのUCRT64/Clang64をPATHへ指定した `cargo test --test move_types` は77件成功、exit 0（`green.log`）。初回はPATH不足によるCコンパイラ実行失敗1件があり、環境を指定した再実行で解消した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` はexit 0（`fmt.log`、`clippy.log`）。
+
+`cccc` 1.8.0で同じ2ファイルを変更前後に `--no-cache --table` とJSONで測定した。両方exit 0、file_count=2、function_count=300→302、parse_error_count=0。`check_loop` 自体は認知0/循環1、内部closureは38/14で前後不変。新規試験 `loop_update_restores_outer_defer_frames_after_return` は1/2、`loop_update_preserves_path_ownership_and_allows_valid_updates` は3/3。全体の認知680→684、循環796→801（`cccc-before.json`、`cccc-after.json`、`cccc-after-table.txt`）。制御分岐は増やしていない。
+### Task 1.3 統合検証の結果
+
+| 検証 | 実測結果・証拠 |
+|---|---|
+| Windows `pwsh -NoProfile -File tests/run_compact.ps1` | exit 1。Rust群は3,509成功・2失敗、他の全群は成功。完全ログは `target/test-logs/20261222T090540651Z-839383bab8f7416e809db2c460f96074/`、外側ログは証拠フォルダーの `compact.log` |
+| 必要範囲の再試験 `cargo test --test unit_type_arguments unit_chain_` | exit 0、2成功。`unit-rerun.log`、`unit-rerun.exit` |
+| 現在のWindows compilerとの固定比較 `compat.py <current compiler> --through 1.2 --scratch <evidence>/windows` | exit 0、2,382観測、差分0。`build-windows.log`、`compat-windows.log`、`windows/summary.json`、各exitファイル |
+| 同じ差分をWSL Ubuntuでビルドし固定比較 | exit 0、2,382観測、差分0。`build-linux.log`、`compat-linux-rerun.log`、`linux-rerun.exit`、`linux/summary.json` |
+
+compactのRust失敗は既存 `tests/unit_type_arguments.rs:1958` の `record_chain_depth` における `depth.txt` 書き込みのPermissionDenied（OS code 5）だった。既存の出力を削除・変更せず、`CYTLUS_UNIT_TEST_OUTPUT` を証拠フォルダーの新規 `unit-output` に設定し、失敗した `unit_chain_depth_and_order` と `unit_chain_propagation_and_trap` の2件だけを再試験して成功した。成功済みの全範囲は再利用する。compact自体のexit 1を全体exit 0と読み替えない。Rust検証にはcompact内の `cargo test --all-targets --no-fail-fast` を使用した。
+
+固定比較はWindows→WSLの順に直列実行した。WSLの `CARGO_TARGET_DIR` は証拠フォルダー内 `linux-target` に分離。初回WSLラッパーは変数参照の引用処理で実行パスが `/debug/cytlusc` となりFileNotFoundでexit 1になったため、ビルド済みcompilerの絶対パスを使って比較だけを再実行した。最終結果は両環境とも差分0。基準・期待値は再生成していない。
+
+`git diff --check` と変更3ファイルのLFを確認。tasks.md、spec.json、承認状態を変更せず、コミットも作成していない。設計138行はcontinue経路のみを説明しているが、承認済みTask 1.3の指定に従い、同じ問題を持つ通常終了経路にも入口frameの復元を適用した。
+
+## Task 2.1 等値と順序の比較処理の分離
+
+基点 `d33136c`。要件7.2、7.3、8.2、設計の補助関数表 `compare`、比較と `Ord`、既存出力の維持、Testing Strategy 1を確認した。`src/codegen/strings.rs::order_helper` は `unsigned char` の先頭から最初の相違まで比較し、一致した接頭部分だけなら長さで負・0・正を返す。`memcmp`、ロケール、正規化、大文字小文字変換は使わない。既存 `string_support` の本文・順序・名前割り当ては変更していない。
+
+Task 2.1の範囲では新helperを `#[cfg(test)]` に限定した。公開CLI・ライブラリの順序比較や `Ord` は有効化しない。Task 2.2で名前・到達性・型検査・生成を接続する際にこの制限を外す。左右の式の評価順序はその統合タスクの対象であり、本試験は値として受け取った左右のバイト比較を検証する。
+
+`src/codegen/strings_order_tests.rs::order_helper_compiles_and_runs` は生成helper実体を独立したCハーネスに挿入し、12組の固定期待符号を左右入れ替えも含め24回検証する。空・同値・接頭部分・NUL後・0x7F/0x80・0x7F/有効UTF-8先頭・複数バイト文字・合成済みと結合文字・大小文字を含む。WindowsでGCCとClangの両方に `-std=c99 -pedantic-errors -Wall -Wextra -Werror` を指定し、hostedとヘッダーなしのfreestanding（`-ffreestanding`）でコンパイル・実行成功。通常のテスト実行では利用可能なGCC/Clangを使用し、どちらもなければ失敗する。ここでのfreestanding検証はCハーネスであり、公開Cytlus入力による統合試験はTask 2.2で行う。
+
+証拠フォルダー名は `str-order-21-20261222`（外部の一時作業領域）。以下はすべてWindowsの実測。
+
+| 検証 | 結果とログ |
+|---|---|
+| RED `cargo test order_helper_compiles_and_runs` | exit 101。未実装 `order_helper` のE0425、`red.log` |
+| GREEN 同試験 | exit 0、`green.log`。最終ケースは全体の `test.log` でも成功 |
+| `cargo fmt --all --check` | exit 0、`fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0、`clippy.log` |
+| `cargo test` | exit 0、`test.log`。`CYTLUS_UNIT_TEST_OUTPUT` を新規 `unit` に指定 |
+| `cargo build` | exit 0、`build.log` |
+| `python3 tests/str_operations/compat.py <current compiler> --through 1.2 --scratch <evidence>/compat` | exit 0、2,382観測・差分0。`compat.log`、`compat/summary.json`。等値専用・順序比較拒否を含め全観測バイト一致。期待値の再生成なし |
+| `cccc --no-cache --table` とJSON | 両形式exit 0、`cccc-before.*`、`cccc-after.*` |
+
+`cccc` 1.8.0、解析エラー0。既存 `strings.rs` はfunction_count 14→15、認知合計7→7、循環合計27→28。追加 `order_helper` は認知0/循環1（C本文はRustの文字列なのでこの値はRust emitterの計測）。新規試験は認知15/循環10、内部closure込み循環14。変更後はfile_count=2、function_count=20、parse_error_count=0。既存 `string_support` は認知4/循環5のまま。変更前には新規試験ファイルが存在しないため、既存ファイルの前後と新規ファイルの値を区別した。
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが `strings.rs` のcoverage freshnessはmetadata_changedだったため、該当ソース全体を直接読んで補った。`git diff --check` と変更ファイルのLFを確認。tasks.md・spec.json・承認記録は変更せず、コミットも作成していない。今回のコードと設計の食い違いはない。compact・WSLの再実行はこのタスクでは行っていない。
+
+## Task 2.2 — 順序比較と Ord の公開接続（2026-12-22）
+
+対象は `fe2474b2826895fd984de1413f95be1d39261443` に対する作業差分。要件7.1〜7.4・8.2、設計「C補助関数」「5. 比較と Ord」「6. 既存出力の維持」、Testing Strategy 1 に照合した。借用文字列と文字走査は後続タスクの範囲。
+
+`StringComparison::{Equality, Ordering}` を位置とともに記録し、型判定、補助関数の名前割当、保持する本体の需要、C生成で共有する。順序演算は既存の左右評価計画で退避し、既存の符号なしバイト比較を呼んで0と比較する。等値だけの出力と既存補助関数の本文・順序を維持する。
+
+`src/codegen/string_comparison_tests.rs` は以下を検証する。
+
+- 空、接頭部分、NUL後、0x7Fと多バイト、合成済みと結合文字の順序。
+- 利用者の `T: Ord` と `std.min`・`max`・`clamp` の明示・推論。標準関数の各戻り値を上下両方向の比較で期待値に限定する。
+- 左右の副作用を1回ずつ順番に実行し、左辺の `?` が返却した場合は右辺を呼ばない。
+- 利用者の `cytlus_str_compare` と補助関数の名前衝突、順序だけの入力に等値補助関数を出さないこと、未使用順序比較を保持しないこと。
+- hosted/freestanding の双方を利用可能なGCC・Clangで `-std=c11 -pedantic-errors -Wall -Wextra -Werror`（freestandingはさらに `-ffreestanding`）でコンパイルし終了値0。今回は両コンパイラの4構成すべて成功。
+
+`tests/string_literals.rs` は従来の順序比較拒否を切り替え、異なる型との順序比較を診断1件・メッセージ・演算子位置で拒否する。`docs/LANGUAGE_SPEC.md` の Ord 一覧・文字列の演算表と禁止記述、`docs/GENERIC_FUNCTIONS.md` の Ord 一覧・比較規則、`docs/STD.md` の str 拒否例を更新した。STDのstr例は実行結果を検査する受理例に変更し、Ordの拒否例には引き続きboolを使う。boolの診断位置・件数・順序も文書検査で照合した。
+
+証拠は外部作業フォルダー `str-task22-20261222` 以下。公開文書には個人の絶対パスを含めない。
+
+| 検証 | 結果・証拠 |
+|---|---|
+| RED `cargo test --lib string_ordering_public_runtime_and_demand` | 基準版のソースに正式ロード・解析経路の受け入れ試験を当ててexit 101。strの順序比較・Ord拒否。`red-final.log`。測定後に作業差分を復元 |
+| GREEN `cargo test --lib string_comparison_tests` | exit 0、2試験成功。`green-final.log` |
+| `cargo fmt --all --check` | exit 0、`fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0、`clippy.log` |
+| `cargo test` | 最終版exit 0、`test-verified.log`。`CYTLUS_UNIT_TEST_OUTPUT` は新規 `verified-unit` |
+| `cargo build` | exit 0、`build.log` |
+| `python3 tests/run_docs.py` | exit 0、20/20チェッカー成功、`docs.log`。Python 3.14.7の実体で実行 |
+| `python3 tests/str_operations/compat.py <current compiler> --through 2.2 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0、`compat.log` と `compat/summary.json`。事前列挙した2観測のみ新規受理。期待値の再生成なし |
+| `cccc --no-cache --table` とJSON | exit 0、`cccc-before.*`・`cccc-after.*`・`cccc-final.*`。型・既存試験の基準ソースは `baseline-sources` と `cccc-baseline-remaining.*` |
+| LF・BOMと `git diff --check` | exit 0、`lf.json`。変更内容はLF、BOMなし |
+
+`cccc` 1.8.0、最終Rust対象9ファイル・1,471関数・解析エラー0。主要5ファイルは1,359→1,369関数。変更した主要関数の認知/循環は `finish_infix` 31/30→34/31、`render_infix` 7/7→9/10、`string_support` 4/5→5/6。`build_with_entry_plan` 36/24、`generate` 18/26、`order_helper` 0/1は不変。比較記録の取得・判定は0/1。新規試験は `string_ordering_public_runtime_and_demand` 6/4、`string_comparison_helpers_follow_only_kept_kinds` 3/3。C本文はRust文字列なのでRust側指標からCの複雑度は評価しない。
+
+初回の全Rust試験では既存move試験のログ書込みがOSのアクセス拒否で失敗したが、同じ公開checkoutでの最終実行は全件成功。追加拒否試験の位置指定が戻り型の矢印にも一致したため、比較式を目印に限定し、期待する演算子位置を保持したまま最終実行で成功した。
+
+索引世代は `2026-12-22T03:46:05Z`。対象の変更済み・未追跡範囲は直接ソースを読んで補完した。今回の実測はWindowsのみ。WSL、標準compact、feature全体の承認はこのタスクの判定に含めない。タスクのチェックボックス・承認記録・固定比較の期待値は変更していない。
+
+## Task 2.3 — 文字を順に復号する（2026-12-22）
+
+対象は `e30bf19` に対する作業差分。要件6.1・6.2・8.1、設計の補助関数表 `next_char(value, index)`、既存出力の維持、Testing Strategy 4 に照合した。`next_char_helper` は妥当なUTF-8の文字位置を前提に `u32` を返し、添字を文字幅だけ進める。長さによる呼び出し判定は呼び出し側の契約とし、検証・ヒープ確保・標準入出力・ロケールへの依存を補助関数へ追加していない。Task 2.4 まで `cfg(test)` 内だけに置き、公開経路へは接続していない。
+
+`strings_next_tests.rs` は Rust の `char::from_u32` と `char::encode_utf8` から全1,112,064スカラー値の独立した入力・期待値を作る。各文字の前にASCIIを置き、先頭と次の位置の復号値、各呼び出し後の添字、末尾到達を照合する。NUL・結合文字・4バイト文字を含む。各入力は保護ページの直前に配置し、末尾の次はアクセス不能とした。補助関数へ独立に1バイトの読み越しを注入したnegative controlは、WindowsでACCESS_VIOLATION（-1073741819）、WSLでSIGSEGV（-11）になることを確認する。POSIX試験ではcore dumpを無効化する。利用可能なGCC/Clangで試験し、どちらもなければ失敗する。
+
+証拠は外部作業フォルダー `str-task23-20261222` 以下に保存した。
+
+| 検証 | 結果・証拠 |
+|---|---|
+| RED `cargo test --lib next_char_all_scalars_and_guard_page` | exit 101。実装前の `next_char_helper` 未定義。`red.log` |
+| GREEN 同上 | exit 0。Windows GCC/Clang × hosted/freestandingの4構成。`green.log`、最終強化版 `green-final.log` |
+| `cargo fmt --all --check` | 最終版exit 0。`fmt-final.log` |
+| `cargo clippy --all-targets -- -D warnings` | 最終版exit 0。`clippy-final.log` |
+| `cargo test` | exit 0。`test.log`。補助関数の最終版に対応。試験のOS移植・negative control終了値の強化後は上記focused試験を再実行 |
+| `cargo build` | exit 0。`build.log` |
+| 固定比較 `compat.py <current compiler> --through 2.2 --scratch <evidence>/compat-final` | exit 0。2,382観測・想定外差分0。`compat-final.log` と `compat-final/summary.json`。MSYS UCRT Python3実体で実行。初回shim経由の引数処理失敗は `compat.log` に分離 |
+| WSL Ubuntu GCC、hosted/freestanding | exit 0。同一生成C・全スカラーoracle、negative control両方SIGSEGV。`wsl.log`、`wsl-check.sh`。Rust全試験や標準compactのWSL実行は今回の対象外 |
+| `cccc --no-cache --table` とJSON | 両方exit 0。`cccc-before.*` と `cccc-after.*` |
+| LF・BOMと `git diff --check` | 変更内容はLF、BOMなし。diff check成功 |
+
+`cccc` 1.8.0。既存 `strings.rs` は16→17関数、認知合計8→8・循環合計30→31。新規 `next_char_helper` は認知0・循環1（生成するC本文はRust文字列なので、これはRust emitterの指標）。追加試験関数は認知11・循環6、closure込み循環9。変更後の2ファイル全体はfile_count=2、function_count=21、parse_error_count=0。新規試験ファイルは変更前に存在しないため、その変更前計測値はない。
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象 `strings.rs` はmetadata_changedだったため全体を直接読んで補完した。未使用時の出力は固定比較で維持を確認。今回のコードと設計の食い違いはない。tasks.md・spec.json・承認記録・固定期待値を変更せず、コミットを作成していない。標準compactはこの段階では実行していない。
+
+## Task 2.4 — str の for 走査（2026-12-22）
+
+基準はクリーンな `a4bfedf778e7b42396788c075f52d14bbe25e90a`。要件6.1・6.2・6.3・8.1・8.2、設計「4. 走査」「6. 既存出力の維持」、Testing Strategy に照合した。`ForEachSourcePlan::Text` に str の記述子と符号付き i64 添字の一時値を持たせ、入力式を1回評価して退避する。`while (index < len)` で既存の復号補助関数を呼び、char を束縛する。配列と同じ `enter_loop`・`emit_block_body`・`finish_loop_body`・break target の経路で後始末を行う。補助関数の名前割当てと出力は、文字列の走査がある本体と、実際に残す本体をそれぞれ調べる。
+
+`string_iteration_tests.rs` は公開ライブラリの読込・検証・到達性・生成を通す。入力はリテラル・変数・関数結果、空、NUL、1〜4バイト文字、結合文字、変数の再代入後も同じ入力を走査すること、汎用関数、入れ子、早期 return、反復元の `?` による早期脱出を含む。continue・途中の break・return では defer の順序と回数を C 側の独立したカウンターで照合し、期待違反は exit 78 にする。復号補助関数との利用者名の衝突、未使用関数の走査から補助関数を出さないことも検査する。言語仕様の for・文字列・未対応機能を更新し、新しい実行例の本文を文書から直接抜き出して同じ試験で実行する。既存の for 見出しはリンクを維持するため変えていない。
+
+証拠は外部作業フォルダー `str-task24-20261222` 以下に保存した。
+
+| 検証 | 結果・証拠 |
+|---|---|
+| RED `cargo test --lib string_iteration_public_runtime_and_demand` | exit 101。実装前の6か所の str 走査を `for-each requires a fixed-length array or an integer range` で拒否。`red.log` |
+| GREEN `cargo test --lib string_iteration` | exit 0、2試験。GCC・Clang × hosted・freestanding を C11・pedantic-errors・Wall・Wextra・Werror で実行。`green-final.log` |
+| `cargo test --lib range_foreach` | exit 0、20試験。`range-lib.log` |
+| `cargo test --test range_foreach_codegen --test iterator_for --test loop_control` | exit 0、対象3群すべて成功。`focused.log` |
+| `cargo fmt --all --check` | exit 0。`fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy.log` |
+| `cargo build` | exit 0。`build.log` |
+| 固定比較 `compat.py <current compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0。`compat.log`・`compat/summary.json`。期待値の再生成なし |
+| `python3 tests/run_docs.py` | exit 0、20/20 checker 成功。`docs.log` |
+| 公開 CLI の文書例・生成 C の sanitizer 実行 | exit 0、18コマンド。文書例は GCC・clang64 Clang の厳格な警告設定で両出力を実行。文書例と上記ライブラリの生成 C を clang64 Clang の ASan+UBSan・fno-sanitize-recover=all で両出力実行。`public_checks.py`・`public-checks.log`・`public-checks/commands.json` |
+| `cccc --no-cache --table` と JSON | exit 0。`cccc-before.*`・`cccc-baseline.*`・`cccc-after.*`。基準ソースは `baseline/` に保存 |
+| LF・BOM・`git diff --check` | exit 0、変更11ファイルはLF・BOMなし。`source-state.json` |
+
+`cccc` 1.8.0、既存変更対象9ファイルは1,166関数・解析エラー0、追加試験込み10ファイルは1,175関数・解析エラー0。変更関数の認知/循環は `generate_range_foreach` 7/7→8/8、`string_support` 5/6→6/7、`foreach_plan` 1/3→1/4、`foreach_requests` 1/3→1/4、`check_header` 6/8→6/9、`array_type` 5/4→5/5。新規試験は各6/4。補助関数本体は既存のままで、Rust指標は生成C本文の複雑度を表さない。
+
+索引世代 `2026-12-22T03:46:05Z` は ready だが対象は metadata_changed または not_tracked のため、実ソースで補完した。無効な走査元の既存診断 `for-each requires a fixed-length array or an integer range` は str と既存イテレータを列挙しない表現だが、固定比較で既存の拒否入力の診断を維持するため変更していない。これは許可される走査元の網羅的な一覧としては読めない。
+
+Windows 標準 `pwsh -NoProfile -File tests/run_compact.ps1` は20:10 JSTに開始。新規の `compact-unit` を `CYTLUS_UNIT_TEST_OUTPUT` に指定し、他の検証と競合させず実行している。結果は下に追記する。WSL実行、feature全体の判定、PR作成・承認・タスクのチェックは今回の実装担当の判定に含めない。
+
+標準 compact の最終結果は exit 0、全32群成功、失敗・スキップ0。Rust は3,518試験成功・ignored 0。snapshot 136件、算術9,564件、GCC・Clang の通常/O2 E2E各136件、C23各2件、MSVC E2E136件・算術4,782件を含む。Cバッファ・文字列はGCC/Clang 112件とMSVC 28件が成功した。標準出力・書式付き出力・入力も各18件成功。`compact.log`・`compact.exit` と、リポジトリ内 `target/test-logs/20261222T111023073Z-2f5131c3339f4f4c8323c4cd5af3b92d/` に全ログを保存した。最終確認でも実装と文書例の11ファイルの内容ハッシュは対象試験・固定比較・文書検査の時点から変わっていない。

@@ -1,3 +1,4 @@
+use crate::types::StringComparison;
 mod arithmetic;
 mod bitwise;
 mod bounds;
@@ -641,13 +642,27 @@ impl<'a> CodeGenerator<'a> {
             .filter(|(plan, _)| self.keeps_plan(SemanticModel::saturating_operation_sites, plan))
             .collect();
         let string_needs = StringHelperNeeds {
+            next_char: self
+                .kept_uses(SemanticModel::foreach_sources)
+                .any(|ty| *ty == ResolvedType::Str),
             eq: self
                 .validated
                 .body_uses(|body| {
                     body.strings()
                         .comparison_sites()
                         .iter()
-                        .map(|site| (*site, ()))
+                        .filter(|(_, kind)| *kind == StringComparison::Equality)
+                        .map(|(site, _)| (*site, ()))
+                })
+                .any(|((body, _), ())| self.keep_set.keeps_body(body)),
+            compare: self
+                .validated
+                .body_uses(|body| {
+                    body.strings()
+                        .comparison_sites()
+                        .iter()
+                        .filter(|(_, kind)| *kind == StringComparison::Ordering)
+                        .map(|(site, _)| (*site, ()))
                 })
                 .any(|((body, _), ())| self.keep_set.keeps_body(body)),
             at_signed: self
@@ -3015,19 +3030,24 @@ impl<'a> CodeGenerator<'a> {
                 form: Comma,
             };
         }
-        if self.body().strings().is_comparison(site) {
-            let eq = self
-                .names
-                .string_names()
-                .eq
-                .as_deref()
-                .expect("a string comparison implies the equality helper");
+        if let Some(ordering) = self.body().strings().comparison_at(site) {
+            let names = self.names.string_names();
+            let helper = match ordering {
+                StringComparison::Ordering => &names.compare,
+                StringComparison::Equality => &names.eq,
+            }
+            .as_deref()
+            .expect("a string comparison implies its helper");
             let lhs = in_context(left, AssignmentValue);
             let rhs = in_context(right, AssignmentValue);
-            let call = format!("{eq}({lhs}, {rhs})");
+            let call = format!("{helper}({lhs}, {rhs})");
             let (text, form) = match operator {
                 "==" => (call, Postfix),
                 "!=" => (format!("!{call}"), Prefix),
+                "<" | "<=" | ">" | ">=" => (
+                    format!("{call} {operator} 0"),
+                    Binary(CBinaryOp::from_operator(operator)),
+                ),
                 other => unreachable!("a string comparison uses `{other}`"),
             };
             return CExpr { text, form };
@@ -3353,3 +3373,9 @@ mod opaque_declarator_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod string_comparison_tests;
+
+#[cfg(test)]
+mod string_iteration_tests;

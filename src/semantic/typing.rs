@@ -4,6 +4,7 @@
 //! 抑止の判断を 2 箇所で守ることになり、規則がずれます。
 //!
 mod call_inference;
+use crate::types::StringComparison;
 use std::collections::{HashMap, HashSet};
 
 use super::evaluation::{
@@ -1678,7 +1679,7 @@ impl CallResultTable {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct StringTable {
     literal_seen: bool,
-    comparisons: Vec<Span>,
+    comparisons: Vec<(Span, StringComparison)>,
     lengths: Vec<Span>,
     indices: Vec<(Span, StringIndexPlan)>,
     byte_views: Vec<Span>,
@@ -1695,7 +1696,7 @@ impl StringTable {
         Some(object)
     }
 
-    pub(crate) fn comparison_sites(&self) -> &[Span] {
+    pub(crate) fn comparison_sites(&self) -> &[(Span, StringComparison)] {
         &self.comparisons
     }
 
@@ -1707,12 +1708,15 @@ impl StringTable {
         self.literal_seen
     }
 
-    pub(crate) fn is_comparison(&self, site: Span) -> bool {
-        self.comparisons.contains(&site)
+    pub(crate) fn comparison_at(&self, site: Span) -> Option<StringComparison> {
+        self.comparisons
+            .iter()
+            .find(|(span, _)| *span == site)
+            .map(|(_, ordering)| *ordering)
     }
 
-    pub(crate) fn has_comparisons(&self) -> bool {
-        !self.comparisons.is_empty()
+    pub(crate) fn has_comparisons(&self, ordering: StringComparison) -> bool {
+        self.comparisons.iter().any(|(_, order)| *order == ordering)
     }
 
     pub(crate) fn is_length(&self, site: Span) -> bool {
@@ -1930,7 +1934,9 @@ impl BinaryKind {
     fn accepts(self, ty: &ResolvedType) -> bool {
         match self {
             BinaryKind::Arithmetic => ty.is_numeric(),
-            BinaryKind::Ordering => ty.is_numeric() || *ty == ResolvedType::Char,
+            BinaryKind::Ordering => {
+                ty.is_numeric() || matches!(ty, ResolvedType::Char | ResolvedType::Str)
+            }
             BinaryKind::Remainder | BinaryKind::Shift | BinaryKind::Bitwise => ty.is_integer(),
             BinaryKind::Equality => {
                 ty.is_numeric()
@@ -2817,7 +2823,14 @@ fn finish_infix(
         );
     }
     if left_type == ResolvedType::Str {
-        cx.strings.comparisons.push(site);
+        cx.strings.comparisons.push((
+            site,
+            if kind == BinaryKind::Ordering {
+                StringComparison::Ordering
+            } else {
+                StringComparison::Equality
+            },
+        ));
     }
     if matches!(kind, BinaryKind::Ordering | BinaryKind::Equality) {
         cx.evaluation.values.push((

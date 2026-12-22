@@ -4,6 +4,8 @@ use std::fmt::Write;
 #[derive(Clone, Copy)]
 pub(super) struct StringHelperNeeds {
     pub eq: bool,
+    pub compare: bool,
+    pub next_char: bool,
     pub at_signed: bool,
     pub at_unsigned: bool,
     pub c_string: bool,
@@ -31,6 +33,9 @@ pub(super) fn string_support(
     let mut parts = vec![format!(
         "typedef struct {ty} {{ const unsigned char *{bytes}; i64 {len}; }} {ty};"
     )];
+    if let Some(next) = names.next_char.as_ref().filter(|_| needs.next_char) {
+        parts.push(next_char_helper(names, next));
+    }
     if let Some(eq) = names.eq.as_ref().filter(|_| needs.eq) {
         parts.push(format!(
             "static bool {eq}({ty} {left}, {ty} {right}) {{\n    \
@@ -40,6 +45,9 @@ pub(super) fn string_support(
              }}\n    \
              return true;\n}}"
         ));
+    }
+    if let Some(compare) = names.compare.as_deref().filter(|_| needs.compare) {
+        parts.push(order_helper(names, compare));
     }
     let trap = || trap.expect("a string index implies the trap entry");
     if let Some(at) = names.at_signed.as_ref().filter(|_| needs.at_signed) {
@@ -131,12 +139,14 @@ pub(super) fn string_literal(value: &str, names: &StringNames) -> String {
 mod tests {
     use super::*;
 
-    fn names() -> StringNames {
+    pub(super) fn names() -> StringNames {
         StringNames {
             ty: "cytlus_str".to_string(),
             bytes: "cytlus_bytes".to_string(),
             len: "cytlus_len".to_string(),
             eq: None,
+            compare: None,
+            next_char: None,
             at_signed: None,
             at_unsigned: None,
             bytes_view: None,
@@ -170,4 +180,62 @@ mod tests {
             "(cytlus_str){ (const unsigned char *)\"\\0007\\177\", 3 }"
         );
     }
+}
+
+#[cfg(test)]
+#[path = "strings_order_tests.rs"]
+mod order_tests;
+
+pub(super) fn order_helper(names: &StringNames, helper: &str) -> String {
+    let StringNames {
+        ty,
+        bytes,
+        len,
+        left,
+        right,
+        index,
+        ..
+    } = names;
+    format!(
+        "static int {helper}({ty} {left}, {ty} {right}) {{\n    \
+         for (i64 {index} = 0; {index} < {left}.{len} && {index} < {right}.{len}; {index} = {index} + 1) {{\n        \
+         if ({left}.{bytes}[{index}] < {right}.{bytes}[{index}]) {{ return -1; }}\n        \
+         if ({left}.{bytes}[{index}] > {right}.{bytes}[{index}]) {{ return 1; }}\n    \
+         }}\n    \
+         if ({left}.{len} < {right}.{len}) {{ return -1; }}\n    \
+         if ({left}.{len} > {right}.{len}) {{ return 1; }}\n    \
+         return 0;\n}}"
+    )
+}
+
+#[cfg(test)]
+#[path = "strings_next_tests.rs"]
+mod next_tests;
+
+/// Decodes one scalar at a valid, nonempty UTF-8 character position.
+/// The caller checks index < len; UTF-8 validity is a string invariant.
+pub(super) fn next_char_helper(names: &StringNames, helper: &str) -> String {
+    let StringNames {
+        ty,
+        bytes,
+        value,
+        index,
+        ..
+    } = names;
+    format!(
+        "static u32 {helper}({ty} {value}, i64 *{index}) {{\n    \
+         u32 scalar = {value}.{bytes}[*{index}];\n    \
+         *{index} = *{index} + 1;\n    \
+         if (scalar < 0x80u) {{ return scalar; }}\n    \
+         unsigned int remaining;\n    \
+         if (scalar < 0xE0u) {{ scalar = scalar & 0x1Fu; remaining = 1; }}\n    \
+         else if (scalar < 0xF0u) {{ scalar = scalar & 0x0Fu; remaining = 2; }}\n    \
+         else {{ scalar = scalar & 0x07u; remaining = 3; }}\n    \
+         while (remaining != 0) {{\n        \
+         scalar = (scalar << 6) | ({value}.{bytes}[*{index}] & 0x3Fu);\n        \
+         *{index} = *{index} + 1;\n        \
+         remaining = remaining - 1;\n    \
+         }}\n    \
+         return scalar;\n}}"
+    )
 }

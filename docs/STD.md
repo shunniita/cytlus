@@ -119,9 +119,9 @@ error: conflicting types for type parameter `T` of `min`: `i32` from argument 1,
 
 `clamp` に境界を逆順で渡すと、`hi < lo` が成り立つため `lo` が返ります。`f32` と `f64` では、NaNを含む `<` は偽となり、正のゼロと負のゼロは等しく比較されます。たとえば `clamp` にNaN、`7.0`、`2.0` を渡すと `7.0` が返り、`min` に負のゼロ、正のゼロの順で渡すと負のゼロが返ります。
 
-`str` は `Ord` を満たさないため、次の呼び出しはエラーになります。
+`str` は `Ord` を満たし、符号なしバイト列の辞書順で選びます。次の例では「先」が返ります。
 
-<!-- traits-example: std-core-ord-bound -->
+<!-- traits-example: std-core-str-order -->
 ```cytlus
 fn main() -> i32 {
     let first: str = "先";
@@ -129,16 +129,26 @@ fn main() -> i32 {
         first,
         "後"
     );
+    if selected != "先" { return 1; }
     return 0;
 }
 ```
 
+終了コードは0です。
+
+`bool` は `Ord` を満たさないため、次の呼び出しはエラーになります。
+
+<!-- traits-example: std-core-ord-bound -->
+```cytlus
+fn main() { std.min::<bool>(false, true); }
+```
+
 ```text
-error: `str` does not satisfy built-in bound `Ord`
- --> main.cyt:3:20
+error: `bool` does not satisfy built-in bound `Ord`
+ --> main.cyt:1:13
   |
-3 |     let selected = std.min::<str>(
-  |                    ^^^^^^^^^^^^^^^
+1 | fn main() { std.min::<bool>(false, true); }
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ```
 
 ## 交換

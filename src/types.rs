@@ -632,6 +632,10 @@ pub struct ForEachPlan {
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum ForEachSourcePlan {
+    Text {
+        snapshot: TempKey,
+        index: TempKey,
+    },
     Range {
         ty: ResolvedType,
         current: TempKey,
@@ -2084,4 +2088,10 @@ mod tests {
             }
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StringComparison {
+    Equality,
+    Ordering,
 }

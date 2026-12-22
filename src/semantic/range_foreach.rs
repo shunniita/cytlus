@@ -97,6 +97,7 @@ fn check_header(
     };
     let binding_type = match &source_type {
         Some(ResolvedType::Array { element, .. }) => element.as_ref().clone(),
+        Some(ResolvedType::Str) => ResolvedType::Char,
         Some(ty) => ty.clone(),
         None => ResolvedType::Unknown,
     };
@@ -151,6 +152,7 @@ fn array_type(
 ) -> Option<ResolvedType> {
     let ty = ty?;
     match &ty {
+        ResolvedType::Str => Some(ty),
         ResolvedType::Array { element, .. } => {
             if let Some(kind) = element.first_c_int() {
                 cx.diagnostics.push(c_int_position_diagnostic(
@@ -514,7 +516,8 @@ mod tests {
         accept(
             "fn make() -> [i16; 2] { return [1, 2]; } fn f() { for item in make() { let value: i16 = item; } }",
         );
-        for ty in ["i32", "bool", "str"] {
+        accept("fn f(items: str) { for item in items { let c: char = item; } }");
+        for ty in ["i32", "bool"] {
             reject(
                 &format!("fn f(items: {ty}) {{ for item in items {{}} }}"),
                 "fixed-length array",

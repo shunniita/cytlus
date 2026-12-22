@@ -4,8 +4,8 @@
     "hosted": [["main.cyt", 107, 112]]
   },
   "std-core-ord-bound": {
-    "freestanding": [["main.cyt", 66, 116]],
-    "hosted": [["main.cyt", 66, 116]]
+    "freestanding": [["main.cyt", 12, 40]],
+    "hosted": [["main.cyt", 12, 40]]
   },
   "std-core-move-swap": {
     "freestanding": [["main.cyt", 132, 165]],

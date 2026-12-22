@@ -1950,3 +1950,54 @@ fn invalid_globals_do_not_panic_or_hide_independent_ownership_diagnostics() {
         assert_eq!(failure.diagnostics[1].span, Span::new(start, start + 1));
     }
 }
+
+#[test]
+fn loop_update_restores_outer_defer_frames_after_return() {
+    for body in [
+        "if b { continue; } return;",
+        "if b { return; }",
+        "if b { continue; } if c { return; }",
+    ] {
+        let source = format!(
+            "{FLOW_PRELUDE}{REFERENCE_PRELUDE}fn run(x: Handle, b: bool, c: bool) {{ defer read(&x); for (; c; consume(x)) {{ {body} }} }}"
+        );
+        let failure = compile(CompileInput {
+            source_name: "update.cyt",
+            source: &source,
+        })
+        .expect_err("outer defer must protect update consumption");
+        assert_eq!(failure.diagnostics.len(), 1, "{source}: {failure:?}");
+        let start = source.find("x))").unwrap();
+        assert_eq!(failure.diagnostics[0].span, Span::new(start, start + 1));
+        assert_eq!(
+            failure.diagnostics[0].message,
+            "cannot move a value protected by defer"
+        );
+    }
+}
+
+#[test]
+fn loop_update_preserves_path_ownership_and_allows_valid_updates() {
+    for body in ["if b { continue; } return;", "if b { return; }"] {
+        control_acceptance(&format!(
+            "fn run(b: bool, c: bool) {{ let mut x = make(); defer consume(x); for (; c; x = make()) {{ {body} }} }}"
+        ));
+        let source = format!(
+            "{FLOW_PRELUDE}{REFERENCE_PRELUDE}fn run(x: Handle, b: bool, c: bool) {{ for (; c; read(&x)) {{ consume(x); {body} }} }}"
+        );
+        let failure = compile(CompileInput {
+            source_name: "update.cyt",
+            source: &source,
+        })
+        .unwrap_err();
+        assert_eq!(failure.diagnostics.len(), 2, "{failure:?}");
+        for (diagnostic, start) in failure
+            .diagnostics
+            .iter()
+            .zip([source.find("x))").unwrap(), source.rfind("x);").unwrap()])
+        {
+            assert_eq!(diagnostic.message, "use of moved value");
+            assert_eq!(diagnostic.span, Span::new(start, start + 1));
+        }
+    }
+}

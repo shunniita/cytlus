@@ -1758,6 +1758,7 @@ impl<'a> MoveFlow<'a> {
                 body_state.bindings.truncate(outer);
                 if let Some(update) = update {
                     self.state = body_state;
+                    self.frames = frames.clone();
                     self.check_expression(update, UseMode::Value)?;
                     body_state = self.state.clone();
                 }
@@ -1771,6 +1772,7 @@ impl<'a> MoveFlow<'a> {
             for mut cont_state in continue_states {
                 if let Some(update) = update {
                     self.state = cont_state;
+                    self.frames = frames.clone();
                     self.check_expression(update, UseMode::Value)?;
                     cont_state = self.state.clone();
                 }
