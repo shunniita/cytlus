@@ -200,3 +200,34 @@ Task 2.1の範囲では新helperを `#[cfg(test)]` に限定した。公開CLI�
 `cccc` 1.8.0。既存 `strings.rs` は16→17関数、認知合計8→8・循環合計30→31。新規 `next_char_helper` は認知0・循環1（生成するC本文はRust文字列なので、これはRust emitterの指標）。追加試験関数は認知11・循環6、closure込み循環9。変更後の2ファイル全体はfile_count=2、function_count=21、parse_error_count=0。新規試験ファイルは変更前に存在しないため、その変更前計測値はない。
 
 索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象 `strings.rs` はmetadata_changedだったため全体を直接読んで補完した。未使用時の出力は固定比較で維持を確認。今回のコードと設計の食い違いはない。tasks.md・spec.json・承認記録・固定期待値を変更せず、コミットを作成していない。標準compactはこの段階では実行していない。
+
+## Task 2.4 — str の for 走査（2026-12-22）
+
+基準はクリーンな `a4bfedf778e7b42396788c075f52d14bbe25e90a`。要件6.1・6.2・6.3・8.1・8.2、設計「4. 走査」「6. 既存出力の維持」、Testing Strategy に照合した。`ForEachSourcePlan::Text` に str の記述子と符号付き i64 添字の一時値を持たせ、入力式を1回評価して退避する。`while (index < len)` で既存の復号補助関数を呼び、char を束縛する。配列と同じ `enter_loop`・`emit_block_body`・`finish_loop_body`・break target の経路で後始末を行う。補助関数の名前割当てと出力は、文字列の走査がある本体と、実際に残す本体をそれぞれ調べる。
+
+`string_iteration_tests.rs` は公開ライブラリの読込・検証・到達性・生成を通す。入力はリテラル・変数・関数結果、空、NUL、1〜4バイト文字、結合文字、変数の再代入後も同じ入力を走査すること、汎用関数、入れ子、早期 return、反復元の `?` による早期脱出を含む。continue・途中の break・return では defer の順序と回数を C 側の独立したカウンターで照合し、期待違反は exit 78 にする。復号補助関数との利用者名の衝突、未使用関数の走査から補助関数を出さないことも検査する。言語仕様の for・文字列・未対応機能を更新し、新しい実行例の本文を文書から直接抜き出して同じ試験で実行する。既存の for 見出しはリンクを維持するため変えていない。
+
+証拠は外部作業フォルダー `str-task24-20261222` 以下に保存した。
+
+| 検証 | 結果・証拠 |
+|---|---|
+| RED `cargo test --lib string_iteration_public_runtime_and_demand` | exit 101。実装前の6か所の str 走査を `for-each requires a fixed-length array or an integer range` で拒否。`red.log` |
+| GREEN `cargo test --lib string_iteration` | exit 0、2試験。GCC・Clang × hosted・freestanding を C11・pedantic-errors・Wall・Wextra・Werror で実行。`green-final.log` |
+| `cargo test --lib range_foreach` | exit 0、20試験。`range-lib.log` |
+| `cargo test --test range_foreach_codegen --test iterator_for --test loop_control` | exit 0、対象3群すべて成功。`focused.log` |
+| `cargo fmt --all --check` | exit 0。`fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy.log` |
+| `cargo build` | exit 0。`build.log` |
+| 固定比較 `compat.py <current compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0。`compat.log`・`compat/summary.json`。期待値の再生成なし |
+| `python3 tests/run_docs.py` | exit 0、20/20 checker 成功。`docs.log` |
+| 公開 CLI の文書例・生成 C の sanitizer 実行 | exit 0、18コマンド。文書例は GCC・clang64 Clang の厳格な警告設定で両出力を実行。文書例と上記ライブラリの生成 C を clang64 Clang の ASan+UBSan・fno-sanitize-recover=all で両出力実行。`public_checks.py`・`public-checks.log`・`public-checks/commands.json` |
+| `cccc --no-cache --table` と JSON | exit 0。`cccc-before.*`・`cccc-baseline.*`・`cccc-after.*`。基準ソースは `baseline/` に保存 |
+| LF・BOM・`git diff --check` | exit 0、変更11ファイルはLF・BOMなし。`source-state.json` |
+
+`cccc` 1.8.0、既存変更対象9ファイルは1,166関数・解析エラー0、追加試験込み10ファイルは1,175関数・解析エラー0。変更関数の認知/循環は `generate_range_foreach` 7/7→8/8、`string_support` 5/6→6/7、`foreach_plan` 1/3→1/4、`foreach_requests` 1/3→1/4、`check_header` 6/8→6/9、`array_type` 5/4→5/5。新規試験は各6/4。補助関数本体は既存のままで、Rust指標は生成C本文の複雑度を表さない。
+
+索引世代 `2026-12-22T03:46:05Z` は ready だが対象は metadata_changed または not_tracked のため、実ソースで補完した。無効な走査元の既存診断 `for-each requires a fixed-length array or an integer range` は str と既存イテレータを列挙しない表現だが、固定比較で既存の拒否入力の診断を維持するため変更していない。これは許可される走査元の網羅的な一覧としては読めない。
+
+Windows 標準 `pwsh -NoProfile -File tests/run_compact.ps1` は20:10 JSTに開始。新規の `compact-unit` を `CYTLUS_UNIT_TEST_OUTPUT` に指定し、他の検証と競合させず実行している。結果は下に追記する。WSL実行、feature全体の判定、PR作成・承認・タスクのチェックは今回の実装担当の判定に含めない。
+
+標準 compact の最終結果は exit 0、全32群成功、失敗・スキップ0。Rust は3,518試験成功・ignored 0。snapshot 136件、算術9,564件、GCC・Clang の通常/O2 E2E各136件、C23各2件、MSVC E2E136件・算術4,782件を含む。Cバッファ・文字列はGCC/Clang 112件とMSVC 28件が成功した。標準出力・書式付き出力・入力も各18件成功。`compact.log`・`compact.exit` と、リポジトリ内 `target/test-logs/20261222T111023073Z-2f5131c3339f4f4c8323c4cd5af3b92d/` に全ログを保存した。最終確認でも実装と文書例の11ファイルの内容ハッシュは対象試験・固定比較・文書検査の時点から変わっていない。

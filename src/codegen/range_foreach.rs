@@ -15,6 +15,38 @@ impl CodeGenerator<'_> {
             .foreach_plan_at(site)
             .expect("validated for-each plan")
             .clone();
+        if let ForEachSourcePlan::Text { snapshot, index } = plan.source {
+            let ForEachSource::Array { expression } = source else {
+                unreachable!("text source");
+            };
+            self.enter_loop();
+            let snapshot = self.temp_for(snapshot).to_string();
+            let index = self.temp_for(index).to_string();
+            let binding = self.temp_for(plan.binding.key).to_string();
+            let value = in_context(
+                self.evaluate_expression(expression),
+                CExprContext::AssignmentValue,
+            );
+            let names = self.names.string_names();
+            let len = names.len.clone();
+            let next = names.next_char.as_ref().expect("text decoder").clone();
+            self.emit("{");
+            self.indent_level += 1;
+            self.emit(&format!("{snapshot} = {value};"));
+            self.emit(&format!("{index} = 0;"));
+            self.emit(&format!("while ({index} < {snapshot}.{len}) {{"));
+            self.indent_level += 1;
+            self.emit(&format!("{binding} = {next}({snapshot}, &{index});"));
+            self.emit(&format!("(void){binding};"));
+            self.emit_block_body(body);
+            let context = self.finish_loop_body();
+            self.indent_level -= 1;
+            self.emit("}");
+            self.indent_level -= 1;
+            self.emit("}");
+            self.emit_break_target(context);
+            return;
+        }
         if let ForEachSourcePlan::Array {
             ref ty,
             snapshot,

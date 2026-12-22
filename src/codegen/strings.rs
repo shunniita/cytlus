@@ -5,6 +5,7 @@ use std::fmt::Write;
 pub(super) struct StringHelperNeeds {
     pub eq: bool,
     pub compare: bool,
+    pub next_char: bool,
     pub at_signed: bool,
     pub at_unsigned: bool,
     pub c_string: bool,
@@ -32,6 +33,9 @@ pub(super) fn string_support(
     let mut parts = vec![format!(
         "typedef struct {ty} {{ const unsigned char *{bytes}; i64 {len}; }} {ty};"
     )];
+    if let Some(next) = names.next_char.as_ref().filter(|_| needs.next_char) {
+        parts.push(next_char_helper(names, next));
+    }
     if let Some(eq) = names.eq.as_ref().filter(|_| needs.eq) {
         parts.push(format!(
             "static bool {eq}({ty} {left}, {ty} {right}) {{\n    \
@@ -142,6 +146,7 @@ mod tests {
             len: "cytlus_len".to_string(),
             eq: None,
             compare: None,
+            next_char: None,
             at_signed: None,
             at_unsigned: None,
             bytes_view: None,
@@ -209,7 +214,6 @@ mod next_tests;
 
 /// Decodes one scalar at a valid, nonempty UTF-8 character position.
 /// The caller checks index < len; UTF-8 validity is a string invariant.
-#[cfg(test)]
 pub(super) fn next_char_helper(names: &StringNames, helper: &str) -> String {
     let StringNames {
         ty,

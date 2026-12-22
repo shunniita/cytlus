@@ -141,6 +141,7 @@ pub(crate) struct StringNames {
     pub len: String,
     pub eq: Option<String>,
     pub compare: Option<String>,
+    pub next_char: Option<String>,
     pub at_signed: Option<String>,
     pub at_unsigned: Option<String>,
     pub bytes_view: Option<String>,
@@ -640,6 +641,14 @@ impl CNames {
                     .any(|body| body.strings().has_comparisons(StringComparison::Ordering)),
                 "cytlus_str_compare",
             );
+            let next_char = helper(
+                validated.emission_body_models().any(|body| {
+                    body.foreach_sources()
+                        .iter()
+                        .any(|(_, ty)| *ty == ResolvedType::Str)
+                }),
+                "cytlus_str_next_char",
+            );
             let at_signed = helper(
                 validated
                     .emission_body_models()
@@ -673,6 +682,7 @@ impl CNames {
                 len: registry.allocate("cytlus_len", NamePosition::Member),
                 eq,
                 compare,
+                next_char,
                 at_signed,
                 at_unsigned,
                 bytes_view,

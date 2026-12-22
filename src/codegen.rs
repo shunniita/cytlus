@@ -642,6 +642,9 @@ impl<'a> CodeGenerator<'a> {
             .filter(|(plan, _)| self.keeps_plan(SemanticModel::saturating_operation_sites, plan))
             .collect();
         let string_needs = StringHelperNeeds {
+            next_char: self
+                .kept_uses(SemanticModel::foreach_sources)
+                .any(|ty| *ty == ResolvedType::Str),
             eq: self
                 .validated
                 .body_uses(|body| {
@@ -3373,3 +3376,6 @@ mod opaque_declarator_tests {
 
 #[cfg(test)]
 mod string_comparison_tests;
+
+#[cfg(test)]
+mod string_iteration_tests;

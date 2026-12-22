@@ -24,6 +24,7 @@ fn next_char_all_scalars_and_guard_page() {
     let declaration = string_support(
         &names,
         StringHelperNeeds {
+            next_char: false,
             eq: false,
             compare: false,
             at_signed: false,

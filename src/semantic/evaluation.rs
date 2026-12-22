@@ -1856,6 +1856,13 @@ fn foreach_plan(
                     .is_some_and(|step| super::typing::eval_integer_const(step).is_none()),
             }
         }
+        ForEachSource::Array { .. } if ty == ResolvedType::Str => {
+            assert_eq!(binding_type, ResolvedType::Char);
+            ForEachSourcePlan::Text {
+                snapshot: key(site, TempRole::ForEachArray, 0),
+                index: key(site, TempRole::ForEachIndex, 0),
+            }
+        }
         ForEachSource::Array { .. } => {
             let ResolvedType::Array { element, .. } = &ty else {
                 panic!("for-each array requires a concrete array type")
@@ -1886,6 +1893,16 @@ fn foreach_requests(plan: &ForEachPlan) -> Vec<EvaluationTempRequest> {
         kind: EvaluationTempKind::Value,
     };
     let mut requests = match &plan.source {
+        ForEachSourcePlan::Text { snapshot, index } => vec![
+            value(*snapshot, &ResolvedType::Str),
+            value(
+                *index,
+                &ResolvedType::Int {
+                    width: IntWidth::W64,
+                    signed: true,
+                },
+            ),
+        ],
         ForEachSourcePlan::Range {
             ty,
             current,

@@ -50,6 +50,7 @@ fn order_helper_compiles_and_runs() {
         }
     }
     let needs = StringHelperNeeds {
+        next_char: false,
         eq: false,
         compare: false,
         at_signed: false,

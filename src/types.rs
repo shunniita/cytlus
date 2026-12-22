@@ -632,6 +632,10 @@ pub struct ForEachPlan {
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum ForEachSourcePlan {
+    Text {
+        snapshot: TempKey,
+        index: TempKey,
+    },
     Range {
         ty: ResolvedType,
         current: TempKey,
