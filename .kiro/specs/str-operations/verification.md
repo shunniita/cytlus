@@ -63,3 +63,27 @@
 Windowsの3ゲートは直列実行。Linux対象試験はWindows完了後に直列で再確認した。Linux全標準検証と1,191入力×2環境の固定比較は本タスクでは実施せず、Task 1.2以降に残す。初回のPython呼出しとWSL非ログインシェル呼出しは環境PATHで失敗し、実体指定・ログインシェルで修正して上記成功を得た。
 
 対応する契約は要件1.6・4.1・8.2、設計 Testing Strategy 1–2。本タスクは借用文字列の保護処理を実装せず、前提となる既存move検査と環境を固定する。変更はこの検証記録のみで、REDおよびコード複雑度測定は非挙動変更・コード変更なしのため対象外。
+
+## Task 1.2 — 既存入力と段階別期待の固定（2026-12-22）
+
+Task Brief: 内部リンケージ変更後の埋込入力・依存を復元して終了値・診断・生成C・ヘッダーの全バイトを照合し、Task 2.2 / 2.4 の許容変更と独立した新規受理の期待を先に固定する。対象は要件6.1・7.4・8.1・8.2・8.3、設計 Testing Strategy 1。
+
+`tests/str_operations/compat.py` と同ディレクトリの README を追加した。基準 `tests/c_internal_linkage/compat/after.json.gz` の SHA256 は `b79831b797c478938c3eb132f3c8f286a4cf254e778cbde21176df1cdfdc6981`。1,196ファイル、1,191入力×hosted/freestandingの2,382観測、受理1,680件、ヘッダー319件を固定する。旧Runnerと同じ344観測でヘッダーを要求し、拒否25件でヘッダーが出ないことも比較する。復元は既存Runner、読み込みは `load_inventory(path=...)` を再利用し、実行結果は標準出力・診断・ヘッダーとも生バイトで取得する。既存scratchの古いヘッダーを実行前に除去する。
+
+Task 1.2は全件不変。Task 2.2では `tests/char_type/compat/docs/blocks/STD/007.cyt` の両profileだけをOrd拒否から受理へ切り替え、残り2,380件を不変とする。Task 2.4は追加0件で同じ期待を維持する。基準の for-each 拒否は `Box<i32>` の走査のみで、設計が示す `range_foreach.rs` の文字列拒否はRust内部試験のため基準外。基準のファイルに `strview` の綴りはない。新規受理時のC内容制約と、元入力の終了値0および `selected == first` で「先」の選択を観測する追加プローブを実装した。文字列の新規受理そのものはTask 2.2以降の検証対象であり、今回の基準では拒否を維持する。
+
+証拠フォルダーは `%USERPROFILE%/AI-Temp/work/str-operations-1.2-20261222-compat/`。保存コンパイラは Task 1.1 の `baseline/windows/cytlusc.exe` と `baseline/linux/cytlusc` を使用。WindowsはPython実体とUCRT64/Clang64のPATH、Linuxは `wsl -d Ubuntu bash -lc` を使い、全比較を直列実行した。
+
+| 検証 | 結果とログ |
+|---|---|
+| `python3 tests/str_operations/compat.py <saved-compiler> --through 1.2 --scratch <evidence>/windows` | exit 0、2,382件、差分0。`windows.log`、`windows.exit`、`windows/{summary,observations}.json` |
+| WSLの同じ比較（`run-linux.sh`） | exit 0、2,382件、差分0。`linux.log`、`linux.exit`、`linux/{summary,observations}.json` |
+| `python3 tests/str_operations/compat.py --self-test --scratch <evidence>/self-test` | exit 0、正常2,382件受理、1バイト変更・観測欠落・終了値変更など9,847負例検出。`self-test.log`、`.exit` |
+| `python3 -O ... --self-test ...` | 意図したexit 1。assert無効化による偽成功を明示的に拒否。`optimized-python.log`、`.exit` |
+| `check_integer_oracle.py`（証拠フォルダー内） | exit 0。整数minの同形入力を両profileで生成し、C内容4tokenの実在と削除8件の検出、元入力と選択値プローブのC実行4件exit 0を確認。`integer-oracle.log`、`.exit`、`integer-oracle/*.run.json` |
+| `cccc --no-cache --table tests/str_operations/compat.py` とJSON出力 | exit 0。file_count=1、function_count=10、parse_error_count=0。self_testは認知17/循環10、mainは認知14/循環12。`cccc-table.log`、`cccc.json`、各`.exit` |
+| `git diff --check`、追加2ファイルのLF・末尾改行 | 成功 |
+
+Rustソースの変更はなく、Task 1.1の同一Rustに対するWindows `cargo fmt --check`・`cargo clippy --all-targets -- -D warnings`・`cargo test` の完全ログを再利用する。言語動作を変えない比較ハーネスの追加のためコンパイラ挙動のREDは対象外。比較器の失敗側は上記の破損・欠落負例で確認した。基準版と内部リンケージ変更後記録との差は両OSで0件であり、PR #15に起因する追加差分はなかった。
+
+ヘッダー要求条件を既存Runnerと一致させた後に全比較を再実行した。WSLの初回ラッパーでは終了値ファイルが空になる引用問題があったため、実ファイルの `run-linux.sh` で最終再実行し、明示的なexit 0を保存した。基準の再生成・tasks.mdの変更・コミット・承認状態の変更は行っていない。
