@@ -84,6 +84,7 @@ fn main() -> i32 {
 | `for c in s` / `for c in t` | `char` を順に取り出す | 6.x |
 
 - `else` は必須。`else` の後の名前は、部分文字列では省略でき、`from_utf8` では書けない（失敗理由が1つのため）。`from_utf8` に名前を書いた場合は専用の診断にする。`else if` は受け付けず、`else { if ... }` と書く。
+- `=` の右は `if` の条件と同じ設定（構造体リテラルを始めない）で解析する。`if let t = foo { ... }` の `{` を構造体リテラルとして読まないため。
 - `if let` は今の構文では必ず誤りになるため、既存の有効なプログラムと衝突しない。値の位置の `if` と `else if let` には加えない。
 - 開始・終了は `i64` で検査し、範囲の定数検査は行わない。`s[2..1]` も実行時に失敗側へ進む（2.2）。両端の省略は受け付けない。
 - `strview` は `str`・`char` と同じ扱いで予約し、関数・型・仮引数・局所変数の名前に使えなくする。この名前を使う既存プログラムは改名が要るため、移行の説明に書く。
@@ -117,11 +118,12 @@ struct Frame<'a> { deferred: Vec<Deferred<'a>>, loan: Option<Loan> }
 
 `if let` の検査の順序:
 
-1. 元の場所に含まれる式（`rows[i]` の `i` など）を検査する。
+0. `frames` を保存する。
+1. 基底の場所を `check_expression(基底, PlaceRead)` で検査する。移動済みの値からの借用と、場所に含まれる添字（`rows[i]` の `i`）の式がここで調べられる。`from_utf8(&buf[a..b])` では基底 `buf` と端点 `a`・`b` を分ける。
 2. 貸出だけを持つ frame を積む。場所は、範囲を切り出す前の基底の `ReferencePlacePath` とする。
 3. 開始・終了の式を検査する。`from_utf8(&buf[a..b])` の `a`・`b` もここで検査する。
 4. frame を積んだまま成功ブロックを `check_block` で検査する。`check_block` は自分の frame を別に積む。
-5. 3の直後の状態へ戻し、貸出の frame を外して失敗ブロックを検査する。両者の出口を `if` と同じく合流する。
+5. 所有の状態は3の直後へ、`frames` は0で保存したものへ戻し、失敗ブロックを検査する。終わったら `frames` をもう一度0のものへ戻し、両者の出口を `if` と同じく合流する。成功ブロックが `return` で終わると外側の貸出まで外れているため、この復元を省くと外側の借用元を書き換えられる。
 
 この形で得られる性質:
 
@@ -135,8 +137,8 @@ struct Frame<'a> { deferred: Vec<Deferred<'a>>, loan: Option<Loan> }
 - 書き込みの検査: `check_guard_write` を `check_protected_write` に変え、ガードの観察対象に続けて全 frame の貸出を調べる。呼び出し元は現在の7か所（代入、複合代入、組の代入、`&mut` の実引数、可変のレシーバ、イテレータの反復元、所有値の移動）で、どれも場所の重なりを使う。`observed_guards.is_empty()` で検査を飛ばす箇所は、貸出がある場合も検査する条件に変える。
 - `for` の更新式: `continue` の後に更新式を検査するときは、ループ入口の frame を復元してから行う。今は本体の別経路の `return` が外側の frame まで外した状態のまま検査するため、そのまま載せると更新式で借用元を書き換えられる。
 - 共有の読み取りと共有借用はこの検査を通らないので許される（4.2）。元が `strview` の場合の貸出は、変更できない名前に付くので無害で、特別扱いしない。元の借用は外側の貸出が保護する。
-- 検査できないときに受理しない: 今の flow は、情報の不足で途中終了すると診断を出さずに結果を捨てる。`if let` を含む本体で、ほかの診断がないのに一度も検査が完了しなかった場合は、コンパイラの内部エラーとして停止する。無名関数は、本体に汎用関数の呼び出しがあると1回目の検査が完了せず、具体化の後の検査で完了する。そのため判定は、すべての具体化が終わった時点で本体（通常の関数・汎用関数の具体化・無名関数）ごとに行う。
-- 前提の修正: 今の flow は、名前付き定数を使う本体の検査を黙って飛ばす（調査記録）。場所を持たない解決済みの定数を、事前検査と本検査の両方でスカラー値として扱うように直す。`s[0..END]` を受理しつつ保護を効かせるために必須で、既存の移動検査の不具合の修正でもある。
+- 検査できないときに受理しない: 今の flow は、情報の不足で途中終了すると診断を出さずに結果を捨てる。`if let` を含む本体で、ほかの診断がないのに一度も検査が完了しなかった場合は、コンパイラの内部エラーとして停止する。無名関数は、本体に汎用関数の呼び出しがあると1回目の検査が完了せず、具体化の後の検査で完了する。そのため判定は、すべての具体化が終わった時点で本体（通常の関数・汎用関数の具体化・無名関数）ごとに行う。型引数を省略した汎用呼び出し（`std.min(s, "z")`）も、宣言の検査では未解決のまま診断なしで終わるため、宣言の検査では判定しない。一度も具体化されない汎用関数は出力されないので判定の対象外とし、違反の診断は既存の移動検査と同じ範囲にとどまる。
+- 前提の修正: 今の flow は、名前付き定数を使う本体の検査を黙って飛ばす（調査記録）。場所を持たない解決済みの定数を、事前検査と本検査の両方でスカラー値として扱うように直す（別の PR `fix/move-check-named-constants` で先に入れる）。`s[0..END]` を受理しつつ保護を効かせるために必須で、既存の移動検査の不具合の修正でもある。
 - `return` より後の到達しない文は、既存の移動検査と同じく検査しない。実行されないため借用を破れない。
 - 診断: ``cannot change, mutably borrow or move this place while `t` borrows it``。位置は書き込む側の式。
 
@@ -144,7 +146,7 @@ struct Frame<'a> { deferred: Vec<Deferred<'a>>, loan: Option<Loan> }
 
 ### 完全式の競合
 
-`if let` のヘッダ（元、開始、終了）を1つの完全式として `check_full_expression` にかける。`from_utf8` の実引数の参照は既存の実引数と同じ表に記録する。型検査か競合の誤りがあれば flow の診断は出ない（既存の規則）ので、二重に報告しない。
+`if let` のヘッダ（元、開始、終了）を1つの完全式として扱う。今の `check_full_expression` は1つの `Expression` を前提とするので、変更と使用の収集を複数の式について行う入口を加える。`from_utf8` の実引数は、既存の実引数と同じく実引数自身の位置を参照の記録の鍵にする。`from_utf8` の実引数の参照は既存の実引数と同じ表に記録する。型検査か競合の誤りがあれば flow の診断は出ない（既存の規則）ので、二重に報告しない。
 
 ## File Structure Plan
 
@@ -159,7 +161,7 @@ struct Frame<'a> { deferred: Vec<Deferred<'a>>, loan: Option<Loan> }
 | `src/types.rs` | `ResolvedType::StrView`、`contains_str`、`ForEachSourcePlan::Text`、一時変数の役割 `TextInput`・`TextStart`・`TextEnd`・`TextStatus` |
 | `src/semantic.rs` | 型名の解決と予約、`TypePosition` による位置の制限、大きさの下限（`str` と同じ）、文の走査 |
 | `src/stdlib/std.cyt` | `SubstrError` |
-| `src/modules.rs` | `SubstrError` を、`else` に名前を持つ `if let` も `std.SubstrError` への言及もないときに省く |
+| `src/modules.rs` | `SubstrError` を、`else` に名前を持つ `if let` も `std.SubstrError` への言及もないときに省く。`strview` をモジュール名に使うことも拒否する |
 
 ### 意味解析
 
@@ -170,6 +172,7 @@ struct Frame<'a> { deferred: Vec<Deferred<'a>>, loan: Option<Loan> }
 | `src/semantic/moves/flow.rs` | 名前付き定数の扱い、更新式の前の frame の復元、`Frame`・`Loan`、`check_protected_write`、`if let` の検査、内部エラー |
 | `src/semantic/references.rs`、`src/semantic/returns.rs` | ヘッダの完全式の検査、両分岐が抜ける文の判定 |
 | `src/semantic/range_foreach.rs` | `str`・`strview` の反復元 |
+| `src/semantic/generic_types.rs`、`src/semantic/tagged_unions.rs` | 汎用の宣言での位置の制限、`if let` の外の `strview::from_utf8` の診断 |
 | `src/semantic/closure_typing.rs` | 捕捉できる型から `StrView` を除く（今の判定は未知の型を許すため明示が必要） |
 | `src/semantic/evaluation.rs` | `if let` と走査の評価計画 |
 | `src/semantic/bodies.rs`、`patterns.rs`、`const_eval/`、`generic_types/uses.rs`、`src/trait_paths.rs`、`src/modules/references.rs` | 文の走査に `BorrowText` を加える。定数評価では拒否する |
@@ -197,7 +200,7 @@ struct Frame<'a> { deferred: Vec<Deferred<'a>>, loan: Option<Loan> }
 
 ### 1. 型 `strview` と使える位置（5.1〜5.9、9.x）
 
-- `primitive_type("strview")` が `StrView` を返す。`TypePosition` が通常の関数の仮引数のときだけ通し、それ以外は ``` `strview` is only allowed as a function parameter type``` と診断する。戻り値、変数の注釈、field、要素、型引数、参照先、スライスの要素、無名関数、外部関数、`#[export]`、定数が対象になる。宣言の解決時に行うので、未使用の関数でも拒否する（5.8）。
+- `primitive_type("strview")` が `StrView` を返す。`TypePosition` が通常の関数の仮引数のときだけ通し、それ以外は ``` `strview` is only allowed as a function parameter type``` と診断する。戻り値、変数の注釈、field、要素、型引数、参照先、スライスの要素、無名関数、外部関数、`#[export]`、定数が対象になる。宣言の解決時に行うので、未使用の関数でも拒否する（5.8）。判定は `TypePosition::allows_strview` に置き、通常の型の解決（`semantic.rs`）と、汎用の宣言の型の解決（`generic_types.rs`。独自に `primitive_type` を呼ぶ）の両方から使う。
 - 仮引数は値渡し（`ParameterPassing::Value`）で、束縛は不変とする。`mut t: strview` は拒否する。
 - 値としての使用は既定で拒否する。名前の型付けの入口（`type_expression` の識別子の分岐。スライスの仮引数を拒否している箇所）で `StrView` を見つけたら ``a borrowed string cannot be stored or used as a value`` と診断し、次の位置だけが先に `text_operand` を呼んで許可する。
 
@@ -245,14 +248,16 @@ else { /* e を status から作る */ /* 失敗 */ }
 
 ### 5. 比較と `Ord`（7.x）
 
-- `BinaryKind::Ordering` が `Str` を受け付ける。組み込み境界 `Ord` は同じ判定を使うので同時に満たされる。`StrView` は型引数になれないので境界の判定には加えない。
+- `BinaryKind::Ordering` が `Str` を受け付ける。組み込み境界 `Ord` は同じ判定を使うので同時に満たされる。`Ordering` と `Equality` は `StrView` も受け付ける（型の一致検査より前にこの判定で両辺を調べるため）。型引数には位置の制限でなれないので、境界の判定から `StrView` が見えることはない。
 - 左右の型の一致検査で、`Str` と `StrView` の組み合わせを許す。
 - 比較の記録に、等値か順序かと、左右のどちらかが文字列型であること（今は左が `str` の場合だけ記録する）を加え、名前の割り当て・到達性・生成が同じ記録を使う。使わない側の補助関数は出さない。生成は `==`・`!=` では既存の `eq`、順序では `compare(l, r) < 0` の形にする。今の生成は `==`・`!=` 以外で panic するため、型検査の変更と同じタスクで入れる。左右の退避は `==` と同じ計画に従う。
 
 ### 6. 既存出力の維持（8.2、8.3）
 
 - 補助関数と名前は使うときだけ割り当てる。`strings.rs` の既存の補助関数の本文と順序は変えない。
-- `SubstrError` を省く処理は `omit_unused_functions` と同じ時点で行う。
+- `else` に名前を持つ `if let` は、`import std;` がなくても std を読み込む条件に加える（`Search::Std`）。
+- `SubstrError` を残すかの判定は、宣言・型・pattern・式をすべて走査する既存の `program_mentions` を使う（`SprintfError` と同じ方式）。関数の本体だけを見る `omit_unused_functions` の走査では、`fn f(e: std.SubstrError)` を見落とす。
+- 補助関数の仮引数の名前は既存の `cytlus_str_left`・`right`・`value`・`index` を使い回し、足りない名前は補助関数を出すときだけ割り当てる。
 
 ## Requirements Traceability
 
@@ -290,8 +295,8 @@ else { /* e を status から作る */ /* 失敗 */ }
 
 ## Testing Strategy
 
-1. `tests/c_internal_linkage/compat/after.json.gz` の2,382件を変更前の基準にする。差は、`str` の順序比較と `std.min::<str>` の拒否が受理に変わる入力だけであることを、入力ごとに確かめる。この基準に `strview` という名前を使う入力はないので、予約は別の試験で確かめる。`str` の走査を拒否する既存の試験（`range_foreach.rs`）は受理に変える。
-2. 名前付き定数を使う関数・無名関数・汎用関数で、移動済みの値の使用と貸出の違反を拒否することを確かめる。`continue` と別経路の `return` を持つ `for` の更新式で借用元を書き換える例も拒否する。
+1. `tests/c_internal_linkage/compat/after.json.gz` の2,382件を変更前の基準にする。差は、`str` の順序比較と `std.min::<str>` の拒否が受理に変わる入力（`max`・`clamp`・利用者の `T: Ord` を含む）だけであることを、入力ごとに確かめる。この基準に `strview` という名前を使う入力はないので、予約は別の試験で確かめる。`str` の走査を拒否する既存の試験（`range_foreach.rs`）は受理に変える。
+2. 名前付き定数を使う関数・無名関数・汎用関数で、移動済みの値の使用と貸出の違反を拒否することを確かめる。`continue` と別経路の `return` を持つ `for` の更新式で借用元を書き換える例も拒否する。入れ子の内側の成功ブロックが `return` した後の失敗側と後続の文で、外側の借用元の変更を拒否すること、移動済みの値からの借用を拒否することも確かめる。
    貸出は flow の単体試験で、書き込み7種×抜け方5種を表にして確かめる。書き込みの種類を1つ検査から外すと試験が失敗することも確かめる。
 3. 拒否の試験は診断文と位置まで固定する。値の位置の拒否は、式と文の種類を列挙して既定の拒否が効くことを確かめる。
 4. E2E は、ASan・UBSan を使える構成で、借用範囲の直後に不正なバイトを置いた入力を含めて実行する。`next_char` と `validate_utf8` は、全スカラー値と、先頭・2バイト目の全組み合わせで参照実装と照合する。
