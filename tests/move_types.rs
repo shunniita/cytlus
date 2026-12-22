@@ -444,6 +444,72 @@ fn straight_line_consumption_sites_reject_the_next_use() {
 }
 
 #[test]
+fn named_constants_do_not_disable_ownership_checks() {
+    let prefix = "const K: i32 = 1; const FLAG: bool = true; #[move] struct Handle { n: i32 } \
+        fn eat(h: Handle) {} fn read(h: &Handle, n: i32) {} ";
+    let bodies = [
+        ("let x = K; eat(h); $eat(h);", "x"),
+        ("eat(h); $eat(h); defer record(K);", "K"),
+        ("let mut x: i32 = 0; x = K; eat(h); $eat(h);", "x"),
+        (
+            "let mut a: [i32; 2] = [K, 2]; a[K] = K; a[0] += K; eat(h); $eat(h);",
+            "a[K]",
+        ),
+        ("while FLAG { eat(h); $eat(h); break; }", "-K"),
+        ("for i in 0..K { defer read(&h, K); $eat(h); }", "K + 1"),
+        (
+            "if FLAG { eat(h); } $eat(h);",
+            "match (K) { 1 => K, _ => 0 }",
+        ),
+        (
+            "let x = if FLAG { K } else { 0 }; eat(h); $eat(h);",
+            "x as i32",
+        ),
+    ];
+    for (body, result) in bodies {
+        let body = format!("{body} return {result};");
+        let clean = body
+            .replacen("eat(h); $eat(h);", "eat(h);", 1)
+            .replace("$eat(h);", "")
+            .replace("if FLAG { eat(h); }", "eat(h);");
+        for (open, close) in [
+            ("fn run(h: Handle) -> i32 {", "} fn main() {}"),
+            (
+                "fn run<T>(h: Handle, value: T) -> i32 {",
+                "} fn main() { run::<i32>(Handle { n: 1 }, 2); }",
+            ),
+            (
+                "fn main() -> i32 { let f = fn() -> i32 { let h = Handle { n: 1 };",
+                "}; return f(); }",
+            ),
+        ] {
+            let record = "fn record(n: i32) {} ";
+            let valid = format!("{prefix}{record}{open} {clean} {close}");
+            compile(CompileInput {
+                source_name: "move.cyt",
+                source: &valid,
+            })
+            .unwrap_or_else(|failure| panic!("{valid}: {:?}", failure.diagnostics));
+
+            let marked = format!("{prefix}{record}{open} {body} {close}");
+            let start = marked.find('$').unwrap() + "eat(".len();
+            let source = marked.replace('$', "");
+            let failure = compile(CompileInput {
+                source_name: "move.cyt",
+                source: &source,
+            })
+            .expect_err(&source);
+            assert_eq!(failure.diagnostics.len(), 1, "{source}: {failure:?}");
+            assert_eq!(
+                failure.diagnostics[0].span,
+                Span::new(start, start + 1),
+                "{source}"
+            );
+        }
+    }
+}
+
+#[test]
 fn moves_follow_argument_and_field_evaluation_order() {
     for function in [
         "fn run(x: Handle) { two(x, x); }",
