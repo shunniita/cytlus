@@ -635,3 +635,16 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 - Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,577件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
 
 独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 5.3 を `VERIFIED` とした。
+
+## Task 5.4　走査・混合比較と公開経路の統合（2026-12-23）
+
+開始版は `e02a847`、作業ツリーに変更なし。要件5.1、5.4、6.1〜6.3、7.1〜7.3、8.1、8.2を対象とした。証拠は外部作業領域 `str54-1797979001032/` の `code.patch`、`changes.json`、`exits.txt` と各ログ。公開時の一律の拒否を解除し、型検査が走査の入力と比較の直接のオペランドに借用名を許す。一般の値への持ち出しは引き続き拒否する。
+
+- `cargo test --lib --test str_operations --no-fail-fast -- borrowed_ public_` は接続前に借用名の読み取りと公開経路で失敗（`red.log`、exit 101）。初版で依存先にも main を書いた試験が余分な診断を受けたため、依存先には検査対象の宣言だけを渡した（`first.log`）。最終版は33件と4件成功（`green.log`、exit 0）。
+- GCC・Clang × hosted・freestanding で左右の型4組×6演算子、NUL 以降・接頭部分・符号なし比較、呼び出しと `?` の順序、結合文字と4バイト文字、後始末、文字と比較結果の返却、補助関数の到達性と衝突を確認。設計冒頭の例は両出力で CLI とライブラリの生成を照合し GCC で終了値0。単一ファイルと依存先の診断は文言・位置・件数・順序、ヘッダーを含むライブラリと CLI の出力まで確認した。
+- cccc 1.8.0 の `--no-cache --table` と JSON は exit 0。既存11ファイル2,135→2,140関数、削除前1ファイル6関数、解析エラー0。認知/循環は `type_infix_chain` 15/9→19/11、`finish_infix` 34/31→36/34、`borrowed_name` 0/1。詳細は `before`、`after`、`removed` の table・JSON。
+- Windows の `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo build`、`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は全て exit 0。固定2,382観測、想定外差分0（`compat/summary.json`）。
+- `pwsh -NoProfile -File tests/run_compact.ps1` は exit 1（`compact.log`、`target/test-logs/20261222T231401857Z-4fca4db6dd9b4cee994ab6d3e539ecd1/`）。Rust 以外の31群はすべて成功。Rust は `cargo test --all-targets --no-fail-fast` で3,580件成功、CLI の2件が既存ディレクトリに対する `AlreadyExists` で失敗した。PID 32440 の出力先が再利用され、00:44 に作られた sub と blocked が08:14 の再実行前から残っていた（`header-existing.txt`）。
+- `cargo test --test cli header_cases_never_reuse_existing_directories` で同じ名前から同じパスが2度返ることを再現した（`cli-red.log`、exit 101。ログ判定コマンドの引数誤りはログ原文と引数を直した検索で補完）。`tests/cli.rs` の試験用ヘルパーを、ディレクトリを新規作成し衝突時のみ連番を進める方式にした。既存データを削除せず、`cargo test --test cli` で新規試験と失敗2件を含む41件すべて成功、書式と Clippy も exit 0（`cli.patch`、`cli.json`、`cli-green.log`、`cli-fmt.log`、`cli-clippy.log`）。cccc は同条件で前後とも exit 0、1ファイル63→64関数、解析エラー0、`header_case` は0/1→3/5。ほかの群は検証対象に変更がないため上記の成功ログを再利用した。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 5.4 を `VERIFIED` とした。

@@ -1889,7 +1889,7 @@ fn foreach_plan(
                     .is_some_and(|step| super::typing::eval_integer_const(step).is_none()),
             }
         }
-        ForEachSource::Array { .. } if ty == ResolvedType::Str => {
+        ForEachSource::Array { .. } if matches!(ty, ResolvedType::Str | ResolvedType::StrView) => {
             assert_eq!(binding_type, ResolvedType::Char);
             ForEachSourcePlan::Text {
                 snapshot: key(site, TempRole::ForEachArray, 0),

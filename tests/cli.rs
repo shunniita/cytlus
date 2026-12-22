@@ -22,10 +22,29 @@ fn source_path(stem: &str) -> PathBuf {
 }
 
 fn header_case(stem: &str, source: &str) -> PathBuf {
-    let dir = source_path(&format!("{stem}_{}", std::process::id())).with_extension("");
-    fs::create_dir_all(&dir).unwrap();
+    let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    fs::create_dir_all(root).unwrap();
+    let pid = std::process::id();
+    let mut attempt = 0;
+    let dir = loop {
+        let path = root.join(format!("{stem}_{pid}_{attempt}"));
+        match fs::create_dir(&path) {
+            Ok(()) => break path,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => attempt += 1,
+            Err(e) => panic!("cannot create {}: {e}", path.display()),
+        }
+    };
     fs::write(dir.join("root.cyt"), source).unwrap();
     dir
+}
+
+#[test]
+fn header_cases_never_reuse_existing_directories() {
+    let first = header_case("cli_header_repeat", "first");
+    let second = header_case("cli_header_repeat", "second");
+    assert_ne!(first, second);
+    assert_eq!(fs::read(first.join("root.cyt")).unwrap(), b"first");
+    assert_eq!(fs::read(second.join("root.cyt")).unwrap(), b"second");
 }
 
 fn header_command(dir: &std::path::Path, freestanding: bool) -> Command {

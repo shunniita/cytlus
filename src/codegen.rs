@@ -648,7 +648,7 @@ impl<'a> CodeGenerator<'a> {
         let string_needs = StringHelperNeeds {
             next_char: self
                 .kept_uses(SemanticModel::foreach_sources)
-                .any(|ty| *ty == ResolvedType::Str),
+                .any(|ty| matches!(ty, ResolvedType::Str | ResolvedType::StrView)),
             eq: self
                 .validated
                 .body_uses(|body| {

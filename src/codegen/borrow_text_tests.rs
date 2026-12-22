@@ -331,3 +331,146 @@ int main(void) { return probe() != 129 || trace != 3130; }
 "#,
     );
 }
+
+#[test]
+fn borrowed_comparisons_cover_both_operands_and_all_operators() {
+    let mut checks = String::new();
+    for (left, right) in [("a", "b"), ("a", "y"), ("x", "b"), ("x", "y")] {
+        for (op, expected) in [
+            ("==", false),
+            ("!=", true),
+            ("<", true),
+            ("<=", true),
+            (">", false),
+            (">=", false),
+        ] {
+            checks.push_str(&format!(
+                "if ({left} {op} {right}) != {expected} {{ return 1; }}\n"
+            ));
+        }
+    }
+    let source = format!(
+        r#"
+fn same(t: strview, s: str) -> bool {{ return t == s && s == t && t <= s && s >= t; }}
+#[export] fn probe() -> i32 {{
+    let a = "a\0b";
+    let b = "a\0é";
+    if let x = a[0..a.len] {{
+        if let y = b[0..b.len] {{
+            {checks}
+            if !same(x, a) || !same(y, b) {{ return 2; }}
+            if let z = y[0..2] {{ if z >= x || x <= z {{ return 3; }} }} else {{ return 4; }}
+        }} else {{ return 5; }}
+    }} else {{ return 6; }}
+    return 0;
+}}
+"#
+    );
+    execute("compare", &source, "int main(void) { return probe(); }");
+}
+
+#[test]
+fn borrowed_iteration_handles_scalars_and_cleanup() {
+    execute(
+        "iterate",
+        r#"
+extern "C" fn mark(n: i32);
+fn first(t: strview) -> char {
+    for c in t { return c; }
+    return 'x';
+}
+fn walk(t: strview) -> bool {
+    let mut n = 0;
+    for c in t {
+        n += 1;
+        defer mark(n);
+        if c == '\0' { continue; }
+        if c == '\u{301}' { continue; }
+        if c == '😀' { break; }
+        return false;
+    }
+    return n == 3;
+}
+#[export] fn probe() -> i32 {
+    let s = "x\0\u{301}😀z";
+    if let t = s[1..s.len] {
+        if first(t) != '\0' || !walk(t) { return 1; }
+        if let empty = t[0..0] { if first(empty) != 'x' { return 2; } } else { return 3; }
+    } else { return 4; }
+    return 0;
+}
+"#,
+        r#"
+static unsigned trace;
+void mark(i32 n) { trace = 10 * trace + n; }
+int main(void) { return probe() || trace != 123; }
+"#,
+    );
+}
+
+#[test]
+fn borrowed_helpers_are_pruned_and_avoid_collisions() {
+    let source = r#"
+fn dead(t: strview) -> bool { for c in t { return c == 'x'; } return t == ""; }
+#[export] fn probe() -> bool {
+    let s = "z";
+    if let t = s[0..1] { return t < "é"; } else { return false; }
+}"#;
+    for profile in [Hosted, Freestanding] {
+        let code = generate(source, profile);
+        assert!(code.contains("cytlus_str_compare("));
+        assert!(!code.contains("cytlus_str_eq("));
+        assert!(!code.contains("cytlus_str_next_char("));
+    }
+    execute(
+        "collide",
+        r#"
+#[export] fn cytlus_str_sub() -> i32 { return 1; }
+#[export] fn cytlus_str_eq() -> i32 { return 2; }
+#[export] fn cytlus_str_compare() -> i32 { return 3; }
+#[export] fn cytlus_str_next_char() -> i32 { return 4; }
+#[export] fn cytlus_io_validate_utf8() -> i32 { return 5; }
+#[export] fn probe() -> i32 {
+    let cytlus_sub_view: [u8; 1] = [97];
+    if let cytlus_str_value = strview::from_utf8(&cytlus_sub_view) {
+        if let cytlus_str_index = cytlus_str_value[0..1] {
+            for c in cytlus_str_index { if c == 'a' && cytlus_str_index == "a" && cytlus_str_index < "b" { return 0; } }
+        } else {}
+    } else {}
+    return 1;
+}
+"#,
+        "int main(void) { return probe() || cytlus_str_sub()+cytlus_str_eq()+cytlus_str_compare()+cytlus_str_next_char()+cytlus_io_validate_utf8()!=15; }",
+    );
+}
+
+#[test]
+fn borrowed_comparison_keeps_propagation_and_call_order() {
+    execute(
+        "compare-order",
+        r#"
+import std;
+extern "C" fn mark(n: i32);
+fn maybe(n: i32) -> std.Option<str> {
+    mark(n);
+    if n == 4 { return std.Option::<str>::None(); }
+    return std.Option::<str>::Some("x");
+}
+fn run(t: strview) -> std.Option<bool> {
+    if !(t == maybe(1)?) || !(maybe(2)? >= t) { return std.Option::<bool>::Some(false); }
+    defer mark(5);
+    if t < maybe(3)? { return std.Option::<bool>::Some(false); }
+    return std.Option::<bool>::Some(maybe(4)? == t && maybe(9)? == t);
+}
+#[export] fn probe() -> bool {
+    let s = "x";
+    if let t = s[0..1] { return std.unwrap_or::<bool>(run(t), true); } else { return false; }
+}
+"#,
+        r#"
+static unsigned trace;
+void mark(i32 n) { trace = 10 * trace + n; }
+int main(void) { return !probe() || trace != 12345; }
+"#,
+    );
+}

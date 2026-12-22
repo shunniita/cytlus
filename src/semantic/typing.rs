@@ -1936,7 +1936,11 @@ impl BinaryKind {
         match self {
             BinaryKind::Arithmetic => ty.is_numeric(),
             BinaryKind::Ordering => {
-                ty.is_numeric() || matches!(ty, ResolvedType::Char | ResolvedType::Str)
+                ty.is_numeric()
+                    || matches!(
+                        ty,
+                        ResolvedType::Char | ResolvedType::Str | ResolvedType::StrView
+                    )
             }
             BinaryKind::Remainder | BinaryKind::Shift | BinaryKind::Bitwise => ty.is_integer(),
             BinaryKind::Equality => {
@@ -1945,6 +1949,7 @@ impl BinaryKind {
                         ty,
                         ResolvedType::Bool
                             | ResolvedType::Str
+                            | ResolvedType::StrView
                             | ResolvedType::Unit
                             | ResolvedType::Char
                     )
@@ -2025,6 +2030,11 @@ pub(crate) fn type_expression(
         record_known_expression(expr.span(), ty, cx);
     }
     result
+}
+
+fn borrowed_name(expression: &Expression, cx: &TypingContext<'_>) -> bool {
+    matches!(expression, Expression::Identifier(name)
+        if cx.scopes.resolved_binding_type(&name.value) == Some(&ResolvedType::StrView))
 }
 
 pub(super) fn text_operand(
@@ -2683,7 +2693,16 @@ fn type_infix_chain(
             continue;
         }
 
-        let mut result = type_expression(expression, expected, cx);
+        let comparison = matches!(
+            pending.last(),
+            Some(InfixFrame::Left(step) | InfixFrame::Right(step, _))
+                if matches!(step.kind, BinaryKind::Equality | BinaryKind::Ordering)
+        );
+        let mut result = if comparison && borrowed_name(expression, cx) {
+            text_operand(expression, cx).map_or(TypeResult::Poisoned, TypeResult::Known)
+        } else {
+            type_expression(expression, expected, cx)
+        };
         loop {
             match pending.pop() {
                 Some(InfixFrame::Left(step)) => {
@@ -2812,7 +2831,10 @@ fn finish_infix(
         return poisoned;
     }
 
-    if !check_arithmetic_types(&left_type, &right_type, operator_span, cx) {
+    let text_comparison = matches!(kind, BinaryKind::Equality | BinaryKind::Ordering)
+        && matches!(left_type, ResolvedType::Str | ResolvedType::StrView)
+        && matches!(right_type, ResolvedType::Str | ResolvedType::StrView);
+    if !text_comparison && !check_arithmetic_types(&left_type, &right_type, operator_span, cx) {
         return TypeResult::Poisoned;
     }
 
@@ -2864,7 +2886,7 @@ fn finish_infix(
             },
         );
     }
-    if left_type == ResolvedType::Str {
+    if text_comparison {
         cx.strings.comparisons.push((
             site,
             if kind == BinaryKind::Ordering {
@@ -6100,9 +6122,7 @@ impl TypedMember<'_> {
 
 // Only projections may read a borrowed name here. Ordinary places still use slice_place_type.
 fn projection_base_type(base: &Expression, cx: &mut TypingContext<'_>) -> Option<ResolvedType> {
-    if let Expression::Identifier(name) = base
-        && cx.scopes.resolved_binding_type(&name.value) == Some(&ResolvedType::StrView)
-    {
+    if borrowed_name(base, cx) {
         return text_operand(base, cx);
     }
     slice_place_type(base, cx)
