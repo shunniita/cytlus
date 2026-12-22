@@ -710,8 +710,17 @@ impl<'a> Loader<'a> {
         if self.std_blocked || !self.programs.iter().any(program_needs_bundled_std) {
             return None;
         }
+        let needs_substr_error = self
+            .programs
+            .iter()
+            .any(references::program_needs_substr_error);
         let span = self.std_diagnostic_span();
         let module = self.load_file(ModuleInput::BundledStd, Some(span), IMPLICIT_STD_MODULE)?;
+        if !needs_substr_error {
+            self.programs[module.0]
+                .enums
+                .retain(|def| def.name.value != "SubstrError");
+        }
         for mod_idx in 0..module.0 {
             let mod_id = ModuleId(mod_idx);
             let imports = &mut self.programs[mod_idx].imports;
@@ -1761,3 +1770,6 @@ pub enum Result<T, E> { Ok(T), Err(E) }\n"
         );
     }
 }
+
+#[cfg(test)]
+mod substr_error_tests;

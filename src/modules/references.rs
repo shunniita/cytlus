@@ -18,6 +18,14 @@ pub(crate) fn program_needs_bundled_std(program: &Program) -> bool {
     }) || program_mentions(program, |_| Some(Search::Std))
 }
 
+pub(crate) fn program_needs_substr_error(program: &Program) -> bool {
+    program_mentions(program, |_| {
+        Some(Search::SubstrError {
+            constants: program.const_syntax.as_ref(),
+        })
+    })
+}
+
 pub(crate) fn program_needs_io_input(
     program: &Program,
     aliases: &HashMap<ModuleId, HashSet<&str>>,
@@ -89,6 +97,9 @@ fn program_mentions<'a>(
 
 enum Search<'a> {
     Std,
+    SubstrError {
+        constants: Option<&'a ConstSyntax>,
+    },
     SprintfError {
         names: &'a HashSet<&'a str>,
         constants: Option<&'a ConstSyntax>,
@@ -104,6 +115,7 @@ impl Search<'_> {
     fn qualified(&self, module: &str, name: &str) -> bool {
         match self {
             Self::Std => module == IMPLICIT_STD_MODULE,
+            Self::SubstrError { .. } => module == IMPLICIT_STD_MODULE && name == "SubstrError",
             Self::SprintfError { names, .. } => name == "SprintfError" && names.contains(module),
             Self::IoInput { names, targets, .. } => {
                 targets.contains(&name) && names.contains(module)
@@ -120,13 +132,13 @@ impl Search<'_> {
                 matches!(function, Expression::QualifiedName { module, name } if name.value == "sprintf" && names.contains(module.value.as_str()))
             }
             // Calls name the function with a QualifiedName, which `qualified` already covers.
-            Self::IoInput { .. } => false,
+            Self::IoInput { .. } | Self::SubstrError { .. } => false,
         }
     }
 
     fn array_length(&self, span: Span) -> bool {
         // Merged array lengths have no module ID. Resolve them in the declaring type's scope.
-        matches!(self, Self::SprintfError { constants: Some(syntax), .. } | Self::IoInput { constants: Some(syntax), .. }
+        matches!(self, Self::SubstrError { constants: Some(syntax) } | Self::SprintfError { constants: Some(syntax), .. } | Self::IoInput { constants: Some(syntax), .. }
             if syntax.array_length_expression(span).is_some_and(|expr| self.expression(expr)))
     }
 
@@ -271,10 +283,12 @@ impl Search<'_> {
             Statement::BorrowText {
                 source,
                 success,
+                failure_name,
                 failure,
                 ..
             } => {
-                source.expressions().any(|value| self.expression(value))
+                (failure_name.is_some() && matches!(self, Self::Std | Self::SubstrError { .. }))
+                    || source.expressions().any(|value| self.expression(value))
                     || self.block(success)
                     || self.block(failure)
             }

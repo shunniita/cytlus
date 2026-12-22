@@ -88,3 +88,5 @@ pub fn char_from_u32(value: u32) -> Option<char> {
     }
     return Option::<char>::None();
 }
+
+pub enum SubstrError { OutOfRange, NotBoundary }

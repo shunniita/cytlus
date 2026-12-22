@@ -320,3 +320,45 @@ cccc 1.8.0、同じ設定で関数数2,555→2,572、解析エラー0。新規�
 | `generate_statement` | 23/23 | 23/24 |
 
 索引世代 `2026-12-22T03:46:05Z` はreadyだが対象ファイルはmetadata_changedのため実ソースで補完した。仕様文書と今回のコードの食い違いはない。tasks.md・spec.json・承認記録・固定期待値は変更せず、コミットは作成していない。compact、WSL、feature全体の完了判定はこの段階の対象外。
+
+
+## Task 3.3 — 失敗理由の型の条件付き提供（2026-12-22）
+
+開始版は `feat/strview` の `d3363eb`。要件1.4・2.2・2.3・8.2と設計「言語の形」、各段の担当表、6「既存出力の維持」に従い、同梱 std の末尾に `pub enum SubstrError { OutOfRange, NotBoundary }` を追加した。既存の `program_mentions` に専用の検索を加え、宣言・型・pattern・式への言及、または失敗名がある場合だけ型を残す。失敗名は `Search::Std` の読み込み条件にも加えた。判定は同梱 std を追加する前に全利用側モジュールに対して行い、型の省略は関数到達性やC名の割り当てより前に済ませる。
+
+| 要件・境界 | 証拠 |
+|---|---|
+| 1.4・2.2・2.3：失敗理由の内部型 | `substr_error_retained_for_declarations_patterns_expressions_and_failure_names` が2 variantの名前・順序・payloadなし・公開属性・同梱stdのModuleIdを確認。実際の範囲／境界判定と失敗名の意味解析は後続タスク |
+| 失敗名だけの暗黙読込 | 同試験で明示importあり／なし、失敗名、defer、成功側／失敗側の入れ子を確認。`substr_error_failure_in_dependency_imports_std` が未使用の依存モジュールの関数でもstd読込・import先・enumが1つであることを確認 |
+| 宣言・型・pattern・式の保持 | 仮引数、戻り値、struct field、enum payload、extern、trait、impl、定数型・定数式、配列長式、入れ子の型引数、ローカル注釈、constructor、型名の式、match pattern、無名関数、castを明示importあり／なしで確認 |
+| 不使用時の省略 | `substr_error_omitted_without_use_including_explicit_import` が明示importあり／なしと失敗名なしの組、UTF-8検査、strview仮引数、std.min、同名のローカルenum、コメント、文字列を確認 |
+| 8.2：既存出力・名前・診断 | 固定2,382観測の終了値・診断・C・該当ヘッダーに想定外差分なし。std.cytは既存全文をbyte prefixとして保持し、既存宣言の位置は不変。新enum名のSourceMapが `<cytlus:std>` の正確な範囲を指すことも内部試験で確認 |
+| 公開前の境界 | 共通gateを維持。`public_borrowed_text_gate_covers_cli_and_library` に明示importと失敗名の有無、pattern、field、定数の6ケースを追加。CLI・ライブラリ・header経路・両profile・依存モジュール・未使用宣言で診断全文、位置、件数、順序と出力なしを照合 |
+
+証拠は外部作業フォルダー `str-task33-20261222` に保存した。
+
+| 検証 | 結果・証拠 |
+|---|---|
+| RED `cargo test --lib substr_error` | exit 101、3件中2件失敗。型がないため `fn f(e: std.SubstrError) {}` の期待に失敗、失敗名だけの依存入力ではstdなし。`red.log`。先行する0件実行・試験のRust表記エラーはREDに数えない |
+| GREEN `cargo test --lib substr_error` | exit 0、3件成功。`green.log` |
+| `cargo fmt --all -- --check` | exit 0。`fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | exit 0。`clippy.log` |
+| `cargo test` | exit 0、91群・3,535件成功・失敗0・ignored 0。新規 `unit-output` を `CYTLUS_UNIT_TEST_OUTPUT` に設定、Windows GCC/ClangのPATHを設定。`cargo-test.log`・`cargo-test-summary.json` |
+| `cargo build` | exit 0。`build.log` |
+| `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0。`compat.log`・`compat/summary.json` |
+| `cccc --no-cache --table` とJSON | 同じ3既存Rustファイルの前後と新規試験ファイルを測定、すべてexit 0。`cccc-before-files.table/json`・`cccc-after-files.table/json`・`cccc-new-tests.table/json` |
+| LF・BOM・差分 | 変更ソース5ファイルはLF・BOMなし、std既存全文のbyte prefix一致。`source-state.json`、`git diff --check` exit 0 |
+
+cccc 1.8.0、同じ設定で既存3ファイルの関数数205→208、新規試験ファイルは5、解析エラーはいずれも0。Cytlusの `.cyt` は対応言語外のため未計測。
+
+| 変更関数（認知/循環） | 前 | 後 |
+|---|---|---|
+| `attach_bundled_std_if_needed` | 6/5 | 7/6 |
+| 新規 `program_needs_substr_error` | — | 0/1 |
+| `Search::qualified` | 3/6 | 4/8 |
+| `Search::matches_call` | 1/4 | 1/4 |
+| `Search::array_length` | 0/1 | 0/1 |
+| `Search::statement` | 12/31 | 13/33 |
+| `public_borrowed_text_gate_covers_cli_and_library` | 27/9 | 27/9 |
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象はmetadata_changedまたはnot_trackedだったため実ソースで補完した。仕様文書と今回のコードの食い違いはない。tasks.md・spec.json・承認記録・固定期待値は変更せず、コミットは作成していない。compact、WSL、feature全体の完了判定はこの段階の対象外。
