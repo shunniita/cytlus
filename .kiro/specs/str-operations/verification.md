@@ -175,3 +175,28 @@ Task 2.1の範囲では新helperを `#[cfg(test)]` に限定した。公開CLI�
 初回の全Rust試験では既存move試験のログ書込みがOSのアクセス拒否で失敗したが、同じ公開checkoutでの最終実行は全件成功。追加拒否試験の位置指定が戻り型の矢印にも一致したため、比較式を目印に限定し、期待する演算子位置を保持したまま最終実行で成功した。
 
 索引世代は `2026-12-22T03:46:05Z`。対象の変更済み・未追跡範囲は直接ソースを読んで補完した。今回の実測はWindowsのみ。WSL、標準compact、feature全体の承認はこのタスクの判定に含めない。タスクのチェックボックス・承認記録・固定比較の期待値は変更していない。
+
+## Task 2.3 — 文字を順に復号する（2026-12-22）
+
+対象は `e30bf19` に対する作業差分。要件6.1・6.2・8.1、設計の補助関数表 `next_char(value, index)`、既存出力の維持、Testing Strategy 4 に照合した。`next_char_helper` は妥当なUTF-8の文字位置を前提に `u32` を返し、添字を文字幅だけ進める。長さによる呼び出し判定は呼び出し側の契約とし、検証・ヒープ確保・標準入出力・ロケールへの依存を補助関数へ追加していない。Task 2.4 まで `cfg(test)` 内だけに置き、公開経路へは接続していない。
+
+`strings_next_tests.rs` は Rust の `char::from_u32` と `char::encode_utf8` から全1,112,064スカラー値の独立した入力・期待値を作る。各文字の前にASCIIを置き、先頭と次の位置の復号値、各呼び出し後の添字、末尾到達を照合する。NUL・結合文字・4バイト文字を含む。各入力は保護ページの直前に配置し、末尾の次はアクセス不能とした。補助関数へ独立に1バイトの読み越しを注入したnegative controlは、WindowsでACCESS_VIOLATION（-1073741819）、WSLでSIGSEGV（-11）になることを確認する。POSIX試験ではcore dumpを無効化する。利用可能なGCC/Clangで試験し、どちらもなければ失敗する。
+
+証拠は外部作業フォルダー `str-task23-20261222` 以下に保存した。
+
+| 検証 | 結果・証拠 |
+|---|---|
+| RED `cargo test --lib next_char_all_scalars_and_guard_page` | exit 101。実装前の `next_char_helper` 未定義。`red.log` |
+| GREEN 同上 | exit 0。Windows GCC/Clang × hosted/freestandingの4構成。`green.log`、最終強化版 `green-final.log` |
+| `cargo fmt --all --check` | 最終版exit 0。`fmt-final.log` |
+| `cargo clippy --all-targets -- -D warnings` | 最終版exit 0。`clippy-final.log` |
+| `cargo test` | exit 0。`test.log`。補助関数の最終版に対応。試験のOS移植・negative control終了値の強化後は上記focused試験を再実行 |
+| `cargo build` | exit 0。`build.log` |
+| 固定比較 `compat.py <current compiler> --through 2.2 --scratch <evidence>/compat-final` | exit 0。2,382観測・想定外差分0。`compat-final.log` と `compat-final/summary.json`。MSYS UCRT Python3実体で実行。初回shim経由の引数処理失敗は `compat.log` に分離 |
+| WSL Ubuntu GCC、hosted/freestanding | exit 0。同一生成C・全スカラーoracle、negative control両方SIGSEGV。`wsl.log`、`wsl-check.sh`。Rust全試験や標準compactのWSL実行は今回の対象外 |
+| `cccc --no-cache --table` とJSON | 両方exit 0。`cccc-before.*` と `cccc-after.*` |
+| LF・BOMと `git diff --check` | 変更内容はLF、BOMなし。diff check成功 |
+
+`cccc` 1.8.0。既存 `strings.rs` は16→17関数、認知合計8→8・循環合計30→31。新規 `next_char_helper` は認知0・循環1（生成するC本文はRust文字列なので、これはRust emitterの指標）。追加試験関数は認知11・循環6、closure込み循環9。変更後の2ファイル全体はfile_count=2、function_count=21、parse_error_count=0。新規試験ファイルは変更前に存在しないため、その変更前計測値はない。
+
+索引世代 `2026-12-22T03:46:05Z` はreadyだが、対象 `strings.rs` はmetadata_changedだったため全体を直接読んで補完した。未使用時の出力は固定比較で維持を確認。今回のコードと設計の食い違いはない。tasks.md・spec.json・承認記録・固定期待値を変更せず、コミットを作成していない。標準compactはこの段階では実行していない。

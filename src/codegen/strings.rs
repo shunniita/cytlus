@@ -202,3 +202,36 @@ pub(super) fn order_helper(names: &StringNames, helper: &str) -> String {
          return 0;\n}}"
     )
 }
+
+#[cfg(test)]
+#[path = "strings_next_tests.rs"]
+mod next_tests;
+
+/// Decodes one scalar at a valid, nonempty UTF-8 character position.
+/// The caller checks index < len; UTF-8 validity is a string invariant.
+#[cfg(test)]
+pub(super) fn next_char_helper(names: &StringNames, helper: &str) -> String {
+    let StringNames {
+        ty,
+        bytes,
+        value,
+        index,
+        ..
+    } = names;
+    format!(
+        "static u32 {helper}({ty} {value}, i64 *{index}) {{\n    \
+         u32 scalar = {value}.{bytes}[*{index}];\n    \
+         *{index} = *{index} + 1;\n    \
+         if (scalar < 0x80u) {{ return scalar; }}\n    \
+         unsigned int remaining;\n    \
+         if (scalar < 0xE0u) {{ scalar = scalar & 0x1Fu; remaining = 1; }}\n    \
+         else if (scalar < 0xF0u) {{ scalar = scalar & 0x0Fu; remaining = 2; }}\n    \
+         else {{ scalar = scalar & 0x07u; remaining = 3; }}\n    \
+         while (remaining != 0) {{\n        \
+         scalar = (scalar << 6) | ({value}.{bytes}[*{index}] & 0x3Fu);\n        \
+         *{index} = *{index} + 1;\n        \
+         remaining = remaining - 1;\n    \
+         }}\n    \
+         return scalar;\n}}"
+    )
+}
