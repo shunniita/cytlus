@@ -2013,9 +2013,13 @@ impl<'a> MoveFlow<'a> {
             Expression::SliceAccess {
                 array, start, end, ..
             } => {
+                let before = self.place_is_available(array)?;
                 self.check_expression(array, UseMode::PlaceRead)?;
                 self.check_expression(start, UseMode::Value)?;
                 self.check_expression(end, UseMode::Value)?;
+                if before && !self.place_is_available(array)? {
+                    self.report_moved(expression)?;
+                }
             }
             Expression::Identifier(_) => self.check_identifier(expression, mode, ty.as_ref())?,
             Expression::MemberAccess { .. } | Expression::IndexAccess { .. } => {
