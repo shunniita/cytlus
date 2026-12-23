@@ -67,6 +67,13 @@ pub(crate) fn heap_references(
         })
     });
     let mut found = found.into_inner();
+    // `impl ... for alloc.Heap` の `Self` は型構文では `alloc.Heap` に展開済みで、書かれた参照ではない。
+    found.retain(|(span, _)| {
+        !program
+            .impls
+            .iter()
+            .any(|definition| definition.self_type_uses.contains(span))
+    });
     found.sort_by_key(|(span, _)| (span.start, span.end));
     found.dedup();
     found

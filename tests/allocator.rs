@@ -92,13 +92,14 @@ fn freestanding_reports_each_heap_reference_where_it_appears() {
         fn unused_call() { alloc.heap(); }
         fn unused_param(a: &mut alloc.Heap) {}
         fn unused_argument(a: W<alloc.Heap>) {}
-        impl alloc.Allocator for alloc.Heap {}
+        trait T { fn m(self: &Self, other: &Self); }
+        impl T for alloc.Heap { fn m(self: &Self, other: &Self) {} }
         #[export] fn f() {}";
     let expected: Vec<(String, usize)> = [
         ("heap", main.find("heap();").unwrap()),
         ("Heap", main.find("alloc.Heap)").unwrap()),
         ("Heap", main.find("alloc.Heap>").unwrap()),
-        ("Heap", main.find("alloc.Heap {}").unwrap()),
+        ("Heap", main.find("alloc.Heap { fn").unwrap()),
     ]
     .into_iter()
     .map(|(name, at)| (format!("`alloc.{name}` {UNAVAILABLE}"), at))
