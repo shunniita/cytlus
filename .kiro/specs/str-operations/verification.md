@@ -692,3 +692,91 @@ Rust/Cargo 1.100.1、PowerShell 7.7.1、Python 3.14.7、GCC 16.2.0、Clang 23.1.
 Windows でのサニタイザーの成功は Clang64 に限る。GCC と MSVC の不足は1.1、UCRT64 Clang のリンク失敗は6.1に記録した。これらの構成は最終検証で未実行。WSL は6.4で同じ検証版を使う。
 
 独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.3 を `VERIFIED` とした。
+
+## Task 6.4　WSL Ubuntu の実測と全45項目の照合（2026-12-23）
+
+開始版は `dc241df`、作業ツリーは clean。6.3の記録2ファイルだけを加えた版から、Windows で検証した `e8b686537eecd618847a77fd8cb65a4892dfb530` を Linux ファイルシステムに独立展開した。`src`、`tests`、`docs` の Git ツリーは開始版と一致。製品・試験・環境全体の設定は変更していない。
+
+外部証拠は `C:/Users/Astromeda/AI-Temp/work/str64-1797979001032/`。実行条件は `run.sh`、`versions.log`、`commands.txt`、`exits.txt`。Ubuntu 26.04.1 LTS x86_64、Rust/Cargo 1.100.1、PowerShell 7.7.0、Python 3.14.4、GCC 15.2.0。1.1の時点で既定の PATH から見つからなかった Clang は、既存の `/usr/lib/llvm-18/bin` をこの検証環境で指定し18.1.8を使用した。
+
+### Windows と Linux の結果
+
+| 項目 | 照合結果 |
+|---|---|
+| 書式・静的検査・ビルド | Linux で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo build` は各 exit 0（`fmt.log`、`clippy.log`、`build.log`）。Windows は6.2・6.3参照 |
+| 標準検証 | Linux の `pwsh -NoProfile -File tests/run_compact.ps1` は exit 1。23群成功、`io-input` 1群失敗、MSVC 専用8群は非対象（`compact.log`、`target/test-logs/20261223T010640058Z-161f02c349a64d079247f0d6259f9785/`）。後述の補完を含め Linux 対象24群を検証。Windows は全32群が exit 0 |
+| Rust | 両方で共通3,580件。Windows 3,583件、Linux 3,584件、失敗・無視0。`test-name-diff.txt` の差は Windows のドライブ相対パス・標準出力の切断・既存ファイル保護の3件、Unix/Linux の非 Unicode パス・シンボリックリンク・パイプ・バックスラッシュの4件で、各 `cfg` と一致 |
+| 出力と実行 | 両方でスナップショット140件、GCC・Clang × O0・O2 各140件。97の終了値は0、98〜100の停止は Linux で134、Windows で -1073740791（`*-e2e*.stdout.log`）。Windows のみ MSVC も同じ結果。Linux の float-release は glibc 等の固有検査13件を含み68件、Windows は55件。入出力3群は MSVC の2構成を含む Windows 各18構成、Linux 各16構成 |
+| freestanding | `tests/freestanding/run_matrix.ps1` は両方で exit 0。構文1,120件、除外0、実行112件。Linux は `free.log`、`free-summary.json`、`target/test-logs/freestanding/20261223T014215646Z-115667/` |
+| 文書 | `tests/run_docs.py` と `tests/generic_types/docs.py --generic-functions` は両方で各 exit 0。21/21群と23ブロック。`docs.log`、`generic.log` |
+| 互換性 | `compat.py --through 2.4` は両方で exit 0。各1,191入力×2出力、2,382観測、うちヘッダー319件。2.2で許可した2観測を含め、OS 間で `compat/observations.json` の SHA-256 が `48d125644cd4756a2112e4ad9cf0c11dff104dba50a3eb17b0bea5946be4a6aa` と一致。想定外差分0、未観測0（`compat/summary.json`） |
+| 境界と検出対照 | Linux の `boundaries.py` は GCC・Clang × ASan・UBSan 全4構成で exit 0。各構成とも正常入力は両出力で0、停止3件は42、検出対照は各1。`gcc-address.log` 等4ログと同名のディレクトリ。Windows の成功は Clang64 の2構成のみ（6.3） |
+
+Linux の表中の相対ログパスは、外部証拠に保存した `linux-test-logs.tar.gz` 内のパス。収録一覧とハッシュは `archive-files.txt`、`archive.sha256` に記録した。
+
+### 入力ロケールの不足と補完
+
+初回の `io-input` は16構成とも `de_DE.UTF-8` がなく、6群中 locale だけが未実行だった（`io-first.json`、`before-locale.log`）。`locale -a` にあるのは C、C.utf8、POSIX だけ。既存の `io-printf` 検査と同様に、`localedef --no-archive -i de_DE -f UTF-8` で専用作業先にロケールを生成し、そのプロセスの `LOCPATH` で小数点がカンマになることを確認した。
+
+`io-recheck.sh` と `io-recheck.ps1` は `tests/run_compact.ps1 -LibraryOnly` から同じ `io-input` ステップを取得し、`Invoke-CompactValidation` で全16構成を再実行した。exit 0、16/16成功。6群×16構成すべて実行し、各構成で C とドイツ語ロケールを比較した（`io-recheck.log`、`io-final.json`、`after-locale.log`、`target/test-logs/str64-locale/`）。再検証前後のコンパイラ SHA-256 は固定比較と一致。成功済みの23群は元の環境のまま証拠を再利用した。初回の標準検証全体の終了値は1のままで、OS のロケール登録は変更していない。
+
+### 受け入れ条件と証拠の対応
+
+各行の試験名は Windows の6.3と Linux の6.4の `rust.stdout.log` で成功を確認した。重複を除いて38種。数字97〜100は同じ番号の E2E 入力と生成 C、文書名は文書検査、行列・固定比較・ASan は上記の実行ログを指す。判定には診断位置・件数・順序を含む試験と、生成 C の実行結果を使った。
+
+| 要件 | 判定対象 | 両 OS で成功した試験名・補足証拠 |
+|---|---|---|
+| 1.1 | 必ず両分岐を要求 | `borrow_text_rejections`、`borrow_text_utf8_requires_a_branch`、`borrow_text_requires_both_branches_to_leave` |
+| 1.2 | 式の順序・各1回と早期脱出 | `substring_order_propagation_and_cleanup`、`utf8_operands_and_branch_exits` |
+| 1.3 | 成功側だけで該当範囲を使用 | `substring_status_and_utf8_forwarding`、`public_borrowed_text_runs_design_example` |
+| 1.4 | 失敗理由・失敗後の再利用 | `substring_status_and_utf8_forwarding`、`utf8_operands_and_branch_exits` |
+| 1.5 | 成功側の外からの参照を拒否 | `borrow_text_rejections_have_exact_diagnostics` |
+| 1.6 | 端点の変更・移動を拒否し未完了本体を検出 | `borrow_text_header_aliases_and_existing_input_bounds`、`borrow_text_completion_constants_inference_and_returns`、`completion_entry_generic_instance`、`completion_entry_literal` |
+| 2.1 | 借用範囲の先頭から i64 の半開区間 | `borrow_text_rejections_have_exact_diagnostics`、`substring_status_and_utf8_forwarding` |
+| 2.2 | 範囲外判定を優先。定数でも分岐 | `substring_status_and_utf8_forwarding`、97 |
+| 2.3 | 空範囲を含む文字境界の判定 | `substring_status_and_utf8_forwarding`、STD |
+| 2.4 | 空・末尾・NUL を保持 | `substring_status_and_utf8_forwarding`、`borrowed_bytes_lengths_and_c_ranges`、97 |
+| 2.5 | リテラルや呼び出し結果の直接借用を拒否 | `borrow_text_rejections_have_exact_diagnostics` |
+| 3.1 | 指定範囲の独立判定、範囲外読み取りと変更の防止 | `validate_utf8_matches_rust_at_both_page_boundaries`、97、ASan |
+| 3.2 | 全スカラー値・空・NUL の受理 | `validate_utf8_matches_rust_at_both_page_boundaries` |
+| 3.3 | 不正な UTF-8 は全体を拒否 | `validate_utf8_matches_rust_at_both_page_boundaries`、`substring_status_and_utf8_forwarding`、97 |
+| 4.1 | 最後の読み取り後も含む重複の禁止 | `borrow_text_seven_routes_five_exits`、`borrow_text_overlap_boundaries`、`borrow_text_moved_base_is_rejected` |
+| 4.2 | 共有と独立箇所を許可し、外側の保護を継続 | `borrow_text_nested_exits_preserve_outer_loan`、`borrow_text_overlap_boundaries` |
+| 4.3 | 通常・return・?・break・continue の後始末順 | `borrow_text_seven_routes_five_exits`、`utf8_operands_and_branch_exits` |
+| 4.4 | defer の読取り許可・変更拒否 | `borrow_text_seven_routes_five_exits`、`borrowed_bytes_propagating_indices_and_deferred_reads` |
+| 4.5 | 後始末の後は再利用可能 | `borrow_text_loan_lifetime_acceptances`、`utf8_operands_and_branch_exits` |
+| 4.6 | 添字を変更しても対象を維持 | `substring_order_propagation_and_cleanup` |
+| 5.1 | 読み取り専用の転送・再転送 | `borrow_text_forwarding_internal`、`substring_status_and_utf8_forwarding` |
+| 5.2 | 保存・返却・捕捉を拒否 | `borrow_text_value_escape_matrix`、`borrow_text_reference_and_capture_rejections`、言語仕様 |
+| 5.3 | 型引数化・推論・変換を拒否 | `borrow_text_value_escape_matrix`、`strview_declaration_positions_reject_unused_signatures` |
+| 5.4 | 文字・長さ・バイト・比較結果を返却 | `borrowed_iteration_handles_scalars_and_cleanup`、`borrowed_bytes_lengths_and_c_ranges`、`borrowed_comparisons_cover_both_operands_and_all_operators` |
+| 5.5 | 同じ範囲の共有バイト列と長さ付き C 連携 | `borrowed_bytes_lengths_and_c_ranges`、言語仕様 |
+| 5.6 | 外部・公開 C への直接指定を拒否 | `strview_declaration_positions_reject_unused_signatures`、`borrowed_bytes_reject_writes_references_and_c_strings` |
+| 5.7 | 可変化・再代入・直接参照等を拒否 | `strview_mutable_parameter_is_rejected`、`borrow_text_reference_and_capture_rejections`、`borrowed_bytes_reject_writes_references_and_c_strings` |
+| 5.8 | 未使用宣言でも参照型を拒否 | `strview_declaration_positions_reject_unused_signatures` |
+| 5.9 | 借用名への match を拒否し他の照合を維持 | `borrow_text_value_escape_matrix`、`borrowed_comparisons_cover_both_operands_and_all_operators`、言語仕様 |
+| 6.1 | 反復元を1回評価しスカラー値を順に読む | `string_iteration_public_runtime_and_demand`、`next_char_all_scalars_and_guard_page` |
+| 6.2 | NUL・結合文字・4バイト文字も走査 | `borrowed_iteration_handles_scalars_and_cleanup`、97 |
+| 6.3 | continue・break と後始末 | `borrowed_iteration_handles_scalars_and_cleanup`、`string_iteration_public_runtime_and_demand` |
+| 7.1 | 左右4組と6演算子 | `borrowed_comparisons_cover_both_operands_and_all_operators` |
+| 7.2 | 評価順・早期脱出と符号なし辞書順 | `borrowed_comparison_keeps_propagation_and_call_order`、`order_helper_compiles_and_runs` |
+| 7.3 | NUL 以降を含めバイト列そのままで比較 | `string_ordering_public_runtime_and_demand`、`borrowed_comparisons_cover_both_operands_and_all_operators` |
+| 7.4 | str の Ord と明示・推論 | `string_ordering_public_runtime_and_demand`、汎用関数、固定比較 |
+| 8.1 | 両出力の動作・到達時だけの補助関数 | `public_borrowed_text_runs_design_example`、`borrowed_helpers_are_pruned_and_avoid_collisions`、`print_bytes_and_from_utf8_share_one_definition`、行列 |
+| 8.2 | 既存 str、C の終端・埋め込み NUL、予約名 | `strview_is_reserved_at_declaration_names`、`public_borrowed_text_rejections_cover_cli_and_library`、固定比較、c-buffers-and-strings |
+| 8.3 | 入力構築時の診断と停止を維持 | `public_borrowed_text_rejections_cover_cli_and_library`、98、99 |
+| 9.1 | 長さは借用したバイト数 | `borrowed_bytes_lengths_and_c_ranges`、97 |
+| 9.2 | 符号付き・符号なし添字と評価順 | `borrowed_bytes_lengths_and_c_ranges`、`borrowed_bytes_propagating_indices_and_deferred_reads` |
+| 9.3 | 範囲先頭から継続バイトも取得 | `borrowed_bytes_lengths_and_c_ranges`、97 |
+| 9.4 | 負・末尾・空などで読み取り前に停止 | `borrowed_bytes_trap_before_reading_outside_the_view`、100 |
+| 9.5 | 長さ・添字への代入を拒否 | `borrowed_bytes_reject_writes_references_and_c_strings` |
+| 9.6 | 長さ・添字の個別参照を拒否 | `borrowed_bytes_reject_writes_references_and_c_strings` |
+
+### 設計と実装の照合
+
+- `Statement::BorrowText` と `TextSource` は構文解析から意味解析へ渡り、既存の完全式検査と場所の重なり判定を使う。成功側の貸出は `Frame` に置き、7種の書き込み経路と5種の抜け方を再検証した。具体化後の完了検査は `semantic/moves/completion.rs` に分け、通常関数、具体化、無名関数の検査漏れを検出する。
+- 型の記録と到達性から必要な C の名前と補助関数を選ぶ。未使用の `SubstrError` は出力せず、`io.print_bytes` とは検査関数を共有する。既存の `str` の C 表現、添字の停止経路、スライスの規則、C 連携と入出力の契約を維持した。所有文字列や一般のパターン分岐は追加していない。
+- 設計のファイル配置との違いを確認した。`text_operand` と分岐外の `from_utf8` の拒否は、既存の型付け入口がある `semantic/typing.rs` で扱う。`patterns.rs` と `generic_types/uses.rs` は既存の共通走査で両分岐をたどる。入力・両端・結果の退避には専用の `TempRole` 4種を増やさず、`cnames.rs` の `SubstringNames` と `codegen/borrow_text.rs` の文ごとの C ブロックを使った。評価順・入れ子・衝突は上表の試験と5.2・5.4の記録で確認した。freestanding は既存の行列が新しい E2E 入力も列挙し、専用の停止検査は `boundaries.py` が既存のハンドラーを使う。
+- 既存の記録にある差も保持した。ループ更新前の復元は通常終了経路にも必要（1.3）。`Loan.name` は位置と名前が必要なので `Identifier` への参照（4.1）。値を返す入れ子の `if` 条件では既存の `let … in` が有効（3.1・4.3の追加検証）。承認済みの設計・要件は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.4 を `VERIFIED` とした。
