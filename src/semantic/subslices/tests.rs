@@ -62,3 +62,73 @@ fn subslices_type_both_endpoints_without_promoting_their_integer_types() {
         ));
     }
 }
+
+fn diagnostics(source: &str) -> Vec<(String, String)> {
+    let program =
+        crate::parser::Parser::new(crate::lexer::Lexer::new(source.to_owned())).parse_program();
+    crate::semantic::analyze_semantics(&program)
+        .err()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|d| (d.message, source[d.span.start..d.span.end].to_owned()))
+        .collect()
+}
+
+#[test]
+fn endpoints_cannot_move_the_owner_of_the_borrowed_range() {
+    let declarations = "#[move] struct Owner { items: [u8; 4], id: i64 } impl Owner { fn eat(self: Self) -> i64 { return 0; } } fn take(o: Owner) -> i64 { return 0; } fn read(xs: &[u8]) {} fn write(xs: &mut [u8]) {} fn pick(o: &Owner) -> i64 { return 1; }";
+    for (call, place) in [
+        ("read(&o.items[take(o)..2]);", "o.items[take(o)..2]"),
+        ("read(&o.items[0..take(o)]);", "o.items[0..take(o)]"),
+        ("write(&mut o.items[0..o.eat()]);", "o.items[0..o.eat()]"),
+        (
+            "read(&o.items[if c { take(o) } else { 0i64 }..2]);",
+            "o.items[if c { take(o) } else { 0i64 }..2]",
+        ),
+    ] {
+        let source =
+            format!("{declarations} fn f(first: Owner, c: bool) {{ let mut o = first; {call} }}");
+        assert_eq!(
+            diagnostics(&source),
+            [("use of moved value".to_owned(), place.to_owned())],
+            "{call}"
+        );
+    }
+    for call in [
+        "read(&o.items[take(other)..2]); take(o);",
+        "read(&o.items[pick(&o)..2]); take(o); take(other);",
+    ] {
+        let source = format!("{declarations} fn f(o: Owner, other: Owner) {{ {call} }}");
+        assert_eq!(diagnostics(&source), [], "{call}");
+    }
+    let moved = format!("{declarations} fn f(o: Owner) {{ take(o); read(&o.items[0..take(o)]); }}");
+    assert_eq!(
+        diagnostics(&moved),
+        [
+            ("use of moved value".to_owned(), "o.items".to_owned()),
+            ("use of moved value".to_owned(), "o".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn length_does_not_overlap_a_mutably_borrowed_element() {
+    let declarations = "fn touch(x: &mut u8) -> i64 { x += 1u8; return 1; } fn all(xs: &mut [u8]) -> i64 { return 1; } fn add(a: i64, b: i64) -> i64 { return a + b; }";
+    for (parameter, expression) in [
+        ("xs: &mut [u8]", "touch(&mut xs[0]) + xs.len"),
+        ("xs: &mut [u8]", "xs.len + touch(&mut xs[0])"),
+        ("xs: &mut [u8], i: i64", "add(touch(&mut xs[i]), xs.len)"),
+    ] {
+        let source = format!("{declarations} fn f({parameter}) -> i64 {{ return {expression}; }}");
+        assert_eq!(diagnostics(&source), [], "{expression}");
+    }
+    let source =
+        format!("{declarations} fn f(xs: &mut [u8]) -> i64 {{ return all(&mut xs) + xs.len; }}");
+    assert_eq!(
+        diagnostics(&source),
+        [(
+            "place overlaps a mutable reference call in the same full expression".to_owned(),
+            "xs.len".to_owned()
+        )]
+    );
+}
