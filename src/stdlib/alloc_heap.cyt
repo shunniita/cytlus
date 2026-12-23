@@ -1,0 +1,18 @@
+
+#[move] pub struct Heap {}
+
+impl Allocator for Heap {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<Block, Error> {
+        n;
+        return std.Result::<Block, Error>::Err(Error::OutOfMemory());
+    }
+    fn resize(self: &mut Self, b: &mut Block, n: i64) -> std.Result<Unit, Error> {
+        n;
+        return std.Result::<Unit, Error>::Err(Error::OutOfMemory());
+    }
+    fn free(self: &mut Self, b: Block) {}
+}
+
+pub fn heap() -> Heap {
+    return Heap {};
+}

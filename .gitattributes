@@ -22,6 +22,7 @@ tests/std_core_functions/compat/** text eol=lf
 src/stdlib/std.cyt text eol=lf
 src/stdlib/io.cyt text eol=lf
 src/stdlib/io_input.cyt text eol=lf
+src/stdlib/alloc*.cyt text eol=lf
 tests/io_input/*.cyt text eol=lf
 # codegen/io.rs が区切り行を LF 前提で探すため、CRLF のチェックアウトでは panic する。
 src/codegen/io_runtime.c text eol=lf

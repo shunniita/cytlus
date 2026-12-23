@@ -260,6 +260,7 @@ pub struct LoadedProgram {
     pub sources: SourceMap,
     /// This load's bundled io identity is independent of diagnostic paths.
     pub bundled_io_module: Option<ModuleId>,
+    pub bundled_alloc_module: Option<ModuleId>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -359,6 +360,7 @@ enum ModuleInput<'a> {
     BundledStd,
     BundledBytes,
     BundledIo(&'a str),
+    BundledAlloc,
 }
 
 #[derive(Default)]
@@ -381,6 +383,9 @@ struct Loader<'a> {
     profile: TargetProfile,
     bundled_io_source: &'a str,
     bundled_io_module: Option<ModuleId>,
+    /// 公開経路ではまだ同梱 `alloc` を提供しないため、試験用の入口だけが立てる。
+    enable_bundled_alloc: bool,
+    bundled_alloc_module: Option<ModuleId>,
     source_map: SourceMap,
     diagnostics: Vec<Diagnostic>,
     loaded_order: Vec<String>,
@@ -430,6 +435,8 @@ impl<'a> Loader<'a> {
             profile,
             bundled_io_source: include_str!("stdlib/io.cyt"),
             bundled_io_module: None,
+            enable_bundled_alloc: false,
+            bundled_alloc_module: None,
             source_map: SourceMap::new(),
             diagnostics: Vec::new(),
             loaded_order: Vec::new(),
@@ -459,6 +466,7 @@ impl<'a> Loader<'a> {
             Ok(false) if name == "io" && self.profile == TargetProfile::Hosted => {
                 ModuleInput::BundledIo(self.bundled_io_source)
             }
+            Ok(false) if name == "alloc" && self.enable_bundled_alloc => ModuleInput::BundledAlloc,
             Ok(false) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
@@ -510,6 +518,7 @@ impl<'a> Loader<'a> {
             ModuleInput::BundledStd => ("/stdlib/std.cyt", "/stdlib/std.cyt"),
             ModuleInput::BundledBytes => ("/stdlib/bytes.cyt", "/stdlib/bytes.cyt"),
             ModuleInput::BundledIo(_) => (BUNDLED_IO_PATH, BUNDLED_IO_PATH),
+            ModuleInput::BundledAlloc => ("/stdlib/alloc.cyt", "/stdlib/alloc.cyt"),
         };
 
         // 循環 import: 現在探索中の経路に同一ファイルが存在する場合は循環として報告する
@@ -565,6 +574,8 @@ impl<'a> Loader<'a> {
             self.bundled_std = Some(mod_id);
         } else if matches!(input, ModuleInput::BundledIo(_)) {
             self.bundled_io_module = Some(mod_id);
+        } else if matches!(input, ModuleInput::BundledAlloc) {
+            self.bundled_alloc_module = Some(mod_id);
         }
         self.loaded_order.push(file_name.to_string());
         self.active_chain.push(ActiveModule {
@@ -595,6 +606,16 @@ impl<'a> Loader<'a> {
                     include_str!("stdlib/std.cyt").to_owned(),
                     "<cytlus:std>".to_owned(),
                 ));
+            }
+            ModuleInput::BundledAlloc => {
+                let source = match self.profile {
+                    TargetProfile::Hosted => concat!(
+                        include_str!("stdlib/alloc.cyt"),
+                        include_str!("stdlib/alloc_heap.cyt")
+                    ),
+                    TargetProfile::Freestanding => include_str!("stdlib/alloc.cyt"),
+                };
+                return Some((source.to_owned(), "<cytlus:alloc>".to_owned()));
             }
             ModuleInput::BundledBytes => {
                 return Some((
@@ -792,6 +813,21 @@ impl<'a> Loader<'a> {
                 .direct_imports
                 .contains_key(&(import.module, import.name.token.span))
         });
+        if self.profile == TargetProfile::Freestanding
+            && let Some(alloc) = self.bundled_alloc_module
+        {
+            let aliases = crate::io_format::io_aliases(&program, alloc);
+            self.diagnostics.extend(
+                references::heap_references(&program, &aliases)
+                    .into_iter()
+                    .map(|(span, name)| {
+                        Diagnostic::new(
+                            format!("`{name}` is not available in freestanding output"),
+                            span,
+                        )
+                    }),
+            );
+        }
         if self.source_map.files().is_empty() {
             self.source_map.push(self.root_path, "");
         }
@@ -800,8 +836,10 @@ impl<'a> Loader<'a> {
             program,
             sources: std::mem::take(&mut self.source_map),
             bundled_io_module: self.bundled_io_module,
+            bundled_alloc_module: self.bundled_alloc_module,
         };
         loaded.sources.bundled_io_module = loaded.bundled_io_module;
+        loaded.sources.bundled_alloc_module = loaded.bundled_alloc_module;
         (loaded, bundled_std, matches)
     }
 }
@@ -854,6 +892,7 @@ pub(crate) fn resolve_with_test_io(
             true,
             profile,
             Some(io_source),
+            false,
         )
     })
 }
@@ -879,13 +918,42 @@ pub fn compile_program_with_test_io(
     crate::compile_loaded(loaded, std, profile, true)
 }
 
+fn resolve_with_test_alloc(
+    root_path: &str,
+    sources: &dyn ModuleSource,
+    profile: TargetProfile,
+) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
+    crate::iterator_syntax::resolve_syntax(|replay| {
+        load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None, true)
+    })
+}
+
+#[doc(hidden)]
+pub fn load_program_with_test_alloc(
+    root_path: &str,
+    sources: &dyn ModuleSource,
+    profile: TargetProfile,
+) -> Result<LoadedProgram, ProgramFailure> {
+    resolve_with_test_alloc(root_path, sources, profile).map(|(loaded, _)| loaded)
+}
+
+#[doc(hidden)]
+pub fn compile_program_with_test_alloc(
+    root_path: &str,
+    sources: &dyn ModuleSource,
+    profile: TargetProfile,
+) -> Result<String, ProgramFailure> {
+    let (loaded, std) = resolve_with_test_alloc(root_path, sources, profile)?;
+    crate::compile_loaded(loaded, std, profile, true)
+}
+
 pub(crate) fn load_provisional_iterators(
     root_path: &str,
     sources: &dyn ModuleSource,
     replay: &Replays,
     profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None)
+    load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None, false)
 }
 
 pub(crate) fn load_provisional_iterators_without_local_std_check(
@@ -894,7 +962,7 @@ pub(crate) fn load_provisional_iterators_without_local_std_check(
     replay: &Replays,
     profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, false, profile, None)
+    load_provisional_iterators_with_check(root_path, sources, replay, false, profile, None, false)
 }
 
 fn load_provisional_iterators_with_check(
@@ -904,6 +972,7 @@ fn load_provisional_iterators_with_check(
     check_local_std: bool,
     profile: TargetProfile,
     bundled_io_source: Option<&str>,
+    enable_bundled_alloc: bool,
 ) -> ProvisionalSyntax {
     let (root_dir, root_file_name) = sources.split_root_path(root_path);
     let mut loader = Loader::with_local_std_check(
@@ -917,6 +986,7 @@ fn load_provisional_iterators_with_check(
     if let Some(source) = bundled_io_source {
         loader.bundled_io_source = source;
     }
+    loader.enable_bundled_alloc = enable_bundled_alloc;
     let (mut loaded, bundled_std, matches) = loader.load_syntax(root_file_name);
     if loader.diagnostics.is_empty() || !loader.iterator_candidates.is_empty() {
         associated_paths::classify(&mut loaded.program, &matches);
