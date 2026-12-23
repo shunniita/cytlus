@@ -151,6 +151,29 @@ error: `bool` does not satisfy built-in bound `Ord`
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ```
 
+## 部分文字列の失敗理由
+
+部分文字列の取得に失敗すると、`else` の後に書いた名前に `std.SubstrError` が入ります。範囲外なら `OutOfRange`、範囲内でも端点が UTF-8 の継続バイトの位置なら `NotBoundary` です。次の例では「あ」の途中から切り出そうとするため、`NotBoundary` に一致します。
+
+<!-- traits-example: std-core-substring-error -->
+```cytlus
+fn main() -> i32 {
+    let s = "AあB";
+    if let part = s[2..4] {
+        return 1;
+    } else reason {
+        return match (reason) {
+            std.SubstrError::OutOfRange() => 2,
+            std.SubstrError::NotBoundary() => 0,
+        };
+    }
+}
+```
+
+終了コードは0です。
+
+原因を区別しない場合は `else { ... }` と書きます。[`strview::from_utf8`](LANGUAGE_SPEC.md#借用文字列) の失敗は UTF-8 が不正な場合に限られ、失敗理由の名前は付けません。
+
 ## 交換
 
 `std.swap::<T>(a, b)` は、二つの可変参照 `&mut T` が指す場所の値を交換します。呼び出し後、`a` の場所には呼び出し前の `b` の値が入り、`b` の場所には呼び出し前の `a` の値が入ります。戻り値はありません。

@@ -661,3 +661,15 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 - Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,583件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
 
 独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.1 を `VERIFIED` とした。
+
+## Task 6.2　利用例と移行（2026-12-23）
+
+開始版は `e714cc8`、作業ツリーに変更なし。対象は要件1.1、5.2、5.5、5.9、7.4、8.2。証拠は外部作業領域 `str62-1797979001032/` の `code.patch`、`changes.json`、`exits.txt` と各ログ。
+
+- 日英 README に借用の入口、比較による照合と予約名の改名を追加。言語仕様の文字列節と未実装一覧には部分文字列を未対応とする記述が残っていた。借りた範囲を読む手順に更新し、型名の予約・型一覧・走査・C 表現にも反映した。
+- `python3 -B tests/str_operations/docs.py target/debug/cytlusc.exe <evidence>/examples2` は言語仕様の例が未登録のとき exit 1（`red.log`）。公開 CLI の `main.cyt:1:42` の診断を記載し（`diag.log`）、比較時に CLI が付ける最後の空行も含めるよう修正した（`green.log` → `green2.log`、exit 1→0）。借用値を返せない診断1件の全文、終了値1と空の標準出力を確認した。比較例と埋め込み NUL を含む長さ付き C 連携例は GCC・Clang 各2件で終了値0。
+- `python3 -B tests/generic_types/docs.py --generic-functions` は `str` を指定・推論して順序比較する例を含む23ブロック（受理10・拒否13）、exit 0（`generic.log`）。`python3 -B tests/run_docs.py` は標準ライブラリの `std.SubstrError` の照合と新規検査を含む21/21成功、exit 0（`docs.log`）。
+- cccc 1.8.0 の表・JSON は各 exit 0、解析エラー0。既存 Python 1ファイル1関数の `main` は認知16/循環9のまま。新規 Python 1ファイル2関数は `examples` 4/5、`main` 14/11。Markdown と JSON は対象外。
+- Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,583件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.2 を `VERIFIED` とした。
