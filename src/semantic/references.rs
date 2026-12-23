@@ -19,11 +19,9 @@ impl ReferencePlacePath {
                     (PlaceProjection::Index(Some(a)), PlaceProjection::Index(Some(b))) => a == b,
                     (PlaceProjection::Index(None), PlaceProjection::Index(_))
                     | (PlaceProjection::Index(_), PlaceProjection::Index(None)) => true,
-                    // 同じrootの同じ段は型が同じなので、fieldと添字が並ぶことはない。
+                    // 要素と並ぶfieldは `.len` だけで、要素の更新では変わらない。
                     (PlaceProjection::Field(_), PlaceProjection::Index(_))
-                    | (PlaceProjection::Index(_), PlaceProjection::Field(_)) => {
-                        unreachable!("projections of one root differ in kind at the same depth")
-                    }
+                    | (PlaceProjection::Index(_), PlaceProjection::Field(_)) => false,
                 })
     }
 }
