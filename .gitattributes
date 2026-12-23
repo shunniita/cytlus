@@ -38,3 +38,7 @@ tests/c_internal_linkage/compat/**/*.gz   binary
 tests/c_internal_linkage/compat/library_entry/* text eol=lf
 tests/c_internal_linkage/compat/runtime/*       text eol=lf
 tests/c_internal_linkage/compat/oracle/*        text eol=lf
+
+# allocator の互換比較は開始版のbyte列を固定するので、checkoutでも改行を変えない。
+tests/allocator/compat/names/** text eol=lf
+tests/allocator/compat/*.gz     binary

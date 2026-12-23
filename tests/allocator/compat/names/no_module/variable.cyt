@@ -1,0 +1,2 @@
+struct S { fixed: i64, heap: i64 }
+fn main() -> i32 { let alloc = S { fixed: 1, heap: 2 }; if alloc.fixed + alloc.heap != 3 { return 1; } return 0; }

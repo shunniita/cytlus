@@ -1,0 +1,2 @@
+import alloc;
+fn main() -> i32 { let mut a = alloc.fixed(64); alloc.finish(a); return 0; }

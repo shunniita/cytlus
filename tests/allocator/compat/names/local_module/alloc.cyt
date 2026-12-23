@@ -1,0 +1,9 @@
+pub enum Error { OutOfMemory, Other }
+pub struct Block { len: i64, data: u8 }
+pub struct Fixed { top: i64 }
+pub struct Heap { count: i64 }
+pub trait Allocator { fn alloc(self: &mut Self, n: i64) -> i64; }
+impl Allocator for Heap { fn alloc(self: &mut Self, n: i64) -> i64 { self.count += n; return self.count; } }
+pub fn fixed(n: i64) -> Fixed { return Fixed { top: n }; }
+pub fn heap() -> Heap { return Heap { count: 1 }; }
+pub fn finish(a: Fixed) -> i64 { return a.top; }

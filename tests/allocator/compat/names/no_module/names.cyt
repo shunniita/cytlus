@@ -1,0 +1,22 @@
+enum Error { OutOfMemory }
+struct Block { len: i64, owner: i64, start: u64 }
+#[move] struct Fixed { top: i64 }
+#[move] struct Heap { live: i64 }
+trait Allocator { fn alloc(self: &mut Self, n: i64) -> Block; fn free(self: &mut Self, b: Block); }
+impl Allocator for Fixed {
+    fn alloc(self: &mut Self, n: i64) -> Block { self.top += n; return Block { len: n, owner: 1, start: 2 }; }
+    fn free(self: &mut Self, b: Block) { self.top -= b.len; }
+}
+fn alloc(n: i64) -> i64 { return n; }
+fn fixed(n: i64) -> Fixed { return Fixed { top: n }; }
+fn heap() -> Heap { return Heap { live: 0 }; }
+fn finish(a: Fixed) -> i64 { return a.top; }
+fn resize(b: &mut Block, n: i64) { b.len = n; }
+#[export] fn handle(cytlus_alloc: i64, malloc_: i64) -> i64 {
+    let mut a = fixed(cytlus_alloc);
+    let mut b = a.alloc(alloc(malloc_));
+    resize(&mut b, 1);
+    a.free(b);
+    return finish(a);
+}
+fn main() -> i32 { let h = heap(); return 0; }
