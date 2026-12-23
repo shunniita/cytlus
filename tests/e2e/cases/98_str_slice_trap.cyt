@@ -1,0 +1,9 @@
+// expect: trap
+fn check(buf: &[u8]) -> i32 {
+    if let t = strview::from_utf8(&buf[0..9]) { return 0; } else { return 0; }
+}
+
+fn main() -> i32 {
+    let buf: [u8; 5] = [65, 66, 67, 68, 69];
+    return check(&buf);
+}

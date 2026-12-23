@@ -21,6 +21,11 @@ fn public_borrowed_text_rejections_cover_cli_and_library() {
     let root = test_directory("reject");
     for (fragment, needle, message) in [
         (
+            "fn fixed() { let buf: [u8; 5] = [1, 2, 3, 4, 5]; if let t = strview::from_utf8(&buf[0..9]) {} else {} }",
+            "9",
+            "subslice endpoint `9` is out of range for array of length 5",
+        ),
+        (
             "struct S { value: strview }",
             "strview",
             "`strview` is only allowed as a function parameter type",

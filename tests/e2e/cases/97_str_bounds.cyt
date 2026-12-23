@@ -1,0 +1,38 @@
+// expect: 0
+import std;
+
+fn check(buf: &[u8]) -> i32 {
+    if let t = strview::from_utf8(&buf) {
+        if t != "A\0あ" || t.len != 5 || t[4] != 130 { return 1; }
+        let mut count = 0;
+        for c in t { count += 1; }
+        if count != 3 { return 2; }
+        if let end = t[5..5] {
+            if end != "" { return 3; }
+        } else { return 4; }
+    } else { return 5; }
+    return 0;
+}
+
+fn main() -> i32 {
+    let s = "AあB";
+    if let t = s[0..9] { return 6; } else reason {
+        if match (reason) {
+            std.SubstrError::OutOfRange() => false,
+            std.SubstrError::NotBoundary() => true,
+        } { return 7; }
+    }
+
+    // 同じ5バイトを割当末尾と不正バイトの直前で読む。
+    let tail: [u8; 5] = [65, 0, 227, 129, 130];
+    let middle: [u8; 7] = [255, 65, 0, 227, 129, 130, 255];
+    if check(&tail) != 0 { return 8; }
+    if check(&middle[1..6]) != 0 { return 9; }
+    if let bad = strview::from_utf8(&middle[1..7]) { return 10; } else {}
+    let cut: [u8; 2] = [227, 129];
+    if let bad = strview::from_utf8(&cut) { return 11; } else {}
+    if let empty = strview::from_utf8(&tail[5..5]) {
+        if empty.len != 0 { return 12; }
+    } else { return 13; }
+    return 0;
+}

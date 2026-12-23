@@ -648,3 +648,16 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 - `cargo test --test cli header_cases_never_reuse_existing_directories` で同じ名前から同じパスが2度返ることを再現した（`cli-red.log`、exit 101。ログ判定コマンドの引数誤りはログ原文と引数を直した検索で補完）。`tests/cli.rs` の試験用ヘルパーを、ディレクトリを新規作成し衝突時のみ連番を進める方式にした。既存データを削除せず、`cargo test --test cli` で新規試験と失敗2件を含む41件すべて成功、書式と Clippy も exit 0（`cli.patch`、`cli.json`、`cli-green.log`、`cli-fmt.log`、`cli-clippy.log`）。cccc は同条件で前後とも exit 0、1ファイル63→64関数、解析エラー0、`header_case` は0/1→3/5。ほかの群は検証対象に変更がないため上記の成功ログを再利用した。
 
 独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 5.4 を `VERIFIED` とした。
+
+## Task 6.1　既存の範囲検査と UTF-8 入力境界（2026-12-23）
+
+開始版は `3949b6d`、作業ツリーに変更なし。要件2.2、3.1、3.3、8.3、9.4。証拠は外部作業領域 `str61-1797979001032/`（`code.patch`、`changes.json`、`exits.txt`）。試験だけを追加した。
+
+- `cargo test --test str_operations public_borrowed_text_rejections` が成功。長さ5の固定長配列では端点9だけを指す診断1件を CLI・ライブラリで照合した（`fixed.log`）。長さ5の文字列は `OutOfRange` に分岐して終了値0、長さ5のスライスは検査前に停止、基底の添字と借用範囲の直後の添字でも停止する。停止対象は失敗側に進んでも0を返すので誤って通らない。
+- `pwsh -NoProfile -File tests/snapshot/run_snapshot.ps1` は追加直後に期待出力のない4件で exit 1（`red.log`）。生成 C の端点・長さ・タグ・添字の検査順を確認し、新規4件だけを固定。全140件成功、未検証0件（`snapshot.log`）。`tests/e2e/run_e2e.ps1 -Filter '*_str_*'` は C11 の GCC・Clang（O2）、MSVC（O0）で各4件成功。97 は0、98・99・100 は各 -1073740791（`gcc.log`、`clang.log`、`msvc.log`）。
+- `python3 -B tests/str_operations/boundaries.py target/debug/cytlusc.exe --cc C:/msys64/clang64/bin/clang.exe --sanitize <address|undefined> --scratch <新規ディレクトリ>` は両方 exit 0（`final-clang64-*.log` と同名のディレクトリ）。不正バイトに挟まれた入力、割当末尾までの5バイト、末尾の空範囲、途中切れで両出力が0。freestanding の停止3件はハンドラーの印1回と終了値42。別コピーの検出対照は ASan で末尾の1バイト読み越し、UBSan で符号付き加算のオーバーフローを検出し各1。初回の ASan 対照は15秒でタイムアウトした。同じバイナリでシンボル解決等を抑え、5バイトの配列の直後の読み越しを確認した（`asan-probe.log`）。この設定は対照だけに適用した。
+- Task 1.1 の最小プログラムが通った UCRT64 Clang の UBSan は、生成 C ではランタイム記号が未解決となりリンク失敗（`final-ucrt64-undefined.log`）。別の resource-dir を指定した試行もリンクできなかった。Clang64 での成功と区別し、未実行の構成を成功に含めていない。Linux 側の実行結果は Task 6.4 に記録する。
+- cccc 1.8.0 の表・JSON は全て exit 0、解析エラー0。既存 Rust 1ファイル9関数で `public_borrowed_text_rejections_cover_cli_and_library` は認知18/循環7のまま。新規 C と Python の5ファイル29関数、`run_case` 15/13、`negative_control` 3/3、生成 C の `cytlus_entry_body` 最大30/23。Cytlus 入力4件は未対応で計測外。
+- Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,583件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.1 を `VERIFIED` とした。
