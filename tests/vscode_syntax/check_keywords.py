@@ -25,6 +25,11 @@ def main():
     assert expected, "lookup_ident has no keyword entries"
 
     repository = grammar["repository"]
+    named_type = repository["named-built-in-types"]["match"]
+    for name in ("str", "strview", "char"):
+        assert re.fullmatch(named_type, name), f"Missing built-in type: {name}"
+        assert not re.search(named_type, name + "_field"), f"Partial type match: {name}"
+
     keyword_rules = [
         *repository["keywords"]["patterns"], repository["types"], repository["constants"]
     ]

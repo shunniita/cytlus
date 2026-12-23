@@ -390,7 +390,7 @@
     },
     "named-built-in-types": {
       "name": "support.type.primitive.cytlus",
-      "match": "\\b(Unit|str|c_char|c_schar|c_uchar|c_short|c_ushort|c_int|c_uint|c_long|c_ulong|c_longlong|c_ulonglong)\\b"
+      "match": "\\b(Unit|str|strview|char|c_char|c_schar|c_uchar|c_short|c_ushort|c_int|c_uint|c_long|c_ulong|c_longlong|c_ulonglong)\\b"
     },
     "type-definition": {
       "match": "\\b(struct|enum|trait)\\s+([[:alpha:]_][[:alpha:]_0-9]*)\\b",
