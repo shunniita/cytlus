@@ -2167,8 +2167,9 @@ fn type_expression_inner(
         } => {
             if let Some(typed) = type_bytes_object(array, cx) {
                 if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
+                    let ty = cx.show(&typed.object_type);
                     cx.report(
-                        "borrow the bytes of a `str` as `&s.bytes`".to_string(),
+                        format!("borrow the bytes of a `{ty}` as `&s.bytes`"),
                         expr.span(),
                     );
                     return TypeResult::Poisoned;
@@ -3388,8 +3389,9 @@ fn type_str_bytes_argument(
         return None;
     }
     if access == ReferenceAccess::Mutable {
+        let ty = cx.show(&object_type);
         cx.report(
-            "the bytes of a `str` cannot be modified".to_string(),
+            format!("the bytes of a `{ty}` cannot be modified"),
             argument,
         );
         return None;
@@ -3729,8 +3731,9 @@ fn reference_place(
         return None;
     }
     if contains_str_projection(place, cx) {
+        let ty = projected_text_type(place, cx);
         cx.report(
-            "reference argument requires a place; str bytes and length are not places".to_string(),
+            format!("reference argument requires a place; `{ty}` bytes and length are not places"),
             amp,
         );
         return None;
@@ -3763,6 +3766,16 @@ fn is_slice_length(expression: &Expression, cx: &TypingContext<'_>) -> bool {
     matches!(expression, Expression::MemberAccess { object, member, .. }
         if member.value == "len" && matches!(object.as_ref(), Expression::Identifier(name)
             if matches!(cx.scopes.resolved_binding_type(&name.value), Some(ResolvedType::Slice { .. }))))
+}
+
+/// `strview` は保存できないので、根の名前が借用文字列でなければ射影元は `str` に決まる。
+fn projected_text_type(place: &Expression, cx: &TypingContext<'_>) -> &'static str {
+    match place {
+        Expression::MemberAccess { object: base, .. }
+        | Expression::IndexAccess { array: base, .. } => projected_text_type(base, cx),
+        _ if borrowed_name(place, cx) => "strview",
+        _ => "str",
+    }
 }
 
 fn contains_str_projection(expression: &Expression, cx: &TypingContext<'_>) -> bool {
@@ -5984,8 +5997,9 @@ fn type_index_access(
     let coverage_before = cx.matches.coverage_diagnostics.len();
     let array_type = if let Some(typed) = type_bytes_object(array, cx) {
         if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
+            let ty = cx.show(&typed.object_type);
             cx.report(
-                "index the `str` directly with `s[i]` to read one byte".to_string(),
+                format!("index the `{ty}` directly with `s[i]` to read one byte"),
                 chain,
             );
             return TypeResult::Poisoned;
@@ -6214,16 +6228,14 @@ fn type_member_of(
         return TypeResult::Poisoned;
     }
     if matches!(object_type, ResolvedType::Str | ResolvedType::StrView) {
+        let ty = cx.show(&object_type);
         if member.value == "bytes" {
-            cx.report(
-                "borrow the bytes of a `str` as `&s.bytes`".to_string(),
-                chain,
-            );
+            cx.report(format!("borrow the bytes of a `{ty}` as `&s.bytes`"), chain);
             return TypeResult::Poisoned;
         }
         if member.value != "len" {
             cx.report(
-                format!("`str` has no member `{}`", member.value),
+                format!("`{ty}` has no member `{}`", member.value),
                 member.token.span,
             );
             return TypeResult::Poisoned;
@@ -6791,8 +6803,9 @@ fn type_assign(
     };
     // `str` の内容は束縛の可変性によらず不変なので、可変性の診断より先に拒否する。
     if cx.strings.index_at(left.span()).is_some() || cx.strings.is_length(left.span()) {
+        let ty = projected_text_type(left, cx);
         cx.report(
-            "the bytes and length of a `str` cannot be assigned".to_string(),
+            format!("the bytes and length of a `{ty}` cannot be assigned"),
             left.span(),
         );
         operand_type(value, Some(&target), cx);
@@ -6905,8 +6918,9 @@ fn type_compound_assign(
 
     // `str` の内容は束縛の可変性によらず不変なので、可変性の診断より先に拒否する。
     if cx.strings.index_at(left.span()).is_some() || cx.strings.is_length(left.span()) {
+        let ty = projected_text_type(left, cx);
         cx.report(
-            "the bytes and length of a `str` cannot be assigned".to_string(),
+            format!("the bytes and length of a `{ty}` cannot be assigned"),
             left.span(),
         );
         operand_type(right, Some(&left_ty), cx);
