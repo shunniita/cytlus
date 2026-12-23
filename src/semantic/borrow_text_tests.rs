@@ -540,8 +540,8 @@ fn borrow_text_completion_constants_inference_and_returns() {
 #[test]
 fn borrowed_bytes_reject_writes_references_and_c_strings() {
     use crate::diagnostic::{Diagnostic, Span};
-    let write = "the bytes and length of a `str` cannot be assigned";
-    let address = "reference argument requires a place; str bytes and length are not places";
+    let write = "the bytes and length of a `strview` cannot be assigned";
+    let address = "reference argument requires a place; `strview` bytes and length are not places";
     let prefix = r#"extern "C" fn c(s: str); fn byte(b: &u8) {} fn len(n: &i64) {} fn mbyte(b: &mut u8) {} fn mlen(n: &mut i64) {} fn bytes(b: &mut [u8]) {} fn f(t: strview) { "#;
     for (statement, at, message) in [
         ("t.len = 0;", "t.len", write),
@@ -554,8 +554,24 @@ fn borrowed_bytes_reject_writes_references_and_c_strings() {
         (
             "bytes(&mut t.bytes);",
             "&mut t.bytes",
-            "the bytes of a `str` cannot be modified",
+            "the bytes of a `strview` cannot be modified",
         ),
+        (
+            "t.bytes;",
+            "t.bytes",
+            "borrow the bytes of a `strview` as `&s.bytes`",
+        ),
+        (
+            "t.bytes[0..1];",
+            "t.bytes[0..1]",
+            "borrow the bytes of a `strview` as `&s.bytes`",
+        ),
+        (
+            "t.bytes[0];",
+            "t.bytes[0]",
+            "index the `strview` directly with `s[i]` to read one byte",
+        ),
+        ("t.size;", "size", "`strview` has no member `size`"),
         (
             "c(t);",
             "t",

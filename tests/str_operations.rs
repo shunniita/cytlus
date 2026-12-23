@@ -43,7 +43,7 @@ fn public_borrowed_text_rejections_cover_cli_and_library() {
         (
             "fn unused(t: strview) { t.len = 0; }",
             "t.len",
-            "the bytes and length of a `str` cannot be assigned",
+            "the bytes and length of a `strview` cannot be assigned",
         ),
     ] {
         let start = fragment.rfind(needle).unwrap();
