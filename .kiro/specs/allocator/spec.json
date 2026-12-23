@@ -1,9 +1,9 @@
 {
   "feature_name": "allocator",
   "created_at": "2026-12-23T06:14:02Z",
-  "updated_at": "2026-12-23T14:00:55Z",
+  "updated_at": "2026-12-23T15:33:36Z",
   "language": "ja",
-  "phase": "design-generated",
+  "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -18,10 +18,17 @@
     },
     "design": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 Opus と Neon の設計レビュー（ともに条件付きで可）の後、利用者が指摘を修正してから次の作業へ進むよう指示。タスク分解のための仮承認。正式承認は保留。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "81e5f5e69b9a5c4e17f574ac09e51fd093e35567821b1fcf11b0d1ee1e127526",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-23T15:33:36Z"
     },
     "tasks": {
-      "generated": false,
+      "generated": true,
       "approved": false
     }
   },
