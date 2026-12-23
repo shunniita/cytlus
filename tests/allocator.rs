@@ -511,3 +511,6 @@ fn c_returns_and_raw_addresses_cannot_become_blocks() {
 
 #[path = "allocator/ownership.rs"]
 mod ownership;
+
+#[path = "allocator/fixed.rs"]
+mod fixed;

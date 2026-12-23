@@ -317,7 +317,7 @@ pub(crate) fn classify_provisional_sources(
     step_sites: &HashSet<usize>,
     formats: Option<&crate::io_format::SharedFormats>,
 ) -> HashMap<usize, SourceClassification> {
-    let preparation = const_eval::prepare(program);
+    let preparation = const_eval::prepare_with_alloc(program, sources.bundled_alloc_module);
     let (bodies, _, _, _) = generic_types::type_declaration_bodies(
         program,
         checked,

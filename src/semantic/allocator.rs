@@ -1,7 +1,8 @@
 use super::*;
 use crate::ast::Import;
+use evaluation::{CallOperand, TypedOperand};
 use io::{import_span, plain_enum, unique};
-use typing::TypingContext;
+use typing::{Expectation, TypeResult, TypingContext, TypingOwner};
 
 const INCONSISTENT: &str = "internal error: inconsistent bundled alloc declarations";
 
@@ -23,6 +24,49 @@ pub(super) struct AllocBindings {
     finish: FunctionId,
     /// freestanding では宣言ごと読み込まれない。
     heap: Option<AllocSource>,
+}
+
+/// 1つの固定領域。汎用関数の具体化をまたいで、元の呼び出し位置ごとに1つです。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FixedSite {
+    pub(crate) module: ModuleId,
+    pub(crate) source: Span,
+    pub(crate) capacity: u64,
+}
+
+pub(super) fn type_fixed_call(
+    call: Span,
+    callee: FunctionId,
+    signature: &FunctionSignature,
+    argument: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> TypeResult {
+    let span = argument.span();
+    let capacities = &cx.globals.constants.capacities;
+    // 値がない位置は、容量または外側の定数式として診断済み。
+    let Some(&Some(capacity)) = capacities.get(&(span.start, span.end)) else {
+        return TypeResult::Poisoned;
+    };
+    let expectation = match argument {
+        Expression::IntegerLiteral { .. } => Expectation::Value(&signature.params[0].ty),
+        _ => Expectation::AnyValue,
+    };
+    let Some(ty) = typing::resolve_value(argument, expectation, cx) else {
+        return TypeResult::Poisoned;
+    };
+    if let TypingOwner::Body(body) = cx.owner {
+        let site = FixedSite {
+            module: cx.current_module,
+            source: call,
+            capacity,
+        };
+        cx.body_analyses
+            .get_mut(body)
+            .fixed_sites
+            .insert(call, site);
+    }
+    let operand = CallOperand::Value(TypedOperand { span, ty });
+    typing::finish_typed_call(call, Some(callee), signature, vec![operand], cx)
 }
 
 pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
@@ -65,6 +109,10 @@ pub(super) fn report_internal_use(
 }
 
 impl AllocBindings {
+    pub(super) fn creates_fixed(&self, id: FunctionId) -> bool {
+        self.fixed.create == id
+    }
+
     /// 宣言上は空の構造体なので、生成する表現が必ず占めるバイト数を返します。
     pub(super) fn size_lower_bound(&self, id: StructId) -> u64 {
         // 長さと先頭位置に8バイトずつ、ポインター2つに最低1バイトずつ。

@@ -4264,6 +4264,12 @@ fn type_call(
         }
         CallSignature::Rejected => None,
     };
+    if let (Some(signature), [capacity]) = (&signature, arguments)
+        && let Some(alloc) = &cx.globals.alloc
+        && alloc.creates_fixed(id)
+    {
+        return super::allocator::type_fixed_call(call, id, signature, capacity, cx);
+    }
     check_call_arguments(
         call,
         Some(id),
@@ -4589,7 +4595,7 @@ fn type_callback_argument(
     true
 }
 
-fn finish_typed_call(
+pub(super) fn finish_typed_call(
     site: Span,
     callee: Option<FunctionId>,
     signature: &FunctionSignature,

@@ -896,6 +896,7 @@ pub(crate) fn analyze_program_with_sources<'a>(
             Vec::new(),
         )
     };
+    semantic.check_fixed_sites();
     let functions = program
         .functions
         .iter()

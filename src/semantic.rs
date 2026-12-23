@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 
 // 型の規則は走査から切り出して置きます。走査そのものは本ファイルが持ちます。
 mod allocator;
+pub(crate) use allocator::FixedSite;
 pub(crate) mod associated_paths;
 mod bodies;
 mod c_callbacks;
@@ -789,6 +790,21 @@ impl SemanticModel {
         self.body_analyses.get(id)
     }
 
+    pub(crate) fn fixed_site(&self, body: crate::types::BodyId, call: Span) -> Option<FixedSite> {
+        self.body_analysis(body)?.fixed_sites.get(&call).copied()
+    }
+
+    pub(crate) fn check_fixed_sites(&self) {
+        let Some(alloc) = &self.alloc else { return };
+        for (body, call, target) in self.body_analyses.direct_calls() {
+            assert_eq!(
+                self.fixed_site(body, call).is_some(),
+                alloc.creates_fixed(target),
+                "a fixed allocator call must have exactly one capacity"
+            );
+        }
+    }
+
     pub(crate) fn callback_arguments(&self) -> Vec<(crate::types::BodyId, Span, FunctionId)> {
         self.body_analyses.callback_arguments()
     }
@@ -1210,7 +1226,8 @@ pub(crate) fn analyze_for_compilation_with_sources(
     sources: Option<&crate::source_map::SourceMap>,
     formats: Option<&crate::io_format::SharedFormats>,
 ) -> Result<SemanticModel, Vec<crate::diagnostic::Diagnostic>> {
-    let preparation = const_eval::prepare(program);
+    let preparation =
+        const_eval::prepare_with_alloc(program, sources.and_then(|s| s.bundled_alloc_module));
     analyze_prepared_pipeline(
         program,
         checked,
@@ -1407,7 +1424,8 @@ pub(crate) fn analyze_function_instances_with_sources(
     formats: Option<&crate::io_format::SharedFormats>,
     switched_by_bundled_std: bool,
 ) -> Result<FunctionInstances, Vec<crate::diagnostic::Diagnostic>> {
-    let preparation = const_eval::prepare(program);
+    let preparation =
+        const_eval::prepare_with_alloc(program, sources.and_then(|s| s.bundled_alloc_module));
     analyze_prepared_function_instances(
         program,
         checked,

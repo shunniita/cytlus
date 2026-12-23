@@ -322,3 +322,112 @@ fn size_lower_bounds_match_the_generated_representation_and_propagate() {
         }
     }
 }
+
+/// 具体化した本体と汎用宣言の本体ごとに、`fixed` の呼び出しと固定領域の対応を返します。
+fn fixed_sites(loaded: &LoadedProgram) -> Vec<(crate::types::BodyId, Span, FixedSite)> {
+    let model = semantic(loaded);
+    let fixed = model.alloc.as_ref().unwrap().fixed.create;
+    let mut sites: Vec<_> = model
+        .body_analyses
+        .direct_calls()
+        .filter(|&(_, _, target)| target == fixed)
+        .map(|(body, call, _)| (body, call, model.fixed_site(body, call).unwrap()))
+        .collect();
+    sites.sort_by_key(|(_, call, _)| call.start);
+    sites
+}
+
+fn call_at(source: &str, call: &str, index: usize) -> Span {
+    let (start, _) = source.match_indices(call).nth(index).unwrap();
+    Span::new(start, start + call.len())
+}
+
+#[test]
+fn capacities_are_recorded_without_other_constants() {
+    let constants = "const N: u8 = 3; const fn twice(n: u64) -> u64 { return n * 2; }";
+    for profile in PROFILES {
+        for (declarations, argument, capacity) in [
+            ("", "1", 1),
+            ("", "64", 64),
+            ("", "0x10", 16),
+            ("", "8 * 4", 32),
+            ("", "9223372036854775807", i64::MAX as u64),
+            ("", "9223372036854775806u64 + 1", i64::MAX as u64),
+            (constants, "N", 3),
+            (constants, "twice(2147483648) + 1", (1 << 32) + 1),
+        ] {
+            let call = format!("alloc.fixed({argument})");
+            let source =
+                format!("import alloc; {declarations} fn unused() {{ alloc.finish({call}); }}");
+            let loaded = load_with(&source, profile);
+            assert_eq!(
+                loaded.program.const_syntax.is_some(),
+                !declarations.is_empty()
+            );
+            let at = call_at(&source, &call, 0);
+            let site = FixedSite {
+                module: ModuleId(0),
+                source: at,
+                capacity,
+            };
+            let sites: Vec<_> = fixed_sites(&loaded)
+                .into_iter()
+                .map(|(_, call, site)| (call, site))
+                .collect();
+            assert_eq!(sites, [(at, site)], "{profile:?} {argument}");
+        }
+    }
+}
+
+#[test]
+fn instances_share_the_site_of_their_source_position() {
+    use crate::types::{BodyId, BodyOwner};
+    let source = "import alloc;
+        fn make<T>(x: T) { alloc.finish(alloc.fixed(8)); alloc.finish(alloc.fixed(8)); }
+        fn nested<T>(x: T) { let g = fn() -> Unit { alloc.finish(alloc.fixed(8)); }; g(); }
+        fn f() { make(1); make(true); nested(1); nested(true); }";
+    for profile in PROFILES {
+        let sites = fixed_sites(&load_with(source, profile));
+        for index in 0..3 {
+            let at = call_at(source, "alloc.fixed(8)", index);
+            let bodies: Vec<_> = sites
+                .iter()
+                .filter(|(_, call, _)| *call == at)
+                .map(|(body, _, site)| {
+                    let expected = FixedSite {
+                        module: ModuleId(0),
+                        source: at,
+                        capacity: 8,
+                    };
+                    assert_eq!(*site, expected);
+                    assert_eq!(matches!(body, BodyId::Literal { .. }), index == 2);
+                    *body
+                })
+                .collect();
+            let concrete: HashSet<_> = bodies
+                .iter()
+                .filter(|body| matches!(body.owner(), BodyOwner::Concrete(_)))
+                .collect();
+            assert_eq!(concrete.len(), 2, "{profile:?} {index}: {bodies:?}");
+        }
+    }
+}
+
+#[test]
+fn capacities_follow_the_module_and_not_the_import_name() {
+    let mut loaded = load_with(
+        "import alloc; import mem; fn f() { alloc.finish(mem.fixed(0)); }",
+        TargetProfile::Hosted,
+    );
+    let alloc = loaded.bundled_alloc_module.unwrap();
+    let import = loaded
+        .program
+        .imports
+        .iter_mut()
+        .find(|i| i.name.value == "mem")
+        .unwrap();
+    import.target_module = alloc;
+    let errors = errors(&loaded);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0].0, "a fixed allocator cannot have zero capacity");
+}

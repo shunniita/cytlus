@@ -1,6 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::ast::{FunctionDef, FunctionOwner, Identifier, ModuleId, Program, Statement};
+use crate::ast::{
+    ConstSyntax, FunctionDef, FunctionOwner, Identifier, ModuleId, Program, Statement,
+};
 use crate::diagnostic::{SemanticDiagnostic as Diagnostic, Span};
 use crate::types::{FunctionId, ParameterPassing, ParameterType, ResolvedType};
 
@@ -57,11 +59,11 @@ impl ConstIndex {
         }
     }
 
-    pub(crate) fn collect(program: &Program, diagnostics: &mut Vec<Diagnostic>) -> Self {
-        let syntax = program
-            .const_syntax
-            .as_ref()
-            .expect("new syntax is present");
+    pub(crate) fn collect(
+        program: &Program,
+        syntax: &ConstSyntax,
+        diagnostics: &mut Vec<Diagnostic>,
+    ) -> Self {
         let mut result = Self::collect_name_conflicts(program, diagnostics);
         result.imports = program
             .imports

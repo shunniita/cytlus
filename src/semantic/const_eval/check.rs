@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::ast::{Expression, Identifier, ModuleId, Program, Statement};
+use crate::ast::{ConstSyntax, Expression, Identifier, ModuleId, Program, Statement};
 use crate::diagnostic::{SemanticDiagnostic as Diagnostic, Span};
 use crate::types::{FunctionId, ResolvedType};
 
@@ -32,6 +32,7 @@ pub(in crate::semantic) struct TypingOutput {
 pub(super) struct CheckedDeclarations {
     pub(super) bodies: Vec<TypedConstBody>,
     pub(super) failures: HashMap<ConstRoot, Span>,
+    pub(super) capacities: super::ArrayLengths,
 }
 
 pub(crate) struct ConstChecker<'a> {
@@ -52,19 +53,21 @@ impl<'a> ConstChecker<'a> {
 
 pub(super) fn check_declarations(
     program: &Program,
+    syntax: &ConstSyntax,
     index: &ConstIndex,
+    alloc: Option<ModuleId>,
     budget: &mut Budget,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> CheckedDeclarations {
     let checker = ConstChecker::new(program, index);
     let mut bodies = Vec::new();
     let mut failures = index.failure_causes.clone();
-    let sites = super::uses::collect(program, &index.type_impl_headers);
+    let super::uses::Sites {
+        lengths: sites,
+        capacities: capacity_sites,
+    } = super::uses::collect_sites(program, syntax, &index.type_impl_headers, alloc);
+    let mut capacities = super::ArrayLengths::new();
     let no_shadows = HashSet::new();
-    let syntax = program
-        .const_syntax
-        .as_ref()
-        .expect("constant syntax is present");
     let mut roots: Vec<_> = index
         .constants
         .iter()
@@ -81,6 +84,11 @@ pub(super) fn check_declarations(
             sites
                 .keys()
                 .map(|&(start, end)| ConstRoot::ArrayLength(Span::new(start, end))),
+        )
+        .chain(
+            capacity_sites
+                .keys()
+                .map(|&(start, end)| ConstRoot::Capacity(Span::new(start, end))),
         )
         .collect();
     roots.sort_by_key(|&root| {
@@ -151,6 +159,18 @@ pub(super) fn check_declarations(
                     &site.shadows,
                 )
             }
+            ConstRoot::Capacity(span) => {
+                let key = (span.start, span.end);
+                let (site, expression) = &capacity_sites[&key];
+                // 配列長と同じく、単独のリテラルは既定の i32 に限定しない。
+                if let Expression::IntegerLiteral { magnitude, .. } = expression {
+                    let value = Some(i128::from(magnitude.value()));
+                    capacities.insert(key, super::fixed_capacity(value, span, diagnostics));
+                    continue;
+                }
+                capacities.insert(key, None);
+                (site.module, *expression, Vec::new(), None, &site.shadows)
+            }
         };
         match checker.check_root(
             root,
@@ -168,7 +188,11 @@ pub(super) fn check_declarations(
             }
         }
     }
-    CheckedDeclarations { bodies, failures }
+    CheckedDeclarations {
+        bodies,
+        failures,
+        capacities,
+    }
 }
 
 impl ConstChecker<'_> {
@@ -365,7 +389,10 @@ fn lookup(
         unreachable!()
     };
     if module.is_none() && output.runtime_shadows.contains(&name.value) {
-        debug_assert!(matches!(root, ConstRoot::ArrayLength(_)));
+        debug_assert!(matches!(
+            root,
+            ConstRoot::ArrayLength(_) | ConstRoot::Capacity(_)
+        ));
         cx.report(
             format!(
                 "constant expression cannot depend on runtime name `{}`",

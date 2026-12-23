@@ -10,7 +10,7 @@ pub(super) fn root_span(root: ConstRoot, program: &Program, index: &ConstIndex) 
     match root {
         ConstRoot::Constant(id) => index.constants[id.0].span,
         ConstRoot::Function(id) => program.functions[id.0].name.token.span,
-        ConstRoot::ArrayLength(span) => span,
+        ConstRoot::ArrayLength(span) | ConstRoot::Capacity(span) => span,
     }
 }
 
@@ -18,7 +18,9 @@ fn root_name<'a>(root: ConstRoot, program: &'a Program, index: &'a ConstIndex) -
     match root {
         ConstRoot::Constant(id) => &index.constants[id.0].name,
         ConstRoot::Function(id) => &program.functions[id.0].name.value,
-        ConstRoot::ArrayLength(_) => unreachable!("array length cannot participate in a cycle"),
+        ConstRoot::ArrayLength(_) | ConstRoot::Capacity(_) => {
+            unreachable!("a length cannot participate in a cycle")
+        }
     }
 }
 

@@ -67,6 +67,17 @@ impl BodyTable {
             .flat_map(|(_, _, facts)| &facts.used_types)
     }
 
+    pub(super) fn direct_calls(&self) -> impl Iterator<Item = (BodyId, Span, FunctionId)> {
+        self.entries.iter().flat_map(|(&body, facts)| {
+            facts.calls.iter().filter_map(move |(site, target)| {
+                let crate::types::CallTarget::Direct(id) = target else {
+                    return None;
+                };
+                Some((body, *site, *id))
+            })
+        })
+    }
+
     pub(super) fn callback_arguments(&self) -> Vec<(BodyId, Span, FunctionId)> {
         let mut arguments: Vec<_> = self
             .entries

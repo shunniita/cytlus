@@ -1,6 +1,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use super::{Diagnostic, Program, ResolvedType, TypeSyntax, primitive_type};
+use crate::ast::{ConstSyntax, ModuleId};
+use crate::diagnostic::Span;
 
 mod budget;
 pub(super) mod check;
@@ -23,6 +25,38 @@ pub(crate) use ir::{ConstRoot, TypedConstBody, TypedScalar};
 
 pub(crate) type ArrayLengths = BTreeMap<(usize, usize), Option<u64>>;
 
+const ZERO_ELEMENTS: &str = "an array type cannot declare zero elements";
+
+/// 真偽値の結果は `None` で渡します。
+fn positive_length(
+    value: Option<i128>,
+    (subject, zero): (&str, &str),
+    span: Span,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Option<u64> {
+    let message = match value {
+        Some(value) if value > 0 && value <= i128::from(i64::MAX) => return Some(value as u64),
+        Some(0) => zero.to_owned(),
+        Some(value) if value < 0 => format!("{subject} must be positive"),
+        Some(_) => format!("{subject} cannot exceed i64::MAX"),
+        None => format!("{subject} must be an integer"),
+    };
+    diagnostics.push(Diagnostic::new(message, span));
+    None
+}
+
+fn fixed_capacity(
+    value: Option<i128>,
+    span: Span,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Option<u64> {
+    let subject = (
+        "fixed allocator capacity",
+        "a fixed allocator cannot have zero capacity",
+    );
+    positive_length(value, subject, span, diagnostics)
+}
+
 pub(super) fn array_length(
     syntax: crate::types::ArrayLengthSyntax,
     evaluated: Option<u64>,
@@ -32,10 +66,7 @@ pub(super) fn array_length(
         return evaluated;
     };
     if magnitude.value() == 0 {
-        diagnostics.push(Diagnostic::new(
-            "an array type cannot declare zero elements",
-            syntax.span(),
-        ));
+        diagnostics.push(Diagnostic::new(ZERO_ELEMENTS, syntax.span()));
         None
     } else {
         Some(magnitude.value())
@@ -45,6 +76,8 @@ pub(super) fn array_length(
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct ConstFacts {
     pub(crate) array_lengths: Arc<ArrayLengths>,
+    /// `alloc.fixed` の引数の位置ごとの容量。診断済みの位置は `None`。
+    pub(crate) capacities: ArrayLengths,
     pub(crate) index: ConstIndex,
     pub(crate) bodies: Vec<TypedConstBody>,
     pub(crate) values: Vec<evaluate::ConstantValue>,
@@ -55,18 +88,31 @@ pub(crate) struct ConstPreparation {
     pub(crate) diagnostics: Vec<Diagnostic>,
 }
 
+#[cfg(test)]
 pub(crate) fn prepare(program: &Program) -> ConstPreparation {
+    prepare_with_alloc(program, None)
+}
+
+pub(crate) fn prepare_with_alloc(program: &Program, alloc: Option<ModuleId>) -> ConstPreparation {
     let mut result = ConstPreparation {
         facts: Arc::default(),
         diagnostics: Vec::new(),
     };
-    let Some(syntax) = &program.const_syntax else {
-        let facts = Arc::make_mut(&mut result.facts);
-        facts.index = ConstIndex::for_program(program);
-        return result;
+    let no_syntax = ConstSyntax::default();
+    let syntax = match &program.const_syntax {
+        Some(syntax) => syntax,
+        None if alloc.is_some() => &no_syntax,
+        None => {
+            let facts = Arc::make_mut(&mut result.facts);
+            facts.index = ConstIndex::for_program(program);
+            return result;
+        }
     };
-    let mut index = ConstIndex::collect(program, &mut result.diagnostics);
-    let functions = if program
+    let mut index = ConstIndex::collect(program, syntax, &mut result.diagnostics);
+    let functions = if program.const_syntax.is_none() {
+        // 定数構文がないと後段は同じ診断の重複を除かないため、宣言をここで重ねて診断しない。
+        Vec::new()
+    } else if program
         .functions
         .iter()
         .any(|f| !f.type_parameters.is_empty())
@@ -96,8 +142,16 @@ pub(crate) fn prepare(program: &Program) -> ConstPreparation {
     };
     index.retain_functions(program, &functions, &result.diagnostics);
     let mut budget = budget::Budget::default();
-    let checked = check::check_declarations(program, &index, &mut budget, &mut result.diagnostics);
+    let checked = check::check_declarations(
+        program,
+        syntax,
+        &index,
+        alloc,
+        &mut budget,
+        &mut result.diagnostics,
+    );
     let mut bodies = checked.bodies;
+    let mut capacities = checked.capacities;
     bodies.sort_by_key(|body| {
         let span = dependencies::root_span(body.owner, program, &index);
         (span.start, span.end)
@@ -125,33 +179,30 @@ pub(crate) fn prepare(program: &Program) -> ConstPreparation {
                     );
                 }
             }
-            ConstRoot::ArrayLength(span) => {
+            ConstRoot::ArrayLength(span) | ConstRoot::Capacity(span) => {
                 let value = match evaluator.evaluate_array_length(body, &mut budget) {
-                    Ok(ir::TypedScalar::Integer { value, .. })
-                        if value > 0 && value <= i128::from(i64::MAX) =>
-                    {
-                        Some(value as u64)
-                    }
                     Ok(value) => {
-                        let message = match value {
-                            ir::TypedScalar::Bool(_) => "array length must be an integer",
-                            ir::TypedScalar::Integer { value: 0, .. } => {
-                                "an array type cannot declare zero elements"
-                            }
-                            ir::TypedScalar::Integer { value, .. } if value < 0 => {
-                                "array length must be positive"
-                            }
-                            _ => "array length cannot exceed i64::MAX",
+                        let value = match value {
+                            TypedScalar::Integer { value, .. } => Some(value),
+                            TypedScalar::Bool(_) => None,
                         };
-                        result.diagnostics.push(Diagnostic::new(message, span));
-                        None
+                        if matches!(body.owner, ConstRoot::Capacity(_)) {
+                            fixed_capacity(value, span, &mut result.diagnostics)
+                        } else {
+                            let subject = ("array length", ZERO_ELEMENTS);
+                            positive_length(value, subject, span, &mut result.diagnostics)
+                        }
                     }
                     Err(error) => {
                         error.report(span, &mut result.diagnostics);
                         None
                     }
                 };
-                array_lengths.insert((span.start, span.end), value);
+                let values = match body.owner {
+                    ConstRoot::Capacity(_) => &mut capacities,
+                    _ => &mut array_lengths,
+                };
+                values.insert((span.start, span.end), value);
             }
             ConstRoot::Function(_) => {}
         }
@@ -159,6 +210,7 @@ pub(crate) fn prepare(program: &Program) -> ConstPreparation {
     let values = evaluator.values;
     result.facts = Arc::new(ConstFacts {
         array_lengths: Arc::new(array_lengths),
+        capacities,
         index,
         bodies,
         values,
