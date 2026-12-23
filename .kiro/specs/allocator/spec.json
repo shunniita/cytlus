@@ -1,7 +1,7 @@
 {
   "feature_name": "allocator",
   "created_at": "2026-12-23T06:14:02Z",
-  "updated_at": "2026-12-23T15:33:36Z",
+  "updated_at": "2026-12-23T22:42:12Z",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
@@ -10,27 +10,34 @@
       "approved": true,
       "approval_kind": "provisional",
       "human_reviewed": false,
-      "authorization_basis": "2026-12-23 利用者が再レビューで指摘された固定領域の使用終了・再初期化、外部記憶域の除外、直接アクセスの禁止と後始末の順序を反映して設計へ進むよう指示。設計着手のための仮承認。正式承認は保留。",
+      "authorization_basis": "2026-12-24 利用者が PR #20 の統合とレビュー指摘の修正後に実装へ進むよう指示。固定領域の生存数上限の例外を明記した要件を仮承認。正式承認は保留。",
       "artifact_path": "requirements.md",
-      "artifact_sha256": "dc35812df32f4ad52fb9dd04863528db15209265f007c8d4c92c8a14cf5d8f39",
+      "artifact_sha256": "b58daf2bafc7d3a92e2287ae0e33c54509495f0950b13ba0b07bab4ed91a06f3",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
-      "approved_at": "2026-12-23T13:46:47Z"
+      "approved_at": "2026-12-23T22:42:12Z"
     },
     "design": {
       "generated": true,
       "approved": true,
       "approval_kind": "provisional",
       "human_reviewed": false,
-      "authorization_basis": "2026-12-24 Opus と Neon の設計レビュー（ともに条件付きで可）の後、利用者が指摘を修正してから次の作業へ進むよう指示。タスク分解のための仮承認。正式承認は保留。",
+      "authorization_basis": "2026-12-24 利用者が PR #20 の統合とレビュー指摘の修正後に実装へ進むよう指示。move 型配列を除外し、単一評価と生存数の検証を改めた設計を仮承認。正式承認は保留。",
       "artifact_path": "design.md",
-      "artifact_sha256": "81e5f5e69b9a5c4e17f574ac09e51fd093e35567821b1fcf11b0d1ee1e127526",
+      "artifact_sha256": "a254ded7213486dcf4749440b6f79582de1d8c05be6bb7e61c40614126463cdb",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
-      "approved_at": "2026-12-23T15:33:36Z"
+      "approved_at": "2026-12-23T22:42:12Z"
     },
     "tasks": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 利用者が PR #20 の統合とレビュー指摘の修正後に実装へ進むよう指示。試験対象と Task 4.6 の依存関係を直した全22件を仮承認。正式承認は保留。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "cffc45856b9ecb5131f7ff3c019b4255ef4aaefce67e8dfde2d83b26fa09c0de",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2026-12-23T22:42:12Z"
     }
   },
-  "ready_for_implementation": false
+  "ready_for_implementation": true
 }
