@@ -1,13 +1,20 @@
 {
   "feature_name": "allocator",
   "created_at": "2026-12-23T06:14:02Z",
-  "updated_at": "2026-12-23T13:23:39Z",
+  "updated_at": "2026-12-23T13:46:47Z",
   "language": "ja",
   "phase": "requirements-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-23 利用者が再レビューで指摘された固定領域の使用終了・再初期化、外部記憶域の除外、直接アクセスの禁止と後始末の順序を反映して設計へ進むよう指示。設計着手のための仮承認。正式承認は保留。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "dc35812df32f4ad52fb9dd04863528db15209265f007c8d4c92c8a14cf5d8f39",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-23T13:46:47Z"
     },
     "design": {
       "generated": false,
