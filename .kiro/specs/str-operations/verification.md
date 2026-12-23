@@ -673,3 +673,22 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 - Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,583件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
 
 独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.2 を `VERIFIED` とした。
+
+## Task 6.3　Windows の最終検証（2026-12-23）
+
+検証版は `e8b686537eecd618847a77fd8cb65a4892dfb530`（Task 6.2 完了版）。開始時の作業ツリーは clean。製品・試験・設定の変更なし。要件8.1〜8.3と全体の回帰を確認した。外部作業領域は `C:/Users/Astromeda/AI-Temp/work/str63-1797979001032/`。版と SHA-256 は `base.txt`、`versions.log`、`msvc-version.log`、`changes.json`、終了値は `exits.txt` に保存した。
+
+Rust/Cargo 1.100.1、PowerShell 7.7.1、Python 3.14.7、GCC 16.2.0、Clang 23.1.6、MSVC x64 19.44.35230.0。UCRT64、Clang64 を PATH に追加し、Python はユーザーの `.local/bin/python3.exe`、`CYTLUS_UNIT_TEST_OUTPUT` は新規ディレクトリを指定した。以下を上から順に実行した。書式・Clippy は同じ実装・試験・文書に対する6.2の成功ログを再利用した。
+
+| 検証 | 実測と完全ログ |
+|---|---|
+| `pwsh -NoProfile -File tests/run_compact.ps1` | exit 0、全32群成功。`compact.log`、`target/test-logs/20261223T001635785Z-aba5f1eabe074755972451aa3649aed8/`。Rust 3,583件成功、失敗・無視0。5.4 で修正した CLI の回帰試験を含む。スナップショット140件、GCC・Clang の O0 と O2、MSVC の O0 で各140件、スキップ0。全5構成で97は0、98・99・100は -1073740791 |
+| 借用と UTF-8 の実行 | 同じ標準検証の `rust.stdout.log` で45項目に対応する38種の試験名の成功行を確認。公開例、両出力の借用、全スカラー値の走査、UTF-8 の全1,308,687入力を含む保護ページ検査が成功 |
+| `pwsh -NoProfile -File tests/freestanding/run_matrix.ps1` | exit 0。140入力×8構成で構文1,120件、除外0。実行112件。 `free.log`、`target/test-logs/freestanding/20261223T005710612Z-25676/` |
+| `python3 -B tests/run_docs.py` と `python3 -B tests/generic_types/docs.py --generic-functions` | 各 exit 0。21/21群、汎用関数23ブロック（`docs.log`、`generic.log`） |
+| `python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` | exit 0。1,191入力×2出力、2,382観測、ヘッダー319件、想定外の差分0件（`compat.log`、`compat/summary.json`、`compat/observations.json`） |
+| `boundaries.py`（6.1と同じ引数、Clang64） | ASan、UBSan 各 exit 0。正常入力は両出力で0、停止は3件とも42、検出対照は各1。`clang64-address.log`、`clang64-undefined.log` と同名のディレクトリ |
+
+Windows でのサニタイザーの成功は Clang64 に限る。GCC と MSVC の不足は1.1、UCRT64 Clang のリンク失敗は6.1に記録した。これらの構成は最終検証で未実行。WSL は6.4で同じ検証版を使う。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.3 を `VERIFIED` とした。
