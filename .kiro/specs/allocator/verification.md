@@ -2,14 +2,16 @@
 
 ## 1.1 検証環境と開始版（2026-12-24）
 
-開始版は `c744bdf`。PR #20 の統合 `e540ef5` と、その後の診断の重複の修正 `f3aeb93` を含む。Windows は作業ツリー、WSL は `git archive` の展開先で、それぞれ `cargo build --locked --bin cytlusc` を実行した。
+開始版は `c744bdf`。PR #20 の統合 `e540ef5` と、その後の診断の重複の修正 `f3aeb93` を含む。Windows は作業ツリーで、WSL は `git archive c744bdf` を展開した `~/src/alloc-start2` で、それぞれ `cargo build --locked --bin cytlusc` を実行した。
 
 証拠は `%USERPROFILE%/AI-Temp/work/allocator-impl-1798065489886/t11/` にあり、後続タスクでも使う。
 
 | 保存物 | SHA-256 |
 |---|---|
 | `windows/cytlusc-start.exe` | `bc1083419727d395b838aeffb578bb6b8fbe9e0e85ed32d806a5bfe0bcdb2f77` |
-| `wsl-ubuntu/cytlusc-start` | `f7c15c8fddc819febafb8a4289cc07d8de4ba1005a30f27857240011775fb733` |
+| `wsl-ubuntu/archive/cytlusc-start` | `dc23af16fea41a8c66feda3ac49afcfcb156fd9723694c8a8efc4413a4b64c2c` |
+
+WSL の版は2回続けて作り直し、同じハッシュになることを確かめた。`wsl-ubuntu/` 直下の `cytlusc-start` は、別の処理が作業ツリーから作った版で上書きされたため使わない。
 
 | ツール | Windows 11 | WSL Ubuntu 26.04.1 |
 |---|---|---|
@@ -38,10 +40,12 @@ Windows の `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、
 
 ## 1.2 既存入力の比較範囲（2026-12-24）
 
-[固定比較](../../../tests/allocator/README.md)を追加した。開始版の記録 `tests/allocator/compat/start.json.gz` の SHA-256 は `1e47fc1917ce61adf939687a357183d4c6200f1c37b8517c19460d5ec3440b64`。
+[固定比較](../../../tests/allocator/README.md)を追加した。開始版の記録 `tests/allocator/compat/start.json.gz` は `51c7ff0` の入力を Windows の開始版に渡して作り、比較の前に SHA-256 を照合する。値は `735a040ac39f6c3d7c3705922dfe0b5a33e5a329cb562b23944bc1058ec1b4f3`。
 
 | 実行 | 結果 |
 |---|---|
-| 開始版との比較（Windows） | 13,588観測、差分0 |
-| 開始版との比較（WSL、Linux 用の開始版） | 13,588観測、差分0 |
-| 自己試験 | 追加した記録に45,338件、固定済みの記録に9,847件の欠測・終了値の変更・1バイトの変更を与え、すべて検出 |
+| 開始版との比較（Windows） | 13,590観測、差分0 |
+| 開始版との比較（WSL、Linux 用の開始版） | 13,590観測、差分0 |
+| 自己試験 | 追加した記録に45,350件、固定済みの記録に9,847件の欠測・終了値の変更・1バイトの変更を与え、すべて検出 |
+
+固定済みの比較は `STD/007.cyt` の2観測だけを一部の文字列で判定する。この入力は開始版の全バイトも追加の記録に入れた。ログは `t12/` にある。

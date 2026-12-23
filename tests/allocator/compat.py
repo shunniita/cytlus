@@ -24,6 +24,9 @@ _spec.loader.exec_module(frozen)
 linkage = frozen.linkage
 
 SUPPLEMENT = ROOT / "tests/allocator/compat/start.json.gz"
+SUPPLEMENT_DIGEST = "735a040ac39f6c3d7c3705922dfe0b5a33e5a329cb562b23944bc1058ec1b4f3"
+# 固定済みの比較がこの入力だけは一部の文字列しか見ないため、開始版の全バイトをこちらに持つ。
+LOOSE = {key.split("|")[0] for key in frozen.STAGES["2.4"]}
 NAMES = "tests/allocator/compat/names/"
 # 同梱版の公開で意味が変わる入力。公開するまでは開始版と一致させる。
 PUBLISHED = (f"{NAMES}no_module/missing.cyt", f"{NAMES}no_module/missing_unused.cyt")
@@ -56,9 +59,13 @@ def collect(old):
     for name in sorted(listed):
         if name.endswith(".cyt"):
             files[name] = text_of(ROOT / name)
-            if old["files"].get(name) != files[name]:
+            if old["files"].get(name) != files[name] or name in LOOSE:
                 roots.append(name)
                 seen.add(files[name])
+
+    for name in sorted(LOOSE - files.keys()):
+        files[name] = old["files"][name]
+        roots.append(name)
 
     def add(kind, body):
         if body in seen:
@@ -96,7 +103,10 @@ def decode(record):
 
 
 def load_supplement():
-    return json.loads(gzip.decompress(SUPPLEMENT.read_bytes()))
+    body = SUPPLEMENT.read_bytes()
+    if hashlib.sha256(body).hexdigest() != SUPPLEMENT_DIGEST:
+        raise SystemExit("start.json.gz SHA256 differs")
+    return json.loads(gzip.decompress(body))
 
 
 def check(wanted, results, published):
@@ -123,6 +133,10 @@ def self_test(wanted):
     first = next(iter(wanted))
     assert check(wanted, {k: v for k, v in wanted.items() if k != first}, False)
     assert check(wanted, {**wanted, "extra|hosted": wanted[first]}, False)
+    for key in frozen.STAGES["2.4"]:
+        changed = {**wanted[key], "stdout": wanted[key]["stdout"] + b"\n"}
+        assert check(wanted, {**wanted, key: changed}, False) and check(wanted, {**wanted, key: changed}, True)
+        controls += 2
     print(f"self-test PASS: {len(wanted)} records, {controls + 2} negative controls")
 
 
