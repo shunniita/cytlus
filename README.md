@@ -32,6 +32,7 @@ The compiler has a working lexer, parser, semantic analyzer, validated-program b
 | C identifier safety | Implemented | Source and compiler-generated names avoid supported C reserved-name conflicts |
 | Meaning-preserving E2E tests | Implemented | Generated C is compiled and executed with gcc and clang |
 | Immutable strings | Implemented | `str` literals with seven escapes, including `\u{...}`, `s.len`, range-checked byte reads `s[i]`, `==`/`!=`, and UTF-8 byte-order comparison with `<`/`<=`/`>`/`>=` and `Ord`. `for c in s` yields Unicode scalar values. Owned strings wait for Phase 4 ownership |
+| [Borrowed strings](docs/LANGUAGE_SPEC.md#借用文字列) | Implemented | Use `if let` with `s[a..b]` or `strview::from_utf8(&buf)` to read a UTF-8 range without copying. Compare a view with `==` instead of `match`. Rename existing declarations named `strview` to `view_text` or another free name. |
 | Characters | Implemented | `char` is one Unicode scalar value. Supports `'a'` literals with `\u{...}` escapes, comparison, `match` ranges, `as` conversion with `u32` and `u8`, `std.char_from_u32`, and `%c` output. [Characters](docs/LANGUAGE_SPEC.md#文字型-char) |
 | Calls to external C functions | Implemented | `extern "C" fn` accepts C integer types, floats, compatible structs, handles, buffers, strings, and callbacks. [C interop](docs/C_INTEROP_ACCEPTANCE.md) |
 | Functions callable from C | Implemented | `#[export]` publishes a fixed C symbol. `--emit-header <path>` writes its declaration and required type definitions. |

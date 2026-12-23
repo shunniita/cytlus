@@ -1,0 +1,9 @@
+// expect: trap
+fn check(xs: &[str], i: i64) -> i32 {
+    if let t = xs[i][0..1] { return 0; } else { return 0; }
+}
+
+fn main() -> i32 {
+    let xs: [str; 1] = ["A"];
+    return check(&xs, 1);
+}

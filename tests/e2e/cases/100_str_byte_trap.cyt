@@ -1,0 +1,8 @@
+// expect: trap
+fn main() -> i32 {
+    let s = "AあB";
+    if let t = s[1..4] {
+        let b = t[3];
+    } else {}
+    return 0;
+}

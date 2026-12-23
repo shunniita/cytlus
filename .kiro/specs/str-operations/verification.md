@@ -590,3 +590,193 @@ ccccは同じ設定・バージョンで、開始版と変更後を外部証拠�
 | `compat.py <compiler> --through 2.4 --scratch <evidence>/compat` | exit 0、2,382観測・想定外差分0（`compat.log`、`compat/summary.json`） |
 
 変更したRustファイルのハッシュと改行は `changes.json`、各検証の終了値は `exits.txt` に記録した。今回の追加検証にはcompact・WSL・借用文字列の生成Cの検証は含まない。
+
+## Task 5.1　両出力で共有する UTF-8 検査（2026-12-23）
+
+`feat/strview-codegen` の開始版は `14c5304990f9d11517238540fbf63e6f09be2240`。開始時の作業ツリーに変更なし。要件3.1〜3.3、8.1と設計「生成と実行時の判定」のうち、UTF-8 検査関数の選択と動作を確認した。証拠は外部作業領域の `str51-1797979001032/` に保存した。対象6ファイルの差分は `code.patch`、SHA-256 は `changes.json`、実行環境は `versions.txt`、終了値は `exits.txt` に記録した。
+
+`BodyTable::analyze_body` が本体ごとに `from_utf8` の使用を記録する。`KeepSet::compute_for_entry` は到達した本体の記録だけを `io.print_bytes` と同じフラグに集約する。`io_runtime.c` の検査本体は変更せず、freestanding の検査セクションだけで型名 `size_t` を `u64` に置き換えた。公開 CLI とライブラリの制限は維持した。
+
+| 検証 | 実測 |
+|---|---|
+| `cargo test --lib codegen::io::utf8_tests` | 実装前は単独使用で検査関数が0個（期待1個）、入出力併用は1個で成功。全体は exit 101（`red-fixed.log`）。実装後は `-- --nocapture` で3件成功、exit 0（`green.log`）。無名関数、複数の具体化、未到達の関数と部分文字列だけの入力も確認 |
+| 生成した検査関数の実行 | Windows の GCC 16.2.0・Clang 23.1.6 × hosted・freestanding、C11で全4構成成功。各構成で全スカラー値1,112,064件、先頭2バイト65,536組を長さ2・3・4で各1回、個別15件の計1,308,687件を Rust の `str::from_utf8` と照合した。各入力を前後に保護ページを置いた領域の先頭と末尾で試し、反対側には不正バイトを置いた。戻り値（成功0・失敗1）と入力の不変を確認 |
+| 複雑度 | cccc 1.8.0 の `--no-cache --table` と JSON は全て exit 0。既存4ファイルは前後とも225関数、新規2ファイルは11関数、解析エラー0。認知/循環は `compute_for_entry` 28/21、`analyze_body` 1/2（内側11/14）、`io_runtime` 0/1 が不変。セクション変換のクロージャーは0/1→3/3。新規試験の最大値は認知11（`guarded_page`）、循環9（C の `main`）。詳細は `before.table`、`after.table`、`new.table` と同名の JSON |
+| 全体 | Windows で `C:\msys64\ucrt64\bin` と `C:\msys64\clang64\bin` を PATH の先頭に追加。`CYTLUS_UNIT_TEST_OUTPUT` に対象試験用と全体用で別の新規ディレクトリを指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。Rust 試験は公開制限の3件を含む91群・3,568件成功、失敗・無視とも0件 |
+| 固定比較 | `python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0。2,382観測、想定外差分0件（`compat.log`、`compat/summary.json`）。期待値は変更していない |
+
+初回の `red.log` には関連パスの解決を経ないローダーでの失敗も含まれたため、通常の解決を通して公開制限の直前で解析する内部試験に直した。`green-first.log` では部分文字列をリテラルから直接借りた試験入力が拒否され、変数に束縛してから借りる形に直した。借用文全体の C 生成は5.2、公開と次の標準検証は5.4で扱う。今回の実測に WSL は含まない。
+
+独立レビューは `APPROVED`。検証対象6ファイルのハッシュと実行ログを再確認し、Task 5.1 の完了判定は `VERIFIED`。機能全体の判定は保留。
+
+## Task 5.2　部分文字列と UTF-8 の分岐（2026-12-23）
+
+開始版は `82f7c79`（作業ツリーに変更なし）。要件1.2〜1.4、2.1〜2.4、3.1、4.3、4.6、5.1と設計「生成と実行時の判定」を対象にした。証拠は外部作業領域 `str52-1797979001032/` の `code.patch`、`changes.json`、`exits.txt` と各ログに保存した。
+
+元と両端は文ごとの C ブロック内に順に退避し、範囲外を先に、継続バイトを次に判定する。成功時だけ出力先に書き、失敗理由は標準列挙型のバリアント名から組み立てる。UTF-8 側もスライスを一度評価して判定し、成功時に既存の文字列構造体を組み立てる。両分岐は既存のブロック生成を通す。公開制限は継続した。
+
+- `cargo test --lib codegen::borrow_text_tests -- --nocapture` は実装前に2件が借用文生成の未実装で失敗（`red.log`、exit 101）。実装後は2件成功（`branches1.log`）。追加した汎用関数の試験入力で引数が未使用になり GCC が拒否（`branches2.log`）。成功・失敗の返却値に型引数を使い分け、警告をエラーとする設定を保って4件成功（`green.log`、exit 0）。
+- Windows の GCC・Clang × hosted・freestanding、C11・最適化ありで各4入力を実行。端点の最小・最大値、範囲外と境界違反の競合、空範囲、入れ子、転送・再転送、添字変数変更後の借用、スライスの不正入力と再利用を確認。呼び出し履歴 `1234567` と `12312345678789` で式の評価順、早期脱出、両分岐と各種脱出での後始末を確認した。
+- cccc 1.8.0 の `--no-cache --table` と JSON は全て exit 0。既存6ファイル912→913関数、新規2ファイル12関数、解析エラー0。認知/循環は `string_support` 6/7→7/8、`with_keep_set` 2/6→2/7、`analyze_body` 内のクロージャー11/14→14/16。新規の `generate_borrow_text` は4/5、`emit_text_binding` は0/1、試験の `execute` は9/5。詳細は `before.table`、`after.table`、`new.table` と JSON。
+- 初版の生成 C は `substring` の仮引数にも専用名を割り当てていた。設計「既存出力の維持」の共有規則に反するため、仮引数を既存の `value`、`left`、`right`、`index` に変更し、文内の退避変数だけを専用名とした。到達時の宣言と未使用時の省略を検査する試験で、初版は宣言の一致0件（期待1件、exit 101）、修正後は5試験成功。修正版の差分・ハッシュ・複雑度・全検証は `str52-1797979001032-review/` に保存した（`red-names.log`、`green.log` ほか）。
+- Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,573件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 5.2 を `VERIFIED` とした。
+
+## Task 5.3　借用文字列の長さ、添字、共有バイト列（2026-12-23）
+
+開始版は `bc0b27b`、作業ツリーに変更なし。要件5.4〜5.7と9.1〜9.6を、設計「型 strview と使える位置」に照らして確認した。証拠は外部作業領域 `str53-1797979001032/` の `code.patch`、`changes.json`、`exits.txt` と各ログに保存した。
+
+長さ・添字・バイト列の基底では借用名を読み取れる。基底の型は `StrView` のまま記録し、既存の添字検査、共有スライスと部分範囲の生成を使う。代入・個別参照の拒否には、既存の長さと添字の位置を参照する。公開制限は継続した。
+
+- `cargo test --lib borrowed_bytes_ -- --nocapture` は実装前に基底の名前が値として拒否されて3件失敗（`red.log`、exit 101）、接続後に3件成功（`first.log`）。追加した `t[at()?]` が伝播処理の一時領域の検査で停止した（`propagate.log`、exit 101）。値用の一時領域に限り、添字の伝播と部分範囲の基底にも `StrView` を保持できるようにした。最終版は4件成功（`green.log`、exit 0）。
+- GCC・Clang × hosted・freestanding で、埋め込み NUL、空範囲、継続バイト、符号付き・符号なし添字、副作用の回数、長さとバイトの返却、`defer` 内の読み取り、`?` を含む添字と部分範囲、長さ付きの C への引き渡しを確認。負の添字、長さと同じ添字、u64 の最大値、空範囲の添字0は、hosted の SIGABRT と freestanding の停止ハンドラーを試験側で終了値99として検出した。書き込み・参照・直接の C 文字列渡しの9例は診断全文、位置、件数を比較した。
+- cccc 1.8.0 の `--no-cache --table` と JSON は前後とも exit 0。5ファイル、996→1,002関数、解析エラー0。認知/循環は `access` 19/20→19/21、`projection_base_type` 2/3、`execute_modes` 12/6。`type_index_access` 22/21、`type_member_of` 16/13、`type_str_bytes_argument` 12/11、`assert_temp_type` 7/8、`subslice_base_capture` 2/6、`subslice_result` 2/5 は不変。詳細は `before.table`、`after.table` と JSON。
+- Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,577件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 5.3 を `VERIFIED` とした。
+
+## Task 5.4　走査・混合比較と公開経路の統合（2026-12-23）
+
+開始版は `e02a847`、作業ツリーに変更なし。要件5.1、5.4、6.1〜6.3、7.1〜7.3、8.1、8.2を対象とした。証拠は外部作業領域 `str54-1797979001032/` の `code.patch`、`changes.json`、`exits.txt` と各ログ。公開時の一律の拒否を解除し、型検査が走査の入力と比較の直接のオペランドに借用名を許す。一般の値への持ち出しは引き続き拒否する。
+
+- `cargo test --lib --test str_operations --no-fail-fast -- borrowed_ public_` は接続前に借用名の読み取りと公開経路で失敗（`red.log`、exit 101）。初版で依存先にも main を書いた試験が余分な診断を受けたため、依存先には検査対象の宣言だけを渡した（`first.log`）。最終版は33件と4件成功（`green.log`、exit 0）。
+- GCC・Clang × hosted・freestanding で左右の型4組×6演算子、NUL 以降・接頭部分・符号なし比較、呼び出しと `?` の順序、結合文字と4バイト文字、後始末、文字と比較結果の返却、補助関数の到達性と衝突を確認。設計冒頭の例は両出力で CLI とライブラリの生成を照合し GCC で終了値0。単一ファイルと依存先の診断は文言・位置・件数・順序、ヘッダーを含むライブラリと CLI の出力まで確認した。
+- cccc 1.8.0 の `--no-cache --table` と JSON は exit 0。既存11ファイル2,135→2,140関数、削除前1ファイル6関数、解析エラー0。認知/循環は `type_infix_chain` 15/9→19/11、`finish_infix` 34/31→36/34、`borrowed_name` 0/1。詳細は `before`、`after`、`removed` の table・JSON。
+- Windows の `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo build`、`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は全て exit 0。固定2,382観測、想定外差分0（`compat/summary.json`）。
+- `pwsh -NoProfile -File tests/run_compact.ps1` は exit 1（`compact.log`、`target/test-logs/20261222T231401857Z-4fca4db6dd9b4cee994ab6d3e539ecd1/`）。Rust 以外の31群はすべて成功。Rust は `cargo test --all-targets --no-fail-fast` で3,580件成功、CLI の2件が既存ディレクトリに対する `AlreadyExists` で失敗した。PID 32440 の出力先が再利用され、00:44 に作られた sub と blocked が08:14 の再実行前から残っていた（`header-existing.txt`）。
+- `cargo test --test cli header_cases_never_reuse_existing_directories` で同じ名前から同じパスが2度返ることを再現した（`cli-red.log`、exit 101。ログ判定コマンドの引数誤りはログ原文と引数を直した検索で補完）。`tests/cli.rs` の試験用ヘルパーを、ディレクトリを新規作成し衝突時のみ連番を進める方式にした。既存データを削除せず、`cargo test --test cli` で新規試験と失敗2件を含む41件すべて成功、書式と Clippy も exit 0（`cli.patch`、`cli.json`、`cli-green.log`、`cli-fmt.log`、`cli-clippy.log`）。cccc は同条件で前後とも exit 0、1ファイル63→64関数、解析エラー0、`header_case` は0/1→3/5。ほかの群は検証対象に変更がないため上記の成功ログを再利用した。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 5.4 を `VERIFIED` とした。
+
+## Task 6.1　既存の範囲検査と UTF-8 入力境界（2026-12-23）
+
+開始版は `3949b6d`、作業ツリーに変更なし。要件2.2、3.1、3.3、8.3、9.4。証拠は外部作業領域 `str61-1797979001032/`（`code.patch`、`changes.json`、`exits.txt`）。試験だけを追加した。
+
+- `cargo test --test str_operations public_borrowed_text_rejections` が成功。長さ5の固定長配列では端点9だけを指す診断1件を CLI・ライブラリで照合した（`fixed.log`）。長さ5の文字列は `OutOfRange` に分岐して終了値0、長さ5のスライスは検査前に停止、基底の添字と借用範囲の直後の添字でも停止する。停止対象は失敗側に進んでも0を返すので誤って通らない。
+- `pwsh -NoProfile -File tests/snapshot/run_snapshot.ps1` は追加直後に期待出力のない4件で exit 1（`red.log`）。生成 C の端点・長さ・タグ・添字の検査順を確認し、新規4件だけを固定。全140件成功、未検証0件（`snapshot.log`）。`tests/e2e/run_e2e.ps1 -Filter '*_str_*'` は C11 の GCC・Clang（O2）、MSVC（O0）で各4件成功。97 は0、98・99・100 は各 -1073740791（`gcc.log`、`clang.log`、`msvc.log`）。
+- `python3 -B tests/str_operations/boundaries.py target/debug/cytlusc.exe --cc C:/msys64/clang64/bin/clang.exe --sanitize <address|undefined> --scratch <新規ディレクトリ>` は両方 exit 0（`final-clang64-*.log` と同名のディレクトリ）。不正バイトに挟まれた入力、割当末尾までの5バイト、末尾の空範囲、途中切れで両出力が0。freestanding の停止3件はハンドラーの印1回と終了値42。別コピーの検出対照は ASan で末尾の1バイト読み越し、UBSan で符号付き加算のオーバーフローを検出し各1。初回の ASan 対照は15秒でタイムアウトした。同じバイナリでシンボル解決等を抑え、5バイトの配列の直後の読み越しを確認した（`asan-probe.log`）。この設定は対照だけに適用した。
+- Task 1.1 の最小プログラムが通った UCRT64 Clang の UBSan は、生成 C ではランタイム記号が未解決となりリンク失敗（`final-ucrt64-undefined.log`）。別の resource-dir を指定した試行もリンクできなかった。Clang64 での成功と区別し、未実行の構成を成功に含めていない。Linux 側の実行結果は Task 6.4 に記録する。
+- cccc 1.8.0 の表・JSON は全て exit 0、解析エラー0。既存 Rust 1ファイル9関数で `public_borrowed_text_rejections_cover_cli_and_library` は認知18/循環7のまま。新規 C と Python の5ファイル29関数、`run_case` 15/13、`negative_control` 3/3、生成 C の `cytlus_entry_body` 最大30/23。Cytlus 入力4件は未対応で計測外。
+- Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,583件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.1 を `VERIFIED` とした。
+
+## Task 6.2　利用例と移行（2026-12-23）
+
+開始版は `e714cc8`、作業ツリーに変更なし。対象は要件1.1、5.2、5.5、5.9、7.4、8.2。証拠は外部作業領域 `str62-1797979001032/` の `code.patch`、`changes.json`、`exits.txt` と各ログ。
+
+- 日英 README に借用の入口、比較による照合と予約名の改名を追加。言語仕様の文字列節と未実装一覧には部分文字列を未対応とする記述が残っていた。借りた範囲を読む手順に更新し、型名の予約・型一覧・走査・C 表現にも反映した。
+- `python3 -B tests/str_operations/docs.py target/debug/cytlusc.exe <evidence>/examples2` は言語仕様の例が未登録のとき exit 1（`red.log`）。公開 CLI の `main.cyt:1:42` の診断を記載し（`diag.log`）、比較時に CLI が付ける最後の空行も含めるよう修正した（`green.log` → `green2.log`、exit 1→0）。借用値を返せない診断1件の全文、終了値1と空の標準出力を確認した。比較例と埋め込み NUL を含む長さ付き C 連携例は GCC・Clang 各2件で終了値0。
+- `python3 -B tests/generic_types/docs.py --generic-functions` は `str` を指定・推論して順序比較する例を含む23ブロック（受理10・拒否13）、exit 0（`generic.log`）。`python3 -B tests/run_docs.py` は標準ライブラリの `std.SubstrError` の照合と新規検査を含む21/21成功、exit 0（`docs.log`）。
+- cccc 1.8.0 の表・JSON は各 exit 0、解析エラー0。既存 Python 1ファイル1関数の `main` は認知16/循環9のまま。新規 Python 1ファイル2関数は `examples` 4/5、`main` 14/11。Markdown と JSON は対象外。
+- Windows で UCRT64 と Clang64 を PATH の先頭に置き、`CYTLUS_UNIT_TEST_OUTPUT` に新規の出力先を指定した。`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（91群・3,583件成功、失敗・無視とも0件）、`cargo build` は全て exit 0（`fmt.log`、`clippy.log`、`test.log`、`build.log`）。`python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` は exit 0、2,382観測・想定外差分0件（`compat.log`、`compat/summary.json`）。固定期待値は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.2 を `VERIFIED` とした。
+
+## Task 6.3　Windows の最終検証（2026-12-23）
+
+検証版は `e8b686537eecd618847a77fd8cb65a4892dfb530`（Task 6.2 完了版）。開始時の作業ツリーは clean。製品・試験・設定の変更なし。要件8.1〜8.3と全体の回帰を確認した。外部作業領域は `C:/Users/Astromeda/AI-Temp/work/str63-1797979001032/`。版と SHA-256 は `base.txt`、`versions.log`、`msvc-version.log`、`changes.json`、終了値は `exits.txt` に保存した。
+
+Rust/Cargo 1.100.1、PowerShell 7.7.1、Python 3.14.7、GCC 16.2.0、Clang 23.1.6、MSVC x64 19.44.35230.0。UCRT64、Clang64 を PATH に追加し、Python はユーザーの `.local/bin/python3.exe`、`CYTLUS_UNIT_TEST_OUTPUT` は新規ディレクトリを指定した。以下を上から順に実行した。書式・Clippy は同じ実装・試験・文書に対する6.2の成功ログを再利用した。
+
+| 検証 | 実測と完全ログ |
+|---|---|
+| `pwsh -NoProfile -File tests/run_compact.ps1` | exit 0、全32群成功。`compact.log`、`target/test-logs/20261223T001635785Z-aba5f1eabe074755972451aa3649aed8/`。Rust 3,583件成功、失敗・無視0。5.4 で修正した CLI の回帰試験を含む。スナップショット140件、GCC・Clang の O0 と O2、MSVC の O0 で各140件、スキップ0。全5構成で97は0、98・99・100は -1073740791 |
+| 借用と UTF-8 の実行 | 同じ標準検証の `rust.stdout.log` で45項目に対応する38種の試験名の成功行を確認。公開例、両出力の借用、全スカラー値の走査、UTF-8 の全1,308,687入力を含む保護ページ検査が成功 |
+| `pwsh -NoProfile -File tests/freestanding/run_matrix.ps1` | exit 0。140入力×8構成で構文1,120件、除外0。実行112件。 `free.log`、`target/test-logs/freestanding/20261223T005710612Z-25676/` |
+| `python3 -B tests/run_docs.py` と `python3 -B tests/generic_types/docs.py --generic-functions` | 各 exit 0。21/21群、汎用関数23ブロック（`docs.log`、`generic.log`） |
+| `python3 -B tests/str_operations/compat.py target/debug/cytlusc.exe --through 2.4 --scratch <evidence>/compat` | exit 0。1,191入力×2出力、2,382観測、ヘッダー319件、想定外の差分0件（`compat.log`、`compat/summary.json`、`compat/observations.json`） |
+| `boundaries.py`（6.1と同じ引数、Clang64） | ASan、UBSan 各 exit 0。正常入力は両出力で0、停止は3件とも42、検出対照は各1。`clang64-address.log`、`clang64-undefined.log` と同名のディレクトリ |
+
+Windows でのサニタイザーの成功は Clang64 に限る。GCC と MSVC の不足は1.1、UCRT64 Clang のリンク失敗は6.1に記録した。これらの構成は最終検証で未実行。WSL は6.4で同じ検証版を使う。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.3 を `VERIFIED` とした。
+
+## Task 6.4　WSL Ubuntu の実測と全45項目の照合（2026-12-23）
+
+開始版は `dc241df`、作業ツリーは clean。6.3の記録2ファイルだけを加えた版から、Windows で検証した `e8b686537eecd618847a77fd8cb65a4892dfb530` を Linux ファイルシステムに独立展開した。`src`、`tests`、`docs` の Git ツリーは開始版と一致。製品・試験・環境全体の設定は変更していない。
+
+外部証拠は `C:/Users/Astromeda/AI-Temp/work/str64-1797979001032/`。実行条件は `run.sh`、`versions.log`、`commands.txt`、`exits.txt`。Ubuntu 26.04.1 LTS x86_64、Rust/Cargo 1.100.1、PowerShell 7.7.0、Python 3.14.4、GCC 15.2.0。1.1の時点で既定の PATH から見つからなかった Clang は、既存の `/usr/lib/llvm-18/bin` をこの検証環境で指定し18.1.8を使用した。
+
+### Windows と Linux の結果
+
+| 項目 | 照合結果 |
+|---|---|
+| 書式・静的検査・ビルド | Linux で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo build` は各 exit 0（`fmt.log`、`clippy.log`、`build.log`）。Windows は6.2・6.3参照 |
+| 標準検証 | Linux の `pwsh -NoProfile -File tests/run_compact.ps1` は exit 1。23群成功、`io-input` 1群失敗、MSVC 専用8群は非対象（`compact.log`、`target/test-logs/20261223T010640058Z-161f02c349a64d079247f0d6259f9785/`）。後述の補完を含め Linux 対象24群を検証。Windows は全32群が exit 0 |
+| Rust | 両方で共通3,580件。Windows 3,583件、Linux 3,584件、失敗・無視0。`test-name-diff.txt` の差は Windows のドライブ相対パス・標準出力の切断・既存ファイル保護の3件、Unix/Linux の非 Unicode パス・シンボリックリンク・パイプ・バックスラッシュの4件で、各 `cfg` と一致 |
+| 出力と実行 | 両方でスナップショット140件、GCC・Clang × O0・O2 各140件。97の終了値は0、98〜100の停止は Linux で134、Windows で -1073740791（`*-e2e*.stdout.log`）。Windows のみ MSVC も同じ結果。Linux の float-release は glibc 等の固有検査13件を含み68件、Windows は55件。入出力3群は MSVC の2構成を含む Windows 各18構成、Linux 各16構成 |
+| freestanding | `tests/freestanding/run_matrix.ps1` は両方で exit 0。構文1,120件、除外0、実行112件。Linux は `free.log`、`free-summary.json`、`target/test-logs/freestanding/20261223T014215646Z-115667/` |
+| 文書 | `tests/run_docs.py` と `tests/generic_types/docs.py --generic-functions` は両方で各 exit 0。21/21群と23ブロック。`docs.log`、`generic.log` |
+| 互換性 | `compat.py --through 2.4` は両方で exit 0。各1,191入力×2出力、2,382観測、うちヘッダー319件。2.2で許可した2観測を含め、OS 間で `compat/observations.json` の SHA-256 が `48d125644cd4756a2112e4ad9cf0c11dff104dba50a3eb17b0bea5946be4a6aa` と一致。想定外差分0、未観測0（`compat/summary.json`） |
+| 境界と検出対照 | Linux の `boundaries.py` は GCC・Clang × ASan・UBSan 全4構成で exit 0。各構成とも正常入力は両出力で0、停止3件は42、検出対照は各1。`gcc-address.log` 等4ログと同名のディレクトリ。Windows の成功は Clang64 の2構成のみ（6.3） |
+
+Linux の表中の相対ログパスは、外部証拠に保存した `linux-test-logs.tar.gz` 内のパス。収録一覧とハッシュは `archive-files.txt`、`archive.sha256` に記録した。
+
+### 入力ロケールの不足と補完
+
+初回の `io-input` は16構成とも `de_DE.UTF-8` がなく、6群中 locale だけが未実行だった（`io-first.json`、`before-locale.log`）。`locale -a` にあるのは C、C.utf8、POSIX だけ。既存の `io-printf` 検査と同様に、`localedef --no-archive -i de_DE -f UTF-8` で専用作業先にロケールを生成し、そのプロセスの `LOCPATH` で小数点がカンマになることを確認した。
+
+`io-recheck.sh` と `io-recheck.ps1` は `tests/run_compact.ps1 -LibraryOnly` から同じ `io-input` ステップを取得し、`Invoke-CompactValidation` で全16構成を再実行した。exit 0、16/16成功。6群×16構成すべて実行し、各構成で C とドイツ語ロケールを比較した（`io-recheck.log`、`io-final.json`、`after-locale.log`、`target/test-logs/str64-locale/`）。再検証前後のコンパイラ SHA-256 は固定比較と一致。成功済みの23群は元の環境のまま証拠を再利用した。初回の標準検証全体の終了値は1のままで、OS のロケール登録は変更していない。
+
+### 受け入れ条件と証拠の対応
+
+各行の試験名は Windows の6.3と Linux の6.4の `rust.stdout.log` で成功を確認した。重複を除いて38種。数字97〜100は同じ番号の E2E 入力と生成 C、文書名は文書検査、行列・固定比較・ASan は上記の実行ログを指す。判定には診断位置・件数・順序を含む試験と、生成 C の実行結果を使った。
+
+| 要件 | 判定対象 | 両 OS で成功した試験名・補足証拠 |
+|---|---|---|
+| 1.1 | 必ず両分岐を要求 | `borrow_text_rejections`、`borrow_text_utf8_requires_a_branch`、`borrow_text_requires_both_branches_to_leave` |
+| 1.2 | 式の順序・各1回と早期脱出 | `substring_order_propagation_and_cleanup`、`utf8_operands_and_branch_exits` |
+| 1.3 | 成功側だけで該当範囲を使用 | `substring_status_and_utf8_forwarding`、`public_borrowed_text_runs_design_example` |
+| 1.4 | 失敗理由・失敗後の再利用 | `substring_status_and_utf8_forwarding`、`utf8_operands_and_branch_exits` |
+| 1.5 | 成功側の外からの参照を拒否 | `borrow_text_rejections_have_exact_diagnostics` |
+| 1.6 | 端点の変更・移動を拒否し未完了本体を検出 | `borrow_text_header_aliases_and_existing_input_bounds`、`borrow_text_completion_constants_inference_and_returns`、`completion_entry_generic_instance`、`completion_entry_literal` |
+| 2.1 | 借用範囲の先頭から i64 の半開区間 | `borrow_text_rejections_have_exact_diagnostics`、`substring_status_and_utf8_forwarding` |
+| 2.2 | 範囲外判定を優先。定数でも分岐 | `substring_status_and_utf8_forwarding`、97 |
+| 2.3 | 空範囲を含む文字境界の判定 | `substring_status_and_utf8_forwarding`、STD |
+| 2.4 | 空・末尾・NUL を保持 | `substring_status_and_utf8_forwarding`、`borrowed_bytes_lengths_and_c_ranges`、97 |
+| 2.5 | リテラルや呼び出し結果の直接借用を拒否 | `borrow_text_rejections_have_exact_diagnostics` |
+| 3.1 | 指定範囲の独立判定、範囲外読み取りと変更の防止 | `validate_utf8_matches_rust_at_both_page_boundaries`、97、ASan |
+| 3.2 | 全スカラー値・空・NUL の受理 | `validate_utf8_matches_rust_at_both_page_boundaries` |
+| 3.3 | 不正な UTF-8 は全体を拒否 | `validate_utf8_matches_rust_at_both_page_boundaries`、`substring_status_and_utf8_forwarding`、97 |
+| 4.1 | 最後の読み取り後も含む重複の禁止 | `borrow_text_seven_routes_five_exits`、`borrow_text_overlap_boundaries`、`borrow_text_moved_base_is_rejected` |
+| 4.2 | 共有と独立箇所を許可し、外側の保護を継続 | `borrow_text_nested_exits_preserve_outer_loan`、`borrow_text_overlap_boundaries` |
+| 4.3 | 通常・return・?・break・continue の後始末順 | `borrow_text_seven_routes_five_exits`、`utf8_operands_and_branch_exits` |
+| 4.4 | defer の読取り許可・変更拒否 | `borrow_text_seven_routes_five_exits`、`borrowed_bytes_propagating_indices_and_deferred_reads` |
+| 4.5 | 後始末の後は再利用可能 | `borrow_text_loan_lifetime_acceptances`、`utf8_operands_and_branch_exits` |
+| 4.6 | 添字を変更しても対象を維持 | `substring_order_propagation_and_cleanup` |
+| 5.1 | 読み取り専用の転送・再転送 | `borrow_text_forwarding_internal`、`substring_status_and_utf8_forwarding` |
+| 5.2 | 保存・返却・捕捉を拒否 | `borrow_text_value_escape_matrix`、`borrow_text_reference_and_capture_rejections`、言語仕様 |
+| 5.3 | 型引数化・推論・変換を拒否 | `borrow_text_value_escape_matrix`、`strview_declaration_positions_reject_unused_signatures` |
+| 5.4 | 文字・長さ・バイト・比較結果を返却 | `borrowed_iteration_handles_scalars_and_cleanup`、`borrowed_bytes_lengths_and_c_ranges`、`borrowed_comparisons_cover_both_operands_and_all_operators` |
+| 5.5 | 同じ範囲の共有バイト列と長さ付き C 連携 | `borrowed_bytes_lengths_and_c_ranges`、言語仕様 |
+| 5.6 | 外部・公開 C への直接指定を拒否 | `strview_declaration_positions_reject_unused_signatures`、`borrowed_bytes_reject_writes_references_and_c_strings` |
+| 5.7 | 可変化・再代入・直接参照等を拒否 | `strview_mutable_parameter_is_rejected`、`borrow_text_reference_and_capture_rejections`、`borrowed_bytes_reject_writes_references_and_c_strings` |
+| 5.8 | 未使用宣言でも参照型を拒否 | `strview_declaration_positions_reject_unused_signatures` |
+| 5.9 | 借用名への match を拒否し他の照合を維持 | `borrow_text_value_escape_matrix`、`borrowed_comparisons_cover_both_operands_and_all_operators`、言語仕様 |
+| 6.1 | 反復元を1回評価しスカラー値を順に読む | `string_iteration_public_runtime_and_demand`、`next_char_all_scalars_and_guard_page` |
+| 6.2 | NUL・結合文字・4バイト文字も走査 | `borrowed_iteration_handles_scalars_and_cleanup`、97 |
+| 6.3 | continue・break と後始末 | `borrowed_iteration_handles_scalars_and_cleanup`、`string_iteration_public_runtime_and_demand` |
+| 7.1 | 左右4組と6演算子 | `borrowed_comparisons_cover_both_operands_and_all_operators` |
+| 7.2 | 評価順・早期脱出と符号なし辞書順 | `borrowed_comparison_keeps_propagation_and_call_order`、`order_helper_compiles_and_runs` |
+| 7.3 | NUL 以降を含めバイト列そのままで比較 | `string_ordering_public_runtime_and_demand`、`borrowed_comparisons_cover_both_operands_and_all_operators` |
+| 7.4 | str の Ord と明示・推論 | `string_ordering_public_runtime_and_demand`、汎用関数、固定比較 |
+| 8.1 | 両出力の動作・到達時だけの補助関数 | `public_borrowed_text_runs_design_example`、`borrowed_helpers_are_pruned_and_avoid_collisions`、`print_bytes_and_from_utf8_share_one_definition`、行列 |
+| 8.2 | 既存 str、C の終端・埋め込み NUL、予約名 | `strview_is_reserved_at_declaration_names`、`public_borrowed_text_rejections_cover_cli_and_library`、固定比較、c-buffers-and-strings |
+| 8.3 | 入力構築時の診断と停止を維持 | `public_borrowed_text_rejections_cover_cli_and_library`、98、99 |
+| 9.1 | 長さは借用したバイト数 | `borrowed_bytes_lengths_and_c_ranges`、97 |
+| 9.2 | 符号付き・符号なし添字と評価順 | `borrowed_bytes_lengths_and_c_ranges`、`borrowed_bytes_propagating_indices_and_deferred_reads` |
+| 9.3 | 範囲先頭から継続バイトも取得 | `borrowed_bytes_lengths_and_c_ranges`、97 |
+| 9.4 | 負・末尾・空などで読み取り前に停止 | `borrowed_bytes_trap_before_reading_outside_the_view`、100 |
+| 9.5 | 長さ・添字への代入を拒否 | `borrowed_bytes_reject_writes_references_and_c_strings` |
+| 9.6 | 長さ・添字の個別参照を拒否 | `borrowed_bytes_reject_writes_references_and_c_strings` |
+
+### 設計と実装の照合
+
+- `Statement::BorrowText` と `TextSource` は構文解析から意味解析へ渡り、既存の完全式検査と場所の重なり判定を使う。成功側の貸出は `Frame` に置き、7種の書き込み経路と5種の抜け方を再検証した。具体化後の完了検査は `semantic/moves/completion.rs` に分け、通常関数、具体化、無名関数の検査漏れを検出する。
+- 型の記録と到達性から必要な C の名前と補助関数を選ぶ。未使用の `SubstrError` は出力せず、`io.print_bytes` とは検査関数を共有する。既存の `str` の C 表現、添字の停止経路、スライスの規則、C 連携と入出力の契約を維持した。所有文字列や一般のパターン分岐は追加していない。
+- 設計のファイル配置との違いを確認した。`text_operand` と分岐外の `from_utf8` の拒否は、既存の型付け入口がある `semantic/typing.rs` で扱う。`patterns.rs` と `generic_types/uses.rs` は既存の共通走査で両分岐をたどる。入力・両端・結果の退避には専用の `TempRole` 4種を増やさず、`cnames.rs` の `SubstringNames` と `codegen/borrow_text.rs` の文ごとの C ブロックを使った。評価順・入れ子・衝突は上表の試験と5.2・5.4の記録で確認した。freestanding は既存の行列が新しい E2E 入力も列挙し、専用の停止検査は `boundaries.py` が既存のハンドラーを使う。
+- 既存の記録にある差も保持した。ループ更新前の復元は通常終了経路にも必要（1.3）。`Loan.name` は位置と名前が必要なので `Identifier` への参照（4.1）。値を返す入れ子の `if` 条件では既存の `let … in` が有効（3.1・4.3の追加検証）。承認済みの設計・要件は変更していない。
+
+独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.4 を `VERIFIED` とした。

@@ -509,7 +509,7 @@ fn main() -> i32 {
 
 `wrapping_add`、`wrapping_sub`、`wrapping_mul`、`wrapping_neg`、`wrapping_div`、`wrapping_rem`、[`checked_add`](#オーバーフローを値で扱う加算)、[`checked_sub` と `checked_neg`](#オーバーフローを値で扱う減算と符号反転)、[`checked_mul`](#オーバーフローを値で扱う乗算)、[`checked_div`](#検査付き除算)、[`checked_rem`](#検査付き剰余)、[`checked_shl` と `checked_shr`](#検査付きシフト)、[`saturating_add` と `saturating_sub`](#上下限で止める飽和加減算)は実装済みです。ほかの `checked_*`・`saturating_*` と、`wrapping_shl`、`wrapping_shr` は未実装です。
 
-`str` と `char` は型名として予約されています。関数・trait・struct・enum・列挙子・不透明型（`extern "C" type`）・仮引数・型仮引数・定数・局所変数の名前には使えず、`` reserved type name `char` cannot be used as a variable name `` のように診断します。fieldの名前には `str` を使えます。`char` はCのキーワードなので、fieldの名前に使うと `` `char` is a C keyword and cannot be used as a field name `` で拒否します。
+`str`、`strview`、`char` は型名として予約されています。関数・trait・struct・enum・列挙子・不透明型（`extern "C" type`）・仮引数・型仮引数・定数・局所変数の名前には使えず、`` reserved type name `char` cannot be used as a variable name `` のように診断します。fieldの名前には `str` と `strview` を使えます。`char` はCのキーワードなので、fieldの名前に使うと `` `char` is a C keyword and cannot be used as a field name `` で拒否します。
 
 ## 基本型
 
@@ -530,6 +530,7 @@ fn main() -> i32 {
 | `bool` | `bool`     | 真偽値 (`true` / `false`) |
 | `char` | `uint32_t` | Unicodeスカラー値（[文字型](#文字型-char)） |
 | `str`  | 生成する構造体（[文字列](#文字列)） | 不変のUTF-8テキスト |
+| `strview` | `str` と同じ構造体（[借用文字列](#借用文字列)） | 借用中に読み取れるUTF-8テキスト |
 
 ### リテラル
 
@@ -2590,7 +2591,7 @@ C形式ではヘッダの括弧と2つのセミコロン、本体の波括弧は
 `for 変数 in 配列式 { ... }`で反復できます。これらのヘッダ全体を括弧では囲みません。
 本体の波括弧は必須で、空の本体も書けます。
 どちらも一つの識別子で値を受け取ります。`_` もこの場合は変数名です。
-`str` も `for c in text { ... }` で走査できます。リテラル・変数・関数結果の入力式を1回だけ評価し、各 Unicode スカラー値を不変の `char` として順に渡します。空なら本体を実行せず、NUL の後も続きます。結合文字と4バイト文字もそれぞれ1文字です。`continue`・`break` は本体の `defer` を実行してから次の文字へ進むか終了します。
+`str` と [`strview`](#借用文字列) も `for c in text { ... }` で走査できます。`str` の式または借用名を1回だけ評価し、各 Unicode スカラー値を不変の `char` として順に渡します。空なら本体を実行せず、NUL の後も続きます。結合文字と4バイト文字もそれぞれ1文字です。`continue`・`break` は本体の `defer` を実行してから次の文字へ進むか終了します。
 
 <!-- str-iteration-example -->
 ```cyt
@@ -4266,13 +4267,95 @@ fn greet(name: str) -> bool {
 - 外部C関数の`str`仮引数へ渡すと、[`const char *`](#バッファと文字列を渡す)に対応します。読み取り専用のバイト列が必要なら`&s.bytes`を`&[u8]`の実引数に使います。`as`による`str`からの型変換はありません。算術・shift・bit・論理演算子、単項の`-` `!` `~`は使えません。byteと長さには代入できません。
 - `str`は型名として予約され、関数・struct・仮引数・局所変数の名前には使えません。fieldの名前には使えます。`char`も予約された型名で、fieldの名前にはCのキーワードとして使えません（[宣言名の予約](#宣言名の予約)）。
 - 任意のbyte列は`[u8; N]`で扱います。
-- 連結・部分文字列の生成・変更・ヒープ確保・文字列補間は未対応です。1文字の値は[`char`](#文字型-char)で扱い、`for c in text` で文字単位に走査できます。出力は[`io.print`](#標準出力と標準エラーへの出力)を使います。
+- 部分文字列は[借用文字列](#借用文字列)として読み取れます。連結・変更・ヒープ確保・文字列補間は未対応です。1文字の値は[`char`](#文字型-char)で扱い、`for c in text` で文字単位に走査できます。出力は[`io.print`](#標準出力と標準エラーへの出力)を使います。
 
 `&s.bytes`は変数、仮引数、フィールド、配列やスライスの要素など、`str`を保持する場所から借ります。リテラルや関数の戻り値は変数に束縛してから借ります。`&mut s.bytes`、`&`のない`s.bytes`、`&s.bytes[i]`は使えません。単一のbyteは`s[i]`で読みます。`&s.bytes[a..b]`は`a`を含み`b`を除きます。境界はbyte数で比較し、`0 <= a <= b <= s.len`を満たさなければ範囲外です。定数で判明する負の端点と逆順はコンパイルエラーになり、実行時に範囲外と判明した場合は停止します。
 
-生成Cでは、`str`を使うプログラムにだけ、byte列へのpointerと長さを持つ構造体と、使う演算のhelperを出力します。リテラルは静的な文字列リテラルを指します。印字可能ASCIIはそのまま出力し、`"` `\` `?`は`\"` `\\` `\?`、改行・復帰・タブは`\n` `\r` `\t`にします。`$` `@` `` ` ``と、それ以外のbyteは3桁の8進エスケープにします。ASCII互換の実行文字集合を前提とします。
+生成Cでは、`str`または`strview`を使うプログラムにだけ、byte列へのpointerと長さを持つ構造体と、使う演算のhelperを出力します。リテラルは静的な文字列リテラルを指します。印字可能ASCIIはそのまま出力し、`"` `\` `?`は`\"` `\\` `\?`、改行・復帰・タブは`\n` `\r` `\t`にします。`$` `@` `` ` ``と、それ以外のbyteは3桁の8進エスケープにします。ASCII互換の実行文字集合を前提とします。
 
-仕様と検証は[string-literals](../.kiro/specs/string-literals/)を参照してください。
+仕様と検証は[string-literals](../.kiro/specs/string-literals/)と[str-operations](../.kiro/specs/str-operations/)を参照してください。
+
+### 借用文字列
+
+文字列の一部を読むときは `if let t = s[a..b] { ... } else { ... }`、バイト列を UTF-8 として読むときは `if let t = strview::from_utf8(&buf) { ... } else { ... }` と書きます。どちらも文で、`else` は必須です。成功したときだけ、元のバイト列を指す読み取り専用の `strview` を成功ブロックの中で使えます。
+
+<!-- str-example: borrow -->
+```cytlus
+fn is_hiragana_a(t: strview) -> bool {
+    return t == "あ";
+}
+
+fn main() -> i32 {
+    let mut buf: [u8; 5] = [65, 227, 129, 130, 66];
+    if let text = strview::from_utf8(&buf) {
+        if let part = text[1..4] {
+            if !is_hiragana_a(part) || part.len != 3 { return 1; }
+        } else { return 2; }
+    } else { return 3; }
+    buf[0] = 66;
+    return 0;
+}
+```
+
+この例の終了コードは0です。「AあB」の `1..4` は「あ」の3バイトです。入力、開始位置、終了位置を順に各1回評価します。途中で `?` などにより関数を抜けた場合、残りの式も両ブロックも実行しません。
+
+- 部分文字列の基底には `str` を保持する場所か借用名を使います。リテラルや関数の戻り値は先に変数に束縛します。両端は `i64` のバイト位置で、終了位置は含みません。借用名からさらに切り出すときはその先頭が0です。
+- まず `0 <= a <= b <= s.len` を調べ、次に両端が文字の先頭か入力末尾かを調べます。`5..5` は空の文字列として成功し、`2..2` は文字境界違反、`2..9` は範囲外です。定数でも失敗ブロックに進みます。`else reason { ... }` と書くと [`std.SubstrError`](STD.md#部分文字列の失敗理由) で原因を調べられます。
+- `from_utf8` には `&[u8]` の実引数を渡します。空列や NUL を含む列も、指定範囲だけで正しい UTF-8 なら成功します。不正な列は置換せず失敗ブロックに進みます。ここでは `else` の後に名前を付けられません。入力を作る添字やスライス自体の範囲違反は、従来どおりコンパイルエラーか実行時の停止になります。
+
+`t.len` はバイト数、`t[i]` は継続バイトを含む1バイトです。整数の添字が負または `t.len` 以上なら停止します。元の文字列に後続の文字があっても読めません。`for c in t` では Unicode スカラー値を1つずつ `char` で受け取ります。長さ、バイト、文字、比較結果は関数から返せます。
+
+借用した範囲を標準出力に書くには、`io` をインポートして [`io.print_bytes(&t.bytes)`](#標準出力と標準エラーへの出力) を使います。末尾に改行は付きません。`io.println(t)` に `strview` を直接渡すことはできません。
+
+`strview` と `str` は左右どの組み合わせでも6つの比較演算子を使えます。両辺を左から各1回評価し、NUL の後も含めて符号なしバイト列の辞書順で比較します。共通部分が同じなら短い方が先で、正規化や大文字小文字の変換は行いません。`match (t)` は使えないため、リテラルとの照合には上の例のように `t == "あ"` を使います。
+
+#### 借用の期間と移行
+
+借用元は端点の評価前から成功ブロックの `defer` が終わるまで保護されます。空範囲や最後の読み取り後も、[同じ場所](#同じ場所を参照するとき)の変更・移動・可変借用はできません。共有読み取りと入れ子の借用は可能です。内側の借用が終わっても外側の保護は続きます。失敗側や分岐後は、ほかの制約がなければ元の場所を変更できます。
+
+既存の変数や関数、モジュールなどに予約名 `strview` を使っている場合は、宣言と参照をまとめて `view_text` などに改名してください。フィールド名には引き続き使えます。
+
+`strview` は通常の関数・汎用関数・メソッドの仮引数の型に書けます。借用名をそのまま渡し、呼び出し先からも転送できます。変数へのコピー、複合値への格納、無名関数への捕捉、参照の取得、型引数への指定はできません。次のように `str` として返すこともできません。借用中に必要な判定を済ませ、その結果を返します。
+
+<!-- str-example: return -->
+```cytlus
+fn copy_text(t: strview) -> str { return t; }
+fn main() -> i32 { return 0; }
+```
+
+<!-- str-example: return -->
+```text
+error: a borrowed string cannot be stored or used as a value
+ --> main.cyt:1:42
+  |
+1 | fn copy_text(t: strview) -> str { return t; }
+  |                                          ^
+```
+
+#### 借用した範囲を C に渡す
+
+`strview` の末尾に NUL があるとは限りません。外部 C 関数や公開する関数の引数に直接指定せず、`&t.bytes` や `&t.bytes[a..b]` を[長さ付きの共有スライス](#バッファと文字列を渡す)として渡します。次の例では C 側が受け取るのは先頭の3バイトだけです。途中の NUL も長さに含みます。
+
+<!-- str-example: bytes -->
+```cytlus
+extern "C" fn inspect(b: &[u8], #[length_of(b)] n: i64) -> i32;
+
+fn main() -> i32 {
+    let s = "A\0BC";
+    if let t = s[0..3] { return inspect(&t.bytes); } else { return 1; }
+}
+```
+
+<!-- str-example: bytes -->
+```c
+#include <stdint.h>
+
+int32_t inspect(const uint8_t *b, int64_t n) {
+    return n == 3 && b[0] == 65 && b[1] == 0 && b[2] == 66 ? 0 : 2;
+}
+```
+
+この C ファイルを生成 C と一緒にビルドすると、終了コードは0です。
 
 ## コメント
 
@@ -5524,7 +5607,7 @@ fn main() -> i32 {
 ### 未実装の機能
 
 1. **文字列の操作**
-   - `str`の連結・部分文字列・変更は未サポート
+   - `str`の連結・内容の変更は未サポート。部分文字列は[借用文字列](#借用文字列)として読み取れる
 
 2. **配列同士の比較、mutable parameter、保存できる参照**
    - 配列同士の比較は未サポート

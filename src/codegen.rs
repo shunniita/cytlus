@@ -1,6 +1,9 @@
 use crate::types::StringComparison;
 mod arithmetic;
 mod bitwise;
+mod borrow_text;
+#[cfg(test)]
+mod borrow_text_tests;
 mod bounds;
 mod c_callbacks;
 mod casts;
@@ -559,6 +562,7 @@ impl<'a> CodeGenerator<'a> {
             .type_definitions()
             .iter()
             .any(|definition| matches!(definition, TypeDefinition::Slice(_)))
+            || self.keep_set.needs_substring != keep_set.needs_substring
             || self.keep_set.io_needs() != keep_set.io_needs()
             || self.validated.has_callables()
             || !self.validated.callback_arguments().is_empty()
@@ -644,7 +648,7 @@ impl<'a> CodeGenerator<'a> {
         let string_needs = StringHelperNeeds {
             next_char: self
                 .kept_uses(SemanticModel::foreach_sources)
-                .any(|ty| *ty == ResolvedType::Str),
+                .any(|ty| matches!(ty, ResolvedType::Str | ResolvedType::StrView)),
             eq: self
                 .validated
                 .body_uses(|body| {
@@ -1577,9 +1581,7 @@ impl<'a> CodeGenerator<'a> {
             Statement::Defer {
                 condition, body, ..
             } => self.render_defer(condition.clone(), body),
-            Statement::BorrowText { .. } => {
-                unreachable!("borrowed string generation is not yet available")
-            }
+            Statement::BorrowText { .. } => self.generate_borrow_text(stmt),
             Statement::Match {
                 token,
                 scrutinee,

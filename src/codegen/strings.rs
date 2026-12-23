@@ -33,6 +33,19 @@ pub(super) fn string_support(
     let mut parts = vec![format!(
         "typedef struct {ty} {{ const unsigned char *{bytes}; i64 {len}; }} {ty};"
     )];
+    if let Some(sub) = &names.substring {
+        let helper = &sub.helper;
+        let (input, start, end, view) = (value, left, right, index);
+        parts.push(format!(
+            "static int {helper}({ty} {input}, i64 {start}, i64 {end}, {ty} *{view}) {{\n    \
+             if ({start} < 0 || {start} > {end} || {end} > {input}.{len}) {{ return 1; }}\n    \
+             if (({start} < {input}.{len} && ({input}.{bytes}[{start}] & 0xc0) == 0x80) ||\n        \
+                 ({end} < {input}.{len} && ({input}.{bytes}[{end}] & 0xc0) == 0x80)) {{ return 2; }}\n    \
+             {view}->{bytes} = {start} == 0 ? {input}.{bytes} : {input}.{bytes} + {start};\n    \
+             {view}->{len} = {end} - {start};\n    \
+             return 0;\n}}"
+        ));
+    }
     if let Some(next) = names.next_char.as_ref().filter(|_| needs.next_char) {
         parts.push(next_char_helper(names, next));
     }
@@ -141,6 +154,7 @@ mod tests {
 
     pub(super) fn names() -> StringNames {
         StringNames {
+            substring: None,
             ty: "cytlus_str".to_string(),
             bytes: "cytlus_bytes".to_string(),
             len: "cytlus_len".to_string(),

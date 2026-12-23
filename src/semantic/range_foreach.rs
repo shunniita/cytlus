@@ -65,7 +65,7 @@ fn check_header(
             start, end, step, ..
         } => range_type(start, end, step.as_deref(), cx),
         ForEachSource::Array { expression } => {
-            let ty = typing::resolve_value(expression, Expectation::AnyValue, cx);
+            let ty = typing::text_operand(expression, cx);
             let deferred_step = checking.has_deferred_step(site.start);
             let binding = checking
                 .source_selection((header, deferred_step), expression, ty.as_ref(), cx)
@@ -97,7 +97,7 @@ fn check_header(
     };
     let binding_type = match &source_type {
         Some(ResolvedType::Array { element, .. }) => element.as_ref().clone(),
-        Some(ResolvedType::Str) => ResolvedType::Char,
+        Some(ResolvedType::Str | ResolvedType::StrView) => ResolvedType::Char,
         Some(ty) => ty.clone(),
         None => ResolvedType::Unknown,
     };
@@ -152,7 +152,7 @@ fn array_type(
 ) -> Option<ResolvedType> {
     let ty = ty?;
     match &ty {
-        ResolvedType::Str => Some(ty),
+        ResolvedType::Str | ResolvedType::StrView => Some(ty),
         ResolvedType::Array { element, .. } => {
             if let Some(kind) = element.first_c_int() {
                 cx.diagnostics.push(c_int_position_diagnostic(

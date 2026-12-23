@@ -34,6 +34,7 @@ def main():
 
     py = sys.executable
     checkers = [
+        [py, "tests/str_operations/docs.py", str(compiler), str(logs / "str-operations")],
         [py, "tests/compound_assignment/docs.py"],
         [py, "tests/generic_types/docs.py"],
         [py, "tests/generic_types/test_docs.py"],

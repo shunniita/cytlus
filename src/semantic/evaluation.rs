@@ -1289,7 +1289,7 @@ impl EvaluationPlanner<'_> {
             assert_eq!(typed.index.span, index.span());
             if matches!(typed.array.ty, ResolvedType::Slice { .. }) {
                 assert_slice_type(&typed.array.ty);
-            } else {
+            } else if typed.array.ty != ResolvedType::StrView {
                 assert_value_type(&typed.array.ty);
             }
             assert_value_type(&typed.index.ty);
@@ -1298,7 +1298,7 @@ impl EvaluationPlanner<'_> {
                 ResolvedType::Array { element, .. } | ResolvedType::Slice { element, .. } => {
                     assert_eq!(element.as_ref(), &typed.result)
                 }
-                ResolvedType::Str => assert!(typed.result.is_integer()),
+                ResolvedType::Str | ResolvedType::StrView => assert!(typed.result.is_integer()),
                 _ => panic!("index base is neither an array nor a str"),
             }
             assert!(typed.index.ty.is_integer());
@@ -1647,7 +1647,11 @@ fn assert_slice_type(ty: &ResolvedType) {
 }
 
 fn assert_temp_type(request: &EvaluationTempRequest) {
-    if request.key.role == TempRole::OperandValue && request.ty == ResolvedType::StrView {
+    if matches!(
+        request.key.role,
+        TempRole::OperandValue | TempRole::SubsliceBase | TempRole::PropagationValue
+    ) && request.ty == ResolvedType::StrView
+    {
         assert_eq!(request.kind, EvaluationTempKind::Value);
     } else if request.key.role == TempRole::SliceDescriptor
         || request.key.role == TempRole::SubsliceBase
@@ -1885,7 +1889,7 @@ fn foreach_plan(
                     .is_some_and(|step| super::typing::eval_integer_const(step).is_none()),
             }
         }
-        ForEachSource::Array { .. } if ty == ResolvedType::Str => {
+        ForEachSource::Array { .. } if matches!(ty, ResolvedType::Str | ResolvedType::StrView) => {
             assert_eq!(binding_type, ResolvedType::Char);
             ForEachSourcePlan::Text {
                 snapshot: key(site, TempRole::ForEachArray, 0),
