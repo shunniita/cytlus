@@ -43,17 +43,79 @@ pub(super) struct IoBindings {
 }
 
 pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
-    let span = program
+    Diagnostic::new(
+        "internal error: inconsistent bundled io declarations",
+        import_span(program, module),
+    )
+}
+
+pub(super) fn import_span(program: &Program, module: ModuleId) -> Span {
+    program
         .imports
         .iter()
         .find(|import| import.target_module == module)
-        .map_or(Span::new(0, 0), |import| import.name.token.span);
-    Diagnostic::new("internal error: inconsistent bundled io declarations", span)
+        .map_or(Span::new(0, 0), |import| import.name.token.span)
 }
 
-fn unique<T>(mut matches: impl Iterator<Item = T>) -> Option<T> {
+pub(super) fn unique<T>(mut matches: impl Iterator<Item = T>) -> Option<T> {
     let item = matches.next()?;
     matches.next().is_none().then_some(item)
+}
+
+/// 公開された、型引数も値も持たない enum を探します。
+pub(super) fn plain_enum(
+    program: &Program,
+    globals: &ResolvedGlobals,
+    module: ModuleId,
+    name: &str,
+    variants: &[&str],
+) -> Option<EnumId> {
+    let definition = unique(
+        program
+            .enums
+            .iter()
+            .filter(|e| e.module == module && e.name.value == name),
+    )?;
+    let id = unique(
+        globals
+            .enum_names
+            .iter()
+            .filter(|((m, n), _)| *m == module && n == name)
+            .map(|(_, id)| *id),
+    )?;
+    let schema = &globals.enums[id.0];
+    (definition.type_parameters.is_empty()
+        && definition.move_span.is_none()
+        && globals.enum_public[id.0]
+        && schema.variants.iter().all(|v| v.payload.is_empty())
+        && schema
+            .variants
+            .iter()
+            .map(|v| v.name.as_str())
+            .eq(variants.iter().copied()))
+    .then_some(id)
+}
+
+/// 具体化済みの `std.Result<ok, error>` を探します。
+pub(super) fn result_of(
+    globals: &ResolvedGlobals,
+    std: ModuleId,
+    ok: ResolvedType,
+    error: EnumId,
+) -> Option<EnumId> {
+    let arguments = [ok, ResolvedType::Enum(error)];
+    globals
+        .enum_origins
+        .iter()
+        .enumerate()
+        .find_map(|(index, origin)| {
+            let id = EnumId(index);
+            (origin.arguments == arguments
+                && globals
+                    .standard_result(&ResolvedType::Enum(id), std)
+                    .is_some())
+            .then_some(id)
+        })
 }
 
 impl IoBindings {
@@ -70,32 +132,8 @@ impl IoBindings {
         module: ModuleId,
         formats: Option<&FormatCalls>,
     ) -> Option<Self> {
-        let enumeration = |name: &str, variants: &[&str]| {
-            let definition = unique(
-                program
-                    .enums
-                    .iter()
-                    .filter(|e| e.module == module && e.name.value == name),
-            )?;
-            let id = unique(
-                globals
-                    .enum_names
-                    .iter()
-                    .filter(|((m, n), _)| *m == module && n == name)
-                    .map(|(_, id)| *id),
-            )?;
-            let schema = &globals.enums[id.0];
-            (definition.type_parameters.is_empty()
-                && definition.move_span.is_none()
-                && globals.enum_public[id.0]
-                && schema.variants.iter().all(|v| v.payload.is_empty())
-                && schema
-                    .variants
-                    .iter()
-                    .map(|v| v.name.as_str())
-                    .eq(variants.iter().copied()))
-            .then_some(id)
-        };
+        let enumeration =
+            |name: &str, variants: &[&str]| plain_enum(program, globals, module, name, variants);
         let input = if program
             .enums
             .iter()
@@ -115,18 +153,7 @@ impl IoBindings {
         let newline_enum = enumeration("Newline", &["Native", "Lf", "CrLf"])?;
         let error_enum = enumeration("Error", &["InvalidUtf8", "Write", "Flush"])?;
         let std = Import::resolve(&program.imports, module, "std")?;
-        let result = globals
-            .enum_origins
-            .iter()
-            .enumerate()
-            .find_map(|(index, origin)| {
-                let id = EnumId(index);
-                (origin.arguments == [ResolvedType::Unit, ResolvedType::Enum(error_enum)]
-                    && globals
-                        .standard_result(&ResolvedType::Enum(id), std)
-                        .is_some())
-                .then_some(id)
-            })?;
+        let result = result_of(globals, std, ResolvedType::Unit, error_enum)?;
         let sprintf_error = if program
             .enums
             .iter()

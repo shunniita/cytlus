@@ -30,14 +30,17 @@ impl<'a> Checking<'a> {
         self.sources?.bundled_io_module
     }
 
-    pub(super) fn bundled_io_with_errors(self, diagnostics: &[Diagnostic]) -> Option<ModuleId> {
-        let module = self.bundled_io()?;
-        let file = self.sources?.files().get(module.0)?;
-        let range = file.base..=file.base + file.source.len();
-        diagnostics
-            .iter()
-            .any(|d| range.contains(&d.span.start))
-            .then_some(module)
+    pub(super) fn bundled_alloc(self) -> Option<ModuleId> {
+        self.sources?.bundled_alloc_module
+    }
+
+    pub(super) fn has_errors(self, module: ModuleId, diagnostics: &[Diagnostic]) -> bool {
+        self.sources
+            .and_then(|sources| sources.files().get(module.0))
+            .is_some_and(|file| {
+                let range = file.base..=file.base + file.source.len();
+                diagnostics.iter().any(|d| range.contains(&d.span.start))
+            })
     }
 
     pub(super) fn has_deferred_step(self, start: usize) -> bool {

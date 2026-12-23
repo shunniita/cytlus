@@ -9,6 +9,7 @@
 use std::collections::{HashMap, HashSet};
 
 // 型の規則は走査から切り出して置きます。走査そのものは本ファイルが持ちます。
+mod allocator;
 pub(crate) mod associated_paths;
 mod bodies;
 mod c_callbacks;
@@ -661,6 +662,7 @@ type BoundsSites = Vec<(Span, BoundsSite)>;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SemanticModel {
     io: Option<io::IoBindings>,
+    alloc: Option<allocator::AllocBindings>,
     pub(crate) extern_layouts: HashMap<FunctionId, ExternCLayout>,
     extern_arguments: extern_buffers::ExternArgumentTable,
     nullable_opaque_returns: HashMap<FunctionId, NullableOpaqueReturn>,
@@ -1161,6 +1163,7 @@ fn compilation_errors(
     program: &Program,
     mut diagnostics: Vec<Diagnostic>,
 ) -> Vec<crate::diagnostic::Diagnostic> {
+    allocator::keep_only_inconsistency(&mut diagnostics);
     diagnostics.sort_by_key(|d| (d.span.start, d.span.end));
     traits::suppress_self_copy_errors(program, &mut diagnostics);
     if program.const_syntax.is_some() {
@@ -1244,9 +1247,14 @@ fn analyze_prepared_pipeline(
     if generic_types::requires_instantiation(program) {
         return analyze_generic_semantics(program, checked, facts, diagnostics, iterator_check);
     }
-    // A valid bundled io always instantiates std.Result<Unit, Error>.
+    // A valid bundled io or alloc always instantiates std.Result<Unit, Error>.
     if let Some(module) = iterator_check.bundled_io() {
         return Err(vec![io::invalid_bindings(program, module).diagnostic]);
+    }
+    if let Some(module) = iterator_check.bundled_alloc() {
+        return Err(vec![
+            allocator::invalid_bindings(program, module).diagnostic,
+        ]);
     }
     let mut declarations = DeclarationTypes::default();
     let mut references = references::ReferenceTable::default();
@@ -1481,6 +1489,7 @@ fn analyze_generic_semantics(
     );
     let mut instances = generic_types::instantiate(program, &declarations, &mut diagnostics);
     instances.source_uses.bundled_io = iterator_check.bundled_io();
+    instances.source_uses.bundled_alloc = iterator_check.bundled_alloc();
     instances.source_uses.formats = iterator_check.formats.cloned();
     instances.standard_module = checked.map(|checked| checked.standard_module);
     let functions = generic_types::check_globals(
@@ -1491,11 +1500,20 @@ fn analyze_generic_semantics(
         &mut diagnostics,
     );
     let frozen = generic_types::freeze(program, instances, &mut diagnostics);
-    // A declaration error can prevent freezing before the resolved io checks run.
-    if frozen.is_none()
-        && let Some(module) = iterator_check.bundled_io_with_errors(&diagnostics)
-    {
-        diagnostics.push(io::invalid_bindings(program, module));
+    // A declaration error can prevent freezing before the resolved io and alloc checks run.
+    if frozen.is_none() {
+        if let Some(module) = iterator_check
+            .bundled_io()
+            .filter(|&module| iterator_check.has_errors(module, &diagnostics))
+        {
+            diagnostics.push(io::invalid_bindings(program, module));
+        }
+        if let Some(module) = iterator_check
+            .bundled_alloc()
+            .filter(|&module| iterator_check.has_errors(module, &diagnostics))
+        {
+            diagnostics.push(allocator::invalid_bindings(program, module));
+        }
     }
     let inputs = frozen.map(|frozen| {
         generic_types::finish_globals(program, &declarations, frozen, functions, &mut diagnostics)
@@ -1681,6 +1699,7 @@ fn build_body_model(
     opaque_tags.dedup_by_key(|(id, _)| *id);
     let model = SemanticModel {
         io: globals.io,
+        alloc: globals.alloc,
         extern_layouts: globals.extern_layouts,
         extern_arguments: Default::default(),
         nullable_opaque_returns: globals.nullable_opaque_returns,
@@ -1815,9 +1834,13 @@ fn measure_named_sizes(
         let (span, size) = match id {
             NamedTypeId::Struct(id) => {
                 let schema = &globals.structs[id.0];
+                let minimum = globals
+                    .alloc
+                    .as_ref()
+                    .map_or(1, |alloc| alloc.size_lower_bound(id));
                 let size =
                     object_field_sum(schema.fields.iter().map(|field| &field.ty), &named_sizes)
-                        .map(|sum| sum.max(1));
+                        .map(|sum| sum.max(minimum));
                 (schema.name_span, size)
             }
             NamedTypeId::Enum(id) => {
@@ -2349,6 +2372,7 @@ struct TypeDeclarationInfo {
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) struct ResolvedGlobals {
     io: Option<io::IoBindings>,
+    alloc: Option<allocator::AllocBindings>,
     callback_functions: HashSet<FunctionId>,
     extern_layouts: HashMap<FunctionId, ExternCLayout>,
     nullable_opaque_returns: HashMap<FunctionId, NullableOpaqueReturn>,
@@ -3086,6 +3110,7 @@ fn resolve_globals(
 
     let mut globals = ResolvedGlobals {
         io: None,
+        alloc: None,
         callback_functions: c_callbacks::definition_ids(&raw.raw_signatures),
         extern_layouts: raw.extern_layouts.clone(),
         nullable_opaque_returns: HashMap::new(),
@@ -4632,6 +4657,7 @@ fn record_used_type(used_types: &mut Vec<ResolvedType>, ty: &ResolvedType) {
 fn constant_typing_globals(program: &Program, index: &const_eval::ConstIndex) -> ResolvedGlobals {
     ResolvedGlobals {
         io: None,
+        alloc: None,
         callback_functions: HashSet::new(),
         extern_layouts: HashMap::new(),
         nullable_opaque_returns: HashMap::new(),

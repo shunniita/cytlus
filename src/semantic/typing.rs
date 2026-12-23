@@ -6260,6 +6260,14 @@ fn type_member_of(
         return TypeResult::Known(field_type);
     }
 
+    if super::allocator::report_internal_use(
+        id,
+        &format!("does not expose field `{}`", member.value),
+        member.token.span,
+        cx,
+    ) {
+        return TypeResult::Poisoned;
+    }
     if let Some(schema) = cx.schema(id) {
         let message = format!("`{}` has no field `{}`", schema.name, member.value);
         cx.report(message, member.token.span);
@@ -6363,6 +6371,14 @@ fn type_struct_literal(
         }
     };
 
+    let id = id.filter(|&id| {
+        !super::allocator::report_internal_use(
+            id,
+            "cannot be constructed directly",
+            name.token.span,
+            cx,
+        )
+    });
     if let Some(struct_id) = id {
         cx.struct_literals.record(literal, struct_id);
     }
@@ -7449,6 +7465,7 @@ mod tests {
     ) -> ResolvedGlobals {
         ResolvedGlobals {
             io: None,
+            alloc: None,
             callback_functions: HashSet::new(),
             extern_layouts: HashMap::new(),
             nullable_opaque_returns: HashMap::new(),

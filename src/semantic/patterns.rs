@@ -303,6 +303,14 @@ impl<'pat> PatternChecker<'_, '_, 'pat> {
                 None
             }
         });
+        let expected = expected.filter(|&id| {
+            !super::allocator::report_internal_use(
+                id,
+                "cannot be destructured",
+                type_name.span(),
+                self.cx,
+            )
+        });
         let patterns = fields.iter().map(|(_, pattern)| pattern);
         let Some(id) = expected else {
             self.check_children(patterns, std::iter::repeat(None), bindings);

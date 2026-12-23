@@ -37,6 +37,7 @@ pub(super) struct ClosedTypeUse {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(in crate::semantic) struct SourceTypeUses {
     pub(in crate::semantic) bundled_io: Option<ModuleId>,
+    pub(in crate::semantic) bundled_alloc: Option<ModuleId>,
     pub(in crate::semantic) formats: Option<crate::io_format::SharedFormats>,
     pub(in crate::semantic) entries: Vec<(Span, ResolvedType)>,
     complete: bool,

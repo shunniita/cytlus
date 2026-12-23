@@ -1,0 +1,232 @@
+use super::*;
+use crate::ast::Import;
+use io::{import_span, plain_enum, unique};
+use typing::TypingContext;
+
+const INCONSISTENT: &str = "internal error: inconsistent bundled alloc declarations";
+
+/// 確保元の型と、その値を得る関数・`alloc`・`resize`・`free` の本体。
+#[derive(Debug, Clone, PartialEq)]
+struct AllocSource {
+    ty: StructId,
+    create: FunctionId,
+    operations: [FunctionId; 3],
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct AllocBindings {
+    module: ModuleId,
+    allocator: traits::TraitId,
+    error: EnumId,
+    block: StructId,
+    fixed: AllocSource,
+    finish: FunctionId,
+    /// freestanding では宣言ごと読み込まれない。
+    heap: Option<AllocSource>,
+}
+
+pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
+    Diagnostic::new(INCONSISTENT, import_span(program, module))
+}
+
+/// 同梱の宣言が壊れていると利用側の参照も連鎖して失敗するため、原因の1件だけを残します。
+pub(super) fn keep_only_inconsistency(diagnostics: &mut Vec<Diagnostic>) {
+    if let Some(index) = diagnostics.iter().position(|d| d.message == INCONSISTENT) {
+        diagnostics.swap(0, index);
+        diagnostics.truncate(1);
+    }
+}
+
+/// 同梱モジュールの外から所有型の内部に触れる操作なら、診断して `true` を返します。
+pub(super) fn report_internal_use(
+    id: StructId,
+    operation: &str,
+    span: Span,
+    cx: &mut TypingContext<'_>,
+) -> bool {
+    let Some(alloc) = &cx.globals.alloc else {
+        return false;
+    };
+    if alloc.module == cx.current_module {
+        return false;
+    }
+    let permitted = if id == alloc.block {
+        "obtain it from an allocator's `alloc` and use it with `resize` and `free`"
+    } else if id == alloc.fixed.ty {
+        "obtain it from `alloc.fixed` and use it with `alloc`, `resize`, `free`, and `alloc.finish`"
+    } else if alloc.heap.as_ref().is_some_and(|heap| id == heap.ty) {
+        "obtain it from `alloc.heap` and use it with `alloc`, `resize`, and `free`"
+    } else {
+        return false;
+    };
+    let name = &cx.globals.structs[id.0].name;
+    cx.report(format!("`alloc.{name}` {operation}; {permitted}"), span);
+    true
+}
+
+impl AllocBindings {
+    /// 宣言上は空の構造体なので、生成する表現が必ず占めるバイト数を返します。
+    pub(super) fn size_lower_bound(&self, id: StructId) -> u64 {
+        // 長さと先頭位置に8バイトずつ、ポインター2つに最低1バイトずつ。
+        if id == self.block { 18 } else { 1 }
+    }
+
+    pub(super) fn resolve(
+        program: &Program,
+        globals: &ResolvedGlobals,
+        module: ModuleId,
+    ) -> Option<Self> {
+        let value = |ty| ParameterType {
+            ty,
+            passing: ParameterPassing::Value,
+        };
+        let mutable = |ty| ParameterType {
+            ty,
+            passing: ParameterPassing::Reference(ReferenceAccess::Mutable),
+        };
+        let structure = |name: &str| {
+            let definition = unique(
+                program
+                    .structs
+                    .iter()
+                    .filter(|s| s.module == module && s.name.value == name),
+            )?;
+            let id = unique(
+                globals
+                    .struct_names
+                    .iter()
+                    .filter(|((m, n), _)| *m == module && n == name)
+                    .map(|(_, id)| *id),
+            )?;
+            (definition.type_parameters.is_empty()
+                && definition.fields.is_empty()
+                && definition.move_span.is_some()
+                && definition.repr_c.is_none()
+                && globals.is_struct_public(id))
+            .then_some(id)
+        };
+        let size = || value(primitive_type("i64").expect("i64 is a primitive type"));
+        let block = structure("Block")?;
+        let error = plain_enum(program, globals, module, "Error", &["OutOfMemory"])?;
+        let std = Import::resolve(&program.imports, module, "std")?;
+        let result = |ok| io::result_of(globals, std, ok, error).map(ResolvedType::Enum);
+        let allocated = result(ResolvedType::Struct(block))?;
+        let resized = result(ResolvedType::Unit)?;
+        let operations = |receiver: &ResolvedType| {
+            let block = ResolvedType::Struct(block);
+            [
+                ("alloc", vec![size()], allocated.clone()),
+                (
+                    "resize",
+                    vec![mutable(block.clone()), size()],
+                    resized.clone(),
+                ),
+                ("free", vec![value(block)], ResolvedType::Unit),
+            ]
+            .map(|(name, rest, return_type)| {
+                let params = std::iter::once(mutable(receiver.clone()))
+                    .chain(rest)
+                    .collect();
+                (
+                    name,
+                    FunctionSignature {
+                        params,
+                        return_type,
+                    },
+                )
+            })
+        };
+        let function = |name: &str, params: Vec<ParameterType>, return_type: ResolvedType| {
+            let (index, function) =
+                unique(program.functions.iter().enumerate().filter(|(_, f)| {
+                    f.module == module && f.owner == FunctionOwner::TopLevel && f.name.value == name
+                }))?;
+            let id = FunctionId(index);
+            (function.public.is_some()
+                && function.export.is_none()
+                && function.callback.is_none()
+                && function.type_parameters.is_empty()
+                && globals
+                    .function_names
+                    .iter()
+                    .any(|(_, registered)| *registered == id)
+                && *globals.signatures.get(index)?
+                    == FunctionSignature {
+                        params,
+                        return_type,
+                    })
+            .then_some(id)
+        };
+        let source = |ty: StructId, create: &str, params: Vec<ParameterType>| {
+            let receiver = ResolvedType::Struct(ty);
+            let create = function(create, params, receiver.clone())?;
+            // 利用者の実装は同じ型にも書けるため、impl 表ではなく同梱元の本体から探す。
+            let operation = |(name, expected): (&str, FunctionSignature)| {
+                unique(
+                    program
+                        .functions
+                        .iter()
+                        .zip(&globals.signatures)
+                        .enumerate()
+                        .filter(|(_, (f, signature))| {
+                            f.module == module
+                                && f.name.value == name
+                                && matches!(f.owner, FunctionOwner::Impl(_))
+                                && signature.params.first().is_some_and(|p| p.ty == receiver)
+                        }),
+                )
+                .and_then(|(index, (_, signature))| {
+                    (*signature == expected).then_some(FunctionId(index))
+                })
+            };
+            let [alloc, resize, free] = operations(&receiver).map(operation);
+            Some(AllocSource {
+                ty,
+                create,
+                operations: [alloc?, resize?, free?],
+            })
+        };
+        let fixed = structure("Fixed")?;
+        let has_heap = program
+            .structs
+            .iter()
+            .map(|s| (s.module, &s.name))
+            .chain(program.functions.iter().map(|f| (f.module, &f.name)))
+            .any(|(m, name)| m == module && matches!(name.value.as_str(), "Heap" | "heap"));
+        let heap = if has_heap {
+            Some(source(structure("Heap")?, "heap", Vec::new())?)
+        } else {
+            None
+        };
+        unique(
+            program
+                .traits
+                .iter()
+                .filter(|t| t.module == module && t.name.value == "Allocator"),
+        )?;
+        let receiver = ResolvedType::Struct(fixed);
+        let allocator =
+            globals
+                .traits
+                .allocator_trait(module, &receiver, &operations(&receiver))?;
+        let mut implementations = program.impls.iter().filter(|i| i.module == module);
+        let conforming = implementations.clone().count() == 1 + usize::from(has_heap)
+            && implementations.all(|i| {
+                i.trait_ref
+                    .as_ref()
+                    .is_some_and(|t| t.module.is_none() && t.name.value == "Allocator")
+            });
+        conforming.then_some(Self {
+            module,
+            allocator,
+            error,
+            block,
+            fixed: source(fixed, "fixed", vec![size()])?,
+            finish: function("finish", vec![value(receiver)], ResolvedType::Unit)?,
+            heap,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

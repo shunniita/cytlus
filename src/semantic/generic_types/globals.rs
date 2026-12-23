@@ -653,6 +653,7 @@ pub(in crate::semantic) fn finish_globals(
     }
     let mut globals = ResolvedGlobals {
         io: None,
+        alloc: None,
         callback_functions: crate::semantic::c_callbacks::definition_ids(
             &functions.raw.raw_signatures,
         ),
