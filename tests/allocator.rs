@@ -550,3 +550,9 @@ mod owners;
 
 #[path = "allocator/profiles.rs"]
 mod profiles;
+
+#[path = "allocator/bytes.rs"]
+mod bytes;
+
+#[path = "allocator/lifetime.rs"]
+mod lifetime;
