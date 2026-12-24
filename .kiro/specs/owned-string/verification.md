@@ -164,3 +164,15 @@ allocator の `--published` で除外した `missing.cyt`・`missing_unused.cyt`
 タスク開始版の `git archive` へ変更4ファイルをそのまま重ねた別の作業先で、Windows の `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,701件）、両 OS の `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` がすべて終了値0。1.2 で作業ツリーに起きた書き込み拒否の原因は未確定のまま。比較器とは別に各 OS の全14,578観測の一致を確認し、開始版との差は事前指定した8入力×2プロファイルの拒否から受理への変更だけだった。追加で汎用関数の推論・型指定、フィールド、条件式と汎用関数を組み合わせた4入力×2プロファイルも CLI で生成できた（`q21/extra/`、C 実行は対象外）。
 
 対象ファイルとハッシュは `q21/manifest.json`、コマンド・終了値・ログのハッシュ・両 OS のコンパイラのハッシュは `q21/results.json`、完全な出力は同階層の `*.log` と `cmp/`・`wsl-cmp/`、差分の一覧は `transition-deltas.json` にある。所有文字列の移動と型境界（要件7.4の残り）は3.5で確認する。
+
+## 2.2 試験用の同梱モジュール（2026-12-25）
+
+タスク開始版は `0c201b0`。要件 1.7・8.1・8.3・8.4 のうち ModuleInput の範囲を確認した。ログの基点は 1.1 の `t11/` と同じ親フォルダー。
+
+- 実装前の `cargo test --lib modules::owned_string_tests -- --nocapture` は1件実行し、`string.cyt` が見つからず位置7..13で失敗した（`t22/red.log`、終了値101）。初回のセットアップで0件だった実行は根拠から外した。途中で試験に使った `alloc.fixed(0)` は既存の規則が禁止するため、固定領域を1バイトに直した（`green-fixture-zero-capacity.log`）。所有文字列の初期容量0とは別の条件である。
+- 同じコマンドで専用8試験が成功（`t22/green.log`、終了値0）。両プロファイルで試験宣言を読み込んで C を生成した。通常の経路で未配置時の拒否が続き、ローカル版を優先し、存在確認と読み込みの失敗で文言・位置・件数が変わらない。利用者の `alloc` と同梱の `alloc` を同時に読み込み、同梱の `string` はローカルの存在確認をせずに同梱版を参照した。
+- `SourceMap` に内部のモジュール ID を記録した。既存の再解析処理がこれを引き継ぐため `iterator_syntax.rs` の変更は不要だった。反復構文で読み込みが2回以上起きることと各回の由来を確認した。表示パスを `<cytlus:string>` にした利用者モジュールには同梱版の ID が付かない。試験用の入口は `#[cfg(test)]` と `pub(crate)` に限定した。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存2ファイルは132→135関数、新規試験1ファイルは18関数（`baseline-cccc22/`、`after-cccc22/`、`new-cccc22/`）。認知的／循環的複雑度は `load_import` が2/8→5/12、`start_file` が10/13→11/15、`read_module_source` が8/13→8/14、`load_provisional_iterators_with_check` は3/4のまま。初期化と残りの入口は0/1、新しい `resolve_with_test_string` は0/1、追加試験の最大は `bundled_string_lookup_and_read_errors_preserve_diagnostics` の3/3。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,709件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q22/manifest.json` と `q22/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 さらに2.1の全観測ファイルと比較し、両環境とも3群全てがバイト単位で一致した（`q22/match-q21.json`）。

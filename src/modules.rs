@@ -361,6 +361,7 @@ enum ModuleInput<'a> {
     BundledBytes,
     BundledIo(&'a str),
     BundledAlloc,
+    BundledString(&'a str),
 }
 
 #[derive(Default)]
@@ -382,6 +383,7 @@ struct Loader<'a> {
     check_local_std: bool,
     profile: TargetProfile,
     bundled_io_source: &'a str,
+    bundled_string_source: Option<&'a str>,
     bundled_io_module: Option<ModuleId>,
     bundled_alloc_module: Option<ModuleId>,
     source_map: SourceMap,
@@ -432,6 +434,7 @@ impl<'a> Loader<'a> {
             check_local_std,
             profile,
             bundled_io_source: include_str!("stdlib/io.cyt"),
+            bundled_string_source: None,
             bundled_io_module: None,
             bundled_alloc_module: None,
             source_map: SourceMap::new(),
@@ -455,6 +458,14 @@ impl<'a> Loader<'a> {
     }
 
     fn load_import(&mut self, name: &str, span: Span) -> Option<ModuleId> {
+        if name == "alloc"
+            && self
+                .active_chain
+                .last()
+                .is_some_and(|active| !active.user_file)
+        {
+            return self.start_file(ModuleInput::BundledAlloc, Some(span), name);
+        }
         let file_name = format!("{name}.cyt");
         let local = self.sources.try_exists_exact(self.root_dir, &file_name);
         let input = match local {
@@ -464,6 +475,11 @@ impl<'a> Loader<'a> {
                 ModuleInput::BundledIo(self.bundled_io_source)
             }
             Ok(false) if name == "alloc" => ModuleInput::BundledAlloc,
+            Ok(false) if name == "string" && self.bundled_string_source.is_some() => {
+                ModuleInput::BundledString(
+                    self.bundled_string_source.expect("enabled string source"),
+                )
+            }
             Ok(false) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
@@ -516,6 +532,7 @@ impl<'a> Loader<'a> {
             ModuleInput::BundledBytes => ("/stdlib/bytes.cyt", "/stdlib/bytes.cyt"),
             ModuleInput::BundledIo(_) => (BUNDLED_IO_PATH, BUNDLED_IO_PATH),
             ModuleInput::BundledAlloc => ("/stdlib/alloc.cyt", "/stdlib/alloc.cyt"),
+            ModuleInput::BundledString(_) => ("/stdlib/string.cyt", "/stdlib/string.cyt"),
         };
 
         // 循環 import: 現在探索中の経路に同一ファイルが存在する場合は循環として報告する
@@ -573,6 +590,8 @@ impl<'a> Loader<'a> {
             self.bundled_io_module = Some(mod_id);
         } else if matches!(input, ModuleInput::BundledAlloc) {
             self.bundled_alloc_module = Some(mod_id);
+        } else if matches!(input, ModuleInput::BundledString(_)) {
+            self.source_map.bundled_string_module = Some(mod_id);
         }
         self.loaded_order.push(file_name.to_string());
         self.active_chain.push(ActiveModule {
@@ -595,6 +614,9 @@ impl<'a> Loader<'a> {
     ) -> Option<(String, String)> {
         let name = match input {
             ModuleInput::File(name) => name,
+            ModuleInput::BundledString(source) => {
+                return Some((source.to_owned(), "<cytlus:string>".to_owned()));
+            }
             ModuleInput::BundledIo(source) => {
                 return Some((source.to_owned(), BUNDLED_IO_PATH.to_owned()));
             }
@@ -875,6 +897,26 @@ pub(crate) fn load_with_recovery(
     Ok((loaded, bundled_std, matches))
 }
 
+#[cfg(test)]
+pub(crate) fn resolve_with_test_string(
+    root_path: &str,
+    sources: &dyn ModuleSource,
+    profile: TargetProfile,
+    string_source: &str,
+) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
+    crate::iterator_syntax::resolve_syntax(|replay| {
+        load_provisional_iterators_with_check(
+            root_path,
+            sources,
+            replay,
+            true,
+            profile,
+            None,
+            Some(string_source),
+        )
+    })
+}
+
 pub(crate) fn resolve_with_test_io(
     root_path: &str,
     sources: &dyn ModuleSource,
@@ -889,6 +931,7 @@ pub(crate) fn resolve_with_test_io(
             true,
             profile,
             Some(io_source),
+            None,
         )
     })
 }
@@ -920,7 +963,7 @@ pub(crate) fn load_provisional_iterators(
     replay: &Replays,
     profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None)
+    load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None, None)
 }
 
 pub(crate) fn load_provisional_iterators_without_local_std_check(
@@ -929,7 +972,7 @@ pub(crate) fn load_provisional_iterators_without_local_std_check(
     replay: &Replays,
     profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, false, profile, None)
+    load_provisional_iterators_with_check(root_path, sources, replay, false, profile, None, None)
 }
 
 fn load_provisional_iterators_with_check(
@@ -939,6 +982,7 @@ fn load_provisional_iterators_with_check(
     check_local_std: bool,
     profile: TargetProfile,
     bundled_io_source: Option<&str>,
+    bundled_string_source: Option<&str>,
 ) -> ProvisionalSyntax {
     let (root_dir, root_file_name) = sources.split_root_path(root_path);
     let mut loader = Loader::with_local_std_check(
@@ -949,6 +993,7 @@ fn load_provisional_iterators_with_check(
         check_local_std,
         profile,
     );
+    loader.bundled_string_source = bundled_string_source;
     if let Some(source) = bundled_io_source {
         loader.bundled_io_source = source;
     }
@@ -1808,3 +1853,6 @@ pub enum Result<T, E> { Ok(T), Err(E) }\n"
 
 #[cfg(test)]
 mod substr_error_tests;
+
+#[cfg(test)]
+mod owned_string_tests;
