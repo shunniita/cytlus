@@ -1,6 +1,8 @@
 use super::*;
 #[path = "owned_string/bytes.rs"]
 mod bytes;
+#[path = "owned_string/substring.rs"]
+mod substring;
 use crate::ast::Expression;
 use crate::types::{BodyOwner, StringAccess};
 impl ValidatedProgram<'_> {
@@ -17,6 +19,7 @@ impl ValidatedProgram<'_> {
     pub(crate) fn check_string_plans(&self) {
         self.check_string_views();
         self.check_string_bytes();
+        self.check_string_substrings();
         if self.owned_string_type().is_none() {
             assert!(
                 self.semantic

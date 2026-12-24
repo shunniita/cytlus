@@ -74,7 +74,7 @@ use crate::types::{
     StructId, StructSchema, TypeDefinition, TypeSyntax, WrappingPlan,
 };
 pub(crate) use bodies::dependency_expressions;
-pub(crate) use evaluation::body_expressions;
+pub(crate) use evaluation::{body_expressions, body_text_borrows};
 use extern_buffers::ExternCLayout;
 use scopes::{BindingId, BindingKind, BindingOrigin, ScopeStack};
 

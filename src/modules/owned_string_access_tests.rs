@@ -493,3 +493,6 @@ fn owned_string_index_names_follow_reachability_and_avoid_collisions() {
 
 #[path = "owned_string_bytes_tests.rs"]
 mod bytes;
+
+#[path = "owned_string_substring_tests.rs"]
+mod substring;

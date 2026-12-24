@@ -394,3 +394,6 @@ fn owned_string_index_plans_keep_generic_and_literal_body_identity() {
 
 #[path = "bytes_tests.rs"]
 mod bytes;
+
+#[path = "substring_tests.rs"]
+mod substring;

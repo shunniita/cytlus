@@ -1417,6 +1417,16 @@ fn expressions(functions: &[crate::ast::FunctionDef]) -> Vec<&Expression> {
         .collect()
 }
 
+pub(crate) fn body_text_borrows(body: &BlockStatement) -> Vec<&Statement> {
+    let mut result = Vec::new();
+    walk_body(body, &mut |node| {
+        if let BodyNode::Statement(statement @ Statement::BorrowText { .. }) = node {
+            result.push(statement);
+        }
+    });
+    result
+}
+
 pub(crate) fn body_expressions(body: &BlockStatement) -> Vec<&Expression> {
     let mut result = Vec::new();
     walk_body(body, &mut |node| {

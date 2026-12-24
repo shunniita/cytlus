@@ -1096,6 +1096,7 @@ pub struct BodyAnalysis {
     pub(crate) fixed_sites: std::collections::HashMap<Span, crate::semantic::FixedSite>,
     pub(crate) block_accesses: std::collections::HashMap<Span, BlockAccess>,
     pub(crate) string_accesses: Vec<(Span, StringAccess)>,
+    pub(crate) string_substrings: Vec<(Span, StringSubstring)>,
     pub parent: Option<BodyId>,
     pub standard_result: Option<StandardResult>,
     pub standard_propagation: Option<StandardPropagation>,
@@ -1352,6 +1353,14 @@ pub enum BoundsLength {
     Fixed(u64),
     Slice(Span),
     Block(Span),
+}
+
+/// 所有文字列の部分借用で順に評価する入力位置です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) struct StringSubstring {
+    pub base: Span,
+    pub start: Span,
+    pub end: Span,
 }
 
 /// 同梱の所有文字列を読み出す式の種別です。
