@@ -1,9 +1,9 @@
 {
   "feature_name": "owned-string",
   "created_at": "2026-12-24T06:18:16Z",
-  "updated_at": "2026-12-24T14:13:36Z",
+  "updated_at": "2026-12-24T14:21:12Z",
   "language": "ja",
-  "phase": "design-generated",
+  "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -28,9 +28,16 @@
       "approved_at": "2026-12-24T14:13:36Z"
     },
     "tasks": {
-      "generated": false,
-      "approved": false
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 利用者のタスク分解から進める指示と引き継ぎの工程委任に基づく。独立したタスク依存関係の審査と要件・検証範囲の審査を経た6群23タスクを仮承認。正式承認は保留。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "cc99b5ab674d3d555edfc1d204eff9d2bbc27405a080db41fdcb06ea41bf9eb2",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2026-12-24T14:21:12Z"
     }
   },
-  "ready_for_implementation": false
+  "ready_for_implementation": true
 }
