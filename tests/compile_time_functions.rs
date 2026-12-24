@@ -227,6 +227,49 @@ fn invalid_dependencies_do_not_produce_secondary_errors_or_partial_ir() {
 }
 
 #[test]
+fn a_rejected_declaration_inside_a_typed_expression_reports_only_its_cause() {
+    let function = (
+        "const fn bad(n: u32) -> u32 { let m = n; return m; }",
+        "const function body must contain a single return expression",
+        "let",
+    );
+    let constant = (
+        "const BAD: f64 = 1.0;",
+        "constant type must be a concrete integer or bool",
+        "f64",
+    );
+    for (declaration, message, offending, condition) in [
+        (function.0, function.1, function.2, "bad(1) == 2u32"),
+        (function.0, function.1, function.2, "true && bad(1) == 2u32"),
+        (constant.0, constant.1, constant.2, "BAD"),
+    ] {
+        for expression in [
+            format!("if ({condition}) {{ 4 }} else {{ 8 }}"),
+            format!("if (true) {{ let c = {condition} in 4 }} else {{ 8 }}"),
+            format!("1 + if (true) {{ if ({condition}) {{ 1 }} else {{ 2 }} }} else {{ 3 }}"),
+        ] {
+            for source in [
+                format!("{declaration} const N: i32 = {expression}; fn main() {{}}"),
+                format!("{declaration} fn f(x: &[u8; {expression}]) {{}} fn main() {{}}"),
+                format!(
+                    "import alloc; {declaration} fn f() {{ alloc.fixed({expression}); }} fn main() {{}}"
+                ),
+            ] {
+                let actual: Vec<_> = diagnostics(&source)
+                    .into_iter()
+                    .map(|d| (d.message, source[d.span.start..d.span.end].to_owned()))
+                    .collect();
+                assert_eq!(
+                    actual,
+                    [(message.to_owned(), offending.to_owned())],
+                    "{source}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn unsupported_constant_types_are_diagnosed_at_the_type() {
     let source = "const N: f64 = 1.0;";
     let errors = diagnostics(source);
