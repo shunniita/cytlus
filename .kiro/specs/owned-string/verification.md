@@ -322,6 +322,10 @@ WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` は64件�
 
 設計の StringAccess 節には定数負数の拒否を `str` と同じと読める記述がある。実際には開始版の `str` と `strview` は `s[-1]` を受理し、生成 C の `cytlus_str_at_i64` が実行時に停止させる。通常の2型ではこの挙動を保ち、所有文字列で4.4と設計 T3 の要求どおり負の定数添字をコンパイル時に拒否した。Windows で各型の `-1`、`0`、`18446744073709551615u64`、`0 - 1`、`false` を両プロファイルで比較し、20観測の終了値・標準出力・診断・ヘッダーが開始版と一致した（`ordinary-check-44.py`、`q44/ordinary-index/results.json`）。
 
+### 負の添字と v0.3 の公開条件
+
+2026-12-25 の決定により、要件 3.3 との一時的な差を [v0.3 の残作業](../../steering/roadmap.md) に記録した。この PR では要件 8.3 の互換比較を維持する。別 PR で `str` と `strview` にも配列・スライスと同じ定数判定を適用し、所有文字列を含む 3 型で `s[-1]` と `s[-(1)]` の静的拒否、`s[0 - 1]` と変数による負の添字の実行時停止を確認する。それまで v0.3 の公開条件は満たさない。
+
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,765件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q44/manifest.json` と `q44/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q44/match-q21.json`）。
 
 ## 4.5 バイト列全体と範囲の共有（2026-12-25）

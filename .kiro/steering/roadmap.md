@@ -30,6 +30,9 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 | 2 | `str-operations` | 文字境界を検査した部分文字列と UTF-8 検査済みの `&[u8]` を成功分岐で借用文字列として扱う。文字単位の走査と辞書順比較も含む。[要件](../specs/str-operations/requirements.md)。2026-12-22に文字単位の走査と辞書順比較を[PR #16](https://github.com/shunniita/cytlus/pull/16)で部分統合。部分文字列と UTF-8 検査は2026-12-23に[PR #18](https://github.com/shunniita/cytlus/pull/18)で統合。[検証記録](../specs/str-operations/verification.md) |
 | 3 | `allocator` | allocator の型と確保・解放の契約、hosted用の同梱 allocator、固定領域から確保する allocator。2026-12-24に全タスクの実装とローカル検証を終えた。[要件](../specs/allocator/requirements.md)・[設計](../specs/allocator/design.md)・[検証記録](../specs/allocator/verification.md) |
 | 4 | `owned-string` | 所有する文字列型。allocator から確保して伸ばし、追加・借用文字列としての読み出し・解放を行う |
+| 5 | 文字列の負の添字を統一 | v0.3 公開前に別の PR で `str`・`strview` の診断を `string.String` に揃える。[4.4 の検証記録](../specs/owned-string/verification.md#負の添字と-v03-の公開条件) |
+
+2026-12-25 に、添字の変更を `owned-string` の固定比較（14,578 観測）から分けると決めた。配列・スライスと同じく `eval_integer_const` が負と判定できる添字（`s[-1]`、`s[-(1)]` など）はコンパイル時に拒否する。`s[0 - 1]` や負の値を持つ変数による添字は、評価時にこれまでどおり停止する。別 PR で [既存の要件](../specs/str-operations/requirements.md) 8.2・8.3・9.4 と試験を見直し、言語仕様と変更履歴に v0.2 との非互換を記す。両方の変更を統合し、3 型で判定が揃ったことを確認してから v0.3 を公開する。
 
 `char-type` は 2026-12-21 に全タスクの実装とローカル検証を終えた。Windows と WSL Ubuntu の標準検証・文書検査が同じ版で成功し、開始版との生成 C の比較（2,348件）に差分はない。作業の中で、参照されない std の関数を意味解析の前に関数単位で省く仕組みを入れた（std に関数を足しても、それを参照しないプログラムの生成 C は変わらない）。[検証記録](../specs/char-type/verification.md)
 
