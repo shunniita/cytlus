@@ -255,7 +255,9 @@ impl ConstChecker<'_> {
             expected,
             diagnostics,
         );
-        if before != diagnostics.len() || !output.valid {
+        // 拒否済みの宣言を条件などで使っても、式全体の型は決まり `valid` になる。
+        if before != diagnostics.len() || !output.valid || output.resolution.invalid_cause.is_some()
+        {
             return Err(diagnostics
                 .get(before)
                 .map(|d| d.span)
