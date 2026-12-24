@@ -60,6 +60,41 @@ pub fn reserve<A: alloc.Allocator>(a: &mut A, s: &mut String, extra: i64) -> std
     };
 }
 
+pub fn push<A: alloc.Allocator>(a: &mut A, s: &mut String, text: strview) -> std.Result<Unit, alloc.Error> {
+    reserve(&mut a, &mut s, text.len)?;
+    for i in 0..text.len { s.block[s.len + i] = text[i]; }
+    s.len += text.len;
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+pub fn push_char<A: alloc.Allocator>(a: &mut A, s: &mut String, c: char) -> std.Result<Unit, alloc.Error> {
+    let n = c as u32;
+    let mut size = 1i64;
+    if n >= 0x80u32 { size = 2; }
+    if n >= 0x800u32 { size = 3; }
+    if n >= 0x10000u32 { size = 4; }
+    reserve(&mut a, &mut s, size)?;
+    let start = s.len;
+    if size == 1 { s.block[start] = n as u8; }
+    if size == 2 {
+        s.block[start] = (0xC0u32 | (n >> 6u32)) as u8;
+        s.block[start + 1] = (0x80u32 | (n & 0x3Fu32)) as u8;
+    }
+    if size == 3 {
+        s.block[start] = (0xE0u32 | (n >> 12u32)) as u8;
+        s.block[start + 1] = (0x80u32 | ((n >> 6u32) & 0x3Fu32)) as u8;
+        s.block[start + 2] = (0x80u32 | (n & 0x3Fu32)) as u8;
+    }
+    if size == 4 {
+        s.block[start] = (0xF0u32 | (n >> 18u32)) as u8;
+        s.block[start + 1] = (0x80u32 | ((n >> 12u32) & 0x3Fu32)) as u8;
+        s.block[start + 2] = (0x80u32 | ((n >> 6u32) & 0x3Fu32)) as u8;
+        s.block[start + 3] = (0x80u32 | (n & 0x3Fu32)) as u8;
+    }
+    s.len += size;
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
 pub fn clear(s: &mut String) {
     s.len = 0;
 }

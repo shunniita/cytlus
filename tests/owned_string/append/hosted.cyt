@@ -1,0 +1,45 @@
+impl alloc.Allocator for Recorder<alloc.Heap> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        let before = b.len;
+        if self.trace { note(n); }
+        let result = self.inner.resize(&mut b, n);
+        match (result) {
+            std.Result::Ok(_) => {
+                if b.len > before { self.growth += 1; } else { self.same += 1; }
+                if self.trace { note(0); }
+                return std.Result::<Unit, alloc.Error>::Ok(());
+            },
+            std.Result::Err(e) => {
+                self.failed += 1;
+                if self.trace { note(1); }
+                return std.Result::<Unit, alloc.Error>::Err(e);
+            },
+        };
+    }
+    fn free(self: &mut Self, b: alloc.Block) { self.inner.free(b); }
+}
+
+fn heap_case(mode: i64) -> std.Result<i32, alloc.Error> {
+    let mut a = alloc.heap();
+    if mode == 0 { return text_cases(&mut a); }
+    if mode == 1 { return chars(&mut a); }
+    if mode == 2 {
+        let mut s = string.create(&mut a, 4)?;
+        let mut b = alloc.heap();
+        string.push(&mut b, &mut s, "A")?;
+        string.push_char(&mut b, &mut s, 'é')?; string.inspect(&s);
+        string.free(&mut b, s);
+        return std.Result::<i32, alloc.Error>::Ok(7);
+    }
+    if mode >= 3 && mode <= 6 {
+        let mut original = alloc.fixed(32);
+        let mut b = Recorder::<alloc.Heap> { inner: a, trace: true, growth: 0, same: 0, failed: 0 };
+        return wrong(&mut original, &mut b, mode - 3);
+    }
+    let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), trace: true, growth: 0, same: 0, failed: 0 };
+    return wrong(&mut a, &mut b, mode - 7);
+}
+#[export] fn run_heap(mode: i64) -> i32 { return unwrap(heap_case(mode)); }

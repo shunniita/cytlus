@@ -221,3 +221,18 @@ Windows と WSL Ubuntu の `cargo test --lib modules::owned_string_tests -- --no
 最終版の Windows と WSL Ubuntu の専用試験は各11件成功した（Windows の全 Rust 試験、`q32/runtime-ubuntu.*`）。GCC・Clang の C99 × O0/O2 は両 OS とも各328実行、MSVC x64 の C11・C17 × Od/O2 は328実行。各13件の負対照と全実行結果を確認した（`q32/reserve-audit.json`、`q32/msvc-reserve/`）。Windows の C99 は上記16構成と重複する。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,712件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q32/manifest.json` と `q32/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q32/match-q21.json`）。
+
+## 3.3 文字列と1文字の追加（2026-12-25）
+
+タスク開始版は `86422e1`。要件 2.1〜2.7・2.11・5.1・5.3・6.1 のうち `push` と `push_char` を検証した。所有文字列からの追加は 4.3 で検証する。ログは 1.1 の `t11/` と同じ親フォルダーにある。
+
+- 実装前は `push` と `push_char` が未定義で失敗した（`t33/red2.log`、終了値101）。実装後の初回は確保元の違う固定領域を渡す4例で、試験側の記録条件から要求容量が漏れた（`green1.log`、終了値101）。繰り返し追加の2例だけ記録を省くように直した。期待値と同梱本体はそのままで `cargo test --lib modules::owned_string_tests -- --nocapture` が12件成功した（`green2.log`、終了値0）。
+- 空、ASCII、NUL、結合文字、リテラル・通常の文字列・借用した部分文字列と、U+0000・007F・0080・07FF・0800・FFFF・10000・10FFFF の UTF-8 を照合した。24バイトの固定領域では長さ18から36への伸長に失敗後、22に伸ばして4バイトを追記した。続く2バイトで同様に44から24へ切り替えた。25バイト目は文字と文字列のどちらも失敗し、長さ・容量・内容を維持した。消去後も容量24で再使用でき、解放後に24バイトを再確保できた。
+- 長さ4・容量10で増分6を予約した場合と、増分16を予約して容量20に伸ばした場合で、空追加を含めて予約分を使い切るまで同長の照合だけだった。容量0からの ASCII 1,024回追加は各操作とも伸長11回、同長照合1,013回、失敗0回。確保元の異なる場合は空追加や余裕のある追加でも停止し、同じ確保元を包み直すと成功した。
+- GCC・Clang × C99/C11/C17/C23 × O0/O2 の16構成でプロファイル別35件を計560回実行し、13件の負対照を検出した。独立に入力から計算したバイト列・要求容量・終了値・停止経路と全件一致した（`t33/commands.txt`、`t33/direct-matrix/`、`q33/direct-matrix-audit.json`）。試験用観測を含む入力は通常 CLI の試験経路で拒否された。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存2ファイルは27→28関数、新規 C 1ファイルは4関数（`baseline-cccc33/`、`after-cccc33/`、`new-cccc33/`）。認知的／循環的複雑度は Rust の追加試験が0/1、Python の `options` は0/1のまま、C ドライバーの `main` は11/8。Cytlus ソースは計測対象外。
+
+最終版の専用試験は Windows と WSL Ubuntu で各12件成功した（Windows の全 Rust 試験、`q33/runtime-ubuntu.*`）。GCC・Clang の C99 × O0/O2 は両 OS とも各140実行、MSVC x64 の C11・C17 × Od/O2 は140実行。各13件の負対照を検出し、全実行結果を照合した（`q33/append-audit.json`、`q33/msvc-append/`）。Windows の C99 は上記16構成と重複する。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,713件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q33/manifest.json` と `q33/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q33/match-q21.json`）。

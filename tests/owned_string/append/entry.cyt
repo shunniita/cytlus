@@ -1,0 +1,170 @@
+import string;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+#[move] struct Recorder<A> { inner: A, trace: bool, growth: i64, same: i64, failed: i64 }
+impl alloc.Allocator for Recorder<alloc.Fixed> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        let before = b.len;
+        if self.trace { note(n); }
+        let result = self.inner.resize(&mut b, n);
+        match (result) {
+            std.Result::Ok(_) => {
+                if b.len > before { self.growth += 1; } else { self.same += 1; }
+                if self.trace { note(0); }
+                return std.Result::<Unit, alloc.Error>::Ok(());
+            },
+            std.Result::Err(e) => {
+                self.failed += 1;
+                if self.trace { note(1); }
+                return std.Result::<Unit, alloc.Error>::Err(e);
+            },
+        };
+    }
+    fn free(self: &mut Self, b: alloc.Block) { self.inner.free(b); }
+}
+
+fn status(result: std.Result<Unit, alloc.Error>) {
+    match (result) {
+        std.Result::Ok(_) => { note(0); },
+        std.Result::Err(alloc.Error::OutOfMemory()) => { note(1); },
+    };
+}
+fn unwrap(result: std.Result<i32, alloc.Error>) -> i32 {
+    return match (result) { std.Result::Ok(v) => v, std.Result::Err(_) => 24 };
+}
+fn text_cases<A: alloc.Allocator>(a: &mut A) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 64)?;
+    string.push(&mut a, &mut s, "")?; string.inspect(&s);
+    string.push(&mut a, &mut s, "Hi")?; string.inspect(&s);
+    let text = "!\0é";
+    string.push(&mut a, &mut s, text)?; string.inspect(&s);
+    let source = "x€𐀀y";
+    if let view = source[1..8] {
+        string.push(&mut a, &mut s, view)?;
+    } else { return std.Result::<i32, alloc.Error>::Ok(25); }
+    string.inspect(&s);
+    string.free(&mut a, s);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn char_case<A: alloc.Allocator>(a: &mut A, c: char) -> std.Result<Unit, alloc.Error> {
+    let mut s = string.create(&mut a, 4)?;
+    string.push_char(&mut a, &mut s, c)?;
+    string.inspect(&s);
+    string.free(&mut a, s);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn chars<A: alloc.Allocator>(a: &mut A) -> std.Result<i32, alloc.Error> {
+    char_case(&mut a, '\0')?;
+    char_case(&mut a, '\u{7F}')?;
+    char_case(&mut a, '\u{80}')?;
+    char_case(&mut a, '\u{7FF}')?;
+    char_case(&mut a, '\u{800}')?;
+    char_case(&mut a, '\u{FFFF}')?;
+    char_case(&mut a, '\u{10000}')?;
+    char_case(&mut a, '\u{10FFFF}')?;
+    char_case(&mut a, 'A')?;
+    char_case(&mut a, '́')?;
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn fallback<A: alloc.Allocator>(a: &mut A) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 0)?;
+    string.push(&mut a, &mut s, "abcdefghijklmnopqr")?; string.inspect(&s);
+    string.push(&mut a, &mut s, "WXYZ")?; string.inspect(&s);
+    string.push_char(&mut a, &mut s, 'é')?; string.inspect(&s);
+    status(string.push_char(&mut a, &mut s, 'A')); string.inspect(&s);
+    status(string.push(&mut a, &mut s, "Q")); string.inspect(&s);
+    string.clear(&mut s); string.inspect(&s);
+    string.push(&mut a, &mut s, "Z\0")?; string.inspect(&s);
+    string.free(&mut a, s);
+    let b = a.alloc(24)?; note(b.len); a.free(b);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn reserved<A: alloc.Allocator>(a: &mut A) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 10)?;
+    string.push(&mut a, &mut s, "A\0BC")?;
+    string.reserve(&mut a, &mut s, 6)?;
+    string.push(&mut a, &mut s, "")?; string.inspect(&s);
+    string.push(&mut a, &mut s, "xyz")?;
+    string.push_char(&mut a, &mut s, 'é')?;
+    string.push_char(&mut a, &mut s, '!')?; string.inspect(&s);
+    string.free(&mut a, s);
+    let mut expanded = string.create(&mut a, 10)?;
+    string.push(&mut a, &mut expanded, "A\0BC")?;
+    string.reserve(&mut a, &mut expanded, 16)?;
+    string.push(&mut a, &mut expanded, "")?; string.inspect(&expanded);
+    string.push(&mut a, &mut expanded, "12345678901234")?;
+    string.push_char(&mut a, &mut expanded, 'é')?; string.inspect(&expanded);
+    string.free(&mut a, expanded);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn growth(a: &mut Recorder<alloc.Fixed>, character: bool) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 0)?;
+    for i in 0..1024 {
+        if character { string.push_char(&mut a, &mut s, 'A')?; }
+        else { string.push(&mut a, &mut s, "A")?; }
+    }
+    string.inspect_ascii(&s);
+    note(a.growth); note(a.same); note(a.failed);
+    let valid = a.growth <= 11;
+    string.free(&mut a, s);
+    return std.Result::<i32, alloc.Error>::Ok(if valid { 7i32 } else { 26i32 });
+}
+fn empty<A: alloc.Allocator>(a: &mut A) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 0)?;
+    string.push(&mut a, &mut s, "")?; string.inspect(&s);
+    string.free(&mut a, s);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn wrong<A: alloc.Allocator, B: alloc.Allocator>(a: &mut A, b: &mut B, mode: i64) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 8)?;
+    string.push(&mut a, &mut s, "A")?;
+    if mode == 3 { string.push(&mut a, &mut s, "1234567")?; }
+    note(71);
+    if mode == 0 { string.push(&mut b, &mut s, "x")?; }
+    if mode == 1 { string.push(&mut b, &mut s, "")?; }
+    if mode == 2 || mode == 3 { string.push_char(&mut b, &mut s, 'A')?; }
+    string.free(&mut a, s);
+    return std.Result::<i32, alloc.Error>::Ok(23);
+}
+fn fixed(mode: i64) -> std.Result<i32, alloc.Error> {
+    if mode == 2 {
+        let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(24), trace: true, growth: 0, same: 0, failed: 0 };
+        let r = unwrap(fallback(&mut a));
+        let Recorder { inner: original, trace: _, growth: _, same: _, failed: _ } = a;
+        alloc.finish(original);
+        return std.Result::<i32, alloc.Error>::Ok(r);
+    }
+    let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(2048), trace: mode != 4 && mode != 5, growth: 0, same: 0, failed: 0 };
+    let mut r = 95i32;
+    if mode == 0 { r = unwrap(text_cases(&mut a)); }
+    if mode == 1 { r = unwrap(chars(&mut a)); }
+    if mode == 3 { r = unwrap(reserved(&mut a)); }
+    if mode == 4 || mode == 5 { r = unwrap(growth(&mut a, mode == 5)); }
+    if mode == 6 { r = unwrap(empty(&mut a)); }
+    if mode >= 7 && mode <= 10 {
+        let mut original = alloc.fixed(32);
+        r = unwrap(wrong(&mut original, &mut a, mode - 7));
+        alloc.finish(original);
+    }
+    if mode == 11 {
+        let Recorder { inner: source, trace: _, growth: _, same: _, failed: _ } = a;
+        let mut original = source;
+        let mut s = string.create(&mut original, 8)?;
+        string.push(&mut original, &mut s, "A")?;
+        let mut wrapper = Recorder::<alloc.Fixed> { inner: original, trace: true, growth: 0, same: 0, failed: 0 };
+        string.push(&mut wrapper, &mut s, "B")?;
+        string.push_char(&mut wrapper, &mut s, 'é')?; string.inspect(&s);
+        string.free(&mut wrapper, s);
+        let Recorder { inner: final_source, trace: _, growth: _, same: _, failed: _ } = wrapper;
+        alloc.finish(final_source);
+        return std.Result::<i32, alloc.Error>::Ok(7);
+    }
+    let Recorder { inner: original, trace: _, growth: _, same: _, failed: _ } = a;
+    alloc.finish(original);
+    return std.Result::<i32, alloc.Error>::Ok(r);
+}
+#[export] fn run_case(mode: i64) -> i32 { return unwrap(fixed(mode)); }

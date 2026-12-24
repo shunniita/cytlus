@@ -1,0 +1,15 @@
+
+extern "C" fn note(value: i64);
+// Only the test loader appends these observations to the bundled source.
+pub fn inspect(s: &String) {
+    note(s.len);
+    note(s.block.len);
+    for i in 0..s.len { note(s.block[i] as i64); }
+}
+pub fn inspect_ascii(s: &String) {
+    note(s.len);
+    note(s.block.len);
+    let mut valid = true;
+    for i in 0..s.len { if s.block[i] != 65u8 { valid = false; } }
+    note(if valid { 1i64 } else { 0i64 });
+}
