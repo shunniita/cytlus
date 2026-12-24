@@ -5,6 +5,8 @@ use crate::modules::{InMemoryModuleSource, LoadedProgram, load_program_with_test
 use crate::validated::analyze_program_with_sources;
 use generic_types::NamedTypeDeclId;
 
+mod access;
+
 const PROFILES: [TargetProfile; 2] = [TargetProfile::Hosted, TargetProfile::Freestanding];
 const MAIN: &str = "import std; import alloc;
     #[move] struct Holder { block: alloc.Block, id: i64 }

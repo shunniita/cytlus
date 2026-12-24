@@ -1028,6 +1028,9 @@ impl FlowInputs<'_> {
                 let Some(ResolvedType::Struct(id)) = self.aggregate_type(object)? else {
                     return Some(None);
                 };
+                if self.globals.is_block(&ResolvedType::Struct(id)) {
+                    return Some(None);
+                }
                 self.globals
                     .structs
                     .get(id.0)?

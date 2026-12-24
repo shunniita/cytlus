@@ -4,6 +4,9 @@ use evaluation::{CallOperand, TypedOperand};
 use io::{import_span, plain_enum, unique};
 use typing::{Expectation, TypeResult, TypingContext, TypingOwner};
 
+mod access;
+pub(super) use access::{is_block_length, record_block_access};
+
 const INCONSISTENT: &str = "internal error: inconsistent bundled alloc declarations";
 
 /// 確保元の型と、その値を得る関数・`alloc`・`resize`・`free` の本体。

@@ -332,7 +332,7 @@ fn sealed_values_do_not_expose_fields() {
             ("base", "fn f(b: &mut alloc.Block) { b.@base += 1; }"),
             ("owner", "fn f(h: &mut Holder) { h.block.@owner = 0; }"),
             ("owner", "fn f(w: &W<alloc.Block>) { w.value.@owner; }"),
-            ("len", "fn f(b: &alloc.Block) { let n = b.@len; }"),
+            ("top", "fn f(b: &alloc.Block) { let n = b.@top; }"),
             (
                 "base",
                 "fn g(n: &mut i64) {} fn f(b: &mut alloc.Block) { g(&mut b.@base); }",

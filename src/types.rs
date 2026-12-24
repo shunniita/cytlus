@@ -1089,6 +1089,7 @@ pub struct BodyAnalysis {
     pub(crate) takes_substring: bool,
     pub(crate) constants: std::collections::HashMap<Span, crate::semantic::const_eval::ConstantUse>,
     pub(crate) fixed_sites: std::collections::HashMap<Span, crate::semantic::FixedSite>,
+    pub(crate) block_accesses: std::collections::HashMap<Span, BlockAccess>,
     pub parent: Option<BodyId>,
     pub standard_result: Option<StandardResult>,
     pub standard_propagation: Option<StandardPropagation>,
@@ -1335,6 +1336,14 @@ pub enum BoundsSite {
 pub enum BoundsLength {
     Fixed(u64),
     Slice(Span),
+    Block(Span),
+}
+
+/// 同梱の `alloc.Block` の内部に触れる式の種別です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum BlockAccess {
+    Length,
+    Element,
 }
 
 /// 解決済みの構造体フィールドです。

@@ -3110,6 +3110,11 @@ impl<'a> CodeGenerator<'a> {
     fn member_name<'s>(&'s self, access: Span, object: &Expression, member: &'s str) -> &'s str {
         if self.is_slice_parameter(object) {
             self.names.slice_members().1
+        } else if self
+            .current_body
+            .is_some_and(|body| self.validated.block_access(body, access).is_some())
+        {
+            unsupported_block_access()
         } else if self.body().strings().is_length(access) {
             &self.names.string_names().len
         } else if member.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -3237,6 +3242,10 @@ impl<'a> CodeGenerator<'a> {
             form: CExprForm::Comma,
         }
     }
+}
+
+fn unsupported_block_access() -> ! {
+    panic!("internal error: code generation for `alloc.Block` accesses is unsupported")
 }
 
 /// Finds the call named by a validated plan without rewriting the AST.

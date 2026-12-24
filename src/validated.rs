@@ -160,6 +160,14 @@ impl<'a> ValidatedProgram<'a> {
             .find_map(|&(span, function)| (span == site).then_some(function))
     }
 
+    pub(crate) fn block_access(
+        &self,
+        body: BodyId,
+        site: Span,
+    ) -> Option<crate::types::BlockAccess> {
+        self.body_analysis(body)?.block_accesses.get(&site).copied()
+    }
+
     pub fn body_analysis(&self, id: crate::types::BodyId) -> Option<&crate::types::BodyAnalysis> {
         self.semantic.body_analysis(id)
     }

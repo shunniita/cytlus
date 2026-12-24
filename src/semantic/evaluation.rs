@@ -15,10 +15,10 @@ use crate::ast::{
 };
 use crate::diagnostic::Span;
 use crate::types::{
-    BoundsSite, CallOperandKey, EvaluationPlan, EvaluationPlanKind, EvaluationTempKind,
-    EvaluationTempRequest, FloatOp, ForEachPlan, ForEachSourcePlan, IntWidth, IteratorForEachPlan,
-    IteratorReceiverPlan, MatchArmPlan, MatchBindingCapture, MatchMode, MatchPlan,
-    MatchSubjectCapture, OperandCapture, ParameterPassing, PlaceAnchor, PlaceCapture,
+    BoundsLength, BoundsSite, CallOperandKey, EvaluationPlan, EvaluationPlanKind,
+    EvaluationTempKind, EvaluationTempRequest, FloatOp, ForEachPlan, ForEachSourcePlan, IntWidth,
+    IteratorForEachPlan, IteratorReceiverPlan, MatchArmPlan, MatchBindingCapture, MatchMode,
+    MatchPlan, MatchSubjectCapture, OperandCapture, ParameterPassing, PlaceAnchor, PlaceCapture,
     ReferenceAccess, ReferenceArgument, ReferenceArgumentKind, ResolvedType, TempKey, TempRole,
     ValueCapture,
 };
@@ -1299,6 +1299,11 @@ impl EvaluationPlanner<'_> {
                     assert_eq!(element.as_ref(), &typed.result)
                 }
                 ResolvedType::Str | ResolvedType::StrView => assert!(typed.result.is_integer()),
+                ResolvedType::Struct(_) => assert!(matches!(
+                    self.model.bounds_site_at(access.span()),
+                    Some(BoundsSite::Runtime { length: BoundsLength::Block(base), .. })
+                        if *base == array.span()
+                )),
                 _ => panic!("index base is neither an array nor a str"),
             }
             assert!(typed.index.ty.is_integer());

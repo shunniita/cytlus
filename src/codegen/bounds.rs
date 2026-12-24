@@ -38,6 +38,7 @@ impl CodeGenerator<'_> {
                     );
                     format!("{array}.{}", self.names.slice_members().1)
                 }
+                BoundsLength::Block(_) => super::unsupported_block_access(),
             };
             return format!("{helper}({index}, {length})");
         }
@@ -45,16 +46,16 @@ impl CodeGenerator<'_> {
     }
 
     pub(super) fn index_member(&self, site: Span) -> &str {
-        if matches!(
-            self.body().bounds_site_at(site),
+        match self.body().bounds_site_at(site) {
             Some(BoundsSite::Runtime {
                 length: BoundsLength::Slice(_),
                 ..
-            })
-        ) {
-            self.names.slice_members().0
-        } else {
-            self.names.array_items()
+            }) => self.names.slice_members().0,
+            Some(BoundsSite::Runtime {
+                length: BoundsLength::Block(_),
+                ..
+            }) => super::unsupported_block_access(),
+            _ => self.names.array_items(),
         }
     }
 }

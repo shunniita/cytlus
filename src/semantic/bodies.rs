@@ -41,6 +41,12 @@ impl BodyTable {
         );
         table
     }
+
+    #[cfg(test)]
+    pub(super) fn entries(&self) -> impl Iterator<Item = (BodyId, &BodyAnalysis)> {
+        self.entries.iter().map(|(&id, facts)| (id, facts))
+    }
+
     pub(super) fn has_literals(&self) -> bool {
         self.entries
             .keys()
