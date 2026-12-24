@@ -216,7 +216,15 @@ impl OwnedStringNeeds {
             uses_owned_string,
             needs_view_helper: validated
                 .body_uses(|body| body.owned_string_views())
-                .any(|((body, _), _)| bodies.contains(&body)),
+                .any(|((body, _), _)| bodies.contains(&body))
+                || bodies.iter().any(|body| {
+                    validated.body_analysis(*body).is_some_and(|facts| {
+                        facts
+                            .string_accesses
+                            .iter()
+                            .any(|(_, access)| *access == crate::types::StringAccess::Element)
+                    })
+                }),
             needs_checked_next_char: uses_owned_string && needs_next_char,
         }
     }
@@ -382,7 +390,7 @@ impl KeepSet {
             extern_canon,
             types,
             kept_ranges,
-            uses_str,
+            uses_str: uses_str || owned_string_needs.needs_view_helper,
             needs_substring,
             io_needs,
             alloc_needs,

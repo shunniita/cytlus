@@ -356,3 +356,137 @@ fn owned_string_whole_view_protects_parent_places_and_allows_disjoint_fields() {
         compile(&main, STRING, profile).unwrap();
     }
 }
+
+#[test]
+fn owned_string_index_accepts_all_integer_types_and_bound_places() {
+    let mut main =
+        String::from("import string; struct Holder { text: string.String } fn main() {} ");
+    for ty in ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64"] {
+        main.push_str(&format!(
+            "fn read_{ty}(s: &string.String, m: &mut string.String, h: &Holder, i: {ty}) -> u8 {{ s[i]; m[i]; return h.text[i]; }}"
+        ));
+    }
+    main.push_str("fn value(s: string.String) -> u8 { return s[0]; }");
+    for profile in PROFILES {
+        compile(&main, STRING, profile).unwrap();
+    }
+}
+
+#[test]
+fn owned_string_index_rejections_have_exact_diagnostics() {
+    for base in ["s", "h.text"] {
+        for op in ["=", "+="] {
+            rejects(
+                &format!(
+                    "struct Holder {{ text: string.String }} fn f(s: &mut string.String, h: &mut Holder) {{ @{base}[0] {op} 65; }}"
+                ),
+                &format!("{base}[0]"),
+                "the byte of a `string.String` cannot be assigned; change it with the string operations",
+            );
+        }
+        for access in ["&", "&mut "] {
+            rejects(
+                &format!(
+                    "struct Holder {{ text: string.String }} fn take(x: {access}u8) {{}} fn f(s: &mut string.String, h: &mut Holder) {{ take(@{access}{base}[0]); }}"
+                ),
+                "&",
+                "reference argument requires a place; the byte of a `string.String` is not a place",
+            );
+        }
+        for value in ["-1", "-1i64"] {
+            rejects(
+                &format!(
+                    "struct Holder {{ text: string.String }} fn f(s: &string.String, h: &Holder) {{ {base}[@{value}]; }}"
+                ),
+                value.trim_matches(['(', ')']),
+                "string index `-1` cannot be negative",
+            );
+        }
+        rejects(
+            &format!(
+                "struct Holder {{ text: string.String }} fn f(s: &string.String, h: &Holder) {{ {base}[@true]; }}"
+            ),
+            "true",
+            "an array index does not accept `bool`",
+        );
+    }
+}
+
+#[test]
+fn owned_string_index_rejects_temporary_values_and_temporary_fields() {
+    for base in ["make()", "make_holder().text"] {
+        rejects(
+            &format!(
+                "struct Holder {{ text: string.String }} fn make() -> string.String {{ return make(); }} fn make_holder() -> Holder {{ return Holder {{ text: make() }}; }} fn f() {{ @{base}[0]; }}"
+            ),
+            base,
+            "bind the `string.String` to a variable before reading its byte",
+        );
+    }
+}
+
+#[test]
+fn owned_string_index_keeps_ownership_checks_active() {
+    for (tail, marked) in [("string.free(&mut a, @s);", "s"), ("@s[0];", "s[0]")] {
+        rejects(
+            &format!(
+                "fn f(a: &mut alloc.Fixed, s: string.String) {{ s[0]; string.free(&mut a, s); {tail} }}"
+            ),
+            marked,
+            "use of moved value",
+        );
+    }
+    for (tail, marked) in [("destroy(&mut a, @h);", "h"), ("@h.text[0];", "h.text[0]")] {
+        rejects(
+            &format!(
+                "struct Holder {{ text: string.String }} fn destroy(a: &mut alloc.Fixed, h: Holder) {{ let Holder {{ text: s }} = h; string.free(&mut a, s); }} fn f(a: &mut alloc.Fixed, h: Holder) {{ h.text[0]; destroy(&mut a, h); {tail} }}"
+            ),
+            marked,
+            "use of moved value",
+        );
+    }
+}
+
+#[test]
+fn owned_string_index_diagnostics_preserve_order() {
+    let main =
+        "import string; fn f(s: &mut string.String) { s[-1]; s[0] = 65; s[0] += 1; } fn main() {}";
+    let negative = main.find("-1").unwrap();
+    let assignment = main.find("s[0] =").unwrap();
+    let compound = main.find("s[0] +=").unwrap();
+    for profile in PROFILES {
+        assert_eq!(
+            compile(main, STRING, profile).unwrap_err(),
+            [
+                Diagnostic::new(
+                    "string index `-1` cannot be negative",
+                    Span::new(negative, negative + 2)
+                ),
+                Diagnostic::new(
+                    "the byte of a `string.String` cannot be assigned; change it with the string operations",
+                    Span::new(assignment, assignment + 4)
+                ),
+                Diagnostic::new(
+                    "the byte of a `string.String` cannot be assigned; change it with the string operations",
+                    Span::new(compound, compound + 4)
+                ),
+            ]
+        );
+    }
+}
+
+#[test]
+fn owned_string_index_names_follow_reachability_and_avoid_collisions() {
+    let main = r#"import string; import alloc; import std;
+        fn cytlus_string_view() {} fn cytlus_string_value() {}
+        fn unused(s: &string.String) -> u8 { return s[0]; }
+        fn main() {}"#;
+    for profile in PROFILES {
+        let c = compile(main, STRING, profile).unwrap();
+        assert!(!c.contains("// Owned String Support"));
+        let main = main.replace("fn main() {}", "fn main() { let mut a = alloc.fixed(1); match (string.create(&mut a, 0)) { std.Result::Ok(s) => { unused(&s); string.free(&mut a, s); }, std.Result::Err(_) => {}, }; alloc.finish(a); cytlus_string_view(); cytlus_string_value(); }");
+        let c = compile(&main, STRING, profile).unwrap();
+        assert!(c.contains("// Owned String Support"));
+        assert!(c.contains("cytlus_string_view_"));
+    }
+}

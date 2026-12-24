@@ -143,3 +143,8 @@ fn run_fixture(suite: &str, string_source: String) {
 fn actual_bundled_string_length_and_capacity_reads() {
     run_fixture("access", include_str!("../stdlib/string.cyt").to_owned());
 }
+
+#[test]
+fn actual_bundled_owned_string_index() {
+    run_fixture("index", include_str!("../stdlib/string.cyt").to_owned());
+}

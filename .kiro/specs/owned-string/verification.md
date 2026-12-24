@@ -308,3 +308,18 @@ WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` は43件�
 WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` は54件成功した（`q43/runtime-ubuntu.*`）。`view` の正常・停止例を Windows と WSL Ubuntu の各 GCC・Clang × C99 × O0/O2、Windows x64 の MSVC × C11/C17 × Od/O2 で実行した。各環境の8ビルド、16実行、負対照13件は全件成功。使用長と全バイト、後続引数の副作用と呼び出しの順序、停止の経路を独立に照合した（`q43/view-audit.json`、`q43/msvc-view/`）。既存6グループの生成 C と各 OS の656実行が4.2と一致し、復号の正常40件、不正104件の結果も再確認した（`q43/runtime-vs-q42.json`、`q43/decoder-audit.json`）。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,755件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q43/manifest.json` と `q43/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q43/match-q21.json`）。
+
+## 4.4 1バイトの添字と評価順（2026-12-25）
+
+タスク開始版は `ae0ca19`。要件 3.3・3.7・3.9・4.3・5.2 の添字に関する部分を検証した。ログは 1.1 の `t11/` と同じ親フォルダーにある。
+
+- 実装前の `cargo test --lib owned_string_index_accepts -- --nocapture` は `String` の添字が拒否され終了値101（`t44/red.*`）。実装中に通常文字列もリテラルも使わず所有文字列の添字だけに到達する入力で、文字列名が未割り当てとなる失敗を再現した（`t44/index-tests2.log`）。文字列名と型を確保する条件を直し、未到達の場合と利用者名の衝突も検証した。初回の生成 C 試験で使っていなかった引数は入力側で使用し、警告設定を維持した。Windows の最終 `cargo test --lib owned_string -- --nocapture` は64件成功した（`t44/owned-string-green-final.*`）。
+- 両プロファイルで整数8型、変数・フィールド・参照引数を受理し、代入・複合代入・参照・一時値とそのフィールド・負定数・解放後の使用と二重解放を診断と照合した。型と位置に結び付いた読み出し計画12通りと添字の補助計画4通りを壊し、生成前に検出した。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存12ファイル2,213→2,244関数、新規 Rust と C の2ファイル7関数（`baseline-cccc44/`、`after-cccc44/`、`new-cccc44/`）。認知的／循環的複雑度は `type_index_access` 24/24→30/30、`planned_string_access` 3/5→6/7、`EvaluationPlanner::access` 19/22→19/23、`OwnedStringNeeds::collect` 2/3→3/4、`string_index` 2/2→3/3、新規の補助計画の破損試験6/7、C の `main` 8/7。Cytlus と JSON は計測対象外。
+
+WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` は64件成功した（`q44/runtime-ubuntu.*`）。Windows と WSL Ubuntu の各 GCC・Clang × C99 × O0/O2、Windows x64 の MSVC × C11/C17 × Od/O2 で `index` を実行した。固定領域10例 × 2プロファイルと hosted のヒープ1例を各4構成で実行し、各環境で8ビルド・84実行・負対照13件が成功した。NUL・結合文字・4バイト文字の各バイト、添字評価の副作用、失敗伝播を含む式、後続引数での解放より先に読み出す値を照合した。空（容量0・16）、消去後、使用長と等しい添字、動的負数、符号なし最大値で停止し、範囲外なら後続引数の副作用も起こらなかった（`q44/index-audit.json`、`q44/msvc-index/`）。既存7グループの生成 C と各 OS の672実行は4.3と一致し、復号試験も正常40件・不正104件を照合した（`q44/runtime-vs-q43.json`、`q44/decoder-audit.json`）。
+
+設計の StringAccess 節には定数負数の拒否を `str` と同じと読める記述がある。実際には開始版の `str` と `strview` は `s[-1]` を受理し、生成 C の `cytlus_str_at_i64` が実行時に停止させる。通常の2型ではこの挙動を保ち、所有文字列で4.4と設計 T3 の要求どおり負の定数添字をコンパイル時に拒否した。Windows で各型の `-1`、`0`、`18446744073709551615u64`、`0 - 1`、`false` を両プロファイルで比較し、20観測の終了値・標準出力・診断・ヘッダーが開始版と一致した（`ordinary-check-44.py`、`q44/ordinary-index/results.json`）。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,765件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q44/manifest.json` と `q44/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q44/match-q21.json`）。

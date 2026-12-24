@@ -268,3 +268,126 @@ fn owned_string_whole_view_plans_keep_generic_and_literal_body_identity() {
         assert_eq!(counts, [2, 2]);
     }
 }
+
+#[test]
+fn owned_string_index_plans_reject_missing_duplicate_and_inconsistent_records() {
+    let main = "import string; fn f(s: &string.String, i: i64) -> u8 { return s[i]; } fn main() {}";
+    for profile in PROFILES {
+        for damage in 0..12 {
+            let (mut loaded, std) = load(main, profile);
+            let owner = FunctionId(
+                loaded
+                    .program
+                    .functions
+                    .iter()
+                    .position(|f| f.name.value == "f")
+                    .unwrap(),
+            );
+            let body = BodyId::Function(BodyOwner::Concrete(owner));
+            let other = BodyId::Function(BodyOwner::Concrete(FunctionId(
+                loaded
+                    .program
+                    .functions
+                    .iter()
+                    .position(|f| f.name.value == "main")
+                    .unwrap(),
+            )));
+            let mut program = analyze_loaded(&mut loaded, std).unwrap();
+            program.check_string_plans();
+            let facts = program.body_mut(None).body_analyses.get_mut(body);
+            let site = facts
+                .string_accesses
+                .iter()
+                .find(|(_, a)| *a == StringAccess::Element)
+                .unwrap()
+                .0;
+            let base = Span::new(site.start, site.start + 1);
+            let index = Span::new(site.start + 2, site.start + 3);
+            match damage {
+                0 => facts.string_accesses.clear(),
+                1 => facts.string_accesses.push((site, StringAccess::Element)),
+                2 => facts.string_accesses[0].1 = StringAccess::Length,
+                3 => facts
+                    .string_accesses
+                    .push((Span::new(0, 1), StringAccess::Element)),
+                4 => facts
+                    .expression_types
+                    .iter_mut()
+                    .filter(|(s, _)| *s == site)
+                    .for_each(|(_, t)| *t = ResolvedType::Bool),
+                5 => facts.expression_types.retain(|(s, _)| *s != site),
+                6 => facts
+                    .expression_types
+                    .iter_mut()
+                    .filter(|(s, _)| *s == base)
+                    .for_each(|(_, t)| *t = ResolvedType::Bool),
+                7 => facts.expression_types.retain(|(s, _)| *s != base),
+                8 => facts
+                    .expression_types
+                    .iter_mut()
+                    .filter(|(s, _)| *s == index)
+                    .for_each(|(_, t)| *t = ResolvedType::Bool),
+                9 => facts.expression_types.retain(|(s, _)| *s != index),
+                10 => program.body_mut(None).string = None,
+                11 => {
+                    facts.string_accesses.clear();
+                    program
+                        .body_mut(None)
+                        .body_analyses
+                        .get_mut(other)
+                        .string_accesses
+                        .push((site, StringAccess::Element));
+                }
+                _ => unreachable!(),
+            }
+            let panic = catch_unwind(AssertUnwindSafe(|| program.check_string_plans()))
+                .expect_err("damaged owned index plans must stop before generation");
+            let message = panic
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| panic.downcast_ref::<&str>().copied())
+                .unwrap();
+            assert!(
+                message.contains("internal error"),
+                "{profile:?} damage {damage}: {message}"
+            );
+        }
+    }
+}
+
+#[test]
+fn owned_string_index_plans_keep_generic_and_literal_body_identity() {
+    let main = r#"import string; import alloc; import std;
+        fn f<T>(tag: T, s: &string.String) {
+            s[0];
+            let closure = fn() -> Unit {
+                let mut a = alloc.fixed(1);
+                match (string.create(&mut a, 1)) {
+                    std.Result::Ok(inside) => { inside[0]; string.free(&mut a, inside); },
+                    std.Result::Err(_) => {},
+                };
+                alloc.finish(a);
+            };
+        }
+        fn call(s: &string.String) { f::<i32>(1, &s); f::<bool>(true, &s); }
+        fn main() {}"#;
+    for profile in PROFILES {
+        let (mut loaded, std) = load(main, profile);
+        let mut program = analyze_loaded(&mut loaded, std).unwrap();
+        program.check_string_plans();
+        let mut counts = [0, 0];
+        let mut sites = std::collections::HashSet::new();
+        for (body, facts) in program.body_mut(None).body_analyses.entries() {
+            if !matches!(body.owner(), BodyOwner::Concrete(_)) {
+                continue;
+            }
+            for (site, access) in &facts.string_accesses {
+                if *access == StringAccess::Element {
+                    assert!(sites.insert((body, *site)));
+                    counts[usize::from(matches!(body, BodyId::Literal { .. }))] += 1;
+                }
+            }
+        }
+        assert_eq!(counts, [2, 2]);
+    }
+}

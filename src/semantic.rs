@@ -1135,6 +1135,7 @@ impl SemanticModel {
     /// 生成Cが文字列の型定義を必要とするかを返します。宣言の型にはstructのfieldも含みます。
     pub(crate) fn uses_strings(&self) -> bool {
         self.strings.literal_seen()
+            || !self.strings.index_sites().is_empty()
             || self
                 .declarations
                 .entries

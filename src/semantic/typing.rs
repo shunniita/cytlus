@@ -6132,6 +6132,9 @@ fn type_index_access(
     let is_block = array_type
         .as_ref()
         .is_some_and(|ty| cx.globals.is_block(ty));
+    let is_owned_string = array_type
+        .as_ref()
+        .is_some_and(|ty| cx.globals.is_owned_string(ty));
     let element = match &array_type {
         Some(ResolvedType::Array { element, .. }) => Some(element.as_ref().clone()),
         Some(ResolvedType::Slice { element, .. }) => Some(element.as_ref().clone()),
@@ -6139,6 +6142,13 @@ fn type_index_access(
             width: IntWidth::W8,
             signed: false,
         }),
+        Some(_) if is_owned_string => super::owned_string::record_access(
+            chain,
+            array,
+            crate::types::StringAccess::Element,
+            cx,
+        )
+        .then(|| primitive_type("u8").expect("u8 is a primitive type")),
         Some(_) if is_block => {
             super::allocator::record_block_access(chain, array, BlockAccess::Element, cx)
                 .then(|| primitive_type("u8").expect("u8 is a primitive type"))
@@ -6223,11 +6233,28 @@ fn type_index_access(
                     },
                 ));
             }
-            if matches!(array_type, ResolvedType::Str | ResolvedType::StrView) {
+            if is_owned_string
+                && let Some(value) = eval_integer_const(index)
+                && value < 0
+            {
+                cx.report(
+                    format!("string index `{value}` cannot be negative"),
+                    index.span(),
+                );
+                return TypeResult::Poisoned;
+            }
+            if is_owned_string || matches!(array_type, ResolvedType::Str | ResolvedType::StrView) {
                 let signed = index_type
                     .as_ref()
                     .is_some_and(ResolvedType::is_signed_integer);
                 cx.strings.indices.push((chain, StringIndexPlan { signed }));
+            }
+            if is_owned_string {
+                record_known_expression(
+                    index.span(),
+                    index_type.as_ref().expect("integer index"),
+                    cx,
+                );
             }
             cx.call_results.record_access(chain, array, array_type);
             cx.evaluation.accesses.push((
@@ -7259,14 +7286,14 @@ fn type_compound_assign(
 /// 束縛の可変性によらず代入できない場所なので、可変性の診断より先に拒否します。
 fn report_unassignable_projection(place: &Expression, cx: &mut TypingContext<'_>) -> bool {
     let span = place.span();
-    let message = if cx.strings.index_at(span).is_some() || cx.strings.is_length(span) {
-        let ty = projected_text_type(place, cx);
-        format!("the bytes and length of a `{ty}` cannot be assigned")
-    } else if let Some(access) = super::owned_string::external_access(place, cx) {
+    let message = if let Some(access) = super::owned_string::external_access(place, cx) {
         format!(
             "the {} of a `string.String` cannot be assigned; change it with the string operations",
             access.quantity()
         )
+    } else if cx.strings.index_at(span).is_some() || cx.strings.is_length(span) {
+        let ty = projected_text_type(place, cx);
+        format!("the bytes and length of a `{ty}` cannot be assigned")
     } else if super::allocator::is_block_length(span, cx) {
         "the length of an `alloc.Block` cannot be assigned; change it with `resize`".to_string()
     } else {
@@ -10931,3 +10958,7 @@ mod tests {
         assert!(typed.arithmetic.wrapping_sites_are_well_formed());
     }
 }
+
+#[cfg(test)]
+#[path = "typing/owned_string_index_tests.rs"]
+mod owned_string_index_tests;

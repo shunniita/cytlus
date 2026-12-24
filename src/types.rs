@@ -1357,6 +1357,7 @@ pub enum BoundsLength {
 pub(crate) enum StringAccess {
     Length,
     Capacity,
+    Element,
 }
 
 impl StringAccess {
@@ -1364,6 +1365,7 @@ impl StringAccess {
         match self {
             Self::Length => "length",
             Self::Capacity => "capacity",
+            Self::Element => "byte",
         }
     }
 }

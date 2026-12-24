@@ -1326,6 +1326,11 @@ impl EvaluationPlanner<'_> {
                     assert_eq!(element.as_ref(), &typed.result)
                 }
                 ResolvedType::Str | ResolvedType::StrView => assert!(typed.result.is_integer()),
+                ResolvedType::Struct(_)
+                    if self.model.strings().index_at(access.span()).is_some() =>
+                {
+                    assert!(typed.result.is_integer());
+                }
                 ResolvedType::Struct(_) => assert!(matches!(
                     self.model.bounds_site_at(access.span()),
                     Some(BoundsSite::Runtime { length: BoundsLength::Block(base), .. })

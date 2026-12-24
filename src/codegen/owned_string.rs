@@ -33,6 +33,7 @@ impl CodeGenerator<'_> {
             .owned_string_type()
             .expect("owned string access has a bundled type");
         Some(match access {
+            StringAccess::Element => return None,
             StringAccess::Length => Cow::Borrowed(self.names.c_name("len", NamePosition::Member)),
             StringAccess::Capacity => Cow::Owned(format!(
                 "{}.{}",

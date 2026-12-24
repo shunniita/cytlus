@@ -148,15 +148,16 @@ impl ValidatedProgram<'_> {
         let FunctionDeclaration::Defined(function) = self.function(owner) else {
             return None;
         };
-        if function.module == module {
-            return None;
-        }
-        let Expression::MemberAccess { object, member, .. } = expression else {
-            return None;
-        };
-        let access = match member.value.as_str() {
-            "len" => StringAccess::Length,
-            "capacity" => StringAccess::Capacity,
+        let (object, access) = match expression {
+            Expression::IndexAccess { array, .. } => (array.as_ref(), StringAccess::Element),
+            Expression::MemberAccess { object, member, .. } if function.module != module => {
+                let access = match member.value.as_str() {
+                    "len" => StringAccess::Length,
+                    "capacity" => StringAccess::Capacity,
+                    _ => return None,
+                };
+                (object.as_ref(), access)
+            }
             _ => return None,
         };
         if !facts
@@ -174,9 +175,38 @@ impl ValidatedProgram<'_> {
                 .all(|(_, found)| *found == ResolvedType::Struct(ty)),
             "internal error: inconsistent owned string base type"
         );
-        let result = ResolvedType::Int {
-            width: crate::types::IntWidth::W64,
-            signed: true,
+        let result = if let Expression::IndexAccess { index, .. } = expression {
+            let types: Vec<_> = facts
+                .expression_types
+                .iter()
+                .filter(|(span, _)| *span == index.span())
+                .map(|(_, ty)| ty)
+                .collect();
+            assert!(
+                !types.is_empty() && types.iter().all(|ty| ty.is_integer() && *ty == types[0]),
+                "internal error: inconsistent owned string index type"
+            );
+            let plans: Vec<_> = self
+                .body_semantics(body)
+                .expect("concrete body has semantics")
+                .strings()
+                .index_sites()
+                .iter()
+                .filter(|(span, _)| *span == expression.span())
+                .collect();
+            assert!(
+                plans.len() == 1 && plans[0].1.signed == types[0].is_signed_integer(),
+                "internal error: inconsistent owned string index plan"
+            );
+            ResolvedType::Int {
+                width: crate::types::IntWidth::W8,
+                signed: false,
+            }
+        } else {
+            ResolvedType::Int {
+                width: crate::types::IntWidth::W64,
+                signed: true,
+            }
         };
         let types: Vec<_> = facts
             .expression_types

@@ -3189,7 +3189,17 @@ impl<'a> CodeGenerator<'a> {
         let helper = helper
             .as_deref()
             .expect("a string index implies its range-check helper");
-        let object = object();
+        let mut object = object();
+        if self.validated.string_access(self.body_context(), access)
+            == Some(crate::types::StringAccess::Element)
+        {
+            let view = &names
+                .owned_view
+                .as_ref()
+                .expect("owned index has a view helper")
+                .helper;
+            object = format!("{view}(&({object}))");
+        }
         let index =
             self.expression_in_with(index, CExprContext::AssignmentValue, replacements, true);
         Some(CExpr {
