@@ -1,5 +1,7 @@
+mod access;
 use super::*;
 use crate::ast::Import;
+pub(super) use access::{external_access, record_access};
 use io::{import_span, unique};
 use typing::{TypingContext, TypingOwner};
 
@@ -44,29 +46,6 @@ pub(super) fn report_internal_use(
         span,
     );
     true
-}
-
-/// 読み出し計画はTask 4.1で追加する。ここでは記録済みの基底型を使い更新と参照を保護する。
-pub(super) fn is_external_length(place: &Expression, cx: &TypingContext<'_>) -> bool {
-    let Expression::MemberAccess { object, member, .. } = place else {
-        return false;
-    };
-    let Some(bindings) = &cx.globals.string else {
-        return false;
-    };
-    if bindings.module == cx.current_module || member.value != "len" {
-        return false;
-    }
-    let TypingOwner::Body(body) = cx.owner else {
-        return false;
-    };
-    cx.body_analyses.get(body).is_some_and(|facts| {
-        facts
-            .expression_types
-            .iter()
-            .rev()
-            .any(|(span, ty)| *span == object.span() && *ty == ResolvedType::Struct(bindings.ty))
-    })
 }
 
 impl StringBindings {
@@ -426,3 +405,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "owned_string/access_tests.rs"]
+mod access_tests;

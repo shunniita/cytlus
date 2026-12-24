@@ -1092,6 +1092,7 @@ pub struct BodyAnalysis {
     pub(crate) constants: std::collections::HashMap<Span, crate::semantic::const_eval::ConstantUse>,
     pub(crate) fixed_sites: std::collections::HashMap<Span, crate::semantic::FixedSite>,
     pub(crate) block_accesses: std::collections::HashMap<Span, BlockAccess>,
+    pub(crate) string_accesses: Vec<(Span, StringAccess)>,
     pub parent: Option<BodyId>,
     pub standard_result: Option<StandardResult>,
     pub standard_propagation: Option<StandardPropagation>,
@@ -1348,6 +1349,22 @@ pub enum BoundsLength {
     Fixed(u64),
     Slice(Span),
     Block(Span),
+}
+
+/// 同梱の所有文字列を読み出す式の種別です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum StringAccess {
+    Length,
+    Capacity,
+}
+
+impl StringAccess {
+    pub(crate) fn quantity(self) -> &'static str {
+        match self {
+            Self::Length => "length",
+            Self::Capacity => "capacity",
+        }
+    }
 }
 
 /// 同梱の `alloc.Block` の内部に触れる式の種別です。

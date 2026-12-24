@@ -16,6 +16,7 @@ FIXTURES = Path(__file__).with_name("runtime")
 EXPECTED_SHA256 = "803f235103ed842666b4f981fb88646e1519e916860ddd0c920210db4154aff9"
 PROFILES = ("hosted", "freestanding")
 SUITE_PINS = {
+    "access": "d125d793280530d907d0ed4b0da17bc20c734a502e2be4ceb0b5f64b4617bf33",
     "ownership": "f35d1566fd897f3fd5c034c32840d4a99ef19e6405f2bc0d1b2b40c8b44a9c11",
     "runtime": EXPECTED_SHA256,
     "append": "d7b7b460792716c6e10d9718730a428196b121554e1eb8c9367b7826a4345e2a",

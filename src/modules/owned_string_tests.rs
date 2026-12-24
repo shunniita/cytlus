@@ -303,3 +303,6 @@ mod bindings;
 
 #[path = "owned_string_ownership_tests.rs"]
 mod ownership;
+
+#[path = "owned_string_access_tests.rs"]
+mod access;

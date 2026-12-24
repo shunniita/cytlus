@@ -1028,7 +1028,10 @@ impl FlowInputs<'_> {
                 let Some(ResolvedType::Struct(id)) = self.aggregate_type(object)? else {
                     return Some(None);
                 };
-                if self.globals.is_block(&ResolvedType::Struct(id)) {
+                if self.globals.is_block(&ResolvedType::Struct(id))
+                    || (self.globals.is_owned_string(&ResolvedType::Struct(id))
+                        && member.value == "capacity")
+                {
                     return Some(None);
                 }
                 self.globals

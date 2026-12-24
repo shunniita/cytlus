@@ -15,6 +15,7 @@ mod extern_calls;
 mod floats;
 mod io;
 mod iterator_foreach;
+mod owned_string;
 mod propagation;
 mod range_foreach;
 mod runtime;
@@ -3137,22 +3138,32 @@ impl<'a> CodeGenerator<'a> {
             })
     }
 
-    fn member_name<'s>(&'s self, access: Span, object: &Expression, member: &'s str) -> &'s str {
-        if self.is_slice_parameter(object) {
-            self.names.slice_members().1
+    fn member_name<'s>(
+        &'s self,
+        access: Span,
+        object: &Expression,
+        member: &'s str,
+    ) -> std::borrow::Cow<'s, str> {
+        use std::borrow::Cow::Borrowed;
+        if let Some(member) = self.owned_string_member(access) {
+            member
+        } else if self.is_slice_parameter(object) {
+            Borrowed(self.names.slice_members().1)
         } else if self
             .current_body
             .and_then(|body| self.validated.block_access(body, access))
             == Some(BlockAccess::Length)
         {
-            &self.block_members().len
+            Borrowed(&self.block_members().len)
         } else if self.body().strings().is_length(access) {
-            &self.names.string_names().len
+            Borrowed(&self.names.string_names().len)
         } else if member.bytes().all(|byte| byte.is_ascii_digit()) {
-            self.names
-                .tuple_member(member.parse().expect("typed tuple index must fit usize"))
+            Borrowed(
+                self.names
+                    .tuple_member(member.parse().expect("typed tuple index must fit usize")),
+            )
         } else {
-            self.names.c_name(member, NamePosition::Member)
+            Borrowed(self.names.c_name(member, NamePosition::Member))
         }
     }
 

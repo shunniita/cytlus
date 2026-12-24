@@ -3756,10 +3756,12 @@ fn reference_place(
             operand_type(place, None, cx)
         }
     })?;
-    if super::owned_string::is_external_length(place, cx) {
+    if let Some(access) = super::owned_string::external_access(place, cx) {
         cx.report(
-            "reference argument requires a place; the length of a `string.String` is not a place"
-                .to_string(),
+            format!(
+                "reference argument requires a place; the {} of a `string.String` is not a place",
+                access.quantity()
+            ),
             amp,
         );
         return None;
@@ -6325,6 +6327,25 @@ fn type_member_of(
         return TypeResult::Poisoned;
     };
 
+    if cx.globals.is_owned_string(&object_type)
+        && cx
+            .globals
+            .string
+            .as_ref()
+            .is_some_and(|binding| binding.module != cx.current_module)
+        && matches!(member.value.as_str(), "len" | "capacity")
+    {
+        let access = if member.value == "len" {
+            crate::types::StringAccess::Length
+        } else {
+            crate::types::StringAccess::Capacity
+        };
+        if !super::owned_string::record_access(chain, object, access, cx) {
+            return TypeResult::Poisoned;
+        }
+        cx.call_results.record_access(chain, object, &object_type);
+        return TypeResult::Known(primitive_type("i64").expect("i64 is a primitive type"));
+    }
     if member.value != "len"
         && super::owned_string::report_internal_use(
             id,
@@ -7180,9 +7201,11 @@ fn report_unassignable_projection(place: &Expression, cx: &mut TypingContext<'_>
     let message = if cx.strings.index_at(span).is_some() || cx.strings.is_length(span) {
         let ty = projected_text_type(place, cx);
         format!("the bytes and length of a `{ty}` cannot be assigned")
-    } else if super::owned_string::is_external_length(place, cx) {
-        "the length of a `string.String` cannot be assigned; change it with the string operations"
-            .to_string()
+    } else if let Some(access) = super::owned_string::external_access(place, cx) {
+        format!(
+            "the {} of a `string.String` cannot be assigned; change it with the string operations",
+            access.quantity()
+        )
     } else if super::allocator::is_block_length(span, cx) {
         "the length of an `alloc.Block` cannot be assigned; change it with `resize`".to_string()
     } else {

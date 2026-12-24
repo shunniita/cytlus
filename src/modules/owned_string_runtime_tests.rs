@@ -133,3 +133,8 @@ fn run_fixture(suite: &str, string_source: String) {
     );
     println!("owned-string runtime evidence: {}", run.display());
 }
+
+#[test]
+fn actual_bundled_string_length_and_capacity_reads() {
+    run_fixture("access", include_str!("../stdlib/string.cyt").to_owned());
+}

@@ -2,6 +2,7 @@
 //!
 //! 意味解析が診断0件だったことを、型の存在そのもので表します。
 
+mod owned_string;
 use std::collections::{BTreeMap, HashMap};
 
 use crate::ast::{ExternFunctionDecl, FunctionDef, FunctionOwner, ModuleId, Program};
@@ -1046,6 +1047,7 @@ pub(crate) fn analyze_program_with_sources<'a>(
         checked,
     };
     validated.check_alloc_plans();
+    validated.check_string_plans();
     Ok(validated)
 }
 

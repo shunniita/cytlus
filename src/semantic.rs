@@ -665,6 +665,7 @@ type BoundsSites = Vec<(Span, BoundsSite)>;
 pub(crate) struct SemanticModel {
     io: Option<io::IoBindings>,
     alloc: Option<allocator::AllocBindings>,
+    string: Option<owned_string::StringBindings>,
     pub(crate) extern_layouts: HashMap<FunctionId, ExternCLayout>,
     extern_arguments: extern_buffers::ExternArgumentTable,
     nullable_opaque_returns: HashMap<FunctionId, NullableOpaqueReturn>,
@@ -1782,6 +1783,7 @@ fn build_body_model(
     let model = SemanticModel {
         io: globals.io,
         alloc: globals.alloc,
+        string: globals.string,
         extern_layouts: globals.extern_layouts,
         extern_arguments: Default::default(),
         nullable_opaque_returns: globals.nullable_opaque_returns,

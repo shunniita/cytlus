@@ -266,3 +266,18 @@ Windows と WSL Ubuntu の `cargo test --lib modules::owned_string_tests -- --no
 WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` も29件成功した（`q35/runtime-ubuntu.*`）。所有権の実行試験6例 × 2プロファイルを Windows・WSL Ubuntu の GCC/Clang C99 × O0/O2、MSVC x64 C11/C17 × Od/O2 で各48回実行した。各13件の負対照を検出し、全144実行の出力・終了値を入力と後始末の規則から独立に計算して照合した（`q35/ownership-audit.json`、`msvc-ownership/`）。既存4グループは両 OS とも3.4と生成 C が同一で、各592実行の結果も一致した（`q35/runtime-vs-q34.json`）。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,730件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q35/manifest.json` と `q35/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q35/match-q21.json`）。
+
+## 4.1 長さと容量の読み取り（2026-12-25）
+
+タスク開始版は `83aa423`。要件 1.6・3.3・3.4・3.9・5.2・5.3 のうち長さと容量の読み出しを検証した。ログは 1.1 の `t11/` と同じ親フォルダーにある。
+
+- 実装前は容量を読み出せず、一時値の長さを読み出せた（`t41/red.*`、終了値101）。移動後の読み取りはアクセス式全体を指す既存の診断位置に合わせた。変数・フィールド・共有参照・可変参照からの読み取りを受理し、一時値と一時構造体のフィールド、直接代入・複合代入・共有参照と可変参照の取得を拒否した。利用者の同名フィールドの更新と参照は受理した。
+- 本体と位置の組ごとに記録した長さと容量の読み出しを、構文木と解決済みの型から復元した計画と生成前に照合する。11通りの欠落・重複・型や本体の取り違えを両プロファイルで検出し、汎用関数の具体化2件とその無名関数2件の独立した記録を確認した。生成時は容量だけに実フィールド2段分の名前を組み立て、長さと従来のメンバー名には借用を使う。
+- `aggregate_type` から容量の判定を外すと、拒否すべき入力で C が生成されて所有検査の試験が失敗した（`t41/aggregate-mutation.{json,log}`、終了値101、復元済み）。最終版は `cargo test --lib owned_string -- --nocapture` で38件成功（`t41/green.*`）。実行試験の初回はフィールドからの直接移動を既存規則が拒否したので、外側を分解してから解放する入力に直した。
+- 独立の検査で、同じ式の後の引数に `&mut` を渡して消去する例を当初受理と想定したが、[同じ場所を参照するとき](../../../docs/LANGUAGE_SPEC.md#同じ場所を参照するとき) の規則により拒否が正しいと確認した（`extra-q41p/test.log`）。両プロファイルで読み取り2か所の競合診断を照合し、消去前に値を保存する例と後の引数で所有を渡して解放する例を実行した。GCC・Clang の C99 × O0/O2 × 2プロファイルの8実行で、消去前は長さ4・容量5、消去後は長さ0、解放前は長さ6・容量10を取得し、16バイトを再確保できた。変数とフィールドで各読み出しの後の二重解放・解放後の使用を個別に拒否した（`q41x/manifest.json`、`extra-41.rs`、`caller-41.{py,c}`、`extra-q41x/{test.log,test.exit,caller-results.json}`）。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存12ファイル2,243→2,243関数、新規6ファイル48関数、Cytlus は計測対象外（`baseline-cccc41/`、`after-cccc41/`、`new-cccc41/`）。認知的／循環的複雑度は `type_member_of` 23/19→30/24、`aggregate_type` 11/15→13/17、`member_name` 5/5→6/6。新規の `record_access` は5/4、`check_string_plans` は9/6、`planned_string_access` は3/5、`owned_string_member` は1/3、計画の破壊試験は6/14、C ドライバーの `main` は5/5。
+
+WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` も38件成功した（`q41/runtime-ubuntu.*`）。作成・追加・消去・再使用の各時点で長さと容量は 0/4、4/4、7/8、0/8、2/8 になった。Windows・WSL Ubuntu の GCC/Clang C99 × O0/O2 と MSVC x64 C11/C17 × Od/O2 で各16実行と13件の負対照を確認し、出力・停止経路・終了値を独立に再照合した（`q41/access-audit.json`、`msvc-access/`）。既存5グループの生成 C と各 OS の640実行の観測は3.5と一致した（`q41/runtime-vs-q35.json`）。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,739件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q41/manifest.json` と `q41/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q41/match-q21.json`）。
