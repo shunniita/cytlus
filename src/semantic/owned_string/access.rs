@@ -8,6 +8,22 @@ impl ResolvedGlobals {
     }
 }
 impl SemanticModel {
+    pub(crate) fn string_comparison_operand_types(&self, site: Span) -> Option<[&ResolvedType; 2]> {
+        self.strings.comparison_at(site)?;
+        self.evaluation_candidates
+            .values
+            .iter()
+            .find_map(|(span, candidate)| {
+                if *span == site
+                    && let super::super::evaluation::ValueCandidate::Comparison { left, right } =
+                        candidate
+                {
+                    Some([&left.ty, &right.ty])
+                } else {
+                    None
+                }
+            })
+    }
     pub(crate) fn owned_string_views(
         &self,
     ) -> impl Iterator<Item = (Span, &crate::types::ReferenceArgument)> {

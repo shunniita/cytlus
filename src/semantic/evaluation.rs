@@ -448,6 +448,7 @@ fn intrinsic_sensitive(expression: &Expression, model: &super::SemanticModel) ->
         | Expression::Infix { .. }
         | Expression::CompoundAssign { .. } => {
             model.arithmetic_plan_at(expression.span()).is_some()
+                || owned_string_comparison_sensitive(expression.span(), model)
                 || model
                     .float_plan_at(expression.span())
                     .is_some_and(|plan| plan.op == FloatOp::Div)
@@ -485,6 +486,15 @@ fn intrinsic_sensitive(expression: &Expression, model: &super::SemanticModel) ->
         | Expression::If { .. } => false,
         Expression::Match { .. } | Expression::ValueIf { .. } | Expression::LetIn { .. } => true,
     }
+}
+
+fn owned_string_comparison_sensitive(site: Span, model: &super::SemanticModel) -> bool {
+    let Some((_, owned)) = model.owned_string_binding() else {
+        return false;
+    };
+    model
+        .string_comparison_operand_types(site)
+        .is_some_and(|types| types.contains(&&ResolvedType::Struct(owned)))
 }
 
 fn runtime_bounds(model: &super::SemanticModel, site: Span) -> bool {
@@ -5410,3 +5420,7 @@ mod borrow_text_walk_tests {
 #[cfg(test)]
 #[path = "evaluation/owned_string_bytes_tests.rs"]
 mod owned_string_bytes_tests;
+
+#[cfg(test)]
+#[path = "evaluation/owned_string_comparison_tests.rs"]
+mod owned_string_comparison_tests;

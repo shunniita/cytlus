@@ -929,9 +929,27 @@ impl FlowInputs<'_> {
         left: &Expression,
         right: &Expression,
     ) -> [UseMode; 2] {
+        let string_comparison = self.body_facts.is_some_and(|facts| {
+            facts
+                .string_comparisons
+                .iter()
+                .any(|(span, _)| *span == site)
+        });
         let read_owned = self.is_bound_arithmetic(site)
             || self.is_opaque_comparison(site, operator, left, right);
-        [left, right].map(|operand| self.operand_mode(operand, read_owned))
+        [left, right].map(|operand| {
+            if string_comparison
+                && self.body_facts.is_some_and(|facts| {
+                    facts.expression_types.iter().any(|(span, ty)| {
+                        *span == operand.span() && self.globals.is_owned_string(ty)
+                    })
+                })
+            {
+                UseMode::PlaceRead
+            } else {
+                self.operand_mode(operand, read_owned)
+            }
+        })
     }
 
     fn operand_mode(&self, operand: &Expression, read_owned: bool) -> UseMode {

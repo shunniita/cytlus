@@ -53,6 +53,7 @@ struct CallStage<'a> {
 struct InfixRenderStep<'a> {
     site: Span,
     operator: &'a str,
+    owned_operands: [bool; 2],
     unit_equality: bool,
     sequenced_helper: Option<&'a str>,
 }
@@ -2716,6 +2717,12 @@ impl<'a> CodeGenerator<'a> {
                             frames.push(Frame::Finish(InfixRenderStep {
                                 site,
                                 operator,
+                                owned_operands: [left, right].map(|operand| {
+                                    self.validated.owned_string_type().is_some_and(|ty| {
+                                        self.expression_type(operand.span())
+                                            == Some(&ResolvedType::Struct(ty))
+                                    })
+                                }),
                                 unit_equality: self.is_unit_equality(operand),
                                 sequenced_helper,
                             }));
@@ -3058,6 +3065,7 @@ impl<'a> CodeGenerator<'a> {
         let InfixRenderStep {
             site,
             operator,
+            owned_operands,
             unit_equality,
             sequenced_helper,
         } = *step;
@@ -3076,6 +3084,20 @@ impl<'a> CodeGenerator<'a> {
             }
             .as_deref()
             .expect("a string comparison implies its helper");
+            let [left, right] =
+                [(left, owned_operands[0]), (right, owned_operands[1])].map(|(value, owned)| {
+                    if owned {
+                        self.owned_string_view(
+                            sequencing::AccessRender {
+                                prefix: Vec::new(),
+                                rooted_tail: value,
+                            }
+                            .address(),
+                        )
+                    } else {
+                        value
+                    }
+                });
             let lhs = in_context(left, AssignmentValue);
             let rhs = in_context(right, AssignmentValue);
             let call = format!("{helper}({lhs}, {rhs})");

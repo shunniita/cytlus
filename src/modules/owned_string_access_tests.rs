@@ -496,3 +496,6 @@ mod bytes;
 
 #[path = "owned_string_substring_tests.rs"]
 mod substring;
+
+#[path = "owned_string_comparison_tests.rs"]
+mod comparison;

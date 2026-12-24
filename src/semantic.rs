@@ -1141,6 +1141,7 @@ impl SemanticModel {
         self.strings.literal_seen()
             || self.owned_string_bytes().next().is_some()
             || !self.strings.index_sites().is_empty()
+            || !self.strings.comparison_sites().is_empty()
             || self
                 .declarations
                 .entries

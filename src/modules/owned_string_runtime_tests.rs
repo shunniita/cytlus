@@ -164,3 +164,11 @@ fn actual_bundled_owned_string_bytes() {
 fn actual_bundled_owned_string_substring() {
     run_fixture("substring", include_str!("../stdlib/string.cyt").to_owned());
 }
+
+#[test]
+fn actual_bundled_owned_string_comparison() {
+    run_fixture(
+        "comparison",
+        include_str!("../stdlib/string.cyt").to_owned(),
+    );
+}

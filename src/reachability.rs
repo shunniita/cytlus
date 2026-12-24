@@ -224,6 +224,7 @@ impl OwnedStringNeeds {
                             .iter()
                             .any(|(_, access)| *access == crate::types::StringAccess::Element)
                             || !facts.string_substrings.is_empty()
+                            || !facts.string_comparisons.is_empty()
                     })
                 }),
             needs_checked_next_char: uses_owned_string && needs_next_char,

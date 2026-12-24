@@ -1097,6 +1097,7 @@ pub struct BodyAnalysis {
     pub(crate) block_accesses: std::collections::HashMap<Span, BlockAccess>,
     pub(crate) string_accesses: Vec<(Span, StringAccess)>,
     pub(crate) string_substrings: Vec<(Span, StringSubstring)>,
+    pub(crate) string_comparisons: Vec<(Span, StringComparison)>,
     pub parent: Option<BodyId>,
     pub standard_result: Option<StandardResult>,
     pub standard_propagation: Option<StandardPropagation>,

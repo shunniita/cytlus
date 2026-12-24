@@ -2820,13 +2820,35 @@ fn finish_infix(
         return TypeResult::Known(kind.result(left_type));
     }
 
-    if report_refused_operands(
-        kind,
-        operator,
-        operator_span,
-        [(left, &left_type), (right, &right_type)],
-        cx,
-    ) {
+    let text_comparison = matches!(kind, BinaryKind::Equality | BinaryKind::Ordering)
+        && [&left_type, &right_type].into_iter().all(|ty| {
+            matches!(ty, ResolvedType::Str | ResolvedType::StrView)
+                || cx.globals.is_owned_string(ty)
+        });
+    if text_comparison {
+        let mut temporary = false;
+        for (operand, ty) in [(left, &left_type), (right, &right_type)] {
+            if cx.globals.is_owned_string(ty) && cx.references.place_path(operand).is_none() {
+                cx.report(
+                    "bind the `string.String` to a variable before comparing it".to_owned(),
+                    operand.span(),
+                );
+                temporary = true;
+            }
+        }
+        if temporary {
+            return TypeResult::Poisoned;
+        }
+    }
+    if !text_comparison
+        && report_refused_operands(
+            kind,
+            operator,
+            operator_span,
+            [(left, &left_type), (right, &right_type)],
+            cx,
+        )
+    {
         return TypeResult::Poisoned;
     }
 
@@ -2834,9 +2856,6 @@ fn finish_infix(
         return poisoned;
     }
 
-    let text_comparison = matches!(kind, BinaryKind::Equality | BinaryKind::Ordering)
-        && matches!(left_type, ResolvedType::Str | ResolvedType::StrView)
-        && matches!(right_type, ResolvedType::Str | ResolvedType::StrView);
     if !text_comparison && !check_arithmetic_types(&left_type, &right_type, operator_span, cx) {
         return TypeResult::Poisoned;
     }
@@ -2890,6 +2909,18 @@ fn finish_infix(
         );
     }
     if text_comparison {
+        if (cx.globals.is_owned_string(&left_type) || cx.globals.is_owned_string(&right_type))
+            && let TypingOwner::Body(body) = cx.owner
+        {
+            cx.body_analyses.get_mut(body).string_comparisons.push((
+                site,
+                if kind == BinaryKind::Ordering {
+                    StringComparison::Ordering
+                } else {
+                    StringComparison::Equality
+                },
+            ));
+        }
         cx.strings.comparisons.push((
             site,
             if kind == BinaryKind::Ordering {
@@ -10988,3 +11019,7 @@ mod tests {
 #[cfg(test)]
 #[path = "typing/owned_string_index_tests.rs"]
 mod owned_string_index_tests;
+
+#[cfg(test)]
+#[path = "typing/owned_string_comparison_tests.rs"]
+mod owned_string_comparison_tests;
