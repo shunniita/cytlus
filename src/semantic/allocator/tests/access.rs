@@ -4,6 +4,7 @@ use crate::types::{
 };
 use crate::validated::ValidatedProgram;
 
+mod conflicts;
 mod slices;
 
 const DECLARATIONS: &str = "import std; import alloc;
