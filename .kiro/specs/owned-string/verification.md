@@ -176,3 +176,17 @@ allocator の `--published` で除外した `missing.cyt`・`missing_unused.cyt`
 `cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存2ファイルは132→135関数、新規試験1ファイルは18関数（`baseline-cccc22/`、`after-cccc22/`、`new-cccc22/`）。認知的／循環的複雑度は `load_import` が2/8→5/12、`start_file` が10/13→11/15、`read_module_source` が8/13→8/14、`load_provisional_iterators_with_check` は3/4のまま。初期化と残りの入口は0/1、新しい `resolve_with_test_string` は0/1、追加試験の最大は `bundled_string_lookup_and_read_errors_preserve_diagnostics` の3/3。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,709件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q22/manifest.json` と `q22/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 さらに2.1の全観測ファイルと比較し、両環境とも3群全てがバイト単位で一致した（`q22/match-q21.json`）。
+
+## 2.3 公開前の生成 C 実行試験（2026-12-25）
+
+タスク開始版は `ab01ab5`。要件 1.4・5.4・6.1・8.1 を確認するための試験基盤（T2・T5・T6）を、固定領域の正常例と動的な範囲外添字で検証した。所有文字列そのものの実行は3.1以降で扱う。以下のログは 1.1 の `t11/` と同じ親フォルダーにある。
+
+- 初めに停止を単なる異常終了とみなす判定を新しい評価器で試した。終了値2、印なしの98、時間切れ、起動失敗を見逃すため自己試験が失敗した（`t23/red.log`、終了値1）。また、初回の入力は `match` 式の腕にブロックを置けず拒否されたため、処理を関数に移した。既存の allocator の試験は変更していない。
+- 試験専用の宣言と `tests/owned_string/runtime/entry.cyt` から生成した C に独立のドライバーをリンクした。4バイトの固定領域に A〜D を入れ、添字2を読み、解放と終了処理後に同じプロセスで添字0の操作を繰り返す。両プロファイルで出力は末尾空白を含む `4 67 9 4 65 9 `、終了値7。添字4では `4 ` の直後に停止し、hosted の SIGABRT は標準エラー `hosted-abort` と終了値98、freestanding のハンドラーは `freestanding-handler` と終了値99で区別できた。
+- 期待値の改変、観測の欠落・追加、プロファイルや試験例の丸ごとの欠落、起動失敗、時間切れなどの負対照を検査した。Python の最適化モードの自己試験は成功し、存在しない CLI や C コンパイラ、使用済みの出力先は失敗した（`t23/optimized-self-test.log`、`cli-failure-refactor.log`、`bad-compiler.log`、`reuse-output.log`）。公開後の CLI とライブラリは同じ入力を使えるようにした。通常経路での受理の確認は6.2で行う。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存1ファイルは変更前後とも18関数、新規 Rust・Python・C の3ファイルは28関数（`baseline-cccc23/`、`after-cccc23/`、`new-cccc23/`）。認知的／循環的複雑度は Rust の追加試験が4/5、C の `main` が6/6。Python の CLI 変換、構成選択、試験実行と報告を分けた結果、`main` は2/3、`compiler_configurations` は16/10、`validate` は15/11。Cytlus の試験入力は計測対象外。
+
+Windows と WSL Ubuntu の `cargo test --lib modules::owned_string_tests -- --nocapture` は各9件成功（`t23/green-refactor.log`、`q23/runtime-ubuntu.log`、終了値0）。両 OS でそれぞれ GCC・Clang の C99 × O0/O2 × 2プロファイルを8回ビルドし、正常例と範囲外の計16回を実行した。両方とも13件の負対照を検出した。全試験時の Windows と WSL の実測を独立の期待値で再照合した。観測ファイルのハッシュと保存先は `q23/runtime-audit.json`。通常の CLI を使った未公開時の実行も `entry.cyt` の1行8列で `string.cyt` 未配置の診断を出し終了値1となった（`q23/cli-unpublished/`）。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,710件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q23/manifest.json` と `q23/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1からも全観測ファイルが変わっていない（`q23/match-q21.json`）。

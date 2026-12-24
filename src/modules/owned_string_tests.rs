@@ -290,3 +290,6 @@ fn pseudo_display_path_does_not_grant_bundled_origin() {
         crate::compile_loaded(loaded, std, profile, true).unwrap();
     }
 }
+
+#[path = "owned_string_runtime_tests.rs"]
+mod runtime;
