@@ -1,4 +1,5 @@
-use super::programs::{compiler_command, each_compiler, generate, succeed, write_c};
+use super::compilers::{each_compiler, succeed};
+use super::programs::{generate, write_c};
 use cytlus::TargetProfile::{self, Freestanding, Hosted};
 use std::process::Command;
 
@@ -14,19 +15,14 @@ pub(super) fn linked(
     run: impl Fn(&mut Command) + Sync,
 ) {
     let unit = format!("{PRELUDE}\n{c}\n{driver}");
-    each_compiler(|compiler, optimization| {
-        let path = write_c(
-            &format!("{name}-{profile:?}-{compiler}{optimization}"),
-            &unit,
-        );
+    each_compiler(|compiler| {
+        let path = write_c(&format!("{name}-{profile:?}-{}", compiler.name), &unit);
         let exe = path.with_extension("exe");
         succeed(
-            compiler_command(compiler, optimization, profile)
+            compiler
+                .command(profile == Freestanding, &[&path], &exe)
                 .arg(format!("-DHEAP={}", i32::from(profile == Hosted)))
-                .args(flags)
-                .arg(&path)
-                .arg("-o")
-                .arg(&exe),
+                .args(flags),
         );
         run(&mut Command::new(&exe));
     });

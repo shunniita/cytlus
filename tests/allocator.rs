@@ -531,6 +531,9 @@ mod ownership;
 #[path = "allocator/fixed.rs"]
 mod fixed;
 
+#[path = "allocator/compilers.rs"]
+mod compilers;
+
 #[path = "allocator/programs.rs"]
 mod programs;
 

@@ -1,6 +1,7 @@
 use super::PROFILES;
+use super::compilers::succeed;
 use super::owners::linked;
-use super::programs::{generate, succeed};
+use super::programs::generate;
 
 const SEQUENCE: &str = r#"import alloc; import std;
     extern "C" fn note(v: i64);
@@ -30,6 +31,13 @@ const SEQUENCE: &str = r#"import alloc; import std;
     fn paint(b: &mut alloc.Block, base: u8) {
         for i in 0..b.len { b[i] = base + (i as u8); }
     }
+    // 残り全体に値を残し、次の伸長がゼロ初期化を省けば見えるようにする。
+    fn soil(a: &mut alloc.Fixed, n: i64) {
+        match (a.alloc(n)) {
+            std.Result::Ok(p) => { let mut b = p; paint(&mut b, 100); a.free(b); },
+            std.Result::Err(_) => { note(-8); }
+        }
+    }
     fn shrink(h: &mut Holder, b: &mut alloc.Block) { status(h.arena.resize(&mut b, 6)); h.moves += 1; }
     fn pass(a: alloc.Fixed) -> alloc.Fixed { return a; }
 
@@ -46,6 +54,7 @@ const SEQUENCE: &str = r#"import alloc; import std;
         status(a.resize(&mut x, 8));
         dump(&x);
         room(&mut a);
+        soil(&mut a, 24);
         let mut e = a.alloc(0)?;
         status(a.resize(&mut e, 25));
         status(a.resize(&mut e, 4));
@@ -54,6 +63,7 @@ const SEQUENCE: &str = r#"import alloc; import std;
         room(&mut a);
         status(a.resize(&mut x, 30));
         room(&mut a);
+        soil(&mut a, 20);
         status(a.resize(&mut x, 12));
         dump(&x);
         dump(&e);

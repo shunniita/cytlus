@@ -2,7 +2,7 @@
 #undef realloc
 #undef free
 #undef abort
-#ifdef _WIN32
+#ifdef __MINGW32__
 /* 停止の入口の無限ループを Windows の巻き戻しが関数の終わりと誤認して落ちるので、巻き戻さずに戻る。 */
 #undef setjmp
 #define setjmp(environment) _setjmp((environment), NULL)

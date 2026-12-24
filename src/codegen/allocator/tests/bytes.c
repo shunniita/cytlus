@@ -1,6 +1,6 @@
 /* 停止を数え、評価された順と C に渡った範囲を記録する。
    生成 C の後に置く。どの関数を使うかは試験によるので、警告を避けて外部リンケージにする。 */
-#ifdef _WIN32
+#ifdef __MINGW32__
 /* 停止の入口の無限ループを Windows の巻き戻しが関数の終わりと誤認して落ちるので、巻き戻さずに戻る。 */
 #undef setjmp
 #define setjmp(environment) _setjmp((environment), NULL)

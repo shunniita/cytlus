@@ -2,6 +2,25 @@
 
 `tests/allocator.rs` は、同梱の `alloc` をライブラリと CLI の両方から使い、`cargo test` で動く。C を実行する試験には GCC か Clang、文書の例には Python と GCC、Clang が必要。
 
+## 全構成の実行
+
+`run.py` は、C を実行する試験と文書の例を構成ごとに動かす。`cargo test` は GCC・Clang の C99 の O0 と O2 だけを使う。
+
+| 種類 | 構成 |
+|---|---|
+| GCC、Clang | C99・C11・C17・C23 × O0・O2 |
+| MSVC（Windows） | C11・C17 × Od・O2 |
+| AddressSanitizer、UndefinedBehaviorSanitizer | C99 × O0・O2。構成ごとに、誤りを含む C が報告されることも確かめる |
+| 変異 | 生成 C から範囲検査、確保元・使用中・生存数の照合、ゼロ初期化、`size_t` に収まらない要求の拒否を1か所ずつ消し、どれも検出されることを確かめる |
+
+狭い `size_t` は、`SIZE_MAX` を32ビットの値に置き換えた試験を全構成で動かす。
+
+```powershell
+python3 tests/allocator/run.py <新しい出力先のフォルダー> --jobs 4
+```
+
+結果は `summary.md` と `summary.json`、構成ごとのログに残る。使えないサニタイザーと MSVC は `unavailable` と記録し、成功に数えない。GCC か Clang がなければ失敗する。1つの構成だけを試すときは、`CYTLUS_ALLOCATOR_CC` に `gcc -std=c23 -O2` のように指定して `cargo test` を動かす。
+
 ## 文書の例
 
 `docs.py` は、[標準ライブラリ](../../docs/STD.md#メモリの確保)と[言語仕様](../../docs/LANGUAGE_SPEC.md#確保したバイト列)の `<!-- allocator-example: 名前 -->` を付けた例を、使えるプロファイルごとに GCC と Clang で実行する。拒否例は診断の全文を比べ、C とヘッダーが出ないことも確かめる。

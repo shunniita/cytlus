@@ -1,10 +1,13 @@
 mod bytes;
+#[path = "../../../tests/allocator/compilers.rs"]
+mod compilers;
 
 use crate::TargetProfile::{self, Freestanding, Hosted};
 use crate::codegen::{CodeGenerator, trap_entry};
 use crate::creserved;
 use crate::semantic::SemanticModel;
 use crate::types::{AllocLeaf, AllocOperation};
+use compilers::{each_compiler, succeed};
 use std::path::Path;
 use std::process::Command;
 
@@ -22,48 +25,23 @@ pub(super) fn with_generator<T>(
     crate::compile_loaded_with(loaded, std, profile, true, run).unwrap()
 }
 
-/// 警告をエラーにした C99 で翻訳します。`run` なら実行ファイルにして終了値0を確かめます。
+/// 警告をエラーにして翻訳します。`run` なら実行ファイルにして終了値0を確かめます。
 pub(super) fn check_c(label: &str, c: &str, profile: TargetProfile, run: bool) {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/allocator-codegen");
     std::fs::create_dir_all(&directory).unwrap();
-    let mut tested = false;
-    for compiler in ["gcc", "clang"] {
-        let available = Command::new(compiler).arg("--version").output();
-        if !available.is_ok_and(|output| output.status.success()) {
-            continue;
+    each_compiler(|compiler| {
+        let source = directory.join(format!("{label}-{profile:?}-{}.c", compiler.name));
+        std::fs::write(&source, c).unwrap();
+        let target = source.with_extension(if run { "exe" } else { "o" });
+        let mut command = compiler.command(profile == Freestanding, &[&source], &target);
+        if !compiler.name.starts_with("cl-") {
+            command.args(["-Wshadow", "-Wmissing-field-initializers"]);
         }
-        for optimization in ["-O0", "-O2"] {
-            let source = directory.join(format!("{label}-{profile:?}-{compiler}{optimization}.c"));
-            std::fs::write(&source, c).unwrap();
-            let mut command = Command::new(compiler);
-            command.args([
-                "-std=c99",
-                "-pedantic-errors",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-            ]);
-            command.args([optimization, "-Wshadow", "-Wmissing-field-initializers"]);
-            if profile == Freestanding {
-                command.arg("-ffreestanding");
-            }
-            if !run {
-                command.arg("-c");
-            }
-            let target = source.with_extension(if run { "exe" } else { "o" });
-            let built = command.arg(&source).arg("-o").arg(&target).output();
-            let built = built.unwrap();
-            let errors = String::from_utf8_lossy(&built.stderr);
-            assert!(built.status.success(), "{}: {errors}", source.display());
-            if run {
-                let output = Command::new(&target).output().unwrap();
-                let errors = String::from_utf8_lossy(&output.stderr);
-                assert!(output.status.success(), "{}: {errors}", target.display());
-            }
-            tested = true;
+        succeed(&mut command);
+        if run {
+            succeed(&mut Command::new(&target));
         }
-    }
-    assert!(tested, "GCC or Clang is required");
+    });
 }
 
 /// 含む側を先に書いた、同梱型を持つ宣言です。
@@ -221,7 +199,7 @@ fn each_fixed_call_initializes_its_own_region_without_evaluating_the_capacity() 
         for absent in ["twice", "SMALL", "FLAG", "Fixed fixed(", "cytlus_empty"] {
             assert!(!c.contains(absent), "{absent}: {c}");
         }
-        check_c("regions", &format!("{INCLUDES}{c}"), profile, false);
+        check_c("regions", &format!("{INCLUDES}{c}\n"), profile, false);
     }
 }
 

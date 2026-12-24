@@ -1,6 +1,6 @@
 /* 同梱の関数を直接呼び、結果を手で決めた操作列と、バイトごとの持ち主で表した模型に照合する。
    生成名のマクロ、確保元の一覧 regions、結果の型は、この前に試験が定義する。 */
-#ifdef _WIN32
+#ifdef __MINGW32__
 /* 停止の入口の無限ループを Windows の巻き戻しが関数の終わりと誤認して落ちるので、巻き戻さずに戻る。 */
 #undef setjmp
 #define setjmp(environment) _setjmp((environment), NULL)

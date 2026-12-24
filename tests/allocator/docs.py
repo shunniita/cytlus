@@ -7,13 +7,16 @@ finishing stops while any block is still live. Heap blocks are counted instead.
 """
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import os
 import re
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILES = {"hosted": [], "freestanding": ["--freestanding"]}
-COMPILERS = ("gcc", "clang")
+# run.py runs one configuration per process.
+COMPILERS = [os.environ["CYTLUS_ALLOCATOR_CC"]] if "CYTLUS_ALLOCATOR_CC" in os.environ else [
+    "gcc -std=c11", "clang -std=c11"]
 EXAMPLES = {
     "docs/STD.md": ["repeat", "heap", "wrapper"],
     "docs/LANGUAGE_SPEC.md": ["block", "lent", "transfer", "leak"],
@@ -80,16 +83,19 @@ def run(compiler, case, source, profile, cc, runs=2, caller=""):
     code, c, errors = compile_cytlus(compiler, case, source, profile)
     require(code == 0 and not errors, f"{case}: exit {code}\n{errors}")
     (case / "program.c").write_text(BEFORE + c + caller + AFTER, encoding="utf-8")
-    flags = ["-ffreestanding"] if profile == "freestanding" else []
     exe = case / "program.exe"
-    subprocess.run([cc, "-std=c11", *flags, "program.c", "-o", exe], cwd=case, check=True)
+    if cc.startswith("cl "):
+        flags = ["/nologo", "/Fe:program.exe"]
+    else:
+        flags = ["-o", exe, *(["-ffreestanding"] if profile == "freestanding" else [])]
+    subprocess.run([*cc.split(), *flags, "program.c"], cwd=case, check=True)
     return subprocess.run([exe, *["again"] * (runs - 1)], cwd=case, timeout=20).returncode
 
 
 def check_normal(compiler, out, name, block, profile, cc):
     source, attached = block
     caller = attached if name == "repeat" else ""
-    label = f"{name}-{profile}-{cc}"
+    label = f"{name}-{profile}-{cc.split()[0]}"
     code = run(compiler, out / label, source, profile, cc, caller=caller)
     require(code == 0, f"{label}: exit {code}, expected 0 without leaks")
     # Removing any one release must be noticed, or the run above proves nothing about leaks.
@@ -102,7 +108,7 @@ def check_normal(compiler, out, name, block, profile, cc):
 
 
 def check_leak(compiler, out, source, profile, cc):
-    label = f"leak-{profile}-{cc}"
+    label = f"leak-{profile}-{cc.split()[0]}"
     finished = source.replace("{ return 0; }", "{ alloc.finish(a); return 0; }")
     require(finished.count("alloc.finish(a);") == 1, "leak: cannot insert the finish call")
     cases = [("documented", source, 1, 0), ("again", source, 2, STOPPED), ("finished", finished, 1, STOPPED)]

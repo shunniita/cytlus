@@ -1,6 +1,7 @@
 use super::PROFILES;
+use super::compilers::succeed;
 use super::owners::linked;
-use super::programs::{generate, succeed};
+use super::programs::generate;
 use cytlus::TargetProfile::{Freestanding, Hosted};
 use std::io::Read;
 use std::process::{Command, Stdio};
@@ -120,7 +121,7 @@ const SOURCE: &str = r#"import alloc; import std;
         if (kind == 0) { leaked(4); }
         else if (kind == 1) { leaked(0); }
         else if (kind == 2) { overwritten(); }
-        else if (kind == 3) { abandoned(); abandoned(); note(999); }
+        else if (kind == 3) { abandoned(); note(2); abandoned(); note(999); }
         else if (kind == 4) {
             for i in 0..3 { note(i as i64); let mut a = alloc.fixed(16); a.alloc(1); }
             note(999);
@@ -145,7 +146,7 @@ const SOURCE: &str = r#"import alloc; import std;
 const STOPS: [&str; 8] = [
     "1 ", "1 ",
     // 上書きで失った4バイトは残るので、全容量は取れない。
-    "-16 ", "1 ", "0 1 ", "0 1 ", "1 1 ", "0 1 ",
+    "-16 ", "1 2 ", "0 1 ", "0 1 ", "1 1 ", "0 1 ",
 ];
 
 #[test]

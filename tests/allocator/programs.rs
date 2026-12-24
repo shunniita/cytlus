@@ -1,3 +1,4 @@
+use super::compilers::{each_compiler, succeed};
 use super::{PROFILES, sources};
 use cytlus::TargetProfile::{self, Freestanding, Hosted};
 use cytlus::compile_program;
@@ -94,57 +95,6 @@ pub(super) fn write_c(label: &str, c: &str) -> PathBuf {
     path
 }
 
-pub(super) fn succeed(command: &mut Command) -> String {
-    let output = command.output().unwrap();
-    assert!(
-        output.status.success(),
-        "{command:?}: {} {}",
-        output.status,
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).unwrap()
-}
-
-/// 利用できる GCC・Clang の O0 と O2 を並行して回します。
-pub(super) fn each_compiler(run: impl Fn(&str, &str) + Sync) {
-    let compilers: Vec<_> = ["gcc", "clang"]
-        .into_iter()
-        .filter(|compiler| {
-            let version = Command::new(compiler).arg("--version").output();
-            version.is_ok_and(|output| output.status.success())
-        })
-        .collect();
-    assert!(!compilers.is_empty(), "GCC or Clang is required");
-    std::thread::scope(|scope| {
-        for compiler in compilers {
-            for optimization in ["-O0", "-O2"] {
-                let run = &run;
-                scope.spawn(move || run(compiler, optimization));
-            }
-        }
-    });
-}
-
-pub(super) fn compiler_command(
-    compiler: &str,
-    optimization: &str,
-    profile: TargetProfile,
-) -> Command {
-    let mut command = Command::new(compiler);
-    command.args([
-        "-std=c99",
-        "-pedantic-errors",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        optimization,
-    ]);
-    if profile == Freestanding {
-        command.arg("-ffreestanding");
-    }
-    command
-}
-
 #[test]
 fn the_design_example_is_callable_from_c_repeatedly() {
     let driver = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/allocator/driver.c");
@@ -153,16 +103,14 @@ fn the_design_example_is_callable_from_c_repeatedly() {
     for profile in PROFILES {
         for (name, source, expected) in [("design", design_example(), 0), ("small", &small, 1)] {
             let c = generate(source, profile);
-            each_compiler(|compiler, optimization| {
-                let label = format!("{name}-{profile:?}-{compiler}{optimization}");
+            each_compiler(|compiler| {
+                let label = format!("{name}-{profile:?}-{}", compiler.name);
                 let path = write_c(&label, &c);
                 let exe = path.with_extension("exe");
                 succeed(
-                    compiler_command(compiler, optimization, profile)
-                        .arg(format!("-DEXPECTED={expected}"))
-                        .args([&path, &driver])
-                        .arg("-o")
-                        .arg(&exe),
+                    compiler
+                        .command(profile == Freestanding, &[&path, &driver], &exe)
+                        .arg(format!("-DEXPECTED={expected}")),
                 );
                 succeed(&mut Command::new(&exe));
             });
@@ -174,15 +122,10 @@ fn the_design_example_is_callable_from_c_repeatedly() {
 fn the_heap_alone_and_beside_a_fixed_region_runs_without_extra_c() {
     for (name, source) in [("heap", heap_example()), ("both", BOTH.to_owned())] {
         let c = generate(&source, Hosted);
-        each_compiler(|compiler, optimization| {
-            let path = write_c(&format!("{name}-{compiler}{optimization}"), &c);
+        each_compiler(|compiler| {
+            let path = write_c(&format!("{name}-Hosted-{}", compiler.name), &c);
             let exe = path.with_extension("exe");
-            succeed(
-                compiler_command(compiler, optimization, Hosted)
-                    .arg(&path)
-                    .arg("-o")
-                    .arg(&exe),
-            );
+            succeed(&mut compiler.command(false, &[&path], &exe));
             succeed(&mut Command::new(&exe));
         });
     }
@@ -197,17 +140,11 @@ fn calls(c: &str, function: &str) -> bool {
 
 fn undefined_symbols(label: &str, c: &str, profile: TargetProfile) -> Vec<(String, Vec<String>)> {
     let found = std::sync::Mutex::new(Vec::new());
-    each_compiler(|compiler, optimization| {
-        let label = format!("{label}-{compiler}{optimization}");
+    each_compiler(|compiler| {
+        let label = format!("{label}-{profile:?}-{}", compiler.name);
         let path = write_c(&label, c);
         let object = path.with_extension("o");
-        succeed(
-            compiler_command(compiler, optimization, profile)
-                .arg("-c")
-                .arg(&path)
-                .arg("-o")
-                .arg(&object),
-        );
+        succeed(&mut compiler.command(profile == Freestanding, &[&path], &object));
         let symbols = succeed(Command::new("nm").arg("-u").arg(&object))
             .lines()
             .filter_map(|line| line.split_whitespace().last())
@@ -230,7 +167,6 @@ fn a_fixed_region_alone_needs_no_heap_or_library() {
     let c = generate(design_example(), Freestanding);
     for (label, symbols) in undefined_symbols("symbols-fixed", &c, Freestanding) {
         for symbol in &symbols {
-            // `__` で始まる名前は libgcc・compiler-rt の補助関数。
             assert!(
                 [
                     "cytlus_trap_handler",
@@ -239,8 +175,7 @@ fn a_fixed_region_alone_needs_no_heap_or_library() {
                     "memset",
                     "memcmp"
                 ]
-                .contains(&symbol.as_str())
-                    || symbol.starts_with("__"),
+                .contains(&symbol.as_str()),
                 "{label}: {symbol}"
             );
         }
@@ -248,7 +183,7 @@ fn a_fixed_region_alone_needs_no_heap_or_library() {
     let c = generate(&heap_example(), Hosted);
     for (label, symbols) in undefined_symbols("symbols-heap", &c, Hosted) {
         // 最適化すると確保と解放の組が消されることがあるので、陽性対照は O0 で見る。
-        if !label.ends_with("-O0") {
+        if !label.ends_with("-O0") && !label.ends_with("-Od") {
             continue;
         }
         for function in ["malloc", "realloc", "free"] {

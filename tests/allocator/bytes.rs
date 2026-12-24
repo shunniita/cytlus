@@ -1,6 +1,7 @@
 use super::PROFILES;
+use super::compilers::{CCompiler, succeed};
 use super::owners::linked;
-use super::programs::{compiler_command, generate, succeed, write_c};
+use super::programs::{generate, write_c};
 use cytlus::TargetProfile::{self, Freestanding, Hosted};
 use std::path::Path;
 use std::process::Command;
@@ -178,11 +179,10 @@ fn sanitized(
 ) -> Option<std::process::Output> {
     let path = write_c(label, source);
     let exe = path.with_extension("exe");
-    let built = compiler_command(compiler, optimization, Hosted)
-        .args(["-fsanitize=address", "-DHEAP=1", "-DREAL"])
-        .arg(&path)
-        .arg("-o")
-        .arg(&exe)
+    let configuration = format!("{compiler} -std=c99 {optimization} -fsanitize=address");
+    let built = CCompiler::new(&configuration)
+        .command(false, &[&path], &exe)
+        .args(["-DHEAP=1", "-DREAL"])
         .output()
         .ok()?;
     if !built.status.success() {

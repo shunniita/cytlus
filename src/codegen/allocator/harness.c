@@ -1,6 +1,6 @@
 /* 同梱の関数を直接呼び、共通の前段が停止するか、補助関数まで進むかを数える。
    アットマークで挟んだ操作は、試験が生成した関数名に置き換える。 */
-#ifdef _WIN32
+#ifdef __MINGW32__
 /* 停止の入口の無限ループを Windows の巻き戻しが関数の終わりと誤認して落ちるので、巻き戻さずに戻る。 */
 #undef setjmp
 #define setjmp(environment) _setjmp((environment), NULL)
