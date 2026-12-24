@@ -149,3 +149,18 @@ allocator の `--published` で除外した `missing.cyt`・`missing_unused.cyt`
 同じコミットの `git archive` を別の作業先に展開した `rust12-clean/` の `cargo test --locked --no-fail-fast` は、この2試験を含む3,693試験が成功し、別のPython起動2試験が失敗して終了値101。実在するPythonのディレクトリをPATHの先頭にした同じ試験バイナリの該当2試験は2/2成功、終了値0。単一実行で全試験が成功したとはせず、作業ツリーの書き込み拒否が直ったとも扱わない。コマンド・対象版・終了値・失敗名・ログハッシュは `../rust12/summary.json`、全ログは `../rust12/` と `../rust12-clean/` にある。
 
 変更した比較器は `cccc` 1.8.0 の `--no-cache --table` とJSONで確認し、両方終了値0、1ファイル11関数、解析エラー0。最大の認知的複雑度は `stage_controls` の14（循環9）、最大の循環的複雑度は `main` の10（認知10）。ログは `../cccc12-final/`。UTF-8・LF、変更範囲と参照先も確認した。`tests/run_compact.ps1` と機能全体のC構成・サニタイザーの検証は、このタスクの開始基準の検証とは別にタスク6.3で扱う。
+
+## 2.1 値渡しの `strview` 仮引数（2026-12-25）
+
+タスク開始版は `ee5b2a3`。要件 7.1〜7.4・8.3 と設計 StrViewCoercion の対象を確認した。ログは 1.1 の `t11/` と同じ親フォルダーの `t21/`、`q21/` に置いた。比較の開始版は引き続き `758979c`。
+
+- 実装前の `cargo test --test owned_string_coercion -- --nocapture` は4試験失敗（`t21/red.log`、終了値101）。最初の修正後も、文書例の `byte_count(make())` が通常の引数検査を通らず、型不一致になった（`call-chain-red.log`、終了値101）。単一引数の列を反復処理する経路にも同じ変換を適用した。
+- 最終版は専用6試験が成功（`green-final.log`、終了値0）。両プロファイルでリテラル、変数、関数戻り値、条件式、メソッド、汎用関数を検査した。独立した配列で NUL・結合文字・4バイト文字を含む11バイトを照合し、副作用の記録が1234になること、可変参照と同じ変数を前後どちらの順で渡しても元の値を読めることを確かめた。C11・O2 の GCC と Clang で合計8回実行した。保存・返却・型引数化・逆変換・明示参照・完全式の競合の診断も照合した。
+- 文書から抽出した3例を GCC・Clang で実行し、拒否例1件の診断も一致した（`docs-final.stdout`、終了値0）。`str-operations` 要件5.1からの受理範囲の拡張は言語仕様に明記した。従来の禁止事項は維持した。
+- Windows デバッグ版 CLI では、通常の `str` の呼び出しを128段重ねた対照が開始版・変更後ともスタック超過で終了した（`{start,current}-deep-str.*`、終了値3221225725）。変更後の `strview` 渡しでも同じ制限を観測した。32段での通常の `str` の生成 C は開始版と全バイト一致した。専用試験では128段をライブラリで生成し、32段は CLI の末尾改行を含めてライブラリ出力と照合した上で C を実行した。CLI の128段の問題は未解消。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存2ファイルは628→629関数、新規試験1ファイルは12関数（`baseline-cccc21/`、`after-cccc21/`、`new-cccc21/`）。認知的／循環的複雑度は `type_argument` が25/19→27/20、`type_direct_value_call_chain` が15/13のまま、追加した `coerce_strview_value_argument` が2/3。文書試験の `examples` は4/5、`main` は14/11のまま。新規試験の最大は `direct_strview_preserves_all_bytes_order_and_value_passing` の12/6。
+
+タスク開始版の `git archive` へ変更4ファイルをそのまま重ねた別の作業先で、Windows の `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,701件）、両 OS の `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` がすべて終了値0。1.2 で作業ツリーに起きた書き込み拒否の原因は未確定のまま。比較器とは別に各 OS の全14,578観測の一致を確認し、開始版との差は事前指定した8入力×2プロファイルの拒否から受理への変更だけだった。追加で汎用関数の推論・型指定、フィールド、条件式と汎用関数を組み合わせた4入力×2プロファイルも CLI で生成できた（`q21/extra/`、C 実行は対象外）。
+
+対象ファイルとハッシュは `q21/manifest.json`、コマンド・終了値・ログのハッシュ・両 OS のコンパイラのハッシュは `q21/results.json`、完全な出力は同階層の `*.log` と `cmp/`・`wsl-cmp/`、差分の一覧は `transition-deltas.json` にある。所有文字列の移動と型境界（要件7.4の残り）は3.5で確認する。

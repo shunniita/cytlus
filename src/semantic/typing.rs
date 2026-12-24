@@ -3204,6 +3204,12 @@ fn reject_text_reference(argument: &Expression, cx: &mut TypingContext<'_>) -> b
     false
 }
 
+fn coerce_strview_value_argument(actual: &mut ResolvedType, expected: &ResolvedType) {
+    if *actual == ResolvedType::Str && *expected == ResolvedType::StrView {
+        *actual = ResolvedType::StrView;
+    }
+}
+
 pub(super) fn type_argument(
     argument: &Expression,
     declared: Option<&ParameterType>,
@@ -3216,7 +3222,12 @@ pub(super) fn type_argument(
     if declared
         .is_some_and(|p| p.ty == ResolvedType::StrView && p.passing == ParameterPassing::Value)
     {
-        return text_operand(argument, cx);
+        let mut actual = text_operand(argument, cx)?;
+        if matches!(argument, Expression::ReferenceArgument { .. }) {
+            return Some(actual);
+        }
+        coerce_strview_value_argument(&mut actual, &ResolvedType::StrView);
+        return Some(actual);
     }
     let typed_bytes_member = match type_bytes_argument(argument, declared, cx) {
         Some(BytesArgument::Str(bytes)) => {
@@ -4101,9 +4112,10 @@ fn type_direct_value_call_chain(
     let mut calls = calls.into_iter().rev().peekable();
     while let Some((site, id, signature, operand)) = calls.next() {
         let expected = &signature.params[0].ty;
-        let Some(actual) = resolve_typed_value(result, Expectation::Value(expected), cx) else {
+        let Some(mut actual) = resolve_typed_value(result, Expectation::Value(expected), cx) else {
             return Some(TypeResult::Poisoned);
         };
+        coerce_strview_value_argument(&mut actual, expected);
         if &actual != expected {
             let expected = cx.show(expected);
             let found = cx.show(&actual);
