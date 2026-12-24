@@ -15,7 +15,11 @@ import sys
 FIXTURES = Path(__file__).with_name("runtime")
 EXPECTED_SHA256 = "803f235103ed842666b4f981fb88646e1519e916860ddd0c920210db4154aff9"
 PROFILES = ("hosted", "freestanding")
-SUITE_PINS = {"runtime": EXPECTED_SHA256, "lifecycle": "04a4f896e11b9e78a0b763269a536c05d5f0df3611e6992fba786d5c6ea39d50"}
+SUITE_PINS = {
+    "runtime": EXPECTED_SHA256,
+    "lifecycle": "04a4f896e11b9e78a0b763269a536c05d5f0df3611e6992fba786d5c6ea39d50",
+    "reserve": "e6c9b50b733ac5ef9f218e02a57b76eb3ed486efcf6c4a95b97a84abb081f1ca",
+}
 
 
 def save_json(path, value):
@@ -180,8 +184,8 @@ def generate_cli(compiler, output):
 
 
 def input_directory(args, output, expected):
-    if args.compiler and args.suite == "lifecycle":
-        raise ValueError("lifecycle requires test-only observations inside bundled string; use --generated")
+    if args.compiler and args.suite != "runtime":
+        raise ValueError(f"{args.suite} requires test-only observations inside bundled string; use --generated")
     if args.compiler:
         generated = generate_cli(args.compiler, output)
     elif args.generated:
@@ -233,7 +237,7 @@ def options():
     inputs.add_argument("--compiler", type=Path, help="published cytlusc; compile the same entry.cyt through the CLI")
     inputs.add_argument("--generated", type=Path, help="directory with hosted.c, freestanding.c and shared fixtures")
     parser.add_argument("--suite", choices=tuple(SUITE_PINS), default="runtime",
-                        help="lifecycle needs internal test observations and accepts only --generated")
+                        help="lifecycle and reserve need internal test observations and accept only --generated")
     parser.add_argument("--output", required=True, type=Path, help="new output directory")
     parser.add_argument("--cc", action="append", help="compiler configuration; repeat for a matrix")
     parser.add_argument("--self-test", action="store_true")

@@ -22,6 +22,17 @@ fn actual_bundled_string_lifecycle() {
     run_fixture("lifecycle", source);
 }
 
+#[test]
+fn actual_bundled_string_reserve() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut source = std::fs::read_to_string(root.join("src/stdlib/string.cyt"))
+        .expect("reserve must use the actual bundled String implementation");
+    source.push_str(include_str!(
+        "../../tests/owned_string/reserve/observations.cyt"
+    ));
+    run_fixture("reserve", source);
+}
+
 fn run_fixture(suite: &str, string_source: String) {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/owned_string")

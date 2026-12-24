@@ -16,6 +16,50 @@ pub fn create<A: alloc.Allocator>(a: &mut A, capacity: i64) -> std.Result<String
     return std.Result::<String, alloc.Error>::Ok(String { block: b, len: 0 });
 }
 
+fn resize_checked<A: alloc.Allocator>(a: &mut A, s: &mut String, target: i64, need: i64) -> std.Result<Unit, alloc.Error> {
+    let result = a.resize(&mut s.block, target);
+    if s.block.len < s.len { stop(&s.block); }
+    match (result) {
+        std.Result::Ok(_) => {
+            if s.block.len < need { stop(&s.block); }
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        },
+        std.Result::Err(error) => { return std.Result::<Unit, alloc.Error>::Err(error); },
+    };
+}
+
+fn reserve_target(cap: i64, need: i64) -> i64 {
+    let doubled = if cap > 4611686018427387903 { 9223372036854775807i64 } else { cap * 2 };
+    return if doubled > need { doubled } else { need };
+}
+
+pub fn reserve<A: alloc.Allocator>(a: &mut A, s: &mut String, extra: i64) -> std.Result<Unit, alloc.Error> {
+    let cap = s.block.len;
+    if extra < 0 {
+        resize_checked(&mut a, &mut s, cap, s.len);
+        stop(&s.block);
+        return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+    }
+    if extra > 9223372036854775807 - s.len {
+        resize_checked(&mut a, &mut s, cap, s.len);
+        return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+    }
+    let need = s.len + extra;
+    if need <= cap {
+        resize_checked(&mut a, &mut s, cap, need);
+        if s.block.len < need { stop(&s.block); }
+        return std.Result::<Unit, alloc.Error>::Ok(());
+    }
+    let target = reserve_target(cap, need);
+    match (resize_checked(&mut a, &mut s, target, need)) {
+        std.Result::Ok(_) => { return std.Result::<Unit, alloc.Error>::Ok(()); },
+        std.Result::Err(error) => {
+            if target > need { return resize_checked(&mut a, &mut s, need, need); }
+            return std.Result::<Unit, alloc.Error>::Err(error);
+        },
+    };
+}
+
 pub fn clear(s: &mut String) {
     s.len = 0;
 }

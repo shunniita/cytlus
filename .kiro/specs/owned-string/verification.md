@@ -205,3 +205,19 @@ Windows と WSL Ubuntu の `cargo test --lib modules::owned_string_tests -- --no
 Windows と WSL Ubuntu の `cargo test --lib modules::owned_string_tests -- --nocapture` は各10件成功した（`t31/green.*`、`q31/runtime-ubuntu.*`、終了値0）。GCC・Clang の C99 × O0/O2 で両 OS とも各108実行、同じ生成 C を MSVC x64 の C11・C17 × Od/O2 でも108実行した。3組それぞれ13件の負対照を検出し、全324実行の終了値と出力を入力から独立に算出した値で再照合した（`q31/lifecycle-audit.json`、`q31/msvc-life/`）。2.3の試験も両 OS とも各16実行・13件の負対照が成功した（`q31/runtime-audit.json`）。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,711件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q31/manifest.json` と `q31/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q31/match-q21.json`）。
+
+## 3.2 現在の長さを基準にした容量の予約（2026-12-25）
+
+タスク開始版は `9fd46d2`。要件 2.3・2.4・2.6〜2.9・5.4・6.1 のうち予約操作を検証した。ログは 1.1 の `t11/` と同じ親フォルダーにある。
+
+- 実装前の専用試験は `reserve` 未定義で失敗した（`t32/red.*`、終了値101）。最初の実行では上限試験の5例が不一致だった（`green-1.*`）。巨大な要求を受けて32バイトだけ返す試験用の確保関数が初期化に必要な領域を用意できず3例が異常終了した。また、実行時変数でプリプロセッサの上限判定を切り替えようとし、既存の領域の伸長に使われる `realloc` の失敗を設定していなかった。この試験方法は廃止した。
+- 最終版では倍増の計算を本体と共有する非公開関数 `reserve_target` で観測した。巨大な領域は確保しない。別の試験では `SIZE_MAX` をコンパイル時に `UINT32_MAX` とし、初回の確保後に `malloc` と `realloc` の失敗を設定した。4,294,967,296バイトへの伸長では再確保を呼ばず、4,294,967,295バイトへの伸長では1回呼んだ。どちらも失敗を返し、元の4バイトと容量10を維持した。32ビット上限は模擬である。
+- 同長の照合を依頼した際に、ラッパーが容量10を既存長4まで縮めて `Err` を返すケースを追加した。必要量10に足りないのに予約成功を返す不具合を両プロファイルで再現した（`boundary-red-2.*`、終了値101）。同長の照合後にも必要量を再確認し、不足時に停止するよう修正した。
+- 長さ4・容量10で増分0と6は容量10の照合だけ、増分7は20を試し、失敗したときだけ11で再試行した。必要量20が失敗した場合には20を繰り返さない。負、和が `i64` 上限ちょうどと上限超過、確保元の不一致、各試行での短い領域の返却を区別した。通常の確保失敗後に長さ・容量・内容を維持し、再利用・解放できた。
+- `cargo test --lib modules::owned_string_tests -- --nocapture` は Windows で11件成功（`t32/green.*`、終了値0）。GCC・Clang × C99/C11/C17/C23 × O0/O2 の16構成で、48例・プロファイル別82件を計1,312回実行し、13件の負対照も検出した（`t32/direct-matrix.command.json`、`direct-matrix/`、終了値0）。最終版の LF 統一により当時の試験入力とは改行1か所が異なる。最終版からの生成 C、ドライバー、計測コード、固定期待値は全てバイト単位で一致し、1,312件の結果も入力から計算した値で再照合した（`q32/direct-matrix-audit.json`）。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存2ファイルは26→27関数、新規 C 3ファイルは8関数（`baseline-cccc32/`、`after-cccc32/`、`new-cccc32/`）。認知的／循環的複雑度は追加 Rust 試験が0/1、Python の `input_directory` は6/6、`options` は0/1のまま。C ドライバーの `main` は11/8、`owned_malloc` と `owned_realloc` は各1/2。`preamble.c` は宣言とマクロのみ。Cytlus ソースは計測対象外。
+
+最終版の Windows と WSL Ubuntu の専用試験は各11件成功した（Windows の全 Rust 試験、`q32/runtime-ubuntu.*`）。GCC・Clang の C99 × O0/O2 は両 OS とも各328実行、MSVC x64 の C11・C17 × Od/O2 は328実行。各13件の負対照と全実行結果を確認した（`q32/reserve-audit.json`、`q32/msvc-reserve/`）。Windows の C99 は上記16構成と重複する。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,712件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q32/manifest.json` と `q32/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q32/match-q21.json`）。

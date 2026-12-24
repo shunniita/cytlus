@@ -1,0 +1,204 @@
+import string;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+#[move] struct Recorder<A> { inner: A, policy: i64, calls: i64 }
+impl alloc.Allocator for Recorder<alloc.Fixed> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        note(n);
+        self.calls += 1;
+        let first = self.calls == 1;
+        let second = self.calls == 2;
+        if ((self.policy == 2 || self.policy == 3) && first) || ((self.policy == 4 || self.policy == 5) && second) {
+            self.inner.resize(&mut b, 3)?;
+            if self.policy == 3 || self.policy == 5 {
+                return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+            }
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        if (self.policy == 6 && first) || (self.policy == 7 && second) {
+            let cap = b.len;
+            self.inner.resize(&mut b, cap)?;
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        if self.policy == 10 || self.policy == 11 {
+            self.inner.resize(&mut b, 4)?;
+            if self.policy == 10 { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        if self.policy == 8 {
+            let cap = b.len;
+            self.inner.resize(&mut b, cap)?;
+            return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+        }
+        return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) { self.inner.free(b); }
+}
+
+fn status(result: std.Result<Unit, alloc.Error>) {
+    match (result) {
+        std.Result::Ok(_) => { note(0); },
+        std.Result::Err(alloc.Error::OutOfMemory()) => { note(1); },
+    };
+}
+fn exercise<A: alloc.Allocator>(a: &mut A, extra: i64) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 10)?;
+    string.seed(&mut s, "A\0BC");
+    status(string.reserve(&mut a, &mut s, extra));
+    string.inspect(&s);
+    string.seed(&mut s, "Z");
+    status(string.reserve(&mut a, &mut s, 0));
+    string.inspect(&s);
+    string.free(&mut a, s);
+    let b = a.alloc(10)?;
+    note(b.len);
+    a.free(b);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn empty<A: alloc.Allocator>(a: &mut A, extra: i64) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 0)?;
+    status(string.reserve(&mut a, &mut s, extra));
+    string.inspect(&s);
+    string.free(&mut a, s);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn wrong<A: alloc.Allocator, B: alloc.Allocator>(a: &mut A, other: &mut B, extra: i64) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 10)?;
+    string.seed(&mut s, "A\0BC");
+    note(71);
+    status(string.reserve(&mut other, &mut s, extra));
+    string.free(&mut a, s);
+    return std.Result::<i32, alloc.Error>::Ok(23);
+}
+fn unwrap(result: std.Result<i32, alloc.Error>) -> i32 {
+    return match (result) { std.Result::Ok(v) => v, std.Result::Err(_) => 24 };
+}
+fn fixed(mode: i64) -> std.Result<i32, alloc.Error> {
+    if mode == 0 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, 7));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 1 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, 0));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 2 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, 6));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 3 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(11), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, 7));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 4 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(10), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, 7));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 5 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(10), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, 16));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 6 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(10), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, 97));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 7 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(10), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, 9223372036854775803));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 8 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(10), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, 9223372036854775804));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 9 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 0, calls: 0 };
+        let r = unwrap(exercise(&mut a, -1));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 10 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 8, calls: 0 };
+        let r = unwrap(exercise(&mut a, 0));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 11 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 2, calls: 0 };
+        let r = unwrap(exercise(&mut a, 7));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 12 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 3, calls: 0 };
+        let r = unwrap(exercise(&mut a, 7));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 13 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(11), policy: 4, calls: 0 };
+        let r = unwrap(exercise(&mut a, 7));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 14 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(11), policy: 5, calls: 0 };
+        let r = unwrap(exercise(&mut a, 7));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 15 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 6, calls: 0 };
+        let r = unwrap(exercise(&mut a, 7));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 16 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(11), policy: 7, calls: 0 };
+        let r = unwrap(exercise(&mut a, 7));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 17 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 2, calls: 0 };
+        let r = unwrap(exercise(&mut a, 0));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 18 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 3, calls: 0 };
+        let r = unwrap(exercise(&mut a, 0));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 19 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 2, calls: 0 };
+        let r = unwrap(exercise(&mut a, 9223372036854775804));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 20 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 3, calls: 0 };
+        let r = unwrap(exercise(&mut a, 9223372036854775804));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 21 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 10, calls: 0 };
+        let r = unwrap(exercise(&mut a, 6));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 22 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(64), policy: 11, calls: 0 };
+        let r = unwrap(exercise(&mut a, 6));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 23 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(4), policy: 0, calls: 0 };
+        let r = unwrap(empty(&mut a, 0));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 24 { let mut a = Recorder::<alloc.Fixed> { inner: alloc.fixed(4), policy: 0, calls: 0 };
+        let r = unwrap(empty(&mut a, 1));
+        let Recorder { inner: original, policy: _, calls: _ } = a;
+        alloc.finish(original); return std.Result::<i32, alloc.Error>::Ok(r); }
+    if mode == 25 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+        return wrong(&mut a, &mut b, 0); }
+    if mode == 26 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+        return wrong(&mut a, &mut b, 6); }
+    if mode == 27 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+        return wrong(&mut a, &mut b, 7); }
+    if mode == 28 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+        return wrong(&mut a, &mut b, -1); }
+    if mode == 29 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+        return wrong(&mut a, &mut b, 9223372036854775804); }
+    if mode == 30 { let mut original = alloc.fixed(32);
+        let mut s = string.create(&mut original, 10)?;
+        string.seed(&mut s, "A\0BC");
+        let mut a = Recorder::<alloc.Fixed> { inner: original, policy: 0, calls: 0 };
+        status(string.reserve(&mut a, &mut s, 7)); string.inspect(&s);
+        string.free(&mut a, s);
+        let Recorder { inner: source, policy: _, calls: _ } = a;
+        alloc.finish(source); return std.Result::<i32, alloc.Error>::Ok(7); }
+    if mode == 31 { string.inspect_target(4611686018427387903, 4611686018427387904); return std.Result::<i32, alloc.Error>::Ok(7); }
+    if mode == 32 { string.inspect_target(4611686018427387904, 4611686018427387905); return std.Result::<i32, alloc.Error>::Ok(7); }
+    if mode == 33 { string.inspect_target(4611686018427387904, 9223372036854775807); return std.Result::<i32, alloc.Error>::Ok(7); }
+    return std.Result::<i32, alloc.Error>::Ok(95);
+}
+#[export] fn run_case(mode: i64) -> i32 { return unwrap(fixed(mode)); }

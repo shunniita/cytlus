@@ -1,0 +1,13 @@
+
+extern "C" fn note(value: i64);
+pub fn inspect(s: &String) {
+    note(s.len);
+    note(s.block.len);
+    for i in 0..s.len { note(s.block[i] as i64); }
+}
+// Test setup and observations stay inside the actual bundled module.
+pub fn seed(s: &mut String, text: strview) {
+    for i in 0..text.len { s.block[i] = text[i]; }
+    s.len = text.len;
+}
+pub fn inspect_target(cap: i64, need: i64) { note(reserve_target(cap, need)); }
