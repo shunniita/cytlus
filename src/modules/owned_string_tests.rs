@@ -1,7 +1,10 @@
 use super::*;
 use std::cell::Cell;
 
-const DECLARATIONS: &str = "import alloc; pub fn value() -> i32 { return 7; }";
+const DECLARATIONS: &str = concat!(
+    include_str!("../stdlib/string.cyt"),
+    "\npub fn value() -> i32 { return 7; }",
+);
 const PROFILES: [TargetProfile; 2] = [TargetProfile::Hosted, TargetProfile::Freestanding];
 
 #[test]
@@ -137,7 +140,8 @@ fn bundled_string_resolves_allocator_directly_and_coexists_with_local_allocator(
     );
     files.add_file("alloc.cyt", "pub fn value() -> i32 { return 42; }");
     let declarations = concat!(
-        "import alloc; pub fn make() -> alloc.Fixed { return alloc.fixed(1); } ",
+        include_str!("../stdlib/string.cyt"),
+        "\npub fn make() -> alloc.Fixed { return alloc.fixed(1); } ",
         "pub fn finish(a: alloc.Fixed) { alloc.finish(a); }",
     );
     for profile in PROFILES {
@@ -293,3 +297,6 @@ fn pseudo_display_path_does_not_grant_bundled_origin() {
 
 #[path = "owned_string_runtime_tests.rs"]
 mod runtime;
+
+#[path = "owned_string_binding_tests.rs"]
+mod bindings;

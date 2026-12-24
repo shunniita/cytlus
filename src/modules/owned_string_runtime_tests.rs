@@ -7,7 +7,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 fn generated_c_executes_with_fixed_oracles_before_publication() {
     run_fixture(
         "runtime",
-        include_str!("../../tests/owned_string/runtime/declarations.cyt").into(),
+        concat!(
+            include_str!("../stdlib/string.cyt"),
+            "\n",
+            include_str!("../../tests/owned_string/runtime/declarations.cyt"),
+        )
+        .into(),
     );
 }
 

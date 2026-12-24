@@ -236,3 +236,18 @@ Windows と WSL Ubuntu の `cargo test --lib modules::owned_string_tests -- --no
 最終版の専用試験は Windows と WSL Ubuntu で各12件成功した（Windows の全 Rust 試験、`q33/runtime-ubuntu.*`）。GCC・Clang の C99 × O0/O2 は両 OS とも各140実行、MSVC x64 の C11・C17 × Od/O2 は140実行。各13件の負対照を検出し、全実行結果を照合した（`q33/append-audit.json`、`q33/msvc-append/`）。Windows の C99 は上記16構成と重複する。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,713件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q33/manifest.json` と `q33/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q33/match-q21.json`）。
+
+## 3.4 同梱宣言の照合と内部表現の保護（2026-12-25）
+
+タスク開始版は `2d251ed`。要件 1.1・1.5・1.7・5.1・5.2・8.4 のうち宣言と内部表現を検証した。ログは 1.1 の `t11/` と同じ親フォルダーにある。
+
+- 変更前は未使用関数の `s.len` への代入で C を生成できた。移動属性を外した同梱宣言では利用側の未定義関数が先に報告された（`t34/red.log`、2件失敗、終了値101）。
+- `StringBindings` は同梱元と型の識別子、移動属性、`alloc.Block` と `i64` のフィールド、公開6操作を照合する。汎用宣言は型引数と境界を、具体化した呼び出しは登録後の署名を確認する。実際の型情報・由来と6操作の戻り値、汎用5操作の引数・戻り値・型引数を変えた場合の拒否を検証した（`cargo test --lib semantic::owned_string -- --nocapture`、2件成功、`t34/direct-final.*`）。
+- モジュール外での直接構築、パターン分解、内部領域へのアクセス、長さの代入・複合代入・共有参照・可変参照の診断を文言・位置・件数・順序で照合した。別名、型引数、結果の中身、無名関数、未使用関数も対象にした。同名の利用者型、所有文字列を包む構造体の分解、同梱内の観測は受理した。`cargo test --lib modules::owned_string_tests -- --nocapture` は19件成功した（`t34/owned-tests-final.*`、`runtime-final/`）。従来の試験用宣言だけでは実際の同梱契約を満たさないため、本体に試験用コードを追記する形に移し、実行試験の README も更新した。
+- 独立の検査では型・属性・フィールド・引数や戻り値・型制約の不整合、各操作の欠落・非公開・重複など41通りを、読み込みのみと6操作の利用、両プロファイルで試した。164件すべてで `import string;` の `string` に `internal error: inconsistent bundled string declarations` の1件だけを返し、C は生成しなかった。正しい宣言と引数名を変えた対照は計8件とも生成できた。同一入力の別コピーに検査用 Rust モジュールを加えて実行した（`q34p/manifest.json`、`extra-34.rs`、`extra-q34p/{command.txt,test.log,test.exit}`、終了値0）。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存 Rust 12ファイルは1,963→1,964関数、新規2ファイルは37関数。Cytlus ソースは計測対象外（`baseline-cccc34/`、`after-cccc34/`、`new-cccc34/`）。認知的／循環的複雑度は `analyze_prepared_pipeline` 13/11→14/12、`analyze_generic_semantics` 11/8→13/11、`check_instances_with_context` 30/21→36/24、`resolve_traits` 6/5→9/7、`type_member_of` 21/17→23/19、`reference_place` 12/13→13/14、`report_unassignable_projection` 4/4→5/5。新規の `StringBindings::resolve` は2/2、`resolve_type` は4/11、`resolve_operation` は15/16、`signature` は1/7、`valid_instance` は0/1。
+
+最終版の `cargo test --locked --lib owned_string -- --nocapture` は WSL Ubuntu で21件成功した（`q34/runtime-ubuntu.*`）。Windows と WSL Ubuntu の C99 実行結果を 3.3 と照合し、各 OS とも4グループの計592件（16・108・328・140件）で終了値・標準出力・標準エラーが一致した（`q34/runtime-vs-q33.json`）。実際の本体に切り替えた `runtime` の生成 C は一時変数の番号を初出順に正規化すると一致し、ほかの3グループはバイト単位で一致した。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,722件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q34/manifest.json` と `q34/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q34/match-q21.json`）。

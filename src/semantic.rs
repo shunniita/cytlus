@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 
 // 型の規則は走査から切り出して置きます。走査そのものは本ファイルが持ちます。
 mod allocator;
+mod owned_string;
 pub(crate) use allocator::FixedSite;
 pub(crate) mod associated_paths;
 mod bodies;
@@ -1230,6 +1231,7 @@ fn compilation_errors(
     mut diagnostics: Vec<Diagnostic>,
 ) -> Vec<crate::diagnostic::Diagnostic> {
     allocator::keep_only_inconsistency(&mut diagnostics);
+    owned_string::keep_only_inconsistency(&mut diagnostics);
     diagnostics.sort_by_key(|d| (d.span.start, d.span.end));
     traits::suppress_self_copy_errors(program, &mut diagnostics);
     if program.const_syntax.is_some() {
@@ -1321,6 +1323,11 @@ fn analyze_prepared_pipeline(
     if let Some(module) = iterator_check.bundled_alloc() {
         return Err(vec![
             allocator::invalid_bindings(program, module).diagnostic,
+        ]);
+    }
+    if let Some(module) = iterator_check.bundled_string() {
+        return Err(vec![
+            owned_string::invalid_bindings(program, module).diagnostic,
         ]);
     }
     let mut declarations = DeclarationTypes::default();
@@ -1558,6 +1565,7 @@ fn analyze_generic_semantics(
     let mut instances = generic_types::instantiate(program, &declarations, &mut diagnostics);
     instances.source_uses.bundled_io = iterator_check.bundled_io();
     instances.source_uses.bundled_alloc = iterator_check.bundled_alloc();
+    instances.source_uses.bundled_string = iterator_check.bundled_string();
     instances.source_uses.formats = iterator_check.formats.cloned();
     instances.standard_module = checked.map(|checked| checked.standard_module);
     let functions = generic_types::check_globals(
@@ -1582,6 +1590,12 @@ fn analyze_generic_semantics(
         {
             diagnostics.push(allocator::invalid_bindings(program, module));
         }
+    }
+    if frozen.is_none()
+        && let Some(module) = iterator_check.bundled_string()
+        && iterator_check.has_errors(module, &diagnostics)
+    {
+        diagnostics.push(owned_string::invalid_bindings(program, module));
     }
     let inputs = frozen.map(|frozen| {
         generic_types::finish_globals(program, &declarations, frozen, functions, &mut diagnostics)
@@ -2439,6 +2453,7 @@ struct TypeDeclarationInfo {
 /// 型を解決したあとのglobal表です。
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) struct ResolvedGlobals {
+    string: Option<owned_string::StringBindings>,
     io: Option<io::IoBindings>,
     alloc: Option<allocator::AllocBindings>,
     callback_functions: HashSet<FunctionId>,
@@ -3177,6 +3192,7 @@ fn resolve_globals(
     }
 
     let mut globals = ResolvedGlobals {
+        string: None,
         io: None,
         alloc: None,
         callback_functions: c_callbacks::definition_ids(&raw.raw_signatures),
@@ -4724,6 +4740,7 @@ fn record_used_type(used_types: &mut Vec<ResolvedType>, ty: &ResolvedType) {
 
 fn constant_typing_globals(program: &Program, index: &const_eval::ConstIndex) -> ResolvedGlobals {
     ResolvedGlobals {
+        string: None,
         io: None,
         alloc: None,
         callback_functions: HashSet::new(),

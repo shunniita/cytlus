@@ -3756,6 +3756,14 @@ fn reference_place(
             operand_type(place, None, cx)
         }
     })?;
+    if super::owned_string::is_external_length(place, cx) {
+        cx.report(
+            "reference argument requires a place; the length of a `string.String` is not a place"
+                .to_string(),
+            amp,
+        );
+        return None;
+    }
     if is_slice_length(place, cx) {
         cx.report(
             "reference argument requires a place; slice length is not a place".to_string(),
@@ -6317,6 +6325,16 @@ fn type_member_of(
         return TypeResult::Poisoned;
     };
 
+    if member.value != "len"
+        && super::owned_string::report_internal_use(
+            id,
+            &format!("does not expose field `{}`", member.value),
+            member.token.span,
+            cx,
+        )
+    {
+        return TypeResult::Poisoned;
+    }
     if let Some(field_type) = type_struct_field(chain, object, id, member, cx) {
         return TypeResult::Known(field_type);
     }
@@ -6439,7 +6457,12 @@ fn type_struct_literal(
     };
 
     let id = id.filter(|&id| {
-        !super::allocator::report_internal_use(
+        !super::owned_string::report_internal_use(
+            id,
+            "cannot be constructed directly",
+            name.token.span,
+            cx,
+        ) && !super::allocator::report_internal_use(
             id,
             "cannot be constructed directly",
             name.token.span,
@@ -7157,6 +7180,9 @@ fn report_unassignable_projection(place: &Expression, cx: &mut TypingContext<'_>
     let message = if cx.strings.index_at(span).is_some() || cx.strings.is_length(span) {
         let ty = projected_text_type(place, cx);
         format!("the bytes and length of a `{ty}` cannot be assigned")
+    } else if super::owned_string::is_external_length(place, cx) {
+        "the length of a `string.String` cannot be assigned; change it with the string operations"
+            .to_string()
     } else if super::allocator::is_block_length(span, cx) {
         "the length of an `alloc.Block` cannot be assigned; change it with `resize`".to_string()
     } else {
@@ -7536,6 +7562,7 @@ mod tests {
         functions: &[(&str, FunctionSignature)],
     ) -> ResolvedGlobals {
         ResolvedGlobals {
+            string: None,
             io: None,
             alloc: None,
             callback_functions: HashSet::new(),

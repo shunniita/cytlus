@@ -1,6 +1,6 @@
 # 公開前の生成 C 実行試験
 
-Task 2.3 は String 本体を実装せず、試験用の同梱宣言を読み込む入口から生成・実行する。`entry.cyt` の固定領域の操作、`driver.c`、`expectations.json` は公開後も共用する。String の各操作の追加時には入力・ドライバー・期待を明示して拡張する。
+試験専用の入口から `src/stdlib/string.cyt` 本体に `declarations.cyt` の試験用コードを加えて読み込み、型検査・C生成・実行を行う。`entry.cyt` の固定領域の操作、`driver.c`、`expectations.json` は公開後も共用する。String の各操作の追加時には入力・ドライバー・期待を明示して拡張する。
 
 ```powershell
 $env:CYTLUS_OWNED_STRING_RUN_ROOT = '<新しい証拠保存先の親>'
