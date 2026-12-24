@@ -1,7 +1,7 @@
 {
   "feature_name": "owned-string",
   "created_at": "2026-12-24T06:18:16Z",
-  "updated_at": "2026-12-24T09:05:00Z",
+  "updated_at": "2026-12-24T14:13:36Z",
   "language": "ja",
   "phase": "design-generated",
   "approvals": {
@@ -18,7 +18,14 @@
     },
     "design": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 利用者が引き継ぎ先の設計（5d30e6e）を仮承認してタスク分解から進めるよう指示。所有検査の維持と参照仮引数の比較を補った版を対象とし、正式承認は保留。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "cfc0c7f8bb7d384a5706183480959d29b6a9e4fa08054b8d6fae58c5f1c020d3",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-24T14:13:36Z"
     },
     "tasks": {
       "generated": false,
