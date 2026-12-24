@@ -1,6 +1,6 @@
 use super::{PROFILES, assert_accepted, sources};
 use cytlus::TargetProfile;
-use cytlus::modules::compile_program_with_test_alloc;
+use cytlus::compile_program;
 
 const HELPERS: &str = "import alloc; import std;
     struct Count<A> { inner: A, calls: i64 }
@@ -42,8 +42,7 @@ fn assert_rejected(body: &str, profile: TargetProfile, expected: &str, count: us
     let (start, end) = (parts[0].len(), parts[0].len() + parts[1].len());
     let source = parts.concat();
     let failure =
-        compile_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", &source)]), profile)
-            .unwrap_err();
+        compile_program("main.cyt", &sources(&[("main.cyt", &source)]), profile).unwrap_err();
     let actual: Vec<_> = failure
         .diagnostics
         .iter()
@@ -98,7 +97,7 @@ fn one_generic_body_serves_every_allocator_and_forwards_it() {
         } else {
             format!("{HELPERS}{generic}")
         };
-        compile_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", &source)]), profile)
+        compile_program("main.cyt", &sources(&[("main.cyt", &source)]), profile)
             .unwrap_or_else(|failure| panic!("{profile:?}: {failure:?}"));
     }
 }

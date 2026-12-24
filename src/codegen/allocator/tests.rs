@@ -18,7 +18,7 @@ pub(super) fn with_generator<T>(
     let mut files = crate::modules::InMemoryModuleSource::new();
     files.add_file("main.cyt", source);
     let (loaded, std) =
-        crate::modules::resolve_with_test_alloc("main.cyt", &files, profile).unwrap();
+        crate::iterator_syntax::resolve_modules("main.cyt", &files, profile).unwrap();
     crate::compile_loaded_with(loaded, std, profile, true, run).unwrap()
 }
 

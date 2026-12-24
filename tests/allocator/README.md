@@ -1,4 +1,18 @@
-# allocator の固定比較
+# allocator の試験
+
+`tests/allocator.rs` は、同梱の `alloc` をライブラリと CLI の両方から使い、`cargo test` で動く。C を実行する試験には GCC か Clang、文書の例には Python と GCC、Clang が必要。
+
+## 文書の例
+
+`docs.py` は、[標準ライブラリ](../../docs/STD.md#メモリの確保)と[言語仕様](../../docs/LANGUAGE_SPEC.md#確保したバイト列)の `<!-- allocator-example: 名前 -->` を付けた例を、使えるプロファイルごとに GCC と Clang で実行する。拒否例は診断の全文を比べ、C とヘッダーが出ないことも確かめる。
+
+正常な例は1つのプロセスで2回続けて動かす。固定領域では使用終了の漏れと解放漏れを停止で、ヒープでは解放漏れを `malloc` と `free` の回数の差で見つける。例から解放を1つずつ消すと、必ず失敗することも確かめる。解放を忘れる例は、漏れが見つからなければ失敗とする。
+
+```powershell
+python3 tests/allocator/docs.py <compiler> <出力先のフォルダー>
+```
+
+## 固定比較
 
 `compat.py` は、開始版 `c744bdf` のコンパイラの出力と、終了値・標準出力・標準エラー・ヘッダーを1バイト単位で比べる。
 
@@ -7,10 +21,10 @@
 | [str-operations の固定比較](../str_operations/README.md) | 1,191 | 2,382 |
 | その後に増えた `.cyt`、文書のコード例、Rust 試験に埋め込まれた入力、`compat/names/` | 5,604 | 11,208 |
 
-`compat/names/` は、同梱版と同じ名前のモジュール・型・関数・変数を利用者が使う入力。`no_module/missing.cyt` と `no_module/missing_unused.cyt` は同梱版の公開で意味が変わるため、公開後は `--published` を付けて比較から外す。それまでは「見つからない」診断との一致を求める。
+`compat/names/` は、同梱版と同じ名前のモジュール・型・関数・変数を利用者が使う入力。`no_module/missing.cyt` と `no_module/missing_unused.cyt` は、開始版では「見つからない」診断になるが、同梱版があると読み込みに成功する。`--published` は、この2つだけを比較から外す。
 
 ```powershell
-python3 tests/allocator/compat.py <compiler> --scratch <空のフォルダー>
+python3 tests/allocator/compat.py <compiler> --published --scratch <空のフォルダー>
 python3 tests/allocator/compat.py --self-test --scratch <空のフォルダー>
 ```
 

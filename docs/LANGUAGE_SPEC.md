@@ -2043,6 +2043,8 @@ hostedでは最初の引数がrootファイルです。ヘッダー生成を指�
 
 停止を伴う実行時検査（通常の整数演算子でのオーバーフローやゼロ除数、範囲外のshift量・変換・添字、浮動小数のゼロ除算など）に失敗すると、生成Cは後続の処理より前に、利用者が定義する`void cytlus_trap_handler(void)`を1回呼びます。handlerが戻った場合は、検査に失敗した処理の後続を実行せず、無限loopで止まり続けます。停止処理を使わない入力には、handlerの宣言も出力されません。
 
+メモリは、[`alloc.fixed`](STD.md#固定領域の使い方)で決まった大きさの領域から確保できます。ヒープを使う`alloc.heap`は提供しません。
+
 ### 利用例
 
 Cytlusのソースです。`a + b`がオーバーフローするので、`record(2)`には達せず、handlerが呼ばれます。
@@ -4429,6 +4431,151 @@ fn main() -> i32 {
 }
 ```
 
+## 確保したバイト列
+
+`import alloc;` で使える `alloc.Block` は、実行時に確保したバイト列を所有する[move型](#move型)です。以下では**ブロック**と呼びます。確保・伸縮・解放の操作と、固定領域とヒープの違いは[標準ライブラリのメモリの確保](STD.md#メモリの確保)で説明します。
+
+| 書き方 | 意味 |
+|---|---|
+| `b.len` | バイト数を `i64` で読む。代入と参照の取得はできない |
+| `b[i]` | 1バイトを `u8` で読む。書き込めるブロックなら、代入と複合代入もできる |
+| `&b[i]`、`&mut b[i]` | 1バイトを `&u8`、`&mut u8` の引数に渡す |
+| `&b`、`&b[i..j]` | 全体か一部を `&[u8]` の引数に渡す |
+| `&mut b`、`&mut b[i..j]` | 全体か一部を `&mut [u8]` の引数に渡す |
+
+書き込めるのは、`let mut` で宣言したブロックと、`&mut` で受け取ったブロックです。`&b` を渡す仮引数の型が `&alloc.Block` なら、バイト列ではなくブロック自体の参照になります。
+
+<!-- allocator-example: block -->
+```cytlus
+import alloc;
+import bytes;
+
+fn fill(b: &mut alloc.Block) -> i32 {
+    bytes.fill(&mut b, b'a');
+    b[0] = b'x';
+    b[1] += 1;
+    if b.len != 4 { return 1; }
+    if let text = strview::from_utf8(&b[0..3]) {
+        return if text == "xba" { 0 } else { 2 };
+    } else { return 3; }
+}
+
+fn run(a: &mut alloc.Fixed) -> std.Result<i32, alloc.Error> {
+    let mut b = a.alloc(4)?;
+    defer a.free(b);
+    return std.Result::<i32, alloc.Error>::Ok(fill(&mut b));
+}
+
+fn main() -> i32 {
+    let mut a = alloc.fixed(4);
+    defer alloc.finish(a);
+    return match (run(&mut a)) {
+        std.Result::Ok(code) => code,
+        std.Result::Err(_) => 4,
+    };
+}
+```
+
+終了コードは0です。
+
+添字と範囲には[スライス](#読み取り専用スライスに範囲を渡す)と同じ規則を適用します。定数式でわかる負の値と逆順の範囲はコンパイル時に拒否し、それ以外は対象のバイトに触れる前に検査して、違反すれば停止します。外部 C 関数には、[長さ付きのスライス](#バッファと文字列を渡す)として渡します。空のブロックや空範囲でも、ポインターは NULL になりません。
+
+使えない書き方は次のとおりです。
+
+- `alloc.Block { ... }` による組み立てと、パターンによる分解。ブロックを含む構造体は分解できます。
+- 戻り値を変数に束縛せずに使う `a.alloc(8)?.len` のような式。
+- ブロックや、ブロックを含む構造体を要素にした配列。
+- `extern "C"` 関数や `#[export]` 関数との直接の受け渡し。
+
+### ブロックを借りている間の制限
+
+[バイト列を引数に渡している間](#同じ場所を参照するとき)と、[借用文字列](#借用文字列)を使えるブロックの中では、元のブロックの伸縮・解放・移動・上書きを拒否します。空範囲を借りた場合や、ブロックを含む構造体を操作する場合も同じです。同じ確保元の別のブロックは操作できます。
+
+次の例は、`text` で読んでいるブロックを解放しようとしたため拒否されます。
+
+<!-- allocator-example: lent -->
+```cytlus
+import alloc;
+
+fn show(a: &mut alloc.Fixed, b: alloc.Block) -> i64 {
+    if let text = strview::from_utf8(&b) {
+        a.free(b);
+        return text.len;
+    } else {
+        a.free(b);
+        return 0;
+    }
+}
+
+fn main() {}
+```
+
+```text
+error: cannot change, mutably borrow or move this place while `text` borrows it
+ --> main.cyt:5:16
+  |
+5 |         a.free(b);
+  |                ^
+```
+
+### ブロックを解放する
+
+ブロックは自動では解放されません。使い終えたら確保元の `free` に渡します。解放したブロックの使用と二重の解放は、[移動した値の使用](#値渡しと再初期化)として拒否します。
+
+関数の中で使い終えるなら、確保の直後に `defer a.free(b);` を書きます。正常に終わるときも、`?` や `return` で途中から抜けるときも解放します。登録した後も `resize` を使えます。[例](STD.md#メモリの確保)
+
+ブロックを呼び出し元に返すなら、`errdefer a.free(b);` を書きます。成功すれば所有を渡し、失敗したときだけ解放します。
+
+<!-- allocator-example: transfer -->
+```cytlus
+import alloc;
+
+fn make(a: &mut alloc.Fixed, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+    let mut b = a.alloc(4)?;
+    errdefer a.free(b);
+    a.resize(&mut b, n)?;
+    return std.Result::<alloc.Block, alloc.Error>::Ok(b);
+}
+
+fn length(a: &mut alloc.Fixed, n: i64) -> i64 {
+    let std.Result::Ok(b) = make(&mut a, n) else { return -1; };
+    defer a.free(b);
+    return b.len;
+}
+
+fn main() -> i32 {
+    let mut a = alloc.fixed(16);
+    defer alloc.finish(a);
+    if length(&mut a, 17) != -1 { return 1; }
+    if length(&mut a, 16) != 16 { return 2; }
+    return 0;
+}
+```
+
+終了コードは0です。17バイトへの伸長に失敗すると、`errdefer` が最初の4バイトを解放します。そのため、次は16バイト全体を使えます。
+
+解放を忘れてもコンパイルエラーにはなりません。変数がスコープを抜けたり別のブロックで上書きされたりしても、領域は使われたまま残ります。
+
+<!-- allocator-example: leak -->
+```cytlus
+import alloc;
+
+fn forget(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> {
+    let b = a.alloc(6)?;
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+fn main() -> i32 {
+    let mut a = alloc.fixed(8);
+    forget(&mut a);
+    let std.Result::Ok(b) = a.alloc(4) else { return 0; };
+    a.free(b);
+    return 1;
+}
+```
+
+終了コードは0です。`forget` が確保した6バイトが残るので、8バイトの領域から4バイトを確保できません。解放していないブロックがあるため、`main` の最後で `alloc.finish(a)` を呼ぶと停止します。ヒープでは、解放していない分がプログラムの終了まで残ります。
+
 ## 標準出力と標準エラーへの出力
 
 hostedでは `import io;` で同梱モジュール `io` を読み込み、標準出力と標準エラーへ値を1つずつ書き出せます。[書式付きの出力](#書式付きの出力)では、複数の値をCと同じ書式で整形して標準出力やバッファに書けます。Cのラッパー関数やヒープは使いません。次のHello Worldは `examples/hello.cyt` と同じ内容です。
@@ -5280,6 +5427,7 @@ Cytlusでは、1つのソースファイルが1つのモジュールに対応し
 
 - **ファイルの先頭に記述**: 別のモジュールを読み込むには、ファイルの先頭（他のすべてのトップレベル宣言より前）に `import モジュール名;` と記述します。
 - **同一ディレクトリ探索と完全一致**: rootと同じディレクトリで、大小文字まで完全一致する `<モジュール名>.cyt` を読み込みます。探索や読込の失敗は診断します。`std`は予約された[同梱モジュール](#標準optionとresult)で、importせずに使え、ローカルの`std.cyt`は置けません。相対パスやサブディレクトリ指定は未対応です。
+- **同梱モジュール**: `bytes`（[検索](#バイト列の検索)と[初期化](#バイト列の初期化)）、`io`（[入出力](#標準出力と標準エラーへの出力)、hostedだけ）、`alloc`（[メモリの確保](STD.md#メモリの確保)）は、`import`を書いたファイルで使えます。どの名前も予約語ではありません。同じ名前のローカルファイルがあれば、そのファイルだけを使います。
 - **予約語**: `import` はCytlusのキーワード（予約語）であり、識別子としては使用できません。
 
 ### 公開 (`pub`) と修飾参照
@@ -5618,7 +5766,7 @@ fn main() -> i32 {
 ### 今後の予定
 
 - Phase 3: 外部Cとの生ポインター、固定幅整数・Cの整数型・`#[repr(C)]` struct・不透明型以外の参照の境界、ビルドprofileの追加フラグ。外部C関数呼び出し、不透明なCハンドル、export、freestanding出力、モジュールと到達可能性解析は実装済み
-- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。所有する文字列、再確保できる配列から借りるスライス、release時の境界検査無効化は後続。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
+- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。[確保したバイト列](#確保したバイト列)は実装済み。所有する文字列、release時の境界検査無効化は後続。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
 - Phase 5: 単相enumと限定的matchは2026-11-22にmainへ統合済み。一般のpatternは実装・ローカル検証済み。正式承認とreleaseは保留中
 - Phase 6: トレイト、型引数付きstruct/enum、境界付き汎用関数、型の `impl`、メソッド呼び出しと型の関数のパス呼び出しは実装済み。[トレイトの利用ガイド](TRAITS.md)、[汎用関数の検証状況](../.kiro/specs/generic-functions/verification/task-9.md)
 

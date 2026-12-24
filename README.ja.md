@@ -46,6 +46,7 @@ v0.2.0 では、Cytlus だけで標準入力から整数を読み、合計を表
 | move型 | 実装・ローカル検証済み（正式承認は保留） | `#[move]` structとそれを含むstructの値渡し、移動後使用の拒否、借用、deferによる消費。自動解放は行わない。[利用手順](docs/LANGUAGE_SPEC.md#move型) |
 | バイト列検索 | 実装・ローカル検証済み | `import bytes;` で [`bytes.find`](docs/LANGUAGE_SPEC.md#バイト列の検索) を使い、最初に一致した位置を `std.Option<i64>` で取得 |
 | バイト列の初期化 | 実装・ローカル検証済み | `import bytes;` で [`bytes.fill`](docs/LANGUAGE_SPEC.md#バイト列の初期化) を使い、可変バイトスライス `&mut [u8]` を指定した `u8` 値で埋める（hosted・freestanding 両対応） |
+| メモリの確保 | 実装済み | `import alloc;` で、固定領域（hosted・freestanding）かヒープ（hosted）からバイト列を確保する。確保元は引数で渡し、解放は明示する。[使い方](docs/STD.md#メモリの確保) |
 | `Option` / `Result` | 実装済み | [`std.Option<T>`と`std.Result<T, E>`](docs/LANGUAGE_SPEC.md#標準optionとresult)を`import std;`なしで使用 |
 | 飽和加減算 | ローカル検証済み | `saturating_add(250u8, 10)` の結果は `255u8`。固定幅整数8型の加減算に使え、定数式と実行時で同じ結果を返す。[上下限で止める飽和加減算](docs/LANGUAGE_SPEC.md#上下限で止める飽和加減算) |
 | `checked_add`、`checked_sub`、`checked_neg`、`checked_mul`、`checked_div`、`checked_rem` | 実装済み（正式承認は保留） | `import std;` なしで[加算](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う加算)、[減算と符号付き整数の符号反転](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う減算と符号反転)、[乗算](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う乗算)、[除算](docs/LANGUAGE_SPEC.md#検査付き除算)、[剰余](docs/LANGUAGE_SPEC.md#検査付き剰余)の結果を `Some(value)` または `None()` で受け取る |

@@ -1,13 +1,13 @@
 use super::{PROFILES, assert_accepted, errors, sources};
 use cytlus::TargetProfile;
-use cytlus::modules::{check_program_with_test_alloc, compile_program_with_test_alloc};
+use cytlus::compile_program;
 
 /// `@` で挟んだ範囲を指す診断が1件だけ出ることを確かめます。
 fn assert_rejected(source: &str, profile: TargetProfile, expected: &str) {
     let parts: Vec<_> = source.split('@').collect();
     assert_eq!(parts.len(), 3, "{source}");
     let start = parts[0].len();
-    let failure = compile_program_with_test_alloc(
+    let failure = compile_program(
         "main.cyt",
         &sources(&[("main.cyt", &parts.concat())]),
         profile,
@@ -73,7 +73,7 @@ fn imported_constants_can_be_capacities() {
         #[export] fn f() { alloc.finish(alloc.fixed(size.N)); alloc.finish(alloc.fixed(size.half(size.N))); }";
     let size = "pub const N: u16 = 512; pub const fn half(n: u16) -> u16 { return n / 2; } const HIDDEN: i32 = 1;";
     for profile in PROFILES {
-        check_program_with_test_alloc(
+        compile_program(
             "main.cyt",
             &sources(&[("main.cyt", main), ("size.cyt", size)]),
             profile,

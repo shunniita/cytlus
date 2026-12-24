@@ -116,8 +116,10 @@ def read_examples(document, settings):
     examples = list(re.finditer(r'^<!-- traits-example: ([a-z0-9_-]+) -->\n```cytlus\n(.*?)^```$', text, re.M | re.S))
     blocks = {example[1]: example[2] for example in examples}
     # io-example blocks are hosted-only and check stdout, so tests/io_print/docs.py owns them.
+    # allocator-example blocks need leak checks and C callers, so tests/allocator/docs.py owns them.
     require(examples and len(examples) == len(blocks) == text.count('<!-- traits-example:')
-            == len(re.findall(r'^```cytlus\b', text, re.M)) - text.count('<!-- io-example:'),
+            == len(re.findall(r'^```cytlus\b', text, re.M)) - text.count('<!-- io-example:')
+            - text.count('<!-- allocator-example:'),
             'expected one unique traits-example marker for each Cytlus block')
     require(all(name.startswith(settings.marker_prefix) for name in blocks),
             f'{document.name}: each example ID must begin with {settings.marker_prefix}')

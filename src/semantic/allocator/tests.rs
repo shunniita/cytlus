@@ -1,7 +1,8 @@
 use super::*;
 use crate::TargetProfile;
 use crate::ast::{FunctionDef, StructDef};
-use crate::modules::{InMemoryModuleSource, LoadedProgram, load_program_with_test_alloc};
+use crate::iterator_syntax::resolve_modules;
+use crate::modules::{InMemoryModuleSource, LoadedProgram};
 use crate::validated::{ValidatedProgram, analyze_program_with_sources};
 use generic_types::NamedTypeDeclId;
 
@@ -40,7 +41,7 @@ fn load_files(files: &[(&str, &str)], profile: TargetProfile) -> LoadedProgram {
     for (path, content) in files {
         sources.add_file(path, *content);
     }
-    load_program_with_test_alloc("main.cyt", &sources, profile).unwrap()
+    resolve_modules("main.cyt", &sources, profile).unwrap().0
 }
 
 fn checked(loaded: &LoadedProgram) -> Option<CheckedOperations> {

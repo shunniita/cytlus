@@ -383,8 +383,6 @@ struct Loader<'a> {
     profile: TargetProfile,
     bundled_io_source: &'a str,
     bundled_io_module: Option<ModuleId>,
-    /// 公開経路ではまだ同梱 `alloc` を提供しないため、試験用の入口だけが立てる。
-    enable_bundled_alloc: bool,
     bundled_alloc_module: Option<ModuleId>,
     source_map: SourceMap,
     diagnostics: Vec<Diagnostic>,
@@ -435,7 +433,6 @@ impl<'a> Loader<'a> {
             profile,
             bundled_io_source: include_str!("stdlib/io.cyt"),
             bundled_io_module: None,
-            enable_bundled_alloc: false,
             bundled_alloc_module: None,
             source_map: SourceMap::new(),
             diagnostics: Vec::new(),
@@ -466,7 +463,7 @@ impl<'a> Loader<'a> {
             Ok(false) if name == "io" && self.profile == TargetProfile::Hosted => {
                 ModuleInput::BundledIo(self.bundled_io_source)
             }
-            Ok(false) if name == "alloc" && self.enable_bundled_alloc => ModuleInput::BundledAlloc,
+            Ok(false) if name == "alloc" => ModuleInput::BundledAlloc,
             Ok(false) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
@@ -892,7 +889,6 @@ pub(crate) fn resolve_with_test_io(
             true,
             profile,
             Some(io_source),
-            false,
         )
     })
 }
@@ -918,53 +914,13 @@ pub fn compile_program_with_test_io(
     crate::compile_loaded(loaded, std, profile, true)
 }
 
-pub(crate) fn resolve_with_test_alloc(
-    root_path: &str,
-    sources: &dyn ModuleSource,
-    profile: TargetProfile,
-) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
-    crate::iterator_syntax::resolve_syntax(|replay| {
-        load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None, true)
-    })
-}
-
-#[doc(hidden)]
-pub fn load_program_with_test_alloc(
-    root_path: &str,
-    sources: &dyn ModuleSource,
-    profile: TargetProfile,
-) -> Result<LoadedProgram, ProgramFailure> {
-    resolve_with_test_alloc(root_path, sources, profile).map(|(loaded, _)| loaded)
-}
-
-#[doc(hidden)]
-pub fn compile_program_with_test_alloc(
-    root_path: &str,
-    sources: &dyn ModuleSource,
-    profile: TargetProfile,
-) -> Result<String, ProgramFailure> {
-    let (loaded, std) = resolve_with_test_alloc(root_path, sources, profile)?;
-    crate::compile_loaded(loaded, std, profile, true)
-}
-
-/// 生成できない操作を含む入力でも受理と診断を確かめられるよう、C を生成する直前で止めます。
-#[doc(hidden)]
-pub fn check_program_with_test_alloc(
-    root_path: &str,
-    sources: &dyn ModuleSource,
-    profile: TargetProfile,
-) -> Result<(), ProgramFailure> {
-    let (loaded, std) = resolve_with_test_alloc(root_path, sources, profile)?;
-    crate::compile_loaded_with(loaded, std, profile, true, |_| ())
-}
-
 pub(crate) fn load_provisional_iterators(
     root_path: &str,
     sources: &dyn ModuleSource,
     replay: &Replays,
     profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None, false)
+    load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None)
 }
 
 pub(crate) fn load_provisional_iterators_without_local_std_check(
@@ -973,7 +929,7 @@ pub(crate) fn load_provisional_iterators_without_local_std_check(
     replay: &Replays,
     profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, false, profile, None, false)
+    load_provisional_iterators_with_check(root_path, sources, replay, false, profile, None)
 }
 
 fn load_provisional_iterators_with_check(
@@ -983,7 +939,6 @@ fn load_provisional_iterators_with_check(
     check_local_std: bool,
     profile: TargetProfile,
     bundled_io_source: Option<&str>,
-    enable_bundled_alloc: bool,
 ) -> ProvisionalSyntax {
     let (root_dir, root_file_name) = sources.split_root_path(root_path);
     let mut loader = Loader::with_local_std_check(
@@ -997,7 +952,6 @@ fn load_provisional_iterators_with_check(
     if let Some(source) = bundled_io_source {
         loader.bundled_io_source = source;
     }
-    loader.enable_bundled_alloc = enable_bundled_alloc;
     let (mut loaded, bundled_std, matches) = loader.load_syntax(root_file_name);
     if loader.diagnostics.is_empty() || !loader.iterator_candidates.is_empty() {
         associated_paths::classify(&mut loaded.program, &matches);

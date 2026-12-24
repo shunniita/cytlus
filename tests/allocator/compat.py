@@ -1,6 +1,6 @@
 """開始版と生成物を1バイト単位で比べる。固定済みの2,382観測に、その後に増えた入力を加える。
 
-比較: python3 tests/allocator/compat.py <compiler> --scratch <dir>
+比較: python3 tests/allocator/compat.py <compiler> --published --scratch <dir>
 自己試験: python3 tests/allocator/compat.py --self-test --scratch <dir>
 記録（開始版で1回だけ。既存の記録は上書きしない）:
     python3 tests/allocator/compat.py <start-compiler> --scratch <dir> --capture
@@ -28,7 +28,7 @@ SUPPLEMENT_DIGEST = "735a040ac39f6c3d7c3705922dfe0b5a33e5a329cb562b23944bc1058ec
 # 固定済みの比較がこの入力だけは一部の文字列しか見ないため、開始版の全バイトをこちらに持つ。
 LOOSE = {key.split("|")[0] for key in frozen.STAGES["2.4"]}
 NAMES = "tests/allocator/compat/names/"
-# 同梱版の公開で意味が変わる入力。公開するまでは開始版と一致させる。
+# 同梱版の公開で意味が変わる入力。
 PUBLISHED = (f"{NAMES}no_module/missing.cyt", f"{NAMES}no_module/missing_unused.cyt")
 PROFILES = ("hosted", "freestanding")
 FENCE = re.compile(r"^```cytlus\n(.*?)^```", re.S | re.M)
@@ -145,7 +145,7 @@ def main():
     parser.add_argument("compiler", nargs="?", type=Path)
     parser.add_argument("--scratch", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=8)
-    parser.add_argument("--published", action="store_true", help="同梱版の公開後に使う")
+    parser.add_argument("--published", action="store_true", help="同梱版を提供するコンパイラを比べるときに付ける")
     parser.add_argument("--capture", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()

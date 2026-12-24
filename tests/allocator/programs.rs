@@ -1,6 +1,6 @@
 use super::{PROFILES, sources};
 use cytlus::TargetProfile::{self, Freestanding, Hosted};
-use cytlus::modules::compile_program_with_test_alloc;
+use cytlus::compile_program;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -82,7 +82,7 @@ const BOTH: &str = "import alloc; import std;
     }";
 
 pub(super) fn generate(source: &str, profile: TargetProfile) -> String {
-    compile_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", source)]), profile)
+    compile_program("main.cyt", &sources(&[("main.cyt", source)]), profile)
         .unwrap_or_else(|failure| panic!("{profile:?}: {:?}", failure.diagnostics))
 }
 

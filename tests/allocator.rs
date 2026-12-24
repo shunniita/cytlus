@@ -1,8 +1,8 @@
-use cytlus::modules::{
-    InMemoryModuleSource, LoadedProgram, ModuleSource, check_program_with_test_alloc,
-    compile_program_with_test_alloc, load_program, load_program_with_test_alloc,
+use cytlus::modules::{InMemoryModuleSource, LoadedProgram, ModuleSource, load_program};
+use cytlus::{
+    CompileInput, TargetProfile, compile, compile_program, compile_program_with_header,
+    compile_with_profile,
 };
-use cytlus::{CompileInput, TargetProfile, compile, compile_program};
 
 const PROFILES: [TargetProfile; 2] = [TargetProfile::Hosted, TargetProfile::Freestanding];
 const UNAVAILABLE: &str = "is not available in freestanding output";
@@ -15,8 +15,8 @@ fn sources(files: &[(&str, &str)]) -> InMemoryModuleSource {
     sources
 }
 
-fn load(main: &str, profile: TargetProfile) -> LoadedProgram {
-    load_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", main)]), profile).unwrap()
+fn load(main: &str) -> LoadedProgram {
+    load_program("main.cyt", &sources(&[("main.cyt", main)])).unwrap()
 }
 
 fn bundled_names(loaded: &LoadedProgram) -> Vec<&str> {
@@ -38,7 +38,7 @@ fn bundled_names(loaded: &LoadedProgram) -> Vec<&str> {
 }
 
 fn errors(files: &[(&str, &str)], profile: TargetProfile) -> Vec<(String, usize)> {
-    compile_program_with_test_alloc("main.cyt", &sources(files), profile)
+    compile_program("main.cyt", &sources(files), profile)
         .unwrap_err()
         .diagnostics
         .into_iter()
@@ -60,29 +60,20 @@ fn bundled_alloc_loads_and_type_checks_with_the_heap_only_in_hosted() {
             use_fixed(&mut a);
             alloc.finish(a);
         }";
+    let loaded = load(main);
+    let names = bundled_names(&loaded);
+    for name in ["Fixed", "Block", "fixed", "finish", "Heap", "heap"] {
+        assert!(names.contains(&name), "{name}");
+    }
     for profile in PROFILES {
-        let loaded = load(main, profile);
-        let names = bundled_names(&loaded);
-        for name in ["Fixed", "Block", "fixed", "finish"] {
-            assert!(names.contains(&name), "{profile:?} {name}");
-        }
-        let hosted = profile == TargetProfile::Hosted;
-        assert_eq!(names.contains(&"Heap"), hosted, "{profile:?}");
-        assert_eq!(names.contains(&"heap"), hosted, "{profile:?}");
-        check_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", main)]), profile)
-            .unwrap();
+        assert_accepted(main, profile);
     }
     let heap = "import alloc; #[export] fn f() {
         let mut a = alloc.heap();
         match (a.alloc(1)) { std.Result::Ok(b) => { a.free(b); }, std.Result::Err(_) => {} }
     }";
     let heap = format!("import std; {heap}");
-    check_program_with_test_alloc(
-        "main.cyt",
-        &sources(&[("main.cyt", &heap)]),
-        TargetProfile::Hosted,
-    )
-    .unwrap();
+    assert_accepted(&heap, TargetProfile::Hosted);
 }
 
 #[test]
@@ -143,7 +134,8 @@ fn a_local_file_wins_over_the_bundled_module_whatever_its_display_path() {
                 (root, "import alloc; fn main() { alloc.heap(); }"),
                 (local, "pub fn heap() {}"),
             ]);
-            let loaded = load_program_with_test_alloc(root, &files, profile).unwrap();
+            compile_program(root, &files, profile).unwrap();
+            let loaded = load_program(root, &files).unwrap();
             assert_eq!(loaded.bundled_alloc_module, None, "{local}");
         }
     }
@@ -179,8 +171,7 @@ fn lookup_and_read_failures_are_not_replaced_by_the_bundled_module() {
         (false, "could not read module file `alloc.cyt`: read failed"),
     ] {
         for profile in PROFILES {
-            let failure =
-                load_program_with_test_alloc("main.cyt", &Failing { lookup }, profile).unwrap_err();
+            let failure = compile_program("main.cyt", &Failing { lookup }, profile).unwrap_err();
             assert_eq!(failure.diagnostics.len(), 1);
             assert_eq!(failure.diagnostics[0].message, expected);
         }
@@ -201,40 +192,36 @@ fn bundled_identity_survives_iterator_replay() {
             alloc.finish(a);
         }";
     let main = format!("import std; {main}");
+    let loaded = load(&main);
+    let id = loaded.bundled_alloc_module.unwrap();
+    assert_eq!(loaded.sources.files()[id.0].display_path, "<cytlus:alloc>");
     for profile in PROFILES {
-        let loaded = load(&main, profile);
-        let id = loaded.bundled_alloc_module.unwrap();
-        assert_eq!(
-            loaded.sources.files()[id.0].display_path,
-            "<cytlus:alloc>",
-            "{profile:?}"
+        assert_accepted(&main, profile);
+        assert_rejected(
+            &main.replace("alloc.fixed(8)", "alloc.@Fixed {}"),
+            profile,
+            &format!("`alloc.Fixed` cannot be constructed directly; {FIXED}"),
         );
-        check_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", &main)]), profile)
-            .unwrap();
     }
 }
 
 #[test]
-fn public_entry_points_do_not_provide_the_bundled_module() {
-    let main = "import alloc; fn main() {}";
+fn every_public_entry_point_provides_the_bundled_module() {
+    let main = "import alloc; #[export] fn f() { alloc.finish(alloc.fixed(8)); }";
     let files = sources(&[("main.cyt", main)]);
-    let expected = "module file `alloc.cyt` was not found";
-    let mut failures = vec![load_program("main.cyt", &files).unwrap_err().diagnostics];
-    for profile in PROFILES {
-        failures.push(
-            compile_program("main.cyt", &files, profile)
-                .unwrap_err()
-                .diagnostics,
-        );
-    }
-    let single = CompileInput {
+    assert!(load(main).bundled_alloc_module.is_some());
+    let input = || CompileInput {
         source_name: "main.cyt",
         source: main,
     };
-    failures.push(compile(single).unwrap_err().diagnostics);
-    for diagnostics in failures {
-        assert_eq!(diagnostics.len(), 1);
-        assert_eq!(diagnostics[0].message, expected);
+    for profile in PROFILES {
+        let c = compile_program("main.cyt", &files, profile).unwrap();
+        let with_header = compile_program_with_header("main.cyt", &files, profile).unwrap();
+        assert_eq!(with_header.c, c, "{profile:?}");
+        assert_eq!(compile_with_profile(input(), profile).unwrap(), c);
+        if profile == TargetProfile::Hosted {
+            assert_eq!(compile(input()).unwrap(), c);
+        }
     }
 }
 
@@ -250,7 +237,7 @@ fn an_unused_bundled_module_leaves_no_trace_in_the_output() {
         let compile = |import: &str| {
             let source = format!("import std; {import} {body}");
             let files = sources(&[("main.cyt", &source)]);
-            compile_program_with_test_alloc("main.cyt", &files, profile).unwrap()
+            compile_program("main.cyt", &files, profile).unwrap()
         };
         let unused = "import alloc; fn unused() { alloc.finish(alloc.fixed(8)); }";
         assert_eq!(compile(unused), compile(""), "{profile:?}");
@@ -264,7 +251,7 @@ fn bundled_types_do_not_use_the_member_of_empty_structs() {
         for (declaration, expected) in [("", false), ("struct Empty {}", true)] {
             let source = format!("{main} {declaration}");
             let files = sources(&[("main.cyt", &source)]);
-            let c = compile_program_with_test_alloc("main.cyt", &files, profile).unwrap();
+            let c = compile_program("main.cyt", &files, profile).unwrap();
             assert_eq!(c.contains("cytlus_empty"), expected, "{c}");
         }
     }
@@ -282,8 +269,7 @@ fn assert_rejected(marked: &str, profile: TargetProfile, expected: &str) {
 }
 
 fn assert_accepted(source: &str, profile: TargetProfile) {
-    let result =
-        check_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", source)]), profile);
+    let result = compile_program("main.cyt", &sources(&[("main.cyt", source)]), profile);
     assert!(result.is_ok(), "{profile:?}: {source}\n{result:?}");
 }
 
@@ -482,7 +468,7 @@ fn unrelated_types_with_the_same_names_stay_ordinary() {
             return m + o.len;
         }";
     for profile in PROFILES {
-        compile_program_with_test_alloc(
+        compile_program(
             "main.cyt",
             &sources(&[
                 ("main.cyt", main),
@@ -535,6 +521,9 @@ fn c_returns_and_raw_addresses_cannot_become_blocks() {
         );
     }
 }
+
+#[path = "allocator/cli.rs"]
+mod cli;
 
 #[path = "allocator/ownership.rs"]
 mod ownership;
