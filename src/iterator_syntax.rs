@@ -60,6 +60,7 @@ impl ProvisionalSyntax {
             program: self.loaded.program.clone(),
             sources: self.loaded.sources.clone(),
             bundled_io_module: self.loaded.bundled_io_module,
+            bundled_alloc_module: self.loaded.bundled_alloc_module,
         };
         let (checked, formats) = crate::attach_helpers(&mut loaded, std);
         (loaded, checked, formats)
@@ -222,6 +223,7 @@ fn parse_single(
             program,
             sources,
             bundled_io_module: None,
+            bundled_alloc_module: None,
         },
         bundled_std: None,
         diagnostics: parser.diagnostics,

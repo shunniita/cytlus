@@ -41,6 +41,11 @@ impl BodyTable {
         );
         table
     }
+
+    pub(super) fn entries(&self) -> impl Iterator<Item = (BodyId, &BodyAnalysis)> {
+        self.entries.iter().map(|(&id, facts)| (id, facts))
+    }
+
     pub(super) fn has_literals(&self) -> bool {
         self.entries
             .keys()
@@ -65,6 +70,17 @@ impl BodyTable {
         bodies
             .into_iter()
             .flat_map(|(_, _, facts)| &facts.used_types)
+    }
+
+    pub(super) fn direct_calls(&self) -> impl Iterator<Item = (BodyId, Span, FunctionId)> {
+        self.entries.iter().flat_map(|(&body, facts)| {
+            facts.calls.iter().filter_map(move |(site, target)| {
+                let crate::types::CallTarget::Direct(id) = target else {
+                    return None;
+                };
+                Some((body, *site, *id))
+            })
+        })
     }
 
     pub(super) fn callback_arguments(&self) -> Vec<(BodyId, Span, FunctionId)> {

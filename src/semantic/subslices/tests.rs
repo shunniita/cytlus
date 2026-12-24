@@ -112,6 +112,21 @@ fn endpoints_cannot_move_the_owner_of_the_borrowed_range() {
 }
 
 #[test]
+fn moving_the_owner_in_the_base_index_is_reported_only_on_the_base() {
+    let source = "#[move] struct Owner { items: [[u8; 4]; 2] }
+        fn take(o: Owner) -> i64 { return 0; }
+        fn read(xs: &[u8]) {}
+        fn f(o: Owner) { read(&o.items[take(o)][0..2]); }";
+    assert_eq!(
+        diagnostics(source),
+        [(
+            "use of moved value".to_owned(),
+            "o.items[take(o)]".to_owned()
+        )]
+    );
+}
+
+#[test]
 fn length_does_not_overlap_a_mutably_borrowed_element() {
     let declarations = "fn touch(x: &mut u8) -> i64 { x += 1u8; return 1; } fn all(xs: &mut [u8]) -> i64 { return 1; } fn add(a: i64, b: i64) -> i64 { return a + b; }";
     for (parameter, expression) in [

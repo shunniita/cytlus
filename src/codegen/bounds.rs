@@ -25,7 +25,7 @@ impl CodeGenerator<'_> {
                 self.expression_in_with(index, CExprContext::AssignmentValue, replacements, true);
             let length = match length {
                 BoundsLength::Fixed(length) => format!("{length}u"),
-                BoundsLength::Slice(source) => {
+                BoundsLength::Slice(source) | BoundsLength::Block(source) => {
                     assert_eq!(*source, array.span());
                     let array = self.expression_in_with(
                         array,
@@ -36,7 +36,11 @@ impl CodeGenerator<'_> {
                         replacements,
                         true,
                     );
-                    format!("{array}.{}", self.names.slice_members().1)
+                    if matches!(length, BoundsLength::Block(_)) {
+                        self.block_length(&array)
+                    } else {
+                        format!("{array}.{}", self.names.slice_members().1)
+                    }
                 }
             };
             return format!("{helper}({index}, {length})");
@@ -45,16 +49,16 @@ impl CodeGenerator<'_> {
     }
 
     pub(super) fn index_member(&self, site: Span) -> &str {
-        if matches!(
-            self.body().bounds_site_at(site),
+        match self.body().bounds_site_at(site) {
             Some(BoundsSite::Runtime {
                 length: BoundsLength::Slice(_),
                 ..
-            })
-        ) {
-            self.names.slice_members().0
-        } else {
-            self.names.array_items()
+            }) => self.names.slice_members().0,
+            Some(BoundsSite::Runtime {
+                length: BoundsLength::Block(_),
+                ..
+            }) => &self.block_members().data,
+            _ => self.names.array_items(),
         }
     }
 }

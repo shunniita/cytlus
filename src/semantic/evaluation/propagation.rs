@@ -336,7 +336,10 @@ impl Planner<'_> {
         let candidate = unique_at(&self.model.evaluation_candidates.accesses, site);
         let root = access_path(array, &mut Vec::new());
         let place = matches!(root, Expression::Identifier(_))
-            && matches!(candidate.array.ty, ResolvedType::Array { .. });
+            && matches!(
+                candidate.array.ty,
+                ResolvedType::Array { .. } | ResolvedType::Struct(_)
+            );
         let mutable = expressions.iter().any(|parent| match parent {
             Expression::Assign { left, .. } | Expression::CompoundAssign { left, .. } => {
                 on_place_path(left, site)

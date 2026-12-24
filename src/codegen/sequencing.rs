@@ -36,7 +36,12 @@ impl PlanLedger {
 
     /// 生成の最後に呼ぶ。release buildでも検査する。
     pub(super) fn assert_kept_rendered(&self, validated: &ValidatedProgram<'_>, keep: &KeepSet) {
-        self.assert_rendered_uses(validated.evaluation_plan_uses(), keep);
+        self.assert_rendered_uses(
+            validated
+                .evaluation_plan_uses()
+                .filter(|&((body, site), _)| !validated.in_fixed_capacity(body, site)),
+            keep,
+        );
     }
 
     fn assert_rendered_uses(
@@ -642,7 +647,7 @@ impl CodeGenerator<'_> {
             }
             ReferenceArgumentKind::Address => access.address(),
             ReferenceArgumentKind::ForwardedSlice => access.into_expression(),
-            ReferenceArgumentKind::SharedSliceReborrow => {
+            ReferenceArgumentKind::SharedSliceReborrow | ReferenceArgumentKind::BlockSlice => {
                 let place = in_context(
                     access.rooted_tail,
                     CExprContext::Operand {
@@ -652,9 +657,16 @@ impl CodeGenerator<'_> {
                 );
                 let descriptor = self.names.slice_type(&reference.ty);
                 let (data, len) = self.names.slice_members();
+                let (source_data, source_len) = match reference.kind {
+                    ReferenceArgumentKind::BlockSlice => (
+                        self.block_members().data.as_str(),
+                        self.block_length(&place),
+                    ),
+                    _ => (data, format!("{place}.{len}")),
+                };
                 access.rooted_tail = CExpr {
                     text: format!(
-                        "({descriptor}){{ .{data} = {place}.{data}, .{len} = {place}.{len} }}"
+                        "({descriptor}){{ .{data} = {place}.{source_data}, .{len} = {source_len} }}"
                     ),
                     form: CExprForm::Postfix,
                 };

@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 
 use crate::ast::{
-    BlockStatement, DeferBody, Expression, ForEachBinding, Identifier, ModuleId, Parameter,
-    Pattern, Program, Statement,
+    BlockStatement, ConstSyntax, DeferBody, Expression, ForEachBinding, Identifier, Import,
+    ModuleId, Parameter, Pattern, Program, Statement,
 };
 use crate::types::{ArrayLengthSyntax, TypeSyntax};
 
@@ -14,11 +14,19 @@ pub(in crate::semantic) struct TypeSite {
     pub(in crate::semantic) type_parameters: Rc<[Identifier]>,
 }
 
+#[derive(Default)]
+pub(super) struct Sites<'a> {
+    pub(super) lengths: BTreeMap<(usize, usize), TypeSite>,
+    pub(super) capacities: BTreeMap<(usize, usize), (TypeSite, &'a Expression)>,
+}
+
 #[derive(Clone, Default)]
 struct Environment {
     bindings: Rc<RefCell<Vec<Binding>>>,
     head: Option<usize>,
     type_parameters: Rc<[Identifier]>,
+    /// 定数式の内側。ここでの呼び出しは定数式の検査が拒否するため、容量としては診断しない。
+    constant: bool,
 }
 
 struct Binding {
@@ -54,6 +62,21 @@ impl Environment {
         }
         names
     }
+
+    fn site(&self, module: ModuleId) -> TypeSite {
+        TypeSite {
+            module,
+            shadows: self.names(),
+            type_parameters: self.type_parameters.clone(),
+        }
+    }
+
+    fn inside_constant(&self) -> Self {
+        Self {
+            constant: true,
+            ..self.clone()
+        }
+    }
 }
 
 enum Node<'a> {
@@ -67,30 +90,40 @@ enum Node<'a> {
 struct Collector<'a> {
     type_impl_headers: &'a super::super::traits::TypeImplHeaders,
     length_expressions: &'a BTreeMap<(usize, usize), Expression>,
+    imports: &'a [Import],
+    alloc: Option<ModuleId>,
     pending: Vec<(Node<'a>, ModuleId, Environment)>,
-    sites: BTreeMap<(usize, usize), TypeSite>,
+    sites: Sites<'a>,
 }
 
 pub(in crate::semantic) fn collect(
     program: &Program,
     type_impl_headers: &super::super::traits::TypeImplHeaders,
 ) -> BTreeMap<(usize, usize), TypeSite> {
-    if program
+    program
         .const_syntax
         .as_ref()
-        .is_none_or(|syntax| syntax.array_length_expressions.is_empty())
-    {
-        return BTreeMap::new();
+        .map(|syntax| collect_sites(program, syntax, type_impl_headers, None).lengths)
+        .unwrap_or_default()
+}
+
+/// 配列長の式と、同梱モジュール `alloc` の `fixed` へ直接渡した引数を集めます。
+pub(super) fn collect_sites<'a>(
+    program: &'a Program,
+    syntax: &'a ConstSyntax,
+    type_impl_headers: &'a super::super::traits::TypeImplHeaders,
+    alloc: Option<ModuleId>,
+) -> Sites<'a> {
+    if syntax.array_length_expressions.is_empty() && alloc.is_none() {
+        return Sites::default();
     }
     let mut collector = Collector {
         type_impl_headers,
-        length_expressions: &program
-            .const_syntax
-            .as_ref()
-            .expect("constant syntax is present")
-            .array_length_expressions,
+        length_expressions: &syntax.array_length_expressions,
+        imports: &program.imports,
+        alloc,
         pending: Vec::new(),
-        sites: BTreeMap::new(),
+        sites: Sites::default(),
     };
     for definition in &program.structs {
         let shadows = names(&definition.type_parameters);
@@ -112,6 +145,10 @@ pub(in crate::semantic) fn collect(
             function.module,
             shadows,
         );
+        let shadows = match syntax.const_function(function.name.token.span) {
+            Some(_) => shadows.inside_constant(),
+            None => shadows,
+        };
         collector.push(Node::Block(&function.body), function.module, &shadows);
     }
     for function in &program.extern_functions {
@@ -122,19 +159,17 @@ pub(in crate::semantic) fn collect(
             Environment::default(),
         );
     }
-    if let Some(syntax) = &program.const_syntax {
-        for constant in &syntax.constants {
-            collector.push(
-                Node::Type(&constant.declared_type),
-                constant.module,
-                &Environment::default(),
-            );
-            collector.push(
-                Node::Expression(&constant.initializer),
-                constant.module,
-                &Environment::default(),
-            );
-        }
+    for constant in &syntax.constants {
+        collector.push(
+            Node::Type(&constant.declared_type),
+            constant.module,
+            &Environment::default(),
+        );
+        collector.push(
+            Node::Expression(&constant.initializer),
+            constant.module,
+            &Environment::default().inside_constant(),
+        );
     }
     for definition in &program.traits {
         for signature in &definition.signatures {
@@ -177,6 +212,7 @@ fn names(identifiers: &[Identifier]) -> Environment {
         bindings: Rc::default(),
         head: None,
         type_parameters: Rc::from(identifiers),
+        constant: false,
     };
     environment.extend(identifiers.iter().map(|name| name.value.clone()));
     environment
@@ -206,6 +242,14 @@ fn bind_statement(statement: &Statement, shadows: &mut Environment) {
 impl<'a> Collector<'a> {
     fn push(&mut self, node: Node<'a>, module: ModuleId, shadows: &Environment) {
         self.pending.push((node, module, shadows.clone()));
+    }
+
+    /// 引数の型検査より先に要るので、宣言の ID ではなく同梱モジュール内の宣言名で照合する。
+    fn is_fixed(&self, function: &Expression, module: ModuleId) -> bool {
+        matches!(function, Expression::QualifiedName { module: qualifier, name }
+            if name.value == "fixed"
+                && self.alloc.is_some()
+                && Import::resolve(self.imports, module, &qualifier.value) == self.alloc)
     }
 
     fn signature(
@@ -238,16 +282,13 @@ impl<'a> Collector<'a> {
             } => {
                 if let ArrayLengthSyntax::Expression { span } = length {
                     self.sites
+                        .lengths
                         .entry((span.start, span.end))
-                        .or_insert_with(|| TypeSite {
-                            module,
-                            shadows: shadows.names(),
-                            type_parameters: shadows.type_parameters.clone(),
-                        });
+                        .or_insert_with(|| shadows.site(module));
                     self.push(
                         Node::Expression(&self.length_expressions[&(span.start, span.end)]),
                         module,
-                        shadows,
+                        &shadows.inside_constant(),
                     );
                 }
                 self.push(Node::Type(element), module, shadows);
@@ -506,6 +547,17 @@ impl<'a> Collector<'a> {
                     for ty in &types.arguments {
                         self.push(Node::Type(ty), module, &shadows);
                     }
+                }
+                if let [capacity] = arguments.as_slice()
+                    && type_arguments.is_none()
+                    && !shadows.constant
+                    && self.is_fixed(function, module)
+                {
+                    let span = capacity.span();
+                    self.sites
+                        .capacities
+                        .insert((span.start, span.end), (shadows.site(module), capacity));
+                    shadows.constant = true;
                 }
                 for argument in arguments {
                     self.push(Node::Expression(argument), module, &shadows);

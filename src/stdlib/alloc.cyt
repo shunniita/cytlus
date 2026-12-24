@@ -1,0 +1,32 @@
+import std;
+
+pub enum Error { OutOfMemory }
+
+pub trait Allocator {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<Block, Error>;
+    fn resize(self: &mut Self, b: &mut Block, n: i64) -> std.Result<Unit, Error>;
+    fn free(self: &mut Self, b: Block);
+}
+
+#[move] pub struct Fixed {}
+#[move] pub struct Block {}
+
+// 本体は仮のもので、コード生成が差し替える。
+impl Allocator for Fixed {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<Block, Error> {
+        n;
+        return std.Result::<Block, Error>::Err(Error::OutOfMemory());
+    }
+    fn resize(self: &mut Self, b: &mut Block, n: i64) -> std.Result<Unit, Error> {
+        n;
+        return std.Result::<Unit, Error>::Err(Error::OutOfMemory());
+    }
+    fn free(self: &mut Self, b: Block) {}
+}
+
+pub fn fixed(n: i64) -> Fixed {
+    n;
+    return Fixed {};
+}
+
+pub fn finish(a: Fixed) {}

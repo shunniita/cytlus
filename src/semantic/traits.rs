@@ -237,6 +237,34 @@ impl TraitTable {
         .then_some(id)
     }
 
+    /// `expected` は `Self` を `receiver` に置き換えたシグネチャです。
+    pub(super) fn allocator_trait(
+        &self,
+        module: ModuleId,
+        receiver: &ResolvedType,
+        expected: &[(&str, FunctionSignature)],
+    ) -> Option<TraitId> {
+        let id = self.named(module, "Allocator")?;
+        let definition = &self.traits[id.0];
+        (definition.public
+            && definition.signatures.len() == expected.len()
+            && definition
+                .signatures
+                .iter()
+                .zip(expected)
+                .all(|(declared, (name, expected))| {
+                    declared.name == *name
+                        && declared.params.first() == Some(&SelfOrType::RefSelf { mutable: true })
+                        && declared
+                            .params
+                            .iter()
+                            .map(|p| p.substitute(receiver))
+                            .eq(expected.params.iter().cloned())
+                        && declared.ret.substitute(receiver).ty == expected.return_type
+                }))
+        .then_some(id)
+    }
+
     pub(super) fn lookup(&self, id: TraitId, ty: &ResolvedType) -> Option<&ImplEntry> {
         self.impls.get(&(id, ty.clone()))
     }
@@ -575,6 +603,12 @@ impl ResolvedGlobals {
             );
             if self.io.is_none() {
                 diagnostics.push(io::invalid_bindings(program, module));
+            }
+        }
+        if let Some(module) = self.source_types.bundled_alloc {
+            self.alloc = allocator::AllocBindings::resolve(program, self, module);
+            if self.alloc.is_none() {
+                diagnostics.push(allocator::invalid_bindings(program, module));
             }
         }
         self.traits.impls = resolve_impls(program, self, move_kinds, diagnostics);

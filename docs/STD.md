@@ -2,6 +2,8 @@
 
 同梱の `std` は、値の比較と交換、`Option`・`Result` の判定と変換、`u32` から `char` への変換に使う関数を提供します。これらの関数は hosted と freestanding の両方で使えます。列挙型と列挙子の書き方は[言語仕様の標準OptionとResult](LANGUAGE_SPEC.md#標準optionとresult)を参照してください。
 
+ヒープや固定領域からバイト列を確保する同梱モジュール `alloc` は、[メモリの確保](#メモリの確保)で説明します。
+
 ## 読み込みと呼び出し
 
 標準関数は `import std;` を書かずに、どの `.cyt` ファイルからも呼び出せます。`import std;` を書いても動作は変わりません。
@@ -336,3 +338,182 @@ error: `i32` does not satisfy built-in bound `Float`
 2 |     if std.approx_eq::<i32>(1, 2, 1) { return 1; }
   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ```
+
+## メモリの確保
+
+`import alloc;` を書くと、実行時に決まる長さのバイト列を確保できます。確保したバイト列を**ブロック**、確保元を表す値を **allocator** と呼びます。確保する関数には allocator を引数で渡します。渡していない確保元が暗黙に使われることはありません。
+
+次の `checksum` は、固定領域とヒープのどちらでも使えます。`defer` で登録した解放は、正常に終わるときも、`resize` が失敗して `?` で抜けるときも実行されます。
+
+<!-- allocator-example: repeat -->
+```cytlus
+import alloc;
+
+fn checksum<A: alloc.Allocator>(a: &mut A, n: i64) -> std.Result<i64, alloc.Error> {
+    let mut b = a.alloc(n)?;
+    defer a.free(b);
+    for i in 0..b.len { b[i] = 1; }
+    a.resize(&mut b, n * 2)?;
+    let mut sum = 0i64;
+    for i in 0..b.len { sum += b[i] as i64; }
+    return std.Result::<i64, alloc.Error>::Ok(sum);
+}
+
+#[export] fn handle(n: i64) -> i64 {
+    let mut a = alloc.fixed(16);
+    defer alloc.finish(a);
+    return match (checksum(&mut a, n)) {
+        std.Result::Ok(sum) => sum,
+        std.Result::Err(_) => -1,
+    };
+}
+```
+
+C からは、`handle` を何度でも呼べます。
+
+```c
+#include <stdint.h>
+
+int64_t handle(int64_t n);
+
+int main(void) {
+    if (handle(8) != 8) { return 1; }
+    if (handle(12) != -1) { return 2; }
+    if (handle(8) != 8) { return 3; }
+    return 0;
+}
+```
+
+この C ファイルを生成 C と一緒にビルドすると、終了コードは0です。`handle(12)` は12バイトを確保した後、24バイトへの伸長に失敗します。それでも解放と使用終了は済んでいるので、次の `handle(8)` は16バイト全体を使えます。
+
+### 型と操作
+
+| 名前・呼び出し | 内容 |
+|---|---|
+| `alloc.Allocator` | 確保元のトレイト。`a.alloc`、`a.resize`、`a.free` を持つ |
+| `alloc.Block` | 確保したバイト列。[読み書きと借用](LANGUAGE_SPEC.md#確保したバイト列)は言語仕様で説明 |
+| `alloc.Error` | 失敗の理由。列挙子は `OutOfMemory` だけ |
+| `alloc.fixed(N)` | `N` バイトの固定領域を使い始め、`alloc.Fixed` を返す |
+| `alloc.finish(a)` | `alloc.Fixed` を受け取り、固定領域の使用を終える |
+| `alloc.heap()` | ヒープを使う `alloc.Heap` を返す。使用終了の操作は不要。hosted だけで使える |
+| `a.alloc(n)` | `n` バイトを確保し、`std.Result<alloc.Block, alloc.Error>` を返す |
+| `a.resize(&mut b, n)` | `b` の長さを `n` に変え、`std.Result<Unit, alloc.Error>` を返す |
+| `a.free(b)` | `b` を解放する。以後 `b` は使えない |
+
+長さは `i64` のバイト数です。0も指定できます。確保や伸長で増えたバイトはすべて0です。`resize` は、新旧の長さに共通する範囲の内容を保ちます。
+
+確保や伸縮に必要な空きがなければ `Err` を返します。`resize` が失敗しても、元のブロックはそのまま使えます。次の2つは `Err` ではなく、[範囲外の添字と同じ経路](LANGUAGE_SPEC.md#実行時の検査と停止)でプログラムを停止します。
+
+- 負の長さを指定した。
+- 別の確保元で確保したブロックを `resize` か `free` に渡した。長さ0のブロックでも同じです。
+
+`alloc.Fixed`、`alloc.Heap`、`alloc.Block` は[move型](LANGUAGE_SPEC.md#move型)です。直接組み立てたり分解したりはできません。複数のスレッドから同時に使うことはできません。
+
+### 固定領域とヒープの選び方
+
+| | `alloc.fixed(N)` | `alloc.heap()` |
+|---|---|---|
+| 使える出力 | hosted と freestanding | hosted だけ |
+| 容量 | 定数 `N` で決める | 実行環境の空きによる |
+| 使用終了 | `alloc.finish` が必要 | 不要 |
+| C の標準ライブラリ | 使わない | `malloc`、`realloc`、`free` を使う |
+
+hosted でヒープを使う例です。C のコードを追加する必要はありません。終了コードは0です。
+
+<!-- allocator-example: heap -->
+```cytlus
+import alloc;
+
+fn sum_to(a: &mut alloc.Heap, n: i64) -> std.Result<i64, alloc.Error> {
+    let mut b = a.alloc(n)?;
+    defer a.free(b);
+    let mut sum = 0i64;
+    for i in 0..b.len {
+        b[i] = i as u8;
+        sum += b[i] as i64;
+    }
+    return std.Result::<i64, alloc.Error>::Ok(sum);
+}
+
+fn main() -> i32 {
+    let mut a = alloc.heap();
+    return match (sum_to(&mut a, 100)) {
+        std.Result::Ok(sum) => if sum == 4950 { 0 } else { 1 },
+        std.Result::Err(_) => 2,
+    };
+}
+```
+
+freestanding で `alloc.heap` や `alloc.Heap` を参照すると、その位置で次のように診断します。
+
+```text
+error: `alloc.heap` is not available in freestanding output
+```
+
+ヒープでは、短くする `resize` も失敗することがあります。固定領域では、短くする操作は必ず成功します。
+
+### 固定領域の使い方
+
+固定領域は、`alloc.fixed(N)` を**書いた場所ごとに1つ**です。使用中の領域を `alloc.finish` の前にもう一度 `alloc.fixed` で使い始めると、プログラムは停止します。次の場合も同じ場所を通るので停止します。
+
+- 初期化用の関数を2回呼び、2つの領域を同時に使おうとした。
+- ループの次の回や再帰の内側で、同じ `alloc.fixed` に達した。
+- 使用中に C を経由して同じ関数に再び入った。
+
+2つの領域を同時に使うには、`alloc.fixed` を2か所に書きます。
+
+- 容量 `N` には、配列長と同じく1以上の整数の[定数式](LANGUAGE_SPEC.md#配列長と文法)を書きます。実行時の値は使えません。
+- `alloc.finish` の前に、すべてのブロックを解放します。長さ0のブロックも含め、1つでも残っていれば停止します。`defer alloc.finish(a);` を確保より先に登録すると、解放の後に実行されます。
+- `alloc.finish` を呼ばなければ、スコープを抜けても領域は使用中のままです。
+- 末尾のブロックを解放するか短くすると、その分をすぐに再利用できます。途中のブロックを解放した空きは、長さが正のブロックがすべてなくなるまで再利用しません。空きの合計が足りていても、確保や伸長に失敗することがあります。
+- 途中のブロックを伸ばすには、末尾に新しい長さ以上の空きが必要です。
+- 生成 C には、書いた場所ごとに `N` バイトと管理用の小さな領域が静的に置かれます。管理用の分は `N` に含みません。
+
+### 秘密を扱うとき
+
+`free`、`resize`、`finish` は、元の内容を消しません。固定領域でもヒープでも、`resize` で移動した後の古い場所や、短くして切り落とした部分には以前の内容が残ることがあります。その部分は後から上書きできません。
+
+パスワードなどを入れたブロックは、解放する前に全体を上書きしてください。短くするときは、先に切り落とす部分を上書きします。伸ばすときは `resize` を使わず、新しいブロックに写してから、元のブロックを上書きして解放します。C コンパイラの最適化によって上書きが省かれる可能性があるため、確実な消去は保証しません。
+
+### 確保元を包む
+
+確保の回数を数えるような処理は、allocator を包む型に `alloc.Allocator` を実装して追加できます。各操作では、受け取った引数を変えずに中の allocator へ1回だけ渡し、結果をそのまま返します。実装は `Count<alloc.Fixed>` のような具体的な型ごとに書きます。`Count<alloc.Heap>` も使うなら、もう1つ書きます。
+
+<!-- allocator-example: wrapper -->
+```cytlus
+import alloc;
+
+struct Count<A> { inner: A, calls: i32 }
+
+impl alloc.Allocator for Count<alloc.Fixed> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        self.calls += 1;
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        self.calls += 1;
+        return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) {
+        self.calls += 1;
+        self.inner.free(b);
+    }
+}
+
+fn grow<A: alloc.Allocator>(a: &mut A) -> std.Result<Unit, alloc.Error> {
+    let mut b = a.alloc(8)?;
+    defer a.free(b);
+    return a.resize(&mut b, 16);
+}
+
+fn main() -> i32 {
+    let mut counted = Count::<alloc.Fixed> { inner: alloc.fixed(16), calls: 0 };
+    let grown = grow(&mut counted);
+    let Count { inner: inner, calls: calls } = counted;
+    alloc.finish(inner);
+    if std.is_err(&grown) { return 1; }
+    return calls - 3;
+}
+```
+
+終了コードは0です。使い終えたら、`Count` を分解して中の固定領域を `alloc.finish` に渡します。

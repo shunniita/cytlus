@@ -220,6 +220,7 @@ pub(in crate::semantic) fn type_declaration_bodies(
     );
     let mut builder = Builder::new(program, &declarations, &mut diagnostics);
     builder.output.source_uses.bundled_io = iterator_check.bundled_io();
+    builder.output.source_uses.bundled_alloc = iterator_check.bundled_alloc();
     builder.output.source_uses.formats = iterator_check.formats.cloned();
     builder.output.standard_module = checked.map(|checked| checked.standard_module);
     builder.output.provenance.active = Some(instances::TypeOwner::Declaration);

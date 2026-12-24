@@ -1,4 +1,5 @@
 use crate::types::StringComparison;
+mod allocator;
 mod arithmetic;
 mod bitwise;
 mod borrow_text;
@@ -203,9 +204,9 @@ use crate::reachability::KeepSet;
 use crate::semantic::SemanticModel;
 use crate::token::Token;
 use crate::types::{
-    ArrayAssignPlan, BitwiseOp, CallResultPlan, CheckedOp, EvaluationPlan, EvaluationPlanKind,
-    FloatOp, FloatWidth, FunctionId, IntegerEmission, ParameterPassing, ResolvedType, StructId,
-    TypeDefinition, WrappingOp,
+    AllocLeaf, ArrayAssignPlan, BitwiseOp, BlockAccess, CallResultPlan, CheckedOp, EvaluationPlan,
+    EvaluationPlanKind, FloatOp, FloatWidth, FunctionId, IntegerEmission, ParameterPassing,
+    ResolvedType, StructId, TypeDefinition, WrappingOp,
 };
 use crate::validated::{FunctionDeclaration, ValidatedProgram};
 use arithmetic::{checked_helper, checked_shift_calculation, shift_amount_out_of_range};
@@ -564,6 +565,7 @@ impl<'a> CodeGenerator<'a> {
             .any(|definition| matches!(definition, TypeDefinition::Slice(_)))
             || self.keep_set.needs_substring != keep_set.needs_substring
             || self.keep_set.io_needs() != keep_set.io_needs()
+            || self.keep_set.alloc_needs() != keep_set.alloc_needs()
             || self.validated.has_callables()
             || !self.validated.callback_arguments().is_empty()
             || self.validated.uses_c_int(&keep_set) != self.names.size_fits_uintmax_name().is_some()
@@ -587,6 +589,7 @@ impl<'a> CodeGenerator<'a> {
     ///
     /// 生成されたCコードの文字列
     pub fn generate(&mut self) -> String {
+        self.keep_set.alloc_needs().check_profile(self.profile);
         // 取り込むヘッダをプログラムの内容で変えると、拒否する名前の集合が内容依存になる
         for header in creserved::HEADERS {
             if self.profile == TargetProfile::Hosted || header.freestanding {
@@ -716,7 +719,8 @@ impl<'a> CodeGenerator<'a> {
             || string_needs.at_signed
             || string_needs.at_unsigned
             || string_needs.c_string
-            || !self.names.extern_length_checks().is_empty();
+            || !self.names.extern_length_checks().is_empty()
+            || self.keep_set.alloc_needs().trap();
         let trap_name = needs_trap.then(|| self.names.trap().to_string());
 
         let bounds_helpers: Vec<_> = bounds_plans
@@ -851,7 +855,7 @@ impl<'a> CodeGenerator<'a> {
         self.output.join("\n")
     }
 
-    fn generate_declarations(&mut self) -> Vec<(FunctionId, &'a FunctionDef)> {
+    fn generate_type_definitions(&mut self) {
         for (id, tag) in self.validated.opaque_types() {
             if self.keep_set.keeps_type(&ResolvedType::OpaqueHandle(id)) {
                 self.emit(&format!("struct {tag};"));
@@ -871,6 +875,9 @@ impl<'a> CodeGenerator<'a> {
                 | TypeDefinition::Slice(ty) => self.keep_set.keeps_type(ty),
             })
             .collect();
+        if let Some(control) = self.alloc_forward_declaration() {
+            self.emit(&control);
+        }
         if !definitions.is_empty() {
             self.emit("// Struct Definitions");
             for definition in definitions {
@@ -884,6 +891,11 @@ impl<'a> CodeGenerator<'a> {
                 self.emit("");
             }
         }
+    }
+
+    fn generate_declarations(&mut self) -> Vec<(FunctionId, &'a FunctionDef)> {
+        self.generate_type_definitions();
+        self.emit_helper_section("// Allocator Support", &self.alloc_support());
 
         if let Some(slice) = self
             .validated
@@ -905,7 +917,11 @@ impl<'a> CodeGenerator<'a> {
         let functions: Vec<_> = self
             .validated
             .defined_functions()
-            .filter(|(id, _)| self.keep_set.keeps_function(*id))
+            .filter(|(id, _)| {
+                // 呼び出しは領域ごとの初期化に置き換わるので、関数としては使われない。
+                self.keep_set.keeps_function(*id)
+                    && self.validated.alloc_leaf(*id) != Some(AllocLeaf::FixedInit)
+            })
             .collect();
         let externs: Vec<_> = self
             .validated
@@ -982,7 +998,7 @@ impl<'a> CodeGenerator<'a> {
                     }
                     _ => self.keep_set.keeps_body(body),
                 };
-                kept.then_some(value)
+                (kept && !self.validated.in_fixed_capacity(body, site)).then_some(value)
             })
     }
 
@@ -1057,10 +1073,14 @@ impl<'a> CodeGenerator<'a> {
         if self.validated.struct_fields(id).is_empty() {
             // 標準Cには空structが無い。Cytlusのfield集合には加えず、値コピーに使える
             // 完全型として1byteのstorageを持たせる（C互換layoutの保証はしない）。
-            lines.push(format!(
-                "    unsigned char {};",
-                self.names.empty_struct_member()
-            ));
+            let members = match self.validated.alloc_type(id) {
+                Some(ty) => self.alloc_members(ty),
+                None => vec![format!(
+                    "unsigned char {};",
+                    self.names.empty_struct_member()
+                )],
+            };
+            lines.extend(members.iter().map(|member| format!("    {member}")));
         }
         for field in self.validated.struct_fields(id) {
             let field_name = self
@@ -1261,6 +1281,10 @@ impl<'a> CodeGenerator<'a> {
             self.generate_io_body(func_id, &func.params);
             return;
         }
+        if let Some(leaf) = self.validated.alloc_leaf(func_id) {
+            self.generate_alloc_body(func_id, &func.params, leaf);
+            return;
+        }
         self.current_body = Some(crate::types::BodyId::Function(
             crate::types::BodyOwner::Concrete(func_id),
         ));
@@ -1334,9 +1358,12 @@ impl<'a> CodeGenerator<'a> {
         sites: impl Iterator<Item = (&'temps crate::types::TempKey, &'temps str)>,
     ) -> Vec<String> {
         let superseded = self.superseded_propagation_temps();
-        let used_names = (!superseded.is_empty()).then(|| {
+        let facts = self.validated.body_analysis(self.body_context());
+        let facts = facts.expect("emitted body has an analysis");
+        let used_names = (!superseded.is_empty() || !facts.fixed_sites.is_empty()).then(|| {
             sites
-                .filter_map(|(key, name)| (!superseded.contains(key)).then_some(name))
+                .filter(|(key, _)| !superseded.contains(key) && !facts.in_fixed_capacity(key.owner))
+                .map(|(_, name)| name)
                 .collect::<std::collections::HashSet<_>>()
         });
         temps
@@ -2296,6 +2323,9 @@ impl<'a> CodeGenerator<'a> {
                 arguments,
                 ..
             } => {
+                if let Some(call) = self.fixed_init_call(expr) {
+                    return call;
+                }
                 if let Some(value) = self.render_sequenced_scalar_calls(expr, replacements) {
                     return value;
                 }
@@ -3110,6 +3140,12 @@ impl<'a> CodeGenerator<'a> {
     fn member_name<'s>(&'s self, access: Span, object: &Expression, member: &'s str) -> &'s str {
         if self.is_slice_parameter(object) {
             self.names.slice_members().1
+        } else if self
+            .current_body
+            .and_then(|body| self.validated.block_access(body, access))
+            == Some(BlockAccess::Length)
+        {
+            &self.block_members().len
         } else if self.body().strings().is_length(access) {
             &self.names.string_names().len
         } else if member.bytes().all(|byte| byte.is_ascii_digit()) {

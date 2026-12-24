@@ -15,10 +15,10 @@ use crate::ast::{
 };
 use crate::diagnostic::Span;
 use crate::types::{
-    BoundsSite, CallOperandKey, EvaluationPlan, EvaluationPlanKind, EvaluationTempKind,
-    EvaluationTempRequest, FloatOp, ForEachPlan, ForEachSourcePlan, IntWidth, IteratorForEachPlan,
-    IteratorReceiverPlan, MatchArmPlan, MatchBindingCapture, MatchMode, MatchPlan,
-    MatchSubjectCapture, OperandCapture, ParameterPassing, PlaceAnchor, PlaceCapture,
+    BoundsLength, BoundsSite, CallOperandKey, EvaluationPlan, EvaluationPlanKind,
+    EvaluationTempKind, EvaluationTempRequest, FloatOp, ForEachPlan, ForEachSourcePlan, IntWidth,
+    IteratorForEachPlan, IteratorReceiverPlan, MatchArmPlan, MatchBindingCapture, MatchMode,
+    MatchPlan, MatchSubjectCapture, OperandCapture, ParameterPassing, PlaceAnchor, PlaceCapture,
     ReferenceAccess, ReferenceArgument, ReferenceArgumentKind, ResolvedType, TempKey, TempRole,
     ValueCapture,
 };
@@ -102,7 +102,9 @@ pub(super) struct SubsliceCandidate {
 impl SubsliceCandidate {
     fn base_kind(&self) -> EvaluationTempKind {
         match self.base.ty {
-            ResolvedType::Array { .. } => reference_pointer_kind(self.access),
+            ResolvedType::Array { .. } | ResolvedType::Struct(_) => {
+                reference_pointer_kind(self.access)
+            }
             _ => EvaluationTempKind::Value,
         }
     }
@@ -337,6 +339,21 @@ fn operand_temp_key(operand: Option<CallOperandKey>, span: Span, role: TempRole)
     }
 }
 
+/// ブロック全体の貸し出しは同じ場所からデータと長さを読むので、添字がなくても基底を捕捉します。
+fn block_anchor(site: Span, model: &super::SemanticModel) -> Option<PlaceCapture> {
+    let reference = model
+        .reference_argument_at(site)
+        .filter(|reference| reference.kind == ReferenceArgumentKind::BlockSlice)?;
+    let (anchor, path) = reference
+        .anchors
+        .split_last()
+        .expect("a lent block has a base anchor");
+    Some(PlaceCapture {
+        anchor: anchor.clone(),
+        key: key(site, TempRole::ReferenceAnchor, path.len()),
+    })
+}
+
 fn reference_anchor_role(operand: Option<CallOperandKey>) -> TempRole {
     if operand.is_some() {
         TempRole::ReceiverAnchor
@@ -553,7 +570,10 @@ impl EvaluationPlanner<'_> {
         access: ReferenceAccess,
     ) -> bool {
         let (sensitive, indices) = self.access(place, false);
-        let anchors = self.place_anchors(site, reference_anchor_role(operand), &indices);
+        let mut anchors = self.place_anchors(site, reference_anchor_role(operand), &indices);
+        if operand.is_none() {
+            anchors.extend(block_anchor(site, self.model));
+        }
         self.table.insert(
             site,
             EvaluationPlan::ReferencePlace {
@@ -1299,6 +1319,11 @@ impl EvaluationPlanner<'_> {
                     assert_eq!(element.as_ref(), &typed.result)
                 }
                 ResolvedType::Str | ResolvedType::StrView => assert!(typed.result.is_integer()),
+                ResolvedType::Struct(_) => assert!(matches!(
+                    self.model.bounds_site_at(access.span()),
+                    Some(BoundsSite::Runtime { length: BoundsLength::Block(base), .. })
+                        if *base == array.span()
+                )),
                 _ => panic!("index base is neither an array nor a str"),
             }
             assert!(typed.index.ty.is_integer());
@@ -2332,10 +2357,21 @@ impl EvaluationTable {
                             .clone(),
                     }
                 })
+                .chain(
+                    (reference.kind == ReferenceArgumentKind::BlockSlice).then(|| PlaceAnchor {
+                        access: place.span(),
+                        ty: ResolvedType::Struct(
+                            model.alloc.as_ref().expect("resolved bindings").block,
+                        ),
+                    }),
+                )
                 .collect::<Vec<_>>(),
             reference.anchors,
         );
-        let expected = expected_reference_anchors(site, operand, place, model, sensitive);
+        let mut expected = expected_reference_anchors(site, operand, place, model, sensitive);
+        if operand.is_none() {
+            expected.extend(block_anchor(site, model));
+        }
         let actual = self
             .plans_at(site)
             .iter()

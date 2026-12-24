@@ -33,11 +33,11 @@ impl CodeGenerator<'_> {
                 let some =
                     self.render_enum_value(option, schema.variant("Some")?.id, &["n".to_owned()]);
                 let none = self.render_enum_value(option, schema.variant("None")?.id, &[]);
-                let ok = self.io_result(id, Ok(&some))?;
-                let eof = self.io_result(id, Ok(&none))?;
-                let empty = self.io_result(id, Err("EmptyBuffer"))?;
-                let read = self.io_result(id, Err("Read"))?;
-                let long = self.io_result(id, Err("LineTooLong"))?;
+                let ok = self.std_result(id, Ok(&some))?;
+                let eof = self.std_result(id, Ok(&none))?;
+                let empty = self.std_result(id, Err("EmptyBuffer"))?;
+                let read = self.std_result(id, Err("Read"))?;
+                let long = self.std_result(id, Err("LineTooLong"))?;
                 let helper = if leaf == IoLeaf::Read {
                     io.read.as_ref()?
                 } else {
@@ -93,9 +93,9 @@ impl CodeGenerator<'_> {
                     _ => unreachable!(),
                 };
                 let value = format!("({})value", self.c_type(&ok_field.ty));
-                let ok = self.io_result(id, Ok(&value))?;
-                let invalid = self.io_result(id, Err("Invalid"))?;
-                let range = self.io_result(id, Err("OutOfRange"))?;
+                let ok = self.std_result(id, Ok(&value))?;
+                let invalid = self.std_result(id, Err("Invalid"))?;
+                let range = self.std_result(id, Err("OutOfRange"))?;
                 Some(vec![
                     format!("{storage} value = 0;"),
                     format!("switch ({call}) {{"),

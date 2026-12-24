@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use crate::ast::{
@@ -50,6 +51,32 @@ pub(crate) fn program_needs_sprintf_error(
             constants: program.const_syntax.as_ref(),
         })
     })
+}
+
+/// `alias.heap` と `alias.Heap` を参照しているすべての位置を返します。
+pub(crate) fn heap_references(
+    program: &Program,
+    aliases: &HashMap<ModuleId, HashSet<&str>>,
+) -> Vec<(Span, String)> {
+    let found = RefCell::new(Vec::new());
+    program_mentions(program, |module| {
+        aliases.get(&module).map(|names| Search::Heap {
+            names,
+            found: &found,
+            constants: program.const_syntax.as_ref(),
+        })
+    });
+    let mut found = found.into_inner();
+    // `impl ... for alloc.Heap` の `Self` は型構文では `alloc.Heap` に展開済みで、書かれた参照ではない。
+    found.retain(|(span, _)| {
+        !program
+            .impls
+            .iter()
+            .any(|definition| definition.self_type_uses.contains(span))
+    });
+    found.sort_by_key(|(span, _)| (span.start, span.end));
+    found.dedup();
+    found
 }
 
 fn program_mentions<'a>(
@@ -109,11 +136,23 @@ enum Search<'a> {
         names: &'a HashSet<&'a str>,
         constants: Option<&'a ConstSyntax>,
     },
+    /// 全位置を集めるため、一致しても false を返して走査を打ち切らない。
+    Heap {
+        names: &'a HashSet<&'a str>,
+        found: &'a RefCell<Vec<(Span, String)>>,
+        constants: Option<&'a ConstSyntax>,
+    },
 }
 
 impl Search<'_> {
-    fn qualified(&self, module: &str, name: &str) -> bool {
+    fn qualified(&self, module: &str, name: &str, span: Span) -> bool {
         match self {
+            Self::Heap { names, found, .. } => {
+                if matches!(name, "heap" | "Heap") && names.contains(module) {
+                    found.borrow_mut().push((span, format!("{module}.{name}")));
+                }
+                false
+            }
             Self::Std => module == IMPLICIT_STD_MODULE,
             Self::SubstrError { .. } => module == IMPLICIT_STD_MODULE && name == "SubstrError",
             Self::SprintfError { names, .. } => name == "SprintfError" && names.contains(module),
@@ -132,13 +171,13 @@ impl Search<'_> {
                 matches!(function, Expression::QualifiedName { module, name } if name.value == "sprintf" && names.contains(module.value.as_str()))
             }
             // Calls name the function with a QualifiedName, which `qualified` already covers.
-            Self::IoInput { .. } | Self::SubstrError { .. } => false,
+            Self::IoInput { .. } | Self::SubstrError { .. } | Self::Heap { .. } => false,
         }
     }
 
     fn array_length(&self, span: Span) -> bool {
         // Merged array lengths have no module ID. Resolve them in the declaring type's scope.
-        matches!(self, Self::SubstrError { constants: Some(syntax) } | Self::SprintfError { constants: Some(syntax), .. } | Self::IoInput { constants: Some(syntax), .. }
+        matches!(self, Self::SubstrError { constants: Some(syntax) } | Self::SprintfError { constants: Some(syntax), .. } | Self::IoInput { constants: Some(syntax), .. } | Self::Heap { constants: Some(syntax), .. }
             if syntax.array_length_expression(span).is_some_and(|expr| self.expression(expr)))
     }
 
@@ -152,11 +191,11 @@ impl Search<'_> {
                 module,
                 name,
                 arguments,
-                ..
+                span,
             } => {
                 module
                     .as_deref()
-                    .is_some_and(|module| self.qualified(module, name))
+                    .is_some_and(|module| self.qualified(module, name, *span))
                     || arguments.iter().any(|item| self.ty(item))
             }
             TypeSyntax::Array {
@@ -176,10 +215,9 @@ impl Search<'_> {
     }
 
     fn trait_ref(&self, trait_ref: &TraitRef) -> bool {
-        trait_ref
-            .module
-            .as_ref()
-            .is_some_and(|module| self.qualified(&module.value, &trait_ref.name.value))
+        trait_ref.module.as_ref().is_some_and(|module| {
+            self.qualified(&module.value, &trait_ref.name.value, trait_ref.span)
+        })
     }
 
     fn pattern(&self, pattern: &Pattern) -> bool {
@@ -318,7 +356,7 @@ impl Search<'_> {
             | Expression::StringLiteral { .. }
             | Expression::CharLiteral { .. } => false,
             Expression::QualifiedName { module, name } => {
-                self.qualified(&module.value, &name.value)
+                self.qualified(&module.value, &name.value, name.token.span)
             }
             Expression::TraitFunction {
                 trait_ref,
@@ -327,9 +365,9 @@ impl Search<'_> {
             } => self.trait_ref(trait_ref) || type_arguments.iter().any(|item| self.ty(item)),
             Expression::AssociatedFunction {
                 module, type_name, ..
-            } => module
-                .as_ref()
-                .is_some_and(|module| self.qualified(&module.value, &type_name.value)),
+            } => module.as_ref().is_some_and(|module| {
+                self.qualified(&module.value, &type_name.value, type_name.token.span)
+            }),
             Expression::StructLiteral {
                 module,
                 name,
@@ -337,10 +375,9 @@ impl Search<'_> {
                 fields,
                 ..
             } => {
-                module
-                    .as_ref()
-                    .is_some_and(|module| self.qualified(&module.value, &name.value))
-                    || type_arguments.iter().any(|item| self.ty(item))
+                module.as_ref().is_some_and(|module| {
+                    self.qualified(&module.value, &name.value, name.token.span)
+                }) || type_arguments.iter().any(|item| self.ty(item))
                     || fields.iter().any(|(_, value)| self.expression(value))
             }
             Expression::Constructor {

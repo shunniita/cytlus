@@ -130,6 +130,7 @@ pub enum ReferenceArgumentKind {
     ArraySlice { length: u64 },
     ForwardedSlice,
     SharedSliceReborrow,
+    BlockSlice,
     StrBytes,
     Subslice { source: SubsliceSource },
 }
@@ -139,6 +140,7 @@ pub enum SubsliceSource {
     Array { length: u64 },
     Slice { access: ReferenceAccess },
     StrBytes,
+    Block,
 }
 
 /// 固定長配列型に書かれた要素数です。
@@ -1088,6 +1090,8 @@ pub struct BodyAnalysis {
     pub(crate) validates_utf8: bool,
     pub(crate) takes_substring: bool,
     pub(crate) constants: std::collections::HashMap<Span, crate::semantic::const_eval::ConstantUse>,
+    pub(crate) fixed_sites: std::collections::HashMap<Span, crate::semantic::FixedSite>,
+    pub(crate) block_accesses: std::collections::HashMap<Span, BlockAccess>,
     pub parent: Option<BodyId>,
     pub standard_result: Option<StandardResult>,
     pub standard_propagation: Option<StandardPropagation>,
@@ -1103,6 +1107,15 @@ pub struct BodyAnalysis {
     pub callback_arguments: Vec<(Span, FunctionId)>,
     pub children: Vec<(Span, BodyId)>,
     pub used_types: Vec<ResolvedType>,
+}
+
+impl BodyAnalysis {
+    /// `alloc.fixed` の容量の式の内側かを返します。値はコンパイル時に確定しており、C には出力しません。
+    pub(crate) fn in_fixed_capacity(&self, site: Span) -> bool {
+        self.fixed_sites
+            .keys()
+            .any(|call| *call != site && call.start <= site.start && site.end <= call.end)
+    }
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
@@ -1334,6 +1347,40 @@ pub enum BoundsSite {
 pub enum BoundsLength {
     Fixed(u64),
     Slice(Span),
+    Block(Span),
+}
+
+/// 同梱の `alloc.Block` の内部に触れる式の種別です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum BlockAccess {
+    Length,
+    Element,
+    Range,
+}
+
+/// 生成時に専用の表現へ置き換える、同梱の `alloc` の型です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum AllocType {
+    Block,
+    Fixed,
+    Heap,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum AllocOperation {
+    Alloc,
+    Resize,
+    Free,
+}
+
+/// 生成時に本体を置き換える、同梱の `alloc` の関数です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum AllocLeaf {
+    FixedInit,
+    FixedFinish,
+    HeapCreate,
+    Fixed(AllocOperation),
+    Heap(AllocOperation),
 }
 
 /// 解決済みの構造体フィールドです。

@@ -1,0 +1,9 @@
+import alloc;
+fn take<A: alloc.Allocator>(a: &mut A) -> i64 { return a.alloc(4); }
+fn main() -> i32 {
+    let n = 3i64;
+    let mut h = alloc.heap();
+    let b = alloc.Block { len: n, data: 7 };
+    if take(&mut h) != 5 || alloc.finish(alloc.fixed(n)) != 3 || b.len != 3 { return 1; }
+    return 0;
+}

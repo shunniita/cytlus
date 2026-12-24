@@ -1,0 +1,43 @@
+{
+  "feature_name": "allocator",
+  "created_at": "2026-12-23T06:14:02Z",
+  "updated_at": "2026-12-23T22:42:12Z",
+  "language": "ja",
+  "phase": "tasks-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 利用者が PR #20 の統合とレビュー指摘の修正後に実装へ進むよう指示。固定領域の生存数上限の例外を明記した要件を仮承認。正式承認は保留。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "b58daf2bafc7d3a92e2287ae0e33c54509495f0950b13ba0b07bab4ed91a06f3",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-23T22:42:12Z"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 利用者が PR #20 の統合とレビュー指摘の修正後に実装へ進むよう指示。move 型配列を除外し、単一評価と生存数の検証を改めた設計を仮承認。正式承認は保留。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "a254ded7213486dcf4749440b6f79582de1d8c05be6bb7e61c40614126463cdb",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-23T22:42:12Z"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 利用者が PR #20 の統合とレビュー指摘の修正後に実装へ進むよう指示。試験対象と Task 4.6 の依存関係を直した全22件を仮承認。正式承認は保留。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "cffc45856b9ecb5131f7ff3c019b4255ef4aaefce67e8dfde2d83b26fa09c0de",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2026-12-23T22:42:12Z"
+    }
+  },
+  "ready_for_implementation": true
+}

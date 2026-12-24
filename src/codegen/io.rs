@@ -121,7 +121,7 @@ impl CodeGenerator<'_> {
             .collect()
     }
 
-    fn io_result(&self, id: FunctionId, value: Result<&str, &str>) -> Option<String> {
+    pub(super) fn std_result(&self, id: FunctionId, value: Result<&str, &str>) -> Option<String> {
         let ResolvedType::Enum(result) = self.validated.function_signature(id).return_type else {
             return None;
         };
@@ -153,10 +153,10 @@ impl CodeGenerator<'_> {
         let variant = |enum_id: EnumId, name: &str| -> Option<VariantId> {
             Some(self.validated.enum_schema(enum_id).variant(name)?.id)
         };
-        let ok = self.io_result(id, Ok("0"))?;
-        let invalid_utf8 = self.io_result(id, Err("InvalidUtf8"))?;
-        let write = self.io_result(id, Err("Write"))?;
-        let flush = self.io_result(id, Err("Flush"))?;
+        let ok = self.std_result(id, Ok("0"))?;
+        let invalid_utf8 = self.std_result(id, Err("InvalidUtf8"))?;
+        let write = self.std_result(id, Err("Write"))?;
+        let flush = self.std_result(id, Err("Flush"))?;
 
         let tag = self.names.enum_tag_member();
         let (dest, input) = params.split_last()?;
@@ -305,8 +305,8 @@ impl CodeGenerator<'_> {
             .collect::<Option<Vec<_>>>()?;
         if let Some(buffer) = buffer {
             let (data, len) = self.names.slice_members();
-            let error = self.io_result(id, Err("BufferTooSmall"))?;
-            let ok = self.io_result(id, Ok("(int64_t)sink.len"))?;
+            let error = self.std_result(id, Err("BufferTooSmall"))?;
+            let ok = self.std_result(id, Ok("(int64_t)sink.len"))?;
             lines.push(format!("{sink} sink = {{0}};"));
             lines.extend_from_slice(&pieces);
             lines.push(format!(
@@ -321,9 +321,9 @@ impl CodeGenerator<'_> {
         let drain = self.names.io.fmt_drain.as_ref()?;
         lines.push(format!("{sink} sink = {{ .drain = {drain} }};"));
         lines.extend(pieces);
-        let ok = self.io_result(id, Ok("0"))?;
-        let write = self.io_result(id, Err("Write"))?;
-        let flush = self.io_result(id, Err("Flush"))?;
+        let ok = self.std_result(id, Ok("0"))?;
+        let write = self.std_result(id, Err("Write"))?;
+        let flush = self.std_result(id, Err("Flush"))?;
         lines.extend([
             "switch (sink.drain(&sink)) {".to_owned(),
             format!("case 0: return {ok};"),
@@ -355,10 +355,20 @@ impl CodeGenerator<'_> {
         let lines = self
             .io_body(id, params)
             .expect("io leaves are checked for lowering before generation");
+        self.emit_replaced_body(id, params, &lines);
+    }
+
+    /// 同梱の宣言が持つ仮の本体の代わりに、`lines` を本体にします。
+    pub(super) fn emit_replaced_body(
+        &mut self,
+        id: FunctionId,
+        params: &[Parameter],
+        lines: &[String],
+    ) {
         let signature = self.format_signature(id, params);
         self.emit(&format!("{signature} {{"));
         self.indent_level += 1;
-        for line in &lines {
+        for line in lines {
             self.emit(line);
         }
         self.indent_level -= 1;

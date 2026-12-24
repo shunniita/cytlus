@@ -10,6 +10,8 @@ pub(crate) enum ConstRoot {
     Constant(ConstId),
     Function(FunctionId),
     ArrayLength(Span),
+    /// `alloc.fixed` の引数。
+    Capacity(Span),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

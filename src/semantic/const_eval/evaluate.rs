@@ -124,7 +124,10 @@ impl<'a> ConstEvaluator<'a> {
         body: &TypedConstBody,
         budget: &mut Budget,
     ) -> Result<TypedScalar, EvalFailure> {
-        debug_assert!(matches!(body.owner, ConstRoot::ArrayLength(_)));
+        debug_assert!(matches!(
+            body.owner,
+            ConstRoot::ArrayLength(_) | ConstRoot::Capacity(_)
+        ));
         self.evaluate_body(body, budget)
     }
 

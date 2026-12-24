@@ -27,9 +27,20 @@ fn ready_integer(value: ConstantValue) -> i128 {
 fn checked(source: &str) -> (Program, ConstIndex, Vec<TypedConstBody>) {
     let program = parse(source);
     let mut errors = Vec::new();
-    let index = ConstIndex::collect(&program, &mut errors);
-    let bodies =
-        check::check_declarations(&program, &index, &mut Budget::default(), &mut errors).bodies;
+    let index = ConstIndex::collect(
+        &program,
+        program.const_syntax.as_ref().unwrap(),
+        &mut errors,
+    );
+    let bodies = check::check_declarations(
+        &program,
+        program.const_syntax.as_ref().unwrap(),
+        &index,
+        None,
+        &mut Budget::default(),
+        &mut errors,
+    )
+    .bodies;
     assert!(errors.is_empty(), "{source}: {errors:?}");
     (program, index, bodies)
 }
@@ -71,7 +82,11 @@ fn saturating_operations_charge_both_children_and_the_binary_step() {
         for allowed in [2, 3] {
             let program = parse(&source);
             let mut errors = Vec::new();
-            let index = ConstIndex::collect(&program, &mut errors);
+            let index = ConstIndex::collect(
+                &program,
+                program.const_syntax.as_ref().unwrap(),
+                &mut errors,
+            );
             let mut budget = Budget {
                 limits: Limits {
                     nodes: allowed,
@@ -79,7 +94,14 @@ fn saturating_operations_charge_both_children_and_the_binary_step() {
                 },
                 ..Budget::default()
             };
-            check::check_declarations(&program, &index, &mut budget, &mut errors);
+            check::check_declarations(
+                &program,
+                program.const_syntax.as_ref().unwrap(),
+                &index,
+                None,
+                &mut budget,
+                &mut errors,
+            );
             if allowed == 2 {
                 assert!(
                     errors.iter().any(|error| error.message
@@ -152,9 +174,20 @@ fn array_length_api_keeps_known_invalid_origins_without_secondary_diagnostics() 
         );
         let program = parse(&source);
         let mut errors = Vec::new();
-        let index = ConstIndex::collect(&program, &mut errors);
+        let index = ConstIndex::collect(
+            &program,
+            program.const_syntax.as_ref().unwrap(),
+            &mut errors,
+        );
         let mut budget = Budget::default();
-        let checked = check::check_declarations(&program, &index, &mut budget, &mut errors);
+        let checked = check::check_declarations(
+            &program,
+            program.const_syntax.as_ref().unwrap(),
+            &index,
+            None,
+            &mut budget,
+            &mut errors,
+        );
         let invalid = dependencies::validate(
             &program,
             &index,
@@ -496,7 +529,11 @@ fn frames_and_exponential_work_stop_without_recursive_host_calls() {
 fn declarations_and_array_roots_share_static_and_dynamic_compilation_budgets() {
     let program = parse("const A: i32 = 1; fn f() { let a: [i32; 1 + 2] = [1]; }");
     let mut errors = Vec::new();
-    let index = ConstIndex::collect(&program, &mut errors);
+    let index = ConstIndex::collect(
+        &program,
+        program.const_syntax.as_ref().unwrap(),
+        &mut errors,
+    );
     let mut budget = Budget {
         limits: Limits {
             nodes: 3,
@@ -505,7 +542,15 @@ fn declarations_and_array_roots_share_static_and_dynamic_compilation_budgets() {
         },
         ..Budget::default()
     };
-    let bodies = check::check_declarations(&program, &index, &mut budget, &mut errors).bodies;
+    let bodies = check::check_declarations(
+        &program,
+        program.const_syntax.as_ref().unwrap(),
+        &index,
+        None,
+        &mut budget,
+        &mut errors,
+    )
+    .bodies;
     let expression = program
         .const_syntax
         .as_ref()
@@ -630,7 +675,11 @@ fn long_constant_chains_use_bounded_frames_and_cycle_reports_keep_every_declarat
 fn static_node_budget_visits_roots_in_original_source_order() {
     let program = parse("const fn early() -> i32 { return 1; } const LATE: i32 = 2;");
     let mut errors = Vec::new();
-    let index = ConstIndex::collect(&program, &mut errors);
+    let index = ConstIndex::collect(
+        &program,
+        program.const_syntax.as_ref().unwrap(),
+        &mut errors,
+    );
     let mut budget = Budget {
         limits: Limits {
             nodes: 1,
@@ -638,7 +687,15 @@ fn static_node_budget_visits_roots_in_original_source_order() {
         },
         ..Budget::default()
     };
-    let bodies = check::check_declarations(&program, &index, &mut budget, &mut errors).bodies;
+    let bodies = check::check_declarations(
+        &program,
+        program.const_syntax.as_ref().unwrap(),
+        &index,
+        None,
+        &mut budget,
+        &mut errors,
+    )
+    .bodies;
     assert_eq!(bodies.len(), 1);
     assert_eq!(
         bodies[0].owner,

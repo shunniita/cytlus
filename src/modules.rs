@@ -260,6 +260,7 @@ pub struct LoadedProgram {
     pub sources: SourceMap,
     /// This load's bundled io identity is independent of diagnostic paths.
     pub bundled_io_module: Option<ModuleId>,
+    pub bundled_alloc_module: Option<ModuleId>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -359,6 +360,7 @@ enum ModuleInput<'a> {
     BundledStd,
     BundledBytes,
     BundledIo(&'a str),
+    BundledAlloc,
 }
 
 #[derive(Default)]
@@ -381,6 +383,7 @@ struct Loader<'a> {
     profile: TargetProfile,
     bundled_io_source: &'a str,
     bundled_io_module: Option<ModuleId>,
+    bundled_alloc_module: Option<ModuleId>,
     source_map: SourceMap,
     diagnostics: Vec<Diagnostic>,
     loaded_order: Vec<String>,
@@ -430,6 +433,7 @@ impl<'a> Loader<'a> {
             profile,
             bundled_io_source: include_str!("stdlib/io.cyt"),
             bundled_io_module: None,
+            bundled_alloc_module: None,
             source_map: SourceMap::new(),
             diagnostics: Vec::new(),
             loaded_order: Vec::new(),
@@ -459,6 +463,7 @@ impl<'a> Loader<'a> {
             Ok(false) if name == "io" && self.profile == TargetProfile::Hosted => {
                 ModuleInput::BundledIo(self.bundled_io_source)
             }
+            Ok(false) if name == "alloc" => ModuleInput::BundledAlloc,
             Ok(false) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
@@ -510,6 +515,7 @@ impl<'a> Loader<'a> {
             ModuleInput::BundledStd => ("/stdlib/std.cyt", "/stdlib/std.cyt"),
             ModuleInput::BundledBytes => ("/stdlib/bytes.cyt", "/stdlib/bytes.cyt"),
             ModuleInput::BundledIo(_) => (BUNDLED_IO_PATH, BUNDLED_IO_PATH),
+            ModuleInput::BundledAlloc => ("/stdlib/alloc.cyt", "/stdlib/alloc.cyt"),
         };
 
         // 循環 import: 現在探索中の経路に同一ファイルが存在する場合は循環として報告する
@@ -565,6 +571,8 @@ impl<'a> Loader<'a> {
             self.bundled_std = Some(mod_id);
         } else if matches!(input, ModuleInput::BundledIo(_)) {
             self.bundled_io_module = Some(mod_id);
+        } else if matches!(input, ModuleInput::BundledAlloc) {
+            self.bundled_alloc_module = Some(mod_id);
         }
         self.loaded_order.push(file_name.to_string());
         self.active_chain.push(ActiveModule {
@@ -595,6 +603,16 @@ impl<'a> Loader<'a> {
                     include_str!("stdlib/std.cyt").to_owned(),
                     "<cytlus:std>".to_owned(),
                 ));
+            }
+            ModuleInput::BundledAlloc => {
+                let source = match self.profile {
+                    TargetProfile::Hosted => concat!(
+                        include_str!("stdlib/alloc.cyt"),
+                        include_str!("stdlib/alloc_heap.cyt")
+                    ),
+                    TargetProfile::Freestanding => include_str!("stdlib/alloc.cyt"),
+                };
+                return Some((source.to_owned(), "<cytlus:alloc>".to_owned()));
             }
             ModuleInput::BundledBytes => {
                 return Some((
@@ -792,6 +810,21 @@ impl<'a> Loader<'a> {
                 .direct_imports
                 .contains_key(&(import.module, import.name.token.span))
         });
+        if self.profile == TargetProfile::Freestanding
+            && let Some(alloc) = self.bundled_alloc_module
+        {
+            let aliases = crate::io_format::io_aliases(&program, alloc);
+            self.diagnostics.extend(
+                references::heap_references(&program, &aliases)
+                    .into_iter()
+                    .map(|(span, name)| {
+                        Diagnostic::new(
+                            format!("`{name}` is not available in freestanding output"),
+                            span,
+                        )
+                    }),
+            );
+        }
         if self.source_map.files().is_empty() {
             self.source_map.push(self.root_path, "");
         }
@@ -800,8 +833,10 @@ impl<'a> Loader<'a> {
             program,
             sources: std::mem::take(&mut self.source_map),
             bundled_io_module: self.bundled_io_module,
+            bundled_alloc_module: self.bundled_alloc_module,
         };
         loaded.sources.bundled_io_module = loaded.bundled_io_module;
+        loaded.sources.bundled_alloc_module = loaded.bundled_alloc_module;
         (loaded, bundled_std, matches)
     }
 }

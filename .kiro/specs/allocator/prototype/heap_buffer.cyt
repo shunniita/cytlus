@@ -1,0 +1,58 @@
+import std;
+extern "C" fn sh_alloc(n: i64) -> u64;
+extern "C" fn sh_resize(a: u64, n: i64) -> u64;
+extern "C" fn sh_free(a: u64);
+extern "C" fn sh_live() -> i32;
+extern "C" fn sh_set(a: u64, i: i64, v: u8);
+extern "C" fn sh_get(a: u64, i: i64) -> u8;
+enum AllocError { OutOfMemory }
+#[move] struct Block { addr: u64, len: i64 }
+trait Allocator {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<Block, AllocError>;
+    fn resize(self: &mut Self, b: &mut Block, n: i64) -> std.Result<Unit, AllocError>;
+    fn free(self: &mut Self, b: Block);
+}
+struct Heap { count: i64 }
+impl Allocator for Heap {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<Block, AllocError> {
+        let p = sh_alloc(n);
+        if p == 0 { return std.Result::<Block, AllocError>::Err(AllocError::OutOfMemory()); }
+        self.count += 1;
+        return std.Result::<Block, AllocError>::Ok(Block { addr: p, len: n });
+    }
+    fn resize(self: &mut Self, b: &mut Block, n: i64) -> std.Result<Unit, AllocError> {
+        let p = sh_resize(b.addr, n);
+        if p == 0 { return std.Result::<Unit, AllocError>::Err(AllocError::OutOfMemory()); }
+        b.addr = p; b.len = n;
+        return std.Result::<Unit, AllocError>::Ok(());
+    }
+    fn free(self: &mut Self, b: Block) { sh_free(b.addr); self.count -= 1; }
+}
+#[move] struct Buf { block: Block, used: i64 }
+fn buf_new<A: Allocator>(a: &mut A, cap: i64) -> std.Result<Buf, AllocError> {
+    let b = a.alloc(cap)?;
+    return std.Result::<Buf, AllocError>::Ok(Buf { block: b, used: 0 });
+}
+fn push<A: Allocator>(a: &mut A, s: &mut Buf, v: u8) -> std.Result<Unit, AllocError> {
+    if s.used == s.block.len { a.resize(&mut s.block, s.block.len * 2)?; }
+    sh_set(s.block.addr, s.used, v);
+    s.used += 1;
+    return std.Result::<Unit, AllocError>::Ok(());
+}
+fn buf_free<A: Allocator>(a: &mut A, s: Buf) { let Buf { block: b, used: _ } = s; a.free(b); }
+fn val(r: std.Result<i64, AllocError>) -> i64 { return match (r) { std.Result::Ok(v) => v, std.Result::Err(_) => -1 }; }
+fn run<A: Allocator>(a: &mut A, n: i64) -> std.Result<i64, AllocError> {
+    let mut s = buf_new(&mut a, 2)?;
+    defer buf_free(&mut a, s);
+    let mut i = 0i64;
+    while i < n { push(&mut a, &mut s, 7)?; i += 1; }
+    return std.Result::<i64, AllocError>::Ok(s.used);
+}
+fn main() -> i32 {
+    let mut h = Heap { count: 0 };
+    if val(run(&mut h, 20)) != 20 { return 1; }
+    if sh_live() != 0 || h.count != 0 { return 2; }
+    if val(run(&mut h, 5000)) != -1 { return 3; }
+    if sh_live() != 0 || h.count != 0 { return 4; }
+    return 0;
+}

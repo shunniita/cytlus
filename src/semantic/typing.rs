@@ -25,7 +25,7 @@ use crate::semantic::{
 };
 use crate::token::{Token, TokenType};
 use crate::types::{
-    ArithmeticPlan, ArrayAssignPlan, ArrayLiteralValuePlan, BitwiseOp, BitwisePlan,
+    ArithmeticPlan, ArrayAssignPlan, ArrayLiteralValuePlan, BitwiseOp, BitwisePlan, BlockAccess,
     BoundArithmetic, BoundsLength, BoundsSite, CIntSign, CallOperandKey, CallResultPlan, CastPlan,
     CheckedOp, FloatEmission, FloatOp, FloatPlan, FloatWidth, FunctionId, IntWidth,
     IntegerEmission, NamedTypeId, ParameterPassing, ParameterType, PlaceAnchor, ReferenceAccess,
@@ -3483,6 +3483,9 @@ fn type_slice_argument(
     assert_eq!(access, *expected_access);
     let (base, range) = slice_parts(place);
     let source = reference_place(amp, access, base, true, typed, cx);
+    let lends_block = source
+        .as_ref()
+        .is_some_and(|(ty, _)| cx.globals.is_block(ty));
     let ends =
         range.map(|(start, end, _)| (type_subslice_end(start, cx), type_subslice_end(end, cx)));
     let (source, mut reference) = source?;
@@ -3494,6 +3497,7 @@ fn type_slice_argument(
         ResolvedType::Slice { access, .. } => {
             Some(crate::types::SubsliceSource::Slice { access: *access })
         }
+        _ if lends_block => Some(crate::types::SubsliceSource::Block),
         _ => None,
     };
     let (element, kind) = match source {
@@ -3512,6 +3516,10 @@ fn type_slice_argument(
                 assert_eq!(access, ReferenceAccess::Shared);
                 ReferenceArgumentKind::SharedSliceReborrow
             },
+        ),
+        _ if lends_block => (
+            Box::new(primitive_type("u8").expect("u8 is a primitive type")),
+            ReferenceArgumentKind::BlockSlice,
         ),
         _ => {
             cx.report(
@@ -3564,8 +3572,17 @@ fn type_slice_argument(
             source: subslice_source.expect("slice source is checked"),
         }
     } else {
+        if kind == ReferenceArgumentKind::BlockSlice {
+            reference.anchors.push(PlaceAnchor {
+                access: base.span(),
+                ty: source_type,
+            });
+        }
         kind
     };
+    if lends_block {
+        super::allocator::record_block_access(argument, base, BlockAccess::Range, cx);
+    }
     let ty = destination.clone();
     reference.ty = ty.clone();
     reference.kind = kind;
@@ -3706,12 +3723,17 @@ fn reference_place(
         return None;
     }
     let AssignTarget::Place { root, part } = assignment_place(place) else {
-        if typed.is_none() {
-            if allow_slice && matches!(place, Expression::ArrayLiteral { .. }) {
+        let ty = match typed {
+            None if allow_slice && matches!(place, Expression::ArrayLiteral { .. }) => {
                 check_without_array_context(place, cx);
-            } else {
-                operand_type(place, None, cx);
+                None
             }
+            None => operand_type(place, None, cx),
+            typed => typed,
+        };
+        if allow_slice && ty.is_some_and(|ty| cx.globals.is_block(&ty)) {
+            super::allocator::record_block_access(place.span(), place, BlockAccess::Range, cx);
+            return None;
         }
         cx.report("reference argument requires a place".to_string(), amp);
         return None;
@@ -3726,6 +3748,14 @@ fn reference_place(
     if is_slice_length(place, cx) {
         cx.report(
             "reference argument requires a place; slice length is not a place".to_string(),
+            amp,
+        );
+        return None;
+    }
+    if super::allocator::is_block_length(place.span(), cx) {
+        cx.report(
+            "reference argument requires a place; the length of an `alloc.Block` is not a place"
+                .to_string(),
             amp,
         );
         return None;
@@ -4264,6 +4294,12 @@ fn type_call(
         }
         CallSignature::Rejected => None,
     };
+    if let (Some(signature), [capacity]) = (&signature, arguments)
+        && let Some(alloc) = &cx.globals.alloc
+        && alloc.creates_fixed(id)
+    {
+        return super::allocator::type_fixed_call(call, id, signature, capacity, cx);
+    }
     check_call_arguments(
         call,
         Some(id),
@@ -4589,7 +4625,7 @@ fn type_callback_argument(
     true
 }
 
-fn finish_typed_call(
+pub(super) fn finish_typed_call(
     site: Span,
     callee: Option<FunctionId>,
     signature: &FunctionSignature,
@@ -6010,6 +6046,9 @@ fn type_index_access(
     };
     let index_type = operand_type(index, None, cx);
 
+    let is_block = array_type
+        .as_ref()
+        .is_some_and(|ty| cx.globals.is_block(ty));
     let element = match &array_type {
         Some(ResolvedType::Array { element, .. }) => Some(element.as_ref().clone()),
         Some(ResolvedType::Slice { element, .. }) => Some(element.as_ref().clone()),
@@ -6017,6 +6056,10 @@ fn type_index_access(
             width: IntWidth::W8,
             signed: false,
         }),
+        Some(_) if is_block => {
+            super::allocator::record_block_access(chain, array, BlockAccess::Element, cx)
+                .then(|| primitive_type("u8").expect("u8 is a primitive type"))
+        }
         Some(other) => {
             let name = cx.show(other);
             cx.report(format!("indexing does not accept `{name}`"), array.span());
@@ -6068,7 +6111,13 @@ fn type_index_access(
                 };
                 cx.bounds_sites.push((chain, site));
             }
-            if matches!(array_type, ResolvedType::Slice { .. })
+            // 定数の添字も実行時の検査を持つと、後続の引数が解放する前に値を読む計画になる。
+            let dynamic = match array_type {
+                ResolvedType::Slice { .. } => Some(("slice", BoundsLength::Slice(array.span()))),
+                _ if is_block => Some(("block", BoundsLength::Block(array.span()))),
+                _ => None,
+            };
+            if let Some((name, length)) = dynamic
                 && cx.diagnostics.len() == before
                 && cx.matches.coverage_diagnostics.len() == coverage_before
             {
@@ -6076,7 +6125,7 @@ fn type_index_access(
                     && value < 0
                 {
                     cx.report(
-                        format!("slice index `{value}` cannot be negative"),
+                        format!("{name} index `{value}` cannot be negative"),
                         index.span(),
                     );
                     return TypeResult::Poisoned;
@@ -6087,7 +6136,7 @@ fn type_index_access(
                         signed: index_type
                             .as_ref()
                             .is_some_and(ResolvedType::is_signed_integer),
-                        length: BoundsLength::Slice(array.span()),
+                        length,
                     },
                 ));
             }
@@ -6260,6 +6309,20 @@ fn type_member_of(
         return TypeResult::Known(field_type);
     }
 
+    if member.value == "len" && cx.globals.is_block(&object_type) {
+        if !super::allocator::record_block_access(chain, object, BlockAccess::Length, cx) {
+            return TypeResult::Poisoned;
+        }
+        return TypeResult::Known(primitive_type("i64").expect("i64 is a primitive type"));
+    }
+    if super::allocator::report_internal_use(
+        id,
+        &format!("does not expose field `{}`", member.value),
+        member.token.span,
+        cx,
+    ) {
+        return TypeResult::Poisoned;
+    }
     if let Some(schema) = cx.schema(id) {
         let message = format!("`{}` has no field `{}`", schema.name, member.value);
         cx.report(message, member.token.span);
@@ -6363,6 +6426,14 @@ fn type_struct_literal(
         }
     };
 
+    let id = id.filter(|&id| {
+        !super::allocator::report_internal_use(
+            id,
+            "cannot be constructed directly",
+            name.token.span,
+            cx,
+        )
+    });
     if let Some(struct_id) = id {
         cx.struct_literals.record(literal, struct_id);
     }
@@ -6801,13 +6872,7 @@ fn type_assign(
         check_without_array_context(value, cx);
         return TypeResult::Poisoned;
     };
-    // `str` の内容は束縛の可変性によらず不変なので、可変性の診断より先に拒否する。
-    if cx.strings.index_at(left.span()).is_some() || cx.strings.is_length(left.span()) {
-        let ty = projected_text_type(left, cx);
-        cx.report(
-            format!("the bytes and length of a `{ty}` cannot be assigned"),
-            left.span(),
-        );
+    if report_unassignable_projection(left, cx) {
         operand_type(value, Some(&target), cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
@@ -6916,13 +6981,7 @@ fn type_compound_assign(
         return TypeResult::Poisoned;
     };
 
-    // `str` の内容は束縛の可変性によらず不変なので、可変性の診断より先に拒否する。
-    if cx.strings.index_at(left.span()).is_some() || cx.strings.is_length(left.span()) {
-        let ty = projected_text_type(left, cx);
-        cx.report(
-            format!("the bytes and length of a `{ty}` cannot be assigned"),
-            left.span(),
-        );
+    if report_unassignable_projection(left, cx) {
         operand_type(right, Some(&left_ty), cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
@@ -7080,6 +7139,21 @@ fn type_compound_assign(
     TypeResult::Known(ResolvedType::Unit)
 }
 
+/// 束縛の可変性によらず代入できない場所なので、可変性の診断より先に拒否します。
+fn report_unassignable_projection(place: &Expression, cx: &mut TypingContext<'_>) -> bool {
+    let span = place.span();
+    let message = if cx.strings.index_at(span).is_some() || cx.strings.is_length(span) {
+        let ty = projected_text_type(place, cx);
+        format!("the bytes and length of a `{ty}` cannot be assigned")
+    } else if super::allocator::is_block_length(span, cx) {
+        "the length of an `alloc.Block` cannot be assigned; change it with `resize`".to_string()
+    } else {
+        return false;
+    };
+    cx.report(message, span);
+    true
+}
+
 fn report_slice_assignment(place: &Expression, cx: &mut TypingContext<'_>) {
     cx.report(
         "the body and length of a slice cannot be assigned".to_string(),
@@ -7182,11 +7256,13 @@ fn place_anchors(
                 let array_ty = project(array, root, cx, include_static, anchors);
                 let element = match array_ty {
                     ResolvedType::Array { element, .. } | ResolvedType::Slice { element, .. } => {
-                        element
+                        *element
                     }
-                    _ => panic!("typed assignment index base was not an array or slice"),
+                    ty if cx.globals.is_block(&ty) => {
+                        primitive_type("u8").expect("u8 is a primitive type")
+                    }
+                    _ => panic!("typed assignment index base was not an array, slice or block"),
                 };
-                let element = *element;
                 if include_static
                     || !matches!(
                         index.as_ref(),
@@ -7449,6 +7525,7 @@ mod tests {
     ) -> ResolvedGlobals {
         ResolvedGlobals {
             io: None,
+            alloc: None,
             callback_functions: HashSet::new(),
             extern_layouts: HashMap::new(),
             nullable_opaque_returns: HashMap::new(),
