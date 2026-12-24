@@ -1,0 +1,5 @@
+#[export] fn heap_case() -> i32 {
+    let mut a = alloc.heap();
+    match (evaluated(&mut a)) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 26; }, };
+    return 8;
+}

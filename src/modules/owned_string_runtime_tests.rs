@@ -177,3 +177,11 @@ fn actual_bundled_owned_string_comparison() {
         include_str!("../stdlib/string.cyt").to_owned(),
     );
 }
+
+#[test]
+fn actual_bundled_owned_string_protection() {
+    run_fixture(
+        "protection",
+        include_str!("../stdlib/string.cyt").to_owned(),
+    );
+}

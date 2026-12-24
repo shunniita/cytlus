@@ -312,3 +312,6 @@ mod decode;
 
 #[path = "owned_string_foreach_tests.rs"]
 mod foreach;
+
+#[path = "owned_string_protection_tests.rs"]
+mod protection;

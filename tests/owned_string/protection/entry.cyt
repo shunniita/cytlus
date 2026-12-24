@@ -1,0 +1,39 @@
+import string; import alloc; import std;
+extern "C" fn note(value: i64);
+fn comparison(value: bool, done: Unit) { done; if value { note(1); } else { note(0); } }
+fn indexed(value: u8, done: Unit) { done; note(value as i64); }
+fn evaluated<A: alloc.Allocator>(a: &mut A) -> std.Result<Unit, alloc.Error> {
+    let mut s = string.create(&mut a, 4)?;
+    string.push(&mut a, &mut s, "abc")?;
+    comparison(s == "abc", string.free(&mut a, s));
+    let mut second = string.create(&mut a, 4)?;
+    string.push(&mut a, &mut second, "Z")?;
+    indexed(second[0], string.free(&mut a, second));
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn text(v: strview) { note(v.len); }
+fn bytes(v: &[u8]) { note(v.len); }
+fn scopes(a: &mut alloc.Fixed, empty: bool) -> std.Result<Unit, alloc.Error> {
+    let mut s = string.create(&mut a, 8)?;
+    let mut other = string.create(&mut a, 8)?;
+    if !empty { string.push(&mut a, &mut s, "abc")?; }
+    text(&s); bytes(&s.bytes); bytes(&s.bytes[0..0]);
+    if let sub = s[0..0] { defer text(sub); string.push(&mut a, &mut other, "x")?; } else { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    if let sub = s[99..99] { text(sub); } else { string.clear(&mut s); }
+    string.push(&mut a, &mut s, "Z")?;
+    for c in s { defer note((c as u32) as i64); string.clear(&mut other); }
+    string.clear(&mut s); text(&s);
+    string.reserve(&mut a, &mut s, 1)?;
+    string.free(&mut a, s); string.free(&mut a, other);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+#[export] fn run_case(mode: i64) -> i32 {
+    let mut a = alloc.fixed(64);
+    if mode == 1 { match (a.alloc(0)) { std.Result::Ok(b) => { note(b[0] as i64); a.free(b); }, std.Result::Err(_) => { return 22; }, }; }
+    else {
+        match (evaluated(&mut a)) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 23; }, };
+        match (scopes(&mut a, true)) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 24; }, };
+        match (scopes(&mut a, false)) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 25; }, };
+    }
+    alloc.finish(a); return 7;
+}
