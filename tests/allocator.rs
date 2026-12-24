@@ -544,3 +544,9 @@ mod fixed;
 
 #[path = "allocator/programs.rs"]
 mod programs;
+
+#[path = "allocator/owners.rs"]
+mod owners;
+
+#[path = "allocator/profiles.rs"]
+mod profiles;

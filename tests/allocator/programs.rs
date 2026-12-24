@@ -81,12 +81,12 @@ const BOTH: &str = "import alloc; import std;
         return once();
     }";
 
-fn generate(source: &str, profile: TargetProfile) -> String {
+pub(super) fn generate(source: &str, profile: TargetProfile) -> String {
     compile_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", source)]), profile)
         .unwrap_or_else(|failure| panic!("{profile:?}: {:?}", failure.diagnostics))
 }
 
-fn write_c(label: &str, c: &str) -> PathBuf {
+pub(super) fn write_c(label: &str, c: &str) -> PathBuf {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/allocator-programs");
     std::fs::create_dir_all(&directory).unwrap();
     let path = directory.join(format!("{label}.c"));
@@ -94,7 +94,7 @@ fn write_c(label: &str, c: &str) -> PathBuf {
     path
 }
 
-fn succeed(command: &mut Command) -> String {
+pub(super) fn succeed(command: &mut Command) -> String {
     let output = command.output().unwrap();
     assert!(
         output.status.success(),
@@ -106,7 +106,7 @@ fn succeed(command: &mut Command) -> String {
 }
 
 /// 利用できる GCC・Clang の O0 と O2 を並行して回します。
-fn each_compiler(run: impl Fn(&str, &str) + Sync) {
+pub(super) fn each_compiler(run: impl Fn(&str, &str) + Sync) {
     let compilers: Vec<_> = ["gcc", "clang"]
         .into_iter()
         .filter(|compiler| {
@@ -125,7 +125,11 @@ fn each_compiler(run: impl Fn(&str, &str) + Sync) {
     });
 }
 
-fn compiler_command(compiler: &str, optimization: &str, profile: TargetProfile) -> Command {
+pub(super) fn compiler_command(
+    compiler: &str,
+    optimization: &str,
+    profile: TargetProfile,
+) -> Command {
     let mut command = Command::new(compiler);
     command.args([
         "-std=c99",
