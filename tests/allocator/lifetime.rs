@@ -79,7 +79,7 @@ const SOURCE: &str = r#"import alloc; import std;
         alloc.finish(b);
     }
 
-        fn leaked(n: i64) {
+    fn leaked(n: i64) {
         let mut a = alloc.fixed(16);
         a.alloc(n);
         note(1);

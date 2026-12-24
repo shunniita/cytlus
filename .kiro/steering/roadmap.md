@@ -28,7 +28,7 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 | 1 | `char-type` | `char` 型と文字リテラル `'a'`、エスケープ、比較、`match` の pattern、`u32` との相互変換（範囲外は失敗）、`io` での出力 |
 | 1.5 | `c-internal-linkage` | 公開の `main` と `#[export]` 以外の定義済み関数を内部リンケージで出力し、到達しない関数は root module からも除く。2026-12-22 に [PR #14](https://github.com/shunniita/cytlus/pull/14) で main に統合。[要件](../specs/c-internal-linkage/requirements.md)・[検証記録](../specs/c-internal-linkage/verification.md) |
 | 2 | `str-operations` | 文字境界を検査した部分文字列と UTF-8 検査済みの `&[u8]` を成功分岐で借用文字列として扱う。文字単位の走査と辞書順比較も含む。[要件](../specs/str-operations/requirements.md)。2026-12-22に文字単位の走査と辞書順比較を[PR #16](https://github.com/shunniita/cytlus/pull/16)で部分統合。部分文字列と UTF-8 検査は2026-12-23に[PR #18](https://github.com/shunniita/cytlus/pull/18)で統合。[検証記録](../specs/str-operations/verification.md) |
-| 3 | `allocator` | allocator の型と確保・解放の契約、hosted用の同梱 allocator、固定領域から確保する allocator。2026-12-24に全タスクの実装とローカル検証を終えた。[要件](../specs/allocator/requirements.md)・[設計](../specs/allocator/design.md)・[検証記録](../specs/allocator/verification.md) |
+| 3 | `allocator` | allocator の型と確保・解放の契約、hosted用の同梱 allocator、固定領域から確保する allocator。2026-12-24に実装を終え、最後の標準検証を残す。[要件](../specs/allocator/requirements.md)・[設計](../specs/allocator/design.md)・[検証記録](../specs/allocator/verification.md) |
 | 4 | `owned-string` | 所有する文字列型。allocator から確保して伸ばし、追加・`str` としての読み出し・解放を行う |
 
 `char-type` は 2026-12-21 に全タスクの実装とローカル検証を終えた。Windows と WSL Ubuntu の標準検証・文書検査が同じ版で成功し、開始版との生成 C の比較（2,348件）に差分はない。作業の中で、参照されない std の関数を意味解析の前に関数単位で省く仕組みを入れた（std に関数を足しても、それを参照しないプログラムの生成 C は変わらない）。[検証記録](../specs/char-type/verification.md)
