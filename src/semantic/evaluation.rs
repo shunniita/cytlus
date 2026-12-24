@@ -457,8 +457,10 @@ fn intrinsic_sensitive(expression: &Expression, model: &super::SemanticModel) ->
             model.strings().index_at(expression.span()).is_some()
                 || runtime_bounds(model, expression.span())
         }
-        Expression::ReferenceArgument { .. }
-        | Expression::Identifier(_)
+        Expression::ReferenceArgument { .. } => model
+            .reference_argument_at(expression.span())
+            .is_some_and(|reference| reference.kind == ReferenceArgumentKind::OwnedStringView),
+        Expression::Identifier(_)
         | Expression::IntegerLiteral { .. }
         | Expression::FloatLiteral { .. }
         | Expression::UnitLiteral { .. }
@@ -1033,7 +1035,7 @@ impl EvaluationPlanner<'_> {
                     );
                     true
                 } else {
-                    sensitive
+                    sensitive || reference.kind == ReferenceArgumentKind::OwnedStringView
                 }
             }
             Expression::Prefix { right, .. } => {
@@ -1212,7 +1214,12 @@ impl EvaluationPlanner<'_> {
             }
             let call_operand = method_operand(expression, index);
             let reference = operand_reference(self.model, call_operand, operand.span);
-            if reference.is_some_and(|reference| reference.kind != ReferenceArgumentKind::Address) {
+            if reference.is_some_and(|reference| {
+                !matches!(
+                    reference.kind,
+                    ReferenceArgumentKind::Address | ReferenceArgumentKind::OwnedStringView
+                )
+            }) {
                 assert_slice_type(&operand.ty);
             } else if operand.ty != ResolvedType::StrView {
                 assert_value_type(&operand.ty);
@@ -1786,6 +1793,8 @@ fn operand_capture(
     reference: Option<&ReferenceArgument>,
 ) -> OperandCapture {
     let storage = |role| operand_temp_key(call_operand, operand.span, role);
+    let reference =
+        reference.filter(|reference| reference.kind != ReferenceArgumentKind::OwnedStringView);
     match reference {
         Some(reference) if reference.kind != ReferenceArgumentKind::Address => {
             OperandCapture::SliceDescriptor {
@@ -2848,7 +2857,10 @@ fn validate_ordered_values(
                     reference_plan_input(reference_expression, implicit, model).1,
                     reference
                 );
-                if reference.kind != ReferenceArgumentKind::Address {
+                if reference.kind == ReferenceArgumentKind::OwnedStringView {
+                    assert_eq!(reference.ty, ResolvedType::StrView);
+                    assert_eq!(reference.access, ReferenceAccess::Shared);
+                } else if reference.kind != ReferenceArgumentKind::Address {
                     let ResolvedType::Slice { access, .. } = &reference.ty else {
                         panic!("slice descriptor requires a slice type");
                     };

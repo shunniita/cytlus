@@ -13,6 +13,7 @@ impl ValidatedProgram<'_> {
     }
     /// AST と本体ごとの型から独立に必要な計画を復元し、記録を生成前に照合します。
     pub(crate) fn check_string_plans(&self) {
+        self.check_string_views();
         if self.owned_string_type().is_none() {
             assert!(
                 self.semantic
@@ -43,6 +44,95 @@ impl ValidatedProgram<'_> {
         assert_eq!(
             recorded, planned,
             "internal error: inconsistent owned string access plans"
+        );
+    }
+    fn check_string_views(&self) {
+        use crate::types::{CallTarget, ParameterPassing, ReferenceAccess, ReferenceArgumentKind};
+        let mut recorded = HashMap::new();
+        for ((body, site), reference) in self.body_uses(|model| model.owned_string_views()) {
+            assert!(
+                recorded.insert((body, site), ()).is_none(),
+                "internal error: duplicate owned string view plan"
+            );
+            assert_eq!(
+                reference.ty,
+                ResolvedType::StrView,
+                "internal error: inconsistent owned string view type"
+            );
+            assert_eq!(
+                reference.access,
+                ReferenceAccess::Shared,
+                "internal error: inconsistent owned string view access"
+            );
+            assert_eq!(reference.kind, ReferenceArgumentKind::OwnedStringView);
+        }
+        let Some(owned) = self.owned_string_type().map(ResolvedType::Struct) else {
+            assert!(
+                recorded.is_empty(),
+                "internal error: owned string view has no bundled type"
+            );
+            return;
+        };
+        let mut planned = HashMap::new();
+        for (body, facts) in self.semantic.concrete_bodies() {
+            for expression in crate::semantic::body_expressions(self.body_ast(body).1) {
+                let Some(operands) = expression.call_operands() else {
+                    continue;
+                };
+                let Some((_, target)) = facts
+                    .calls
+                    .iter()
+                    .find(|(site, _)| *site == expression.span())
+                else {
+                    continue;
+                };
+                let parameters: Vec<_> = match target {
+                    CallTarget::Direct(id) => self
+                        .function_signature(*id)
+                        .params
+                        .iter()
+                        .map(|p| (p.ty.clone(), p.passing))
+                        .collect(),
+                    CallTarget::Callable {
+                        signature: ResolvedType::Function { parameters, .. },
+                        ..
+                    } => parameters
+                        .iter()
+                        .map(|ty| (ty.clone(), ParameterPassing::Value))
+                        .collect(),
+                    _ => unreachable!("validated callable has a function type"),
+                };
+                for (argument, (ty, passing)) in operands.zip(parameters) {
+                    if ty != ResolvedType::StrView || passing != ParameterPassing::Value {
+                        continue;
+                    }
+                    let Expression::ReferenceArgument { place, access, .. } = argument else {
+                        continue;
+                    };
+                    assert_eq!(
+                        *access,
+                        ReferenceAccess::Shared,
+                        "internal error: mutable owned string view expression"
+                    );
+                    let types: Vec<_> = facts
+                        .expression_types
+                        .iter()
+                        .filter(|(span, _)| *span == place.span())
+                        .collect();
+                    assert!(
+                        !types.is_empty() && types.iter().all(|(_, ty)| *ty == owned),
+                        "internal error: inconsistent owned string view base type"
+                    );
+                    assert!(
+                        planned.insert((body, argument.span()), ()).is_none(),
+                        "internal error: duplicate owned string view expression"
+                    );
+                }
+            }
+        }
+        assert_eq!(
+            recorded, planned,
+            "internal error: inconsistent owned string view plans"
         );
     }
     fn planned_string_access(

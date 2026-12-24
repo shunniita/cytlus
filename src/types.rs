@@ -132,6 +132,7 @@ pub enum ReferenceArgumentKind {
     SharedSliceReborrow,
     BlockSlice,
     StrBytes,
+    OwnedStringView,
     Subslice { source: SubsliceSource },
 }
 

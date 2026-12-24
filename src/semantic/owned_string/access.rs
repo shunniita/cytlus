@@ -8,6 +8,17 @@ impl ResolvedGlobals {
     }
 }
 impl SemanticModel {
+    pub(crate) fn owned_string_views(
+        &self,
+    ) -> impl Iterator<Item = (Span, &crate::types::ReferenceArgument)> {
+        self.references
+            .arguments
+            .iter()
+            .filter_map(|(site, _, reference)| {
+                (reference.kind == crate::types::ReferenceArgumentKind::OwnedStringView)
+                    .then_some((*site, reference))
+            })
+    }
     pub(crate) fn owned_string_binding(&self) -> Option<(ModuleId, StructId)> {
         self.string
             .as_ref()

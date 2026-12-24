@@ -1,0 +1,57 @@
+import string;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+extern "C" fn observe(data: &[u8], #[length_of(data)] length: i64);
+struct Holder { text: string.String, other: i64 }
+struct Number { value: i64 }
+fn inspect(v: strview) { observe(&v.bytes); }
+fn shared(s: &string.String) { inspect(&s); }
+fn mutable(s: &mut string.String) { inspect(&s); }
+fn number(v: strview) -> Number { return Number { value: v.len }; }
+fn marker() -> i64 { note(91); return 92; }
+fn pair(v: strview, tag: i64) { note(tag); inspect(v); }
+fn generic<T>(s: &string.String, tag: T) -> T { inspect(&s); return tag; }
+fn cycle(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> {
+    let empty = string.create(&mut a, 0)?;
+    inspect(&empty);
+    let mut s = string.create(&mut a, 16)?;
+    string.push(&mut a, &mut s, "A\0e\u{0301}😀")?;
+    inspect(&s);
+    let mut dst = string.create(&mut a, 16)?;
+    string.push(&mut a, &mut dst, &s)?;
+    inspect(&dst);
+    string.clear(&mut s);
+    inspect(&s);
+    string.push(&mut a, &mut s, "Z")?;
+    shared(&s);
+    let mut h = Holder { text: s, other: 11 };
+    mutable(&mut h.text);
+    pair(&h.text, marker());
+    note(number(&h.text).value);
+    generic::<i32>(&h.text, 0);
+    generic::<bool>(&h.text, true);
+    string.clear(&mut h.text);
+    inspect(&h.text);
+    string.free(&mut a, empty);
+    string.free(&mut a, dst);
+    let Holder { text: returned, .. } = h;
+    string.free(&mut a, returned);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+#[export] fn run_case(mode: i64) -> i32 {
+    let mut a = alloc.fixed(128);
+    if mode == 1 {
+        match (a.alloc(0)) {
+            std.Result::Ok(b) => { note(b[0] as i64); a.free(b); },
+            std.Result::Err(_) => { return 22; },
+        };
+    } else {
+        match (cycle(&mut a)) {
+            std.Result::Ok(_) => {},
+            std.Result::Err(_) => { return 23; },
+        };
+    }
+    alloc.finish(a);
+    return 7;
+}

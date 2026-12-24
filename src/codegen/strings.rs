@@ -163,6 +163,7 @@ mod tests {
     pub(super) fn names() -> StringNames {
         StringNames {
             checked_next_char: None,
+            owned_view: None,
             substring: None,
             ty: "cytlus_str".to_string(),
             bytes: "cytlus_bytes".to_string(),

@@ -131,3 +131,228 @@ fn ordinary_same_name_quantities_still_support_updates_and_references() {
         compile(main, STRING, profile).unwrap();
     }
 }
+
+#[test]
+fn owned_string_whole_view_accepts_bound_places_and_preserves_references() {
+    let main = r#"import string; import alloc; import std;
+        struct Holder { text: string.String }
+        fn show(v: strview) -> i64 { return v.len; }
+        fn read(s: &string.String) -> i64 { return show(&s); }
+        fn mutable(s: &mut string.String) -> i64 { return show(&s); }
+        fn field(h: &Holder) -> i64 { return show(&h.text); }
+        fn ordinary(s: &string.String) -> i64 { return read(&s); }
+        fn append(a: &mut alloc.Fixed, target: &mut string.String, source: &string.String) -> std.Result<Unit, alloc.Error> {
+            string.push(&mut a, &mut target, &source)?;
+            string.clear(&mut target);
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        fn main() {}"#;
+    for profile in PROFILES {
+        compile(main, STRING, profile).unwrap();
+    }
+}
+
+#[test]
+fn owned_string_whole_view_rejections_have_exact_diagnostics() {
+    let definitions = "fn show(v: strview) {} fn both(v: strview, u: Unit) {} fn take(v: str) {}";
+    for (statement, marked) in [("show(@s);", "s"), ("show(@&mut s);", "&mut s")] {
+        rejects(
+            &format!("{definitions} fn f(s: &mut string.String) {{ {statement} }}"),
+            marked,
+            "borrow a `string.String` with `&` for a `strview` parameter",
+        );
+    }
+    for (statement, marked, message) in [
+        (
+            "string.push(&mut a, &mut s, @&s);",
+            "&s",
+            "overlapping reference arguments are not allowed when either is mutable",
+        ),
+        (
+            "both(@&s, string.clear(&mut s));",
+            "&s",
+            "place overlaps a mutable reference call in the same full expression",
+        ),
+        (
+            "both(@&s, string.free(&mut a, s));",
+            "&s",
+            "reference argument overlaps a move in another argument of the same call",
+        ),
+        (
+            "take(@&s);",
+            "&s",
+            "reference argument cannot be passed to a value parameter",
+        ),
+        (
+            "show(&s); string.free(&mut a, s); show(&@s);",
+            "s",
+            "use of moved value",
+        ),
+        (
+            "show(&s); string.free(&mut a, s); string.free(&mut a, @s);",
+            "s",
+            "use of moved value",
+        ),
+        ("let moved = keep(s); show(&@s);", "s", "use of moved value"),
+    ] {
+        rejects(
+            &format!(
+                "{definitions} fn keep<T>(x: T) -> T {{ return x; }} fn f(a: &mut alloc.Fixed, original: string.String) {{ let mut s = original; {statement} }}"
+            ),
+            marked,
+            message,
+        );
+    }
+}
+
+#[test]
+fn owned_string_whole_view_rejects_temporary_and_temporary_field() {
+    for place in ["make()", "make_holder().text"] {
+        rejects(
+            &format!(
+                "struct Holder {{ text: string.String }} fn make() -> string.String {{ return make(); }} fn make_holder() -> Holder {{ return Holder {{ text: make() }}; }} fn show(v: strview) {{}} fn f() {{ show(&@{place}); }}"
+            ),
+            place,
+            "bind the `string.String` to a variable before borrowing it",
+        );
+    }
+}
+
+#[test]
+fn owned_string_whole_view_rejects_even_empty_self_append() {
+    rejects(
+        "fn f(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> { let mut s = string.create(&mut a, 0)?; string.push(&mut a, &mut s, @&s)?; return std.Result::<Unit, alloc.Error>::Ok(()); }",
+        "&s",
+        "overlapping reference arguments are not allowed when either is mutable",
+    );
+    for (call, message) in [
+        (
+            "both(@&s, string.clear(&mut s));",
+            "place overlaps a mutable reference call in the same full expression",
+        ),
+        (
+            "both(@&s, string.free(&mut a, s));",
+            "reference argument overlaps a move in another argument of the same call",
+        ),
+        (
+            "both(@&s, consume(s));",
+            "reference argument overlaps a move in another argument of the same call",
+        ),
+        (
+            "result(@&s, string.reserve(&mut a, &mut s, 0));",
+            "place overlaps a mutable reference call in the same full expression",
+        ),
+    ] {
+        rejects(
+            &format!(
+                "fn both(v: strview, u: Unit) {{}} fn result(v: strview, r: std.Result<Unit, alloc.Error>) {{}} fn consume(s: string.String) {{}} fn f(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> {{ let mut s = string.create(&mut a, 0)?; {call} return std.Result::<Unit, alloc.Error>::Ok(()); }}"
+            ),
+            "&s",
+            message,
+        );
+    }
+}
+
+#[test]
+fn owned_string_whole_view_keeps_ordinary_reference_diagnostics() {
+    for imports in ["", "import string;"] {
+        for argument in ["&missing", "&n"] {
+            let main = format!(
+                "{imports} fn show(v: strview) {{}} fn main() {{ let n: i64 = 1; show({argument}); }}"
+            );
+            let start = main.rfind('&').unwrap();
+            for profile in PROFILES {
+                assert_eq!(
+                    compile(&main, STRING, profile).unwrap_err(),
+                    [Diagnostic::new(
+                        "references are only allowed as call arguments",
+                        Span::new(start, start + 1)
+                    )]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn owned_string_whole_view_names_are_reachable_and_collision_free() {
+    let prefix = "import string; import alloc; import std; fn show(v: strview) -> i64 { return v.len; } fn unused(s: &string.String) -> i64 { return show(&s); }";
+    for profile in PROFILES {
+        let dead = compile(&format!("{prefix} fn main() {{}}"), STRING, profile).unwrap();
+        assert!(!dead.contains("cytlus_string_view"));
+        assert!(!dead.contains("cytlus_string_value"));
+        let active = compile(&format!("{prefix} fn cytlus_string_view() -> i64 {{ return 11; }} fn cytlus_string_value() -> i64 {{ return 13; }} fn read(s: &string.String) -> i64 {{ return show(&s); }} #[export] fn run_case() -> i64 {{ let mut a = alloc.fixed(1); match (string.create(&mut a, 0)) {{ std.Result::Ok(s) => {{ let n = read(&s); string.free(&mut a, s); alloc.finish(a); return n + cytlus_string_view() + cytlus_string_value(); }}, std.Result::Err(_) => {{ alloc.finish(a); return 99; }} }}; }}"), STRING, profile).unwrap();
+        assert!(
+            active.contains("cytlus_string_view_0(const String *cytlus_string_value_0)"),
+            "{active}"
+        );
+        let helper = active
+            .find("static cytlus_str cytlus_string_view_0(")
+            .unwrap();
+        assert!(active[..helper].contains("} String;"));
+        assert_eq!(
+            active
+                .matches("static cytlus_str cytlus_string_view_0(")
+                .count(),
+            1
+        );
+        assert!(helper < active.find("static i64 read(").unwrap());
+    }
+}
+
+#[test]
+fn owned_string_whole_view_diagnostics_keep_order_and_call_chain_guidance() {
+    let main = "import string; fn show(v: strview) {} fn make() -> string.String { return make(); } fn f(s: &mut string.String) { show(s); show(&mut s); show(make()); } fn main() {}";
+    let sites = ["show(s)", "show(&mut s)", "show(make())"];
+    let marked = ["s", "&mut s", "make()"];
+    let expected: Vec<_> = sites
+        .into_iter()
+        .zip(marked)
+        .map(|(site, marked)| {
+            let start = main.find(site).unwrap() + 5;
+            Diagnostic::new(
+                "borrow a `string.String` with `&` for a `strview` parameter",
+                Span::new(start, start + marked.len()),
+            )
+        })
+        .collect();
+    for profile in PROFILES {
+        assert_eq!(compile(main, STRING, profile).unwrap_err(), expected);
+    }
+}
+
+#[test]
+fn owned_string_whole_view_protects_parent_places_and_allows_disjoint_fields() {
+    let declarations = "struct Holder { text: string.String, other: i64 } fn show(v: strview) -> i64 { return v.len; } fn both(v: strview, u: Unit) {} fn number(n: i64, u: Unit) {} fn touch(n: &mut i64) { n += 1; } fn change(h: &mut Holder) { h.other += 1; }";
+    for (body, marked, message) in [
+        (
+            "both(@&h.text, change(&mut h));",
+            "&h.text",
+            "place overlaps a mutable reference call in the same full expression",
+        ),
+        (
+            "number(show(@&h.text), string.clear(&mut h.text));",
+            "&h.text",
+            "place overlaps a mutable reference call in the same full expression",
+        ),
+        (
+            "both(@&h.text, consume(h));",
+            "&h.text",
+            "reference argument overlaps a move in another argument of the same call",
+        ),
+    ] {
+        rejects(
+            &format!(
+                "{declarations} fn consume(h: Holder) {{}} fn f(original: Holder) {{ let mut h = original; {body} }}"
+            ),
+            marked,
+            message,
+        );
+    }
+    let main = format!(
+        "import string; {declarations} fn f(h: &mut Holder) {{ both(&h.text, touch(&mut h.other)); show(&h.text); string.clear(&mut h.text); }} fn main() {{}}"
+    );
+    for profile in PROFILES {
+        compile(&main, STRING, profile).unwrap();
+    }
+}

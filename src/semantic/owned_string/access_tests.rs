@@ -163,3 +163,108 @@ fn owned_string_access_plans_keep_instantiation_and_literal_body_identity() {
         assert_eq!(counts, [2, 2], "{profile:?}");
     }
 }
+
+#[test]
+fn owned_string_whole_view_plans_reject_missing_duplicate_and_inconsistent_records() {
+    use crate::types::{ReferenceAccess, ReferenceArgumentKind};
+    let main = "import string; fn show(v: strview) -> i64 { return v.len; } fn f(s: &string.String) -> i64 { return show(&s); } fn main() {}";
+    for profile in PROFILES {
+        for damage in 0..10 {
+            let (mut loaded, std) = load(main, profile);
+            let owner = FunctionId(
+                loaded
+                    .program
+                    .functions
+                    .iter()
+                    .position(|f| f.name.value == "f")
+                    .unwrap(),
+            );
+            let body = BodyId::Function(BodyOwner::Concrete(owner));
+            let mut program = analyze_loaded(&mut loaded, std).unwrap();
+            program.check_string_plans();
+            let model = program.body_mut(Some(owner));
+            let index = model
+                .references
+                .arguments
+                .iter()
+                .position(|(_, _, r)| r.kind == ReferenceArgumentKind::OwnedStringView)
+                .unwrap();
+            let entry = model.references.arguments[index].clone();
+            let base = Span::new(entry.0.start + 1, entry.0.end);
+            match damage {
+                0 => {
+                    model.references.arguments.remove(index);
+                }
+                1 => model.references.arguments.push(entry),
+                2 => model.references.arguments[index].2.kind = ReferenceArgumentKind::Address,
+                3 => model.references.arguments[index].2.ty = ResolvedType::Bool,
+                4 => model.references.arguments[index].2.access = ReferenceAccess::Mutable,
+                5 => model.references.arguments[index].0 = Span::new(0, 1),
+                6 => program
+                    .body_mut(None)
+                    .body_analyses
+                    .get_mut(body)
+                    .expression_types
+                    .iter_mut()
+                    .filter(|(s, _)| *s == base)
+                    .for_each(|(_, ty)| *ty = ResolvedType::Bool),
+                7 => program
+                    .body_mut(None)
+                    .body_analyses
+                    .get_mut(body)
+                    .expression_types
+                    .retain(|(s, _)| *s != base),
+                8 => program.body_mut(None).string = None,
+                9 => program
+                    .body_mut(None)
+                    .body_analyses
+                    .get_mut(body)
+                    .calls
+                    .clear(),
+                _ => unreachable!(),
+            }
+            let panic = catch_unwind(AssertUnwindSafe(|| program.check_string_plans()))
+                .expect_err("damaged owned view plans must stop before generation");
+            let message = panic
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| panic.downcast_ref::<&str>().copied())
+                .unwrap();
+            assert!(
+                message.contains("internal error"),
+                "{profile:?} damage {damage}: {message}"
+            );
+        }
+    }
+}
+
+#[test]
+fn owned_string_whole_view_plans_keep_generic_and_literal_body_identity() {
+    let main = r#"import string; import alloc; import std;
+        fn show(v: strview) -> i64 { return v.len; }
+        fn f<T>(tag: T, s: &string.String) {
+            show(&s);
+            let closure = fn() -> Unit {
+                let mut a = alloc.fixed(1);
+                match (string.create(&mut a, 0)) {
+                    std.Result::Ok(inside) => { show(&inside); string.free(&mut a, inside); },
+                    std.Result::Err(_) => {},
+                };
+                alloc.finish(a);
+            };
+        }
+        fn call(s: &string.String) { f::<i32>(1, &s); f::<bool>(true, &s); }
+        fn main() {}"#;
+    for profile in PROFILES {
+        let (mut loaded, std) = load(main, profile);
+        let program = analyze_loaded(&mut loaded, std).unwrap();
+        program.check_string_plans();
+        let mut counts = [0, 0];
+        let mut sites = std::collections::HashSet::new();
+        for ((body, span), _) in program.body_uses(|model| model.owned_string_views()) {
+            assert!(sites.insert((body, span)));
+            counts[usize::from(matches!(body, BodyId::Literal { .. }))] += 1;
+        }
+        assert_eq!(counts, [2, 2]);
+    }
+}

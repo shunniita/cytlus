@@ -3210,6 +3210,65 @@ fn coerce_strview_value_argument(actual: &mut ResolvedType, expected: &ResolvedT
     }
 }
 
+fn type_strview_argument(
+    argument: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    if let Expression::ReferenceArgument {
+        token,
+        access,
+        place,
+    } = argument
+    {
+        if cx.globals.string.is_none()
+            || matches!(place.as_ref(), Expression::Identifier(name)
+                if !cx.scopes.resolved_binding_type(&name.value).is_some_and(|ty| cx.globals.is_owned_string(ty)))
+        {
+            return text_operand(argument, cx);
+        }
+        let ty = operand_type(place, None, cx)?;
+        if cx.globals.is_owned_string(&ty) {
+            if cx.references.place_path(place).is_none() {
+                cx.report(
+                    "bind the `string.String` to a variable before borrowing it".into(),
+                    place.span(),
+                );
+                return None;
+            }
+            if *access != ReferenceAccess::Shared {
+                cx.report(
+                    "borrow a `string.String` with `&` for a `strview` parameter".into(),
+                    argument.span(),
+                );
+                return None;
+            }
+            let (_, mut reference) =
+                reference_place(token.span, *access, place, false, Some(ty), cx)?;
+            reference.ty = ResolvedType::StrView;
+            reference.kind = ReferenceArgumentKind::OwnedStringView;
+            cx.references
+                .arguments
+                .push((argument.span(), argument.span(), reference));
+            return Some(ResolvedType::StrView);
+        }
+        cx.report(
+            "references are only allowed as call arguments".into(),
+            token.span,
+        );
+        return None;
+    }
+    let mut actual = text_operand(argument, cx)?;
+    if cx.globals.is_owned_string(&actual) {
+        cx.report(
+            "borrow a `string.String` with `&` for a `strview` parameter".into(),
+            argument.span(),
+        );
+        return None;
+    }
+    coerce_strview_value_argument(&mut actual, &ResolvedType::StrView);
+    Some(actual)
+}
+
 pub(super) fn type_argument(
     argument: &Expression,
     declared: Option<&ParameterType>,
@@ -3222,12 +3281,7 @@ pub(super) fn type_argument(
     if declared
         .is_some_and(|p| p.ty == ResolvedType::StrView && p.passing == ParameterPassing::Value)
     {
-        let mut actual = text_operand(argument, cx)?;
-        if matches!(argument, Expression::ReferenceArgument { .. }) {
-            return Some(actual);
-        }
-        coerce_strview_value_argument(&mut actual, &ResolvedType::StrView);
-        return Some(actual);
+        return type_strview_argument(argument, cx);
     }
     let typed_bytes_member = match type_bytes_argument(argument, declared, cx) {
         Some(BytesArgument::Str(bytes)) => {
@@ -4125,6 +4179,13 @@ fn type_direct_value_call_chain(
         let Some(mut actual) = resolve_typed_value(result, Expectation::Value(expected), cx) else {
             return Some(TypeResult::Poisoned);
         };
+        if *expected == ResolvedType::StrView && cx.globals.is_owned_string(&actual) {
+            cx.report(
+                "borrow a `string.String` with `&` for a `strview` parameter".into(),
+                operand,
+            );
+            return Some(TypeResult::Poisoned);
+        }
         coerce_strview_value_argument(&mut actual, expected);
         if &actual != expected {
             let expected = cx.show(expected);

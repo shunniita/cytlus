@@ -897,6 +897,7 @@ impl<'a> CodeGenerator<'a> {
 
     fn generate_declarations(&mut self) -> Vec<(FunctionId, &'a FunctionDef)> {
         self.generate_type_definitions();
+        self.emit_helper_section("// Owned String Support", &self.owned_string_view_helper());
         self.emit_helper_section("// Allocator Support", &self.alloc_support());
 
         if let Some(slice) = self

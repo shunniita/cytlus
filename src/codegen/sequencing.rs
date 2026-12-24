@@ -628,6 +628,20 @@ impl CodeGenerator<'_> {
             .reference_argument_at(site)
             .expect("typed reference argument");
         match reference.kind {
+            ReferenceArgumentKind::OwnedStringView => {
+                let helper = &self
+                    .names
+                    .string_names()
+                    .owned_view
+                    .as_ref()
+                    .expect("owned view helper is named")
+                    .helper;
+                let address = in_context(access.address(), CExprContext::AssignmentValue);
+                CExpr {
+                    text: format!("{helper}({address})"),
+                    form: CExprForm::Postfix,
+                }
+            }
             ReferenceArgumentKind::StrBytes => {
                 let helper = self
                     .names

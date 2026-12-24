@@ -144,6 +144,12 @@ pub(crate) struct SubstringNames {
     pub status: String,
 }
 
+/// 到達した所有文字列ビューの変換と引数に割り当てる名前です。
+pub(crate) struct OwnedStringViewNames {
+    pub helper: String,
+    pub value: String,
+}
+
 /// 所有文字列と文字走査が到達した場合だけ割り当てる復号検査用の名前です。
 pub(crate) struct OwnedStringNames {
     pub minimum: String,
@@ -155,6 +161,7 @@ pub(crate) struct OwnedStringNames {
 /// helper名は使う演算がある場合だけ持ちます。引数名はhelperごとに別スコープなので共有します。
 pub(crate) struct StringNames {
     pub checked_next_char: Option<OwnedStringNames>,
+    pub owned_view: Option<OwnedStringViewNames>,
     pub substring: Option<SubstringNames>,
     pub ty: String,
     pub bytes: String,
@@ -707,6 +714,7 @@ impl CNames {
                 .map(|_| registry.allocate("cytlus_str_remaining", NamePosition::BlockScope));
             StringNames {
                 checked_next_char: None,
+                owned_view: None,
                 substring: keep_set.needs_substring.then(|| SubstringNames {
                     helper: registry.allocate("cytlus_str_sub", NamePosition::FileScope),
                     input: registry.allocate("cytlus_sub_input", NamePosition::BlockScope),
@@ -1084,6 +1092,16 @@ impl CNames {
             .collect();
         names.alloc = allocator::AllocNames::allocate(keep_set.alloc_needs(), &mut registry);
         let owned = keep_set.owned_string_needs();
+        if owned.needs_view_helper {
+            names
+                .strings
+                .as_mut()
+                .expect("a string view has text names")
+                .owned_view = Some(OwnedStringViewNames {
+                helper: registry.allocate("cytlus_string_view", NamePosition::FileScope),
+                value: registry.allocate("cytlus_string_value", NamePosition::BlockScope),
+            });
+        }
         if owned.uses_owned_string && owned.needs_checked_next_char {
             let strings = names
                 .strings

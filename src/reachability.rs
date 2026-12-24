@@ -191,6 +191,7 @@ impl AllocNeeds {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct OwnedStringNeeds {
     pub uses_owned_string: bool,
+    pub needs_view_helper: bool,
     pub needs_checked_next_char: bool,
 }
 
@@ -213,6 +214,9 @@ impl OwnedStringNeeds {
             });
         Self {
             uses_owned_string,
+            needs_view_helper: validated
+                .body_uses(|body| body.owned_string_views())
+                .any(|((body, _), _)| bodies.contains(&body)),
             needs_checked_next_char: uses_owned_string && needs_next_char,
         }
     }
