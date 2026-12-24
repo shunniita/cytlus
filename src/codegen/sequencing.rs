@@ -36,7 +36,12 @@ impl PlanLedger {
 
     /// 生成の最後に呼ぶ。release buildでも検査する。
     pub(super) fn assert_kept_rendered(&self, validated: &ValidatedProgram<'_>, keep: &KeepSet) {
-        self.assert_rendered_uses(validated.evaluation_plan_uses(), keep);
+        self.assert_rendered_uses(
+            validated
+                .evaluation_plan_uses()
+                .filter(|&((body, site), _)| !validated.in_fixed_capacity(body, site)),
+            keep,
+        );
     }
 
     fn assert_rendered_uses(

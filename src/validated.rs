@@ -238,16 +238,17 @@ impl<'a> ValidatedProgram<'a> {
         self.semantic.alloc_leaf(id)
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "固定領域の初期化の生成が最初の利用者になる")
-    )]
     pub(crate) fn fixed_site(
         &self,
         body: BodyId,
         call: Span,
     ) -> Option<crate::semantic::FixedSite> {
         self.semantic.fixed_site(body, call)
+    }
+
+    pub(crate) fn in_fixed_capacity(&self, body: BodyId, site: Span) -> bool {
+        self.body_analysis(body)
+            .is_some_and(|facts| facts.in_fixed_capacity(site))
     }
 
     pub(crate) fn alloc_type(&self, id: StructId) -> Option<AllocType> {

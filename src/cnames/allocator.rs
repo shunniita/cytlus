@@ -188,14 +188,4 @@ impl AllocNames {
             }),
         }
     }
-
-    /// 専用の配置を生成するまで、同梱型を1バイトの構造体として出すためのメンバー名です。
-    pub(crate) fn placeholder_member(&self, ty: AllocType) -> &str {
-        match ty {
-            AllocType::Block => self.block.as_ref().map(|names| &names.data),
-            AllocType::Fixed => self.fixed_control.as_ref(),
-            AllocType::Heap => self.heap_dummy.as_ref(),
-        }
-        .expect("a retained bundled type has member names")
-    }
 }

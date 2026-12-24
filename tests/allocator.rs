@@ -1,6 +1,6 @@
 use cytlus::modules::{
-    InMemoryModuleSource, LoadedProgram, ModuleSource, compile_program_with_test_alloc,
-    load_program, load_program_with_test_alloc,
+    InMemoryModuleSource, LoadedProgram, ModuleSource, check_program_with_test_alloc,
+    compile_program_with_test_alloc, load_program, load_program_with_test_alloc,
 };
 use cytlus::{CompileInput, TargetProfile, compile, compile_program};
 
@@ -69,7 +69,7 @@ fn bundled_alloc_loads_and_type_checks_with_the_heap_only_in_hosted() {
         let hosted = profile == TargetProfile::Hosted;
         assert_eq!(names.contains(&"Heap"), hosted, "{profile:?}");
         assert_eq!(names.contains(&"heap"), hosted, "{profile:?}");
-        compile_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", main)]), profile)
+        check_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", main)]), profile)
             .unwrap();
     }
     let heap = "import alloc; #[export] fn f() {
@@ -77,7 +77,7 @@ fn bundled_alloc_loads_and_type_checks_with_the_heap_only_in_hosted() {
         match (a.alloc(1)) { std.Result::Ok(b) => { a.free(b); }, std.Result::Err(_) => {} }
     }";
     let heap = format!("import std; {heap}");
-    compile_program_with_test_alloc(
+    check_program_with_test_alloc(
         "main.cyt",
         &sources(&[("main.cyt", &heap)]),
         TargetProfile::Hosted,
@@ -209,7 +209,7 @@ fn bundled_identity_survives_iterator_replay() {
             "<cytlus:alloc>",
             "{profile:?}"
         );
-        compile_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", &main)]), profile)
+        check_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", &main)]), profile)
             .unwrap();
     }
 }
@@ -259,7 +259,7 @@ fn an_unused_bundled_module_leaves_no_trace_in_the_output() {
 
 #[test]
 fn bundled_types_do_not_use_the_member_of_empty_structs() {
-    let main = "import alloc; #[export] fn f() { alloc.finish(alloc.fixed(8)); }";
+    let main = "import alloc; #[move] struct Holder { a: alloc.Fixed } #[export] fn f() {}";
     for profile in PROFILES {
         for (declaration, expected) in [("", false), ("struct Empty {}", true)] {
             let source = format!("{main} {declaration}");
@@ -283,7 +283,7 @@ fn assert_rejected(marked: &str, profile: TargetProfile, expected: &str) {
 
 fn assert_accepted(source: &str, profile: TargetProfile) {
     let result =
-        compile_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", source)]), profile);
+        check_program_with_test_alloc("main.cyt", &sources(&[("main.cyt", source)]), profile);
     assert!(result.is_ok(), "{profile:?}: {source}\n{result:?}");
 }
 

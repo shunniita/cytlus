@@ -1109,6 +1109,15 @@ pub struct BodyAnalysis {
     pub used_types: Vec<ResolvedType>,
 }
 
+impl BodyAnalysis {
+    /// `alloc.fixed` の容量の式の内側かを返します。値はコンパイル時に確定しており、C には出力しません。
+    pub(crate) fn in_fixed_capacity(&self, site: Span) -> bool {
+        self.fixed_sites
+            .keys()
+            .any(|call| *call != site && call.start <= site.start && site.end <= call.end)
+    }
+}
+
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
 pub struct BindingIdentity {
     pub body: BodyId,

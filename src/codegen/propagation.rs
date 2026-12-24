@@ -41,6 +41,9 @@ impl CodeGenerator<'_> {
             return self.render_expression_for(expression, &[], true, demand);
         };
         self.record_plan(expression.span(), EvaluationPlanKind::Propagation);
+        if let Some(call) = self.fixed_init_call(expression) {
+            return call;
+        }
         let value = match &plan.action {
             PropagationAction::Subslice { base, start, end } => {
                 self.evaluate_subslice(expression, *base, *start, *end)

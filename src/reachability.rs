@@ -276,6 +276,7 @@ impl KeepSet {
                 for called in facts
                     .calls
                     .iter()
+                    .filter(|(site, _)| !facts.in_fixed_capacity(*site))
                     .filter_map(|(_, target)| match target {
                         CallTarget::Direct(called) => Some(*called),
                         _ => None,

@@ -918,7 +918,7 @@ pub fn compile_program_with_test_io(
     crate::compile_loaded(loaded, std, profile, true)
 }
 
-fn resolve_with_test_alloc(
+pub(crate) fn resolve_with_test_alloc(
     root_path: &str,
     sources: &dyn ModuleSource,
     profile: TargetProfile,
@@ -945,6 +945,17 @@ pub fn compile_program_with_test_alloc(
 ) -> Result<String, ProgramFailure> {
     let (loaded, std) = resolve_with_test_alloc(root_path, sources, profile)?;
     crate::compile_loaded(loaded, std, profile, true)
+}
+
+/// 生成できない操作を含む入力でも受理と診断を確かめられるよう、C を生成する直前で止めます。
+#[doc(hidden)]
+pub fn check_program_with_test_alloc(
+    root_path: &str,
+    sources: &dyn ModuleSource,
+    profile: TargetProfile,
+) -> Result<(), ProgramFailure> {
+    let (loaded, std) = resolve_with_test_alloc(root_path, sources, profile)?;
+    crate::compile_loaded_with(loaded, std, profile, true, |_| ())
 }
 
 pub(crate) fn load_provisional_iterators(

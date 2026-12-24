@@ -2,6 +2,7 @@ use crate::types::StringComparison;
 mod allocator;
 mod closures;
 mod io;
+pub(crate) use allocator::{AllocBlockNames, AllocControlNames, AllocLocalNames, AllocNames};
 pub(crate) use io::io_header_conflict;
 
 use crate::ast::{BlockStatement, DeferBody, Expression, FunctionDef, ModuleId, Statement};

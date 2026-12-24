@@ -157,6 +157,45 @@ fn needs_contain_only_what_retained_bodies_and_types_use() {
 }
 
 #[test]
+fn generic_calls_resolve_to_the_passed_allocators_operations() {
+    use AllocOperation::*;
+    let source = "import std; import alloc;
+        fn grow<A: alloc.Allocator>(a: &mut A) {
+            match (a.alloc(8)) { std.Result::Ok(b) => { a.free(b); }, std.Result::Err(_) => {} }
+        }
+        #[export] fn f() {
+            let mut a = alloc.fixed(8);
+            grow(&mut a);
+            let mut h = alloc.heap();
+            grow(&mut h);
+        }";
+    let loaded = load_with(source, TargetProfile::Hosted);
+    let program = validated(&loaded);
+    let called: Vec<Vec<_>> = program
+        .defined_functions()
+        .filter(|(id, function)| program.is_instance(*id) && function.name.value == "grow")
+        .map(|(id, _)| {
+            let body = BodyId::Function(crate::types::BodyOwner::Concrete(id));
+            let calls = &program.body_analysis(body).unwrap().calls;
+            calls
+                .iter()
+                .filter_map(|(_, target)| match target {
+                    crate::types::CallTarget::Direct(id) => program.alloc_leaf(*id),
+                    _ => None,
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        called,
+        [
+            [AllocLeaf::Fixed(Alloc), AllocLeaf::Fixed(Free)],
+            [AllocLeaf::Heap(Alloc), AllocLeaf::Heap(Free)],
+        ]
+    );
+}
+
+#[test]
 fn sites_are_shared_by_instances_and_ordered_by_module_and_position() {
     let main = "import later; import earlier;
         import alloc;
