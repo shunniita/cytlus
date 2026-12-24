@@ -133,6 +133,7 @@ pub enum ReferenceArgumentKind {
     BlockSlice,
     StrBytes,
     OwnedStringView,
+    OwnedStringBytes,
     Subslice { source: SubsliceSource },
 }
 
@@ -141,6 +142,7 @@ pub enum SubsliceSource {
     Array { length: u64 },
     Slice { access: ReferenceAccess },
     StrBytes,
+    OwnedStringBytes,
     Block,
 }
 

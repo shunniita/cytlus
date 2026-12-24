@@ -1,4 +1,6 @@
 use super::*;
+#[path = "owned_string/bytes.rs"]
+mod bytes;
 use crate::ast::Expression;
 use crate::types::{BodyOwner, StringAccess};
 impl ValidatedProgram<'_> {
@@ -14,6 +16,7 @@ impl ValidatedProgram<'_> {
     /// AST と本体ごとの型から独立に必要な計画を復元し、記録を生成前に照合します。
     pub(crate) fn check_string_plans(&self) {
         self.check_string_views();
+        self.check_string_bytes();
         if self.owned_string_type().is_none() {
             assert!(
                 self.semantic

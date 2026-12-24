@@ -1,0 +1,15 @@
+#[export] fn io_case() -> i32 {
+    let mut a = alloc.fixed(32);
+    match (string.create(&mut a, 16)) {
+        std.Result::Ok(original) => {
+            let mut s = original;
+            match (string.push(&mut a, &mut s, "A\0e\u{0301}😀")) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 24; }, };
+            match (io.write_bytes(&s.bytes, io.Stream::Out())) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 25; }, };
+            match (io.print_bytes(&s.bytes[1..5])) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 26; }, };
+            string.clear(&mut s);
+            match (io.print_bytes(&s.bytes)) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 27; }, };
+            string.free(&mut a, s);
+        }, std.Result::Err(_) => { return 23; },
+    };
+    alloc.finish(a); return 8;
+}

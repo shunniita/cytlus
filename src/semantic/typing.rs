@@ -2166,7 +2166,9 @@ fn type_expression_inner(
             ..
         } => {
             if let Some(typed) = type_bytes_object(array, cx) {
-                if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
+                if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView)
+                    || cx.globals.is_owned_string(&typed.object_type)
+                {
                     let ty = cx.show(&typed.object_type);
                     cx.report(
                         format!("borrow the bytes of a `{ty}` as `&s.bytes`"),
@@ -3171,7 +3173,9 @@ fn type_bytes_argument<'a>(
     let diagnostics_before = cx.diagnostics.len();
     let coverage_before = cx.matches.coverage_diagnostics.len();
     let typed = type_bytes_object(slice_parts(place).0, cx)?;
-    if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
+    if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView)
+        || cx.globals.is_owned_string(&typed.object_type)
+    {
         return Some(BytesArgument::Str(StrBytesArgument {
             argument: argument.span(),
             amp: token.span,
@@ -3446,9 +3450,15 @@ fn type_str_bytes_argument(
         object,
         object_type,
     } = bytes;
+    let owned = cx.globals.is_owned_string(&object_type);
     if cx.references.place_path(object).is_none() {
         cx.report(
-            "bind the `str` to a variable before borrowing its bytes".to_string(),
+            if owned {
+                "bind the `string.String` to a variable before borrowing its bytes"
+            } else {
+                "bind the `str` to a variable before borrowing its bytes"
+            }
+            .to_string(),
             argument,
         );
         return None;
@@ -3496,13 +3506,21 @@ fn type_str_bytes_argument(
         if !check_subslice_bounds(start, end, range, None, cx) {
             return None;
         }
+        if owned {
+            record_known_expression(start.span(), &start_type, cx);
+            record_known_expression(end.span(), &end_type, cx);
+        }
         cx.evaluation.subslices.push((
             argument,
             super::evaluation::SubsliceCandidate {
                 access,
                 base: TypedOperand {
                     span: object.span(),
-                    ty: object_type,
+                    ty: if owned {
+                        ResolvedType::Str
+                    } else {
+                        object_type
+                    },
                 },
                 start: TypedOperand {
                     span: start.span(),
@@ -3515,8 +3533,14 @@ fn type_str_bytes_argument(
             },
         ));
         ReferenceArgumentKind::Subslice {
-            source: crate::types::SubsliceSource::StrBytes,
+            source: if owned {
+                crate::types::SubsliceSource::OwnedStringBytes
+            } else {
+                crate::types::SubsliceSource::StrBytes
+            },
         }
+    } else if owned {
+        ReferenceArgumentKind::OwnedStringBytes
     } else {
         ReferenceArgumentKind::StrBytes
     };
@@ -6115,7 +6139,9 @@ fn type_index_access(
     let before = cx.diagnostics.len();
     let coverage_before = cx.matches.coverage_diagnostics.len();
     let array_type = if let Some(typed) = type_bytes_object(array, cx) {
-        if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
+        if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView)
+            || cx.globals.is_owned_string(&typed.object_type)
+        {
             let ty = cx.show(&typed.object_type);
             cx.report(
                 format!("index the `{ty}` directly with `s[i]` to read one byte"),

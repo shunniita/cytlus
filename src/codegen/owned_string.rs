@@ -26,6 +26,23 @@ impl CodeGenerator<'_> {
         )]
     }
 
+    pub(super) fn owned_string_view(&self, address: CExpr) -> CExpr {
+        let helper = &self
+            .names
+            .string_names()
+            .owned_view
+            .as_ref()
+            .expect("owned view helper is named")
+            .helper;
+        CExpr {
+            text: format!(
+                "{helper}({})",
+                in_context(address, CExprContext::AssignmentValue)
+            ),
+            form: CExprForm::Postfix,
+        }
+    }
+
     /// 検証済みの操作だけを、名前割り当て済みの実フィールドへ射影します。
     pub(super) fn owned_string_member(&self, site: Span) -> Option<Cow<'_, str>> {
         let access = self.validated.string_access(self.current_body?, site)?;

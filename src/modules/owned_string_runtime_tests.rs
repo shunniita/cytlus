@@ -89,6 +89,12 @@ fn run_fixture(suite: &str, string_source: String) {
     for profile in PROFILES {
         let mut sources = InMemoryModuleSource::new();
         let mut entry = std::fs::read_to_string(fixtures.join("entry.cyt")).unwrap();
+        if profile == crate::TargetProfile::Hosted && fixtures.join("hosted-imports.cyt").exists() {
+            entry.insert_str(
+                0,
+                &std::fs::read_to_string(fixtures.join("hosted-imports.cyt")).unwrap(),
+            );
+        }
         if profile == crate::TargetProfile::Hosted && fixtures.join("hosted.cyt").exists() {
             entry.push_str(&std::fs::read_to_string(fixtures.join("hosted.cyt")).unwrap());
         }
@@ -147,4 +153,9 @@ fn actual_bundled_string_length_and_capacity_reads() {
 #[test]
 fn actual_bundled_owned_string_index() {
     run_fixture("index", include_str!("../stdlib/string.cyt").to_owned());
+}
+
+#[test]
+fn actual_bundled_owned_string_bytes() {
+    run_fixture("bytes", include_str!("../stdlib/string.cyt").to_owned());
 }

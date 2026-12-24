@@ -642,6 +642,22 @@ impl CodeGenerator<'_> {
                     form: CExprForm::Postfix,
                 }
             }
+            ReferenceArgumentKind::OwnedStringBytes => {
+                let view = self.owned_string_view(access.address());
+                let helper = self
+                    .names
+                    .string_names()
+                    .bytes_view
+                    .as_deref()
+                    .expect("the byte view helper is named");
+                CExpr {
+                    text: format!(
+                        "{helper}({})",
+                        in_context(view, CExprContext::AssignmentValue)
+                    ),
+                    form: CExprForm::Postfix,
+                }
+            }
             ReferenceArgumentKind::StrBytes => {
                 let helper = self
                     .names

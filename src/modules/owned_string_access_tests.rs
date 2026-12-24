@@ -490,3 +490,6 @@ fn owned_string_index_names_follow_reachability_and_avoid_collisions() {
         assert!(c.contains("cytlus_string_view_"));
     }
 }
+
+#[path = "owned_string_bytes_tests.rs"]
+mod bytes;

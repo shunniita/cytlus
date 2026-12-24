@@ -1,0 +1,129 @@
+{
+  "normal": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "1 0 1 0 1 9 65 0 101 204 129 240 159 152 128 1 4 0 101 204 129 1 1 204 1 0 1 9 65 0 101 204 129 240 159 152 128 1 9 65 0 101 204 129 240 159 152 128 1 9 65 0 101 204 129 240 159 152 128 1 4 0 101 204 129 91 92 1 4 0 101 204 129 93 0 1 9 65 0 101 204 129 240 159 152 128 1 9 65 0 101 204 129 240 159 152 128 9 1 0 1 0 1 1 90 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "1 0 1 0 1 9 65 0 101 204 129 240 159 152 128 1 4 0 101 204 129 1 1 204 1 0 1 9 65 0 101 204 129 240 159 152 128 1 9 65 0 101 204 129 240 159 152 128 1 9 65 0 101 204 129 240 159 152 128 1 4 0 101 204 129 91 92 1 4 0 101 204 129 93 0 1 9 65 0 101 204 129 240 159 152 128 1 9 65 0 101 204 129 240 159 152 128 9 1 0 1 0 1 1 90 ",
+      "stderr": ""
+    }
+  },
+  "bounds": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "empty": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "clear": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "negative": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "unsigned-max": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "reversed": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "past-end-empty": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "bounds-before-later": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "zero-capacity": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "1 0 1 0 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "1 0 1 0 ",
+      "stderr": ""
+    }
+  },
+  "output": {
+    "hosted": {
+      "exit": 8,
+      "stdout": "A\u0000é😀\u0000é",
+      "stderr": ""
+    }
+  }
+}

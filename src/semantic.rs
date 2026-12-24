@@ -911,8 +911,12 @@ impl SemanticModel {
             .arguments
             .iter()
             .filter_map(|(site, _, argument)| {
-                matches!(argument.kind, crate::types::ReferenceArgumentKind::StrBytes)
-                    .then_some((*site, &argument.ty))
+                matches!(
+                    argument.kind,
+                    crate::types::ReferenceArgumentKind::StrBytes
+                        | crate::types::ReferenceArgumentKind::OwnedStringBytes
+                )
+                .then_some((*site, &argument.ty))
             })
     }
 
@@ -1135,6 +1139,7 @@ impl SemanticModel {
     /// 生成Cが文字列の型定義を必要とするかを返します。宣言の型にはstructのfieldも含みます。
     pub(crate) fn uses_strings(&self) -> bool {
         self.strings.literal_seen()
+            || self.owned_string_bytes().next().is_some()
             || !self.strings.index_sites().is_empty()
             || self
                 .declarations

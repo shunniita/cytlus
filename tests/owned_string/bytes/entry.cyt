@@ -1,0 +1,48 @@
+import string;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+extern "C" fn observe(data: &[u8], #[length_of(data)] length: i64);
+struct Holder { text: string.String }
+fn shared(s: &string.String) { observe(&s.bytes); }
+fn mutable(s: &mut string.String) { observe(&s.bytes[0..s.len]); }
+fn generic<T>(bytes: &[u8], tag: T) -> T { observe(&bytes); return tag; }
+fn start() -> i8 { note(91); return 1; }
+fn end() -> std.Result<u64, alloc.Error> { note(92); return std.Result::<u64, alloc.Error>::Ok(5); }
+fn later() -> i64 { note(93); return 0; }
+fn pair(bytes: &[u8], tag: i64) { note(tag); observe(&bytes); }
+fn cycle(a: &mut alloc.Fixed, mode: i64) -> std.Result<Unit, alloc.Error> {
+    let capacity = if mode == 9 { 0i64 } else { 16i64 };
+    let mut s = string.create(&mut a, capacity)?;
+    if mode == 9 { observe(&s.bytes); observe(&s.bytes[0..0]); string.free(&mut a, s); return std.Result::<Unit, alloc.Error>::Ok(()); }
+    if mode == 2 { observe(&s.bytes[0..1]); }
+    if mode == 0 { observe(&s.bytes); observe(&s.bytes[0..0]); }
+    string.push(&mut a, &mut s, "A\0e\u{0301}😀")?;
+    if mode == 1 { observe(&s.bytes[0..10]); }
+    if mode == 3 { string.clear(&mut s); observe(&s.bytes[0..1]); }
+    if mode == 4 { let n = 0 - 1; observe(&s.bytes[n..0]); }
+    if mode == 5 { let n = 18446744073709551615u64; observe(&s.bytes[0..n]); }
+    if mode == 6 { let n = 5i64; observe(&s.bytes[n..4]); }
+    if mode == 7 { let n = 10u64; observe(&s.bytes[n..n]); }
+    if mode == 8 { pair(&s.bytes[0..10], later()); }
+    observe(&s.bytes); observe(&s.bytes[1..5]); observe(&s.bytes[3..4]); observe(&s.bytes[9..9]);
+    shared(&s); mutable(&mut s);
+    generic(&s.bytes, true); generic::<i32>(&s.bytes[1..5], 0);
+    let mut h = Holder { text: s };
+    observe(&h.text.bytes[start()..end()?]);
+    pair(&h.text.bytes, later());
+    if let view = strview::from_utf8(&h.text.bytes) { observe(&view.bytes); } else { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    if let view = strview::from_utf8(&h.text.bytes[0..9]) { note(view.len); } else { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    string.clear(&mut h.text); observe(&h.text.bytes); observe(&h.text.bytes[0..0]);
+    string.push(&mut a, &mut h.text, "Z")?; observe(&h.text.bytes);
+    let Holder { text: returned } = h;
+    string.free(&mut a, returned);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+#[export] fn run_case(mode: i64) -> i32 {
+    let mut a = alloc.fixed(128);
+    match (cycle(&mut a, mode)) {
+        std.Result::Ok(_) => {}, std.Result::Err(_) => { return 23; },
+    };
+    alloc.finish(a); return 7;
+}

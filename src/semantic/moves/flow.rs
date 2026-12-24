@@ -1030,7 +1030,7 @@ impl FlowInputs<'_> {
                 };
                 if self.globals.is_block(&ResolvedType::Struct(id))
                     || (self.globals.is_owned_string(&ResolvedType::Struct(id))
-                        && member.value == "capacity")
+                        && matches!(member.value.as_str(), "capacity" | "bytes"))
                 {
                     return Some(None);
                 }

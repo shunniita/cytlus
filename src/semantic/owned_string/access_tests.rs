@@ -391,3 +391,6 @@ fn owned_string_index_plans_keep_generic_and_literal_body_identity() {
         assert_eq!(counts, [2, 2]);
     }
 }
+
+#[path = "bytes_tests.rs"]
+mod bytes;

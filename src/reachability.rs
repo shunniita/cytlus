@@ -215,7 +215,7 @@ impl OwnedStringNeeds {
         Self {
             uses_owned_string,
             needs_view_helper: validated
-                .body_uses(|body| body.owned_string_views())
+                .body_uses(|body| body.owned_string_views().chain(body.owned_string_bytes()))
                 .any(|((body, _), _)| bodies.contains(&body))
                 || bodies.iter().any(|body| {
                     validated.body_analysis(*body).is_some_and(|facts| {

@@ -459,7 +459,13 @@ fn intrinsic_sensitive(expression: &Expression, model: &super::SemanticModel) ->
         }
         Expression::ReferenceArgument { .. } => model
             .reference_argument_at(expression.span())
-            .is_some_and(|reference| reference.kind == ReferenceArgumentKind::OwnedStringView),
+            .is_some_and(|reference| {
+                matches!(
+                    reference.kind,
+                    ReferenceArgumentKind::OwnedStringView
+                        | ReferenceArgumentKind::OwnedStringBytes
+                )
+            }),
         Expression::Identifier(_)
         | Expression::IntegerLiteral { .. }
         | Expression::FloatLiteral { .. }
@@ -1035,7 +1041,12 @@ impl EvaluationPlanner<'_> {
                     );
                     true
                 } else {
-                    sensitive || reference.kind == ReferenceArgumentKind::OwnedStringView
+                    sensitive
+                        || matches!(
+                            reference.kind,
+                            ReferenceArgumentKind::OwnedStringView
+                                | ReferenceArgumentKind::OwnedStringBytes
+                        )
                 }
             }
             Expression::Prefix { right, .. } => {
@@ -5385,3 +5396,7 @@ mod borrow_text_walk_tests {
         assert_eq!(count, 1);
     }
 }
+
+#[cfg(test)]
+#[path = "evaluation/owned_string_bytes_tests.rs"]
+mod owned_string_bytes_tests;
