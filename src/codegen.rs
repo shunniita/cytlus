@@ -564,6 +564,7 @@ impl<'a> CodeGenerator<'a> {
             .any(|definition| matches!(definition, TypeDefinition::Slice(_)))
             || self.keep_set.needs_substring != keep_set.needs_substring
             || self.keep_set.io_needs() != keep_set.io_needs()
+            || self.keep_set.alloc_needs() != keep_set.alloc_needs()
             || self.validated.has_callables()
             || !self.validated.callback_arguments().is_empty()
             || self.validated.uses_c_int(&keep_set) != self.names.size_fits_uintmax_name().is_some()
@@ -587,6 +588,7 @@ impl<'a> CodeGenerator<'a> {
     ///
     /// 生成されたCコードの文字列
     pub fn generate(&mut self) -> String {
+        self.keep_set.alloc_needs().check_profile(self.profile);
         // 取り込むヘッダをプログラムの内容で変えると、拒否する名前の集合が内容依存になる
         for header in creserved::HEADERS {
             if self.profile == TargetProfile::Hosted || header.freestanding {
@@ -1057,10 +1059,11 @@ impl<'a> CodeGenerator<'a> {
         if self.validated.struct_fields(id).is_empty() {
             // 標準Cには空structが無い。Cytlusのfield集合には加えず、値コピーに使える
             // 完全型として1byteのstorageを持たせる（C互換layoutの保証はしない）。
-            lines.push(format!(
-                "    unsigned char {};",
-                self.names.empty_struct_member()
-            ));
+            let member = match self.validated.alloc_type(id) {
+                Some(ty) => self.names.alloc.placeholder_member(ty),
+                None => self.names.empty_struct_member(),
+            };
+            lines.push(format!("    unsigned char {member};"));
         }
         for field in self.validated.struct_fields(id) {
             let field_name = self

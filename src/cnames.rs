@@ -1,4 +1,5 @@
 use crate::types::StringComparison;
+mod allocator;
 mod closures;
 mod io;
 pub(crate) use io::io_header_conflict;
@@ -203,6 +204,7 @@ pub(crate) struct CallbackEntryNames {
 /// ソースの字面と出力位置を、生成 C で使う名前へ写します。
 pub struct CNames {
     pub(crate) io: io::IoNames,
+    pub(crate) alloc: allocator::AllocNames,
     pub(crate) closures: closures::ClosureNames,
     renamed: Vec<(String, NamePosition, String)>,
     functions: Vec<(FunctionId, String)>,
@@ -754,7 +756,7 @@ impl CNames {
             .iter()
             .any(|definition| {
                 matches!(definition, TypeDefinition::Struct(id)
-                if validated.struct_fields(*id).is_empty())
+                if validated.struct_fields(*id).is_empty() && validated.alloc_type(*id).is_none())
             })
             .then(|| registry.allocate("cytlus_empty", NamePosition::Member));
 
@@ -907,6 +909,7 @@ impl CNames {
 
         let mut names = Self {
             io: io::IoNames::allocate(keep_set.io_needs(), &mut registry),
+            alloc: Default::default(),
             closures,
             renamed,
             functions,
@@ -1070,6 +1073,7 @@ impl CNames {
                 )
             })
             .collect();
+        names.alloc = allocator::AllocNames::allocate(keep_set.alloc_needs(), &mut registry);
         names
     }
 
@@ -4242,6 +4246,7 @@ mod tests {
     fn a_missing_remap_is_an_invariant_failure() {
         let names = CNames {
             io: Default::default(),
+            alloc: Default::default(),
             closures: Default::default(),
             renamed: Vec::new(),
             functions: Vec::new(),

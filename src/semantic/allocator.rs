@@ -1,5 +1,6 @@
 use super::*;
 use crate::ast::Import;
+use crate::types::{AllocLeaf, AllocOperation, AllocType};
 use evaluation::{CallOperand, TypedOperand};
 use io::{import_span, plain_enum, unique};
 use typing::{Expectation, TypeResult, TypingContext, TypingOwner};
@@ -15,6 +16,14 @@ struct AllocSource {
     ty: StructId,
     create: FunctionId,
     operations: [FunctionId; 3],
+}
+
+impl AllocSource {
+    fn operation(&self, id: FunctionId) -> Option<AllocOperation> {
+        use AllocOperation::{Alloc, Free, Resize};
+        let index = self.operations.iter().position(|&known| known == id)?;
+        Some([Alloc, Resize, Free][index])
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -112,6 +121,33 @@ pub(super) fn report_internal_use(
 }
 
 impl AllocBindings {
+    pub(super) fn leaf(&self, id: FunctionId) -> Option<AllocLeaf> {
+        if id == self.fixed.create {
+            Some(AllocLeaf::FixedInit)
+        } else if id == self.finish {
+            Some(AllocLeaf::FixedFinish)
+        } else if let Some(operation) = self.fixed.operation(id) {
+            Some(AllocLeaf::Fixed(operation))
+        } else {
+            let heap = self.heap.as_ref()?;
+            if id == heap.create {
+                Some(AllocLeaf::HeapCreate)
+            } else {
+                heap.operation(id).map(AllocLeaf::Heap)
+            }
+        }
+    }
+
+    pub(super) fn owned_type(&self, id: StructId) -> Option<AllocType> {
+        if id == self.block {
+            Some(AllocType::Block)
+        } else if id == self.fixed.ty {
+            Some(AllocType::Fixed)
+        } else {
+            (id == self.heap.as_ref()?.ty).then_some(AllocType::Heap)
+        }
+    }
+
     pub(super) fn creates_fixed(&self, id: FunctionId) -> bool {
         self.fixed.create == id
     }

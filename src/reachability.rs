@@ -1,7 +1,11 @@
 use crate::ast::ModuleId;
 use crate::diagnostic::Span;
 use crate::io_format::spec::{Conversion, FormatKind, FormatPlan, Piece};
-use crate::types::{BodyId, BodyOwner, CallTarget, FunctionId, ResolvedType};
+use crate::semantic::FixedSite;
+use crate::types::{
+    AllocLeaf, AllocOperation, AllocType, BodyId, BodyOwner, CallTarget, FunctionId, ResolvedType,
+    TypeDefinition,
+};
 use crate::validated::{FunctionDeclaration, IoLeaf, ValidatedProgram};
 use std::collections::HashSet;
 
@@ -111,6 +115,79 @@ impl IoRuntimeNeeds {
     }
 }
 
+/// 残す本体と型が使う、同梱の `alloc` の型・操作・固定領域です。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct AllocNeeds {
+    pub(crate) types: Vec<AllocType>,
+    pub(crate) leaves: Vec<AllocLeaf>,
+    /// モジュールの読込順、ソース位置順に並ぶ、呼び出し位置ごとに1つの領域です。
+    pub(crate) sites: Vec<FixedSite>,
+}
+
+impl AllocNeeds {
+    fn collect(
+        validated: &ValidatedProgram<'_>,
+        functions: &[bool],
+        keeps_type: impl Fn(&ResolvedType) -> bool,
+        mut sites: Vec<FixedSite>,
+    ) -> Self {
+        sites.sort_by_key(|site| (site.module.0, site.source.start, site.source.end));
+        sites.dedup();
+        Self {
+            types: validated
+                .type_definitions()
+                .iter()
+                .filter_map(|definition| match definition {
+                    TypeDefinition::Struct(id) if keeps_type(&ResolvedType::Struct(*id)) => {
+                        validated.alloc_type(*id)
+                    }
+                    _ => None,
+                })
+                .collect(),
+            leaves: (0..functions.len())
+                .filter(|&index| functions[index])
+                .filter_map(|index| validated.alloc_leaf(FunctionId(index)))
+                .collect(),
+            sites,
+        }
+    }
+
+    pub(crate) fn uses(&self, leaf: AllocLeaf) -> bool {
+        self.leaves.contains(&leaf)
+    }
+
+    /// どちらかの確保元でこの操作を使うかを返します。
+    pub(crate) fn uses_operation(&self, operation: AllocOperation) -> bool {
+        self.uses(AllocLeaf::Fixed(operation)) || self.uses(AllocLeaf::Heap(operation))
+    }
+
+    pub(crate) fn trap(&self) -> bool {
+        self.leaves
+            .iter()
+            .any(|leaf| *leaf != AllocLeaf::HeapCreate)
+    }
+
+    pub(crate) fn heap_runtime(&self) -> bool {
+        self.leaves
+            .iter()
+            .any(|leaf| matches!(leaf, AllocLeaf::Heap(_)))
+    }
+
+    pub(crate) fn empty_byte(&self) -> bool {
+        self.uses_operation(AllocOperation::Alloc) || self.uses_operation(AllocOperation::Resize)
+    }
+
+    pub(crate) fn check_profile(&self, profile: crate::TargetProfile) {
+        let heap = self.heap_runtime()
+            || self.uses(AllocLeaf::HeapCreate)
+            || self.types.contains(&AllocType::Heap);
+        assert!(
+            profile == crate::TargetProfile::Hosted || !heap,
+            "internal error: the heap allocator remains in freestanding output"
+        );
+    }
+}
+
 #[derive(Debug)]
 pub struct KeepSet {
     /// Set for the inputs whose non-function declarations were never pruned. Functions are
@@ -124,6 +201,7 @@ pub struct KeepSet {
     uses_str: bool,
     pub(crate) needs_substring: bool,
     io_needs: IoRuntimeNeeds,
+    alloc_needs: AllocNeeds,
 }
 
 impl KeepSet {
@@ -166,6 +244,7 @@ impl KeepSet {
         }
 
         let mut io_needs = IoRuntimeNeeds::default();
+        let mut fixed_sites = Vec::new();
         let mut needs_substring = false;
         let mut bodies = HashSet::new();
         let mut kept_ranges = Vec::new();
@@ -189,6 +268,7 @@ impl KeepSet {
                     .expect("validated body has an analysis");
                 io_needs.utf8_validate |= facts.validates_utf8;
                 needs_substring |= facts.takes_substring;
+                fixed_sites.extend(facts.fixed_sites.values().copied());
                 type_worklist.extend(facts.used_types.iter().cloned());
                 type_worklist.extend(facts.signature.iter().cloned());
                 type_worklist.extend(facts.captures.iter().map(|capture| capture.ty.clone()));
@@ -252,6 +332,12 @@ impl KeepSet {
                 io_needs.add_format(plan);
             }
         }
+        let alloc_needs = AllocNeeds::collect(
+            validated,
+            &functions,
+            |ty| keep_all_non_functions || types.contains(ty),
+            fixed_sites,
+        );
         Self {
             keep_all_non_functions,
             functions,
@@ -262,6 +348,7 @@ impl KeepSet {
             uses_str,
             needs_substring,
             io_needs,
+            alloc_needs,
         }
     }
 
@@ -281,6 +368,7 @@ impl KeepSet {
             uses_str: false,
             needs_substring: false,
             io_needs: Default::default(),
+            alloc_needs: Default::default(),
         }
     }
 
@@ -350,6 +438,10 @@ impl KeepSet {
 
     pub fn io_needs(&self) -> IoRuntimeNeeds {
         self.io_needs
+    }
+
+    pub(crate) fn alloc_needs(&self) -> &AllocNeeds {
+        &self.alloc_needs
     }
 }
 

@@ -794,15 +794,65 @@ impl SemanticModel {
         self.body_analysis(body)?.fixed_sites.get(&call).copied()
     }
 
+    pub(crate) fn uses_bundled_alloc(&self) -> bool {
+        self.alloc.is_some()
+    }
+
+    pub(crate) fn alloc_leaf(&self, id: FunctionId) -> Option<crate::types::AllocLeaf> {
+        self.alloc.as_ref()?.leaf(id)
+    }
+
+    pub(crate) fn alloc_type(&self, id: StructId) -> Option<crate::types::AllocType> {
+        self.alloc.as_ref()?.owned_type(id)
+    }
+
+    pub(crate) fn concrete_bodies(
+        &self,
+    ) -> impl Iterator<Item = (crate::types::BodyId, &crate::types::BodyAnalysis)> {
+        self.body_analyses
+            .entries()
+            .filter(|(id, _)| matches!(id.owner(), crate::types::BodyOwner::Concrete(_)))
+    }
+
+    /// `alloc.Block` のバイト列をスライスとして貸す引数の位置です。
+    pub(crate) fn block_borrow_sites(&self) -> impl Iterator<Item = Span> {
+        use crate::types::{ReferenceArgumentKind, SubsliceSource};
+        self.references
+            .arguments
+            .iter()
+            .filter_map(|(site, _, argument)| {
+                matches!(
+                    argument.kind,
+                    ReferenceArgumentKind::BlockSlice
+                        | ReferenceArgumentKind::Subslice {
+                            source: SubsliceSource::Block
+                        }
+                )
+                .then_some(*site)
+            })
+    }
+
     pub(crate) fn check_fixed_sites(&self) {
+        const INCONSISTENT: &str =
+            "internal error: a fixed allocator call must have exactly one capacity";
         let Some(alloc) = &self.alloc else { return };
+        let mut calls = HashSet::new();
+        let mut regions = HashMap::new();
         for (body, call, target) in self.body_analyses.direct_calls() {
-            assert_eq!(
-                self.fixed_site(body, call).is_some(),
-                alloc.creates_fixed(target),
-                "a fixed allocator call must have exactly one capacity"
-            );
+            if alloc.creates_fixed(target) {
+                assert!(calls.insert((body, call)), "{INCONSISTENT}");
+                let site = self.fixed_site(body, call).expect(INCONSISTENT);
+                assert_eq!(site.source, call, "{INCONSISTENT}");
+                // 具体化した本体は同じ位置の領域を共有するので、容量も一致する。
+                assert_eq!(*regions.entry(call).or_insert(site), site, "{INCONSISTENT}");
+            }
         }
+        let recorded: usize = self
+            .body_analyses
+            .entries()
+            .map(|(_, facts)| facts.fixed_sites.len())
+            .sum();
+        assert_eq!(recorded, calls.len(), "{INCONSISTENT}");
     }
 
     pub(crate) fn callback_arguments(&self) -> Vec<(crate::types::BodyId, Span, FunctionId)> {

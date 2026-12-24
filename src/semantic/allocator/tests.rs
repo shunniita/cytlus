@@ -2,10 +2,11 @@ use super::*;
 use crate::TargetProfile;
 use crate::ast::{FunctionDef, StructDef};
 use crate::modules::{InMemoryModuleSource, LoadedProgram, load_program_with_test_alloc};
-use crate::validated::analyze_program_with_sources;
+use crate::validated::{ValidatedProgram, analyze_program_with_sources};
 use generic_types::NamedTypeDeclId;
 
 mod access;
+mod plans;
 
 const PROFILES: [TargetProfile; 2] = [TargetProfile::Hosted, TargetProfile::Freestanding];
 const MAIN: &str = "import std; import alloc;
@@ -28,9 +29,17 @@ fn load(profile: TargetProfile) -> LoadedProgram {
 }
 
 fn load_with(main: &str, profile: TargetProfile) -> LoadedProgram {
+    load_files(
+        &[("main.cyt", main), ("mem.cyt", "pub fn placeholder() {}")],
+        profile,
+    )
+}
+
+fn load_files(files: &[(&str, &str)], profile: TargetProfile) -> LoadedProgram {
     let mut sources = InMemoryModuleSource::new();
-    sources.add_file("main.cyt", main);
-    sources.add_file("mem.cyt", "pub fn placeholder() {}");
+    for (path, content) in files {
+        sources.add_file(path, *content);
+    }
     load_program_with_test_alloc("main.cyt", &sources, profile).unwrap()
 }
 
@@ -69,6 +78,17 @@ fn semantic(loaded: &LoadedProgram) -> SemanticModel {
     )
     .unwrap()
     .semantic
+}
+
+fn validated(loaded: &LoadedProgram) -> ValidatedProgram<'_> {
+    analyze_program_with_sources(
+        &loaded.program,
+        checked(loaded),
+        None,
+        Some(&loaded.sources),
+        None,
+    )
+    .unwrap()
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //!
 //! 意味解析が診断0件だったことを、型の存在そのもので表します。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::ast::{ExternFunctionDecl, FunctionDef, FunctionOwner, ModuleId, Program};
 use crate::checked_operations::{CheckedOperation, CheckedOperations};
@@ -13,12 +13,12 @@ use crate::semantic::{
     analyze_function_instances_with_sources, has_generic_calls,
 };
 use crate::types::{
-    ArithmeticPlan, ArrayAssignPlan, ArrayLiteralValuePlan, BitwisePlan, BodyId, BoundsSite,
-    CallOperandKey, CallResultPlan, CastPlan, ConstructorSite, EnumId, EnumSchema, EvaluationPlan,
-    EvaluationPlanKind, EvaluationTempRequest, FloatEmission, FloatPlan, FunctionId,
-    IntegerEmission, MatchPlan, MatchSite, ParameterPassing, ReferenceArgument,
-    ReferenceParameterUse, ResolvedStructField, ResolvedType, StandardResult, StructId,
-    TypeDefinition, WrappingPlan,
+    AllocLeaf, AllocType, ArithmeticPlan, ArrayAssignPlan, ArrayLiteralValuePlan, BitwisePlan,
+    BlockAccess, BodyId, BoundsLength, BoundsSite, CallOperandKey, CallResultPlan, CastPlan,
+    ConstructorSite, EnumId, EnumSchema, EvaluationPlan, EvaluationPlanKind, EvaluationTempRequest,
+    FloatEmission, FloatPlan, FunctionId, IntegerEmission, MatchPlan, MatchSite, ParameterPassing,
+    ReferenceArgument, ReferenceParameterUse, ResolvedStructField, ResolvedType, StandardResult,
+    StructId, TypeDefinition, WrappingPlan,
 };
 
 /// 検証を通過した入力です。
@@ -160,11 +160,101 @@ impl<'a> ValidatedProgram<'a> {
             .find_map(|&(span, function)| (span == site).then_some(function))
     }
 
-    pub(crate) fn block_access(
+    /// 同梱の `alloc` の呼び出し・計画・記録を照合し、食い違いがあれば生成前に中止します。
+    pub(crate) fn check_alloc_plans(&self) {
+        if !self.semantic.uses_bundled_alloc() {
+            return;
+        }
+        self.semantic.check_fixed_sites();
+        let elements = self.body_uses(|model| {
+            model.bounds_sites().iter().filter_map(|(site, bounds)| {
+                matches!(
+                    bounds,
+                    BoundsSite::Runtime {
+                        length: BoundsLength::Block(_),
+                        ..
+                    }
+                )
+                .then_some((*site, BlockAccess::Element))
+            })
+        });
+        let ranges = self.body_uses(|model| {
+            model
+                .block_borrow_sites()
+                .map(|site| (site, BlockAccess::Range))
+        });
+        let lengths = self.semantic.concrete_bodies().flat_map(|(body, _)| {
+            self.block_length_sites(body)
+                .map(move |site| ((body, site), BlockAccess::Length))
+        });
+        let mut planned = HashMap::new();
+        for (key, access) in elements.chain(ranges).chain(lengths) {
+            assert!(
+                planned.insert(key, access).is_none(),
+                "internal error: duplicate `alloc.Block` access plan"
+            );
+        }
+        let recorded: HashMap<_, _> = self
+            .semantic
+            .concrete_bodies()
+            .flat_map(|(body, facts)| {
+                facts
+                    .block_accesses
+                    .iter()
+                    .map(move |(&site, &access)| ((body, site), access))
+            })
+            .collect();
+        assert_eq!(
+            recorded, planned,
+            "internal error: inconsistent `alloc.Block` access plans"
+        );
+    }
+
+    fn block_length_sites(&self, body: BodyId) -> impl Iterator<Item = Span> {
+        let facts = self.body_analysis(body).expect("body has an analysis");
+        let is_block = |site: Span| {
+            facts.expression_types.iter().any(|(span, ty)| {
+                *span == site
+                    && matches!(ty, ResolvedType::Struct(id)
+                        if self.alloc_type(*id) == Some(AllocType::Block))
+            })
+        };
+        crate::semantic::body_expressions(self.body_ast(body).1)
+            .into_iter()
+            .filter(move |expression| {
+                matches!(expression, crate::ast::Expression::MemberAccess { object, member, .. }
+                    if member.value == "len" && is_block(object.span()))
+            })
+            .map(crate::ast::Expression::span)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn body_mut(&mut self, id: Option<FunctionId>) -> &mut SemanticModel {
+        id.and_then(|id| self.bodies.get_mut(&id))
+            .unwrap_or(&mut self.semantic)
+    }
+
+    pub(crate) fn alloc_leaf(&self, id: FunctionId) -> Option<AllocLeaf> {
+        self.semantic.alloc_leaf(id)
+    }
+
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "固定領域の初期化の生成が最初の利用者になる")
+    )]
+    pub(crate) fn fixed_site(
         &self,
         body: BodyId,
-        site: Span,
-    ) -> Option<crate::types::BlockAccess> {
+        call: Span,
+    ) -> Option<crate::semantic::FixedSite> {
+        self.semantic.fixed_site(body, call)
+    }
+
+    pub(crate) fn alloc_type(&self, id: StructId) -> Option<AllocType> {
+        self.semantic.alloc_type(id)
+    }
+
+    pub(crate) fn block_access(&self, body: BodyId, site: Span) -> Option<BlockAccess> {
         self.body_analysis(body)?.block_accesses.get(&site).copied()
     }
 
@@ -904,7 +994,6 @@ pub(crate) fn analyze_program_with_sources<'a>(
             Vec::new(),
         )
     };
-    semantic.check_fixed_sites();
     let functions = program
         .functions
         .iter()
@@ -945,7 +1034,7 @@ pub(crate) fn analyze_program_with_sources<'a>(
         .flat_map(|calls| calls.helpers.iter().enumerate())
         .filter_map(|(index, helper)| Some((semantic.format_target(&helper.name)?, index)))
         .collect();
-    Ok(ValidatedProgram {
+    let validated = ValidatedProgram {
         program,
         formats: formats.cloned(),
         format_indices,
@@ -954,7 +1043,9 @@ pub(crate) fn analyze_program_with_sources<'a>(
         functions,
         source_body_ranges,
         checked,
-    })
+    };
+    validated.check_alloc_plans();
+    Ok(validated)
 }
 
 #[cfg(test)]

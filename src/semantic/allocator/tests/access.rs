@@ -2,7 +2,6 @@ use super::*;
 use crate::types::{
     BlockAccess, BodyId, BodyOwner, BoundsLength, BoundsSite, EvaluationPlan, EvaluationTempKind,
 };
-use crate::validated::ValidatedProgram;
 
 mod conflicts;
 mod slices;
@@ -370,17 +369,6 @@ fn access_does_not_move_the_block_or_hide_a_later_move() {
     ] {
         assert_rejected(&function(body), &["use of moved value"]);
     }
-}
-
-fn validated(loaded: &LoadedProgram) -> ValidatedProgram<'_> {
-    analyze_program_with_sources(
-        &loaded.program,
-        checked(loaded),
-        None,
-        Some(&loaded.sources),
-        None,
-    )
-    .unwrap()
 }
 
 #[test]

@@ -243,6 +243,33 @@ const FIXED: &str =
 const HEAP: &str = "obtain it from `alloc.heap` and use it with `alloc`, `resize`, and `free`";
 const BLOCK: &str = "obtain it from an allocator's `alloc` and use it with `resize` and `free`";
 
+#[test]
+fn an_unused_bundled_module_leaves_no_trace_in_the_output() {
+    let body = "struct Empty {} enum E { A, B(i32) } #[export] fn f(e: i32) -> i32 { let x = Empty {}; return e; }";
+    for profile in PROFILES {
+        let compile = |import: &str| {
+            let source = format!("import std; {import} {body}");
+            let files = sources(&[("main.cyt", &source)]);
+            compile_program_with_test_alloc("main.cyt", &files, profile).unwrap()
+        };
+        let unused = "import alloc; fn unused() { alloc.finish(alloc.fixed(8)); }";
+        assert_eq!(compile(unused), compile(""), "{profile:?}");
+    }
+}
+
+#[test]
+fn bundled_types_do_not_use_the_member_of_empty_structs() {
+    let main = "import alloc; #[export] fn f() { alloc.finish(alloc.fixed(8)); }";
+    for profile in PROFILES {
+        for (declaration, expected) in [("", false), ("struct Empty {}", true)] {
+            let source = format!("{main} {declaration}");
+            let files = sources(&[("main.cyt", &source)]);
+            let c = compile_program_with_test_alloc("main.cyt", &files, profile).unwrap();
+            assert_eq!(c.contains("cytlus_empty"), expected, "{c}");
+        }
+    }
+}
+
 /// `@` の位置だけに1件の診断が出ることを確かめます。
 fn assert_rejected(marked: &str, profile: TargetProfile, expected: &str) {
     let at = marked.find('@').expect("marked position");

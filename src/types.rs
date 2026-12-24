@@ -1349,6 +1349,31 @@ pub(crate) enum BlockAccess {
     Range,
 }
 
+/// 生成時に専用の表現へ置き換える、同梱の `alloc` の型です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum AllocType {
+    Block,
+    Fixed,
+    Heap,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum AllocOperation {
+    Alloc,
+    Resize,
+    Free,
+}
+
+/// 生成時に本体を置き換える、同梱の `alloc` の関数です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum AllocLeaf {
+    FixedInit,
+    FixedFinish,
+    HeapCreate,
+    Fixed(AllocOperation),
+    Heap(AllocOperation),
+}
+
 /// 解決済みの構造体フィールドです。
 ///
 /// `ast::Identifier` を持ちません。名前の位置診断に必要な情報は `name_span` として
