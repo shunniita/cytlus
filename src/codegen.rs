@@ -720,6 +720,7 @@ impl<'a> CodeGenerator<'a> {
             || string_needs.at_signed
             || string_needs.at_unsigned
             || string_needs.c_string
+            || self.keep_set.owned_string_needs().needs_checked_next_char
             || !self.names.extern_length_checks().is_empty()
             || self.keep_set.alloc_needs().trap();
         let trap_name = needs_trap.then(|| self.names.trap().to_string());

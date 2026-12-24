@@ -144,10 +144,17 @@ pub(crate) struct SubstringNames {
     pub status: String,
 }
 
+/// 所有文字列と文字走査が到達した場合だけ割り当てる復号検査用の名前です。
+pub(crate) struct OwnedStringNames {
+    pub minimum: String,
+    pub byte: String,
+}
+
 /// 文字列のsupport sectionに割り当てた生成 C の識別子です。
 ///
 /// helper名は使う演算がある場合だけ持ちます。引数名はhelperごとに別スコープなので共有します。
 pub(crate) struct StringNames {
+    pub checked_next_char: Option<OwnedStringNames>,
     pub substring: Option<SubstringNames>,
     pub ty: String,
     pub bytes: String,
@@ -699,6 +706,7 @@ impl CNames {
                 .as_ref()
                 .map(|_| registry.allocate("cytlus_str_remaining", NamePosition::BlockScope));
             StringNames {
+                checked_next_char: None,
                 substring: keep_set.needs_substring.then(|| SubstringNames {
                     helper: registry.allocate("cytlus_str_sub", NamePosition::FileScope),
                     input: registry.allocate("cytlus_sub_input", NamePosition::BlockScope),
@@ -1075,6 +1083,17 @@ impl CNames {
             })
             .collect();
         names.alloc = allocator::AllocNames::allocate(keep_set.alloc_needs(), &mut registry);
+        let owned = keep_set.owned_string_needs();
+        if owned.uses_owned_string && owned.needs_checked_next_char {
+            let strings = names
+                .strings
+                .as_mut()
+                .expect("text iteration has string names");
+            strings.checked_next_char = Some(OwnedStringNames {
+                minimum: registry.allocate("cytlus_string_minimum", NamePosition::BlockScope),
+                byte: registry.allocate("cytlus_string_byte", NamePosition::BlockScope),
+            });
+        }
         names
     }
 

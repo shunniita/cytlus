@@ -188,6 +188,36 @@ impl AllocNeeds {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct OwnedStringNeeds {
+    pub uses_owned_string: bool,
+    pub needs_checked_next_char: bool,
+}
+
+impl OwnedStringNeeds {
+    fn collect(
+        validated: &ValidatedProgram<'_>,
+        types: &[ResolvedType],
+        bodies: &HashSet<BodyId>,
+    ) -> Self {
+        let uses_owned_string = validated
+            .owned_string_type()
+            .is_some_and(|id| types.contains(&ResolvedType::Struct(id)));
+        if !uses_owned_string {
+            return Self::default();
+        }
+        let needs_next_char = validated
+            .body_uses(|model| model.foreach_sources().iter().map(|(site, ty)| (*site, ty)))
+            .any(|((body, _), ty)| {
+                bodies.contains(&body) && matches!(ty, ResolvedType::Str | ResolvedType::StrView)
+            });
+        Self {
+            uses_owned_string,
+            needs_checked_next_char: uses_owned_string && needs_next_char,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct KeepSet {
     /// Set for the inputs whose non-function declarations were never pruned. Functions are
@@ -202,6 +232,7 @@ pub struct KeepSet {
     pub(crate) needs_substring: bool,
     io_needs: IoRuntimeNeeds,
     alloc_needs: AllocNeeds,
+    owned_string_needs: OwnedStringNeeds,
 }
 
 impl KeepSet {
@@ -326,6 +357,7 @@ impl KeepSet {
                 .map(ResolvedType::Enum),
         );
         let (types, uses_str) = used_type_closure(validated, type_worklist);
+        let owned_string_needs = OwnedStringNeeds::collect(validated, &types, &bodies);
         for (index, _) in functions.iter().enumerate().filter(|(_, kept)| **kept) {
             if let Some(leaf) = validated.io_leaf(FunctionId(index)) {
                 io_needs.add(leaf);
@@ -350,6 +382,7 @@ impl KeepSet {
             needs_substring,
             io_needs,
             alloc_needs,
+            owned_string_needs,
         }
     }
 
@@ -370,6 +403,7 @@ impl KeepSet {
             needs_substring: false,
             io_needs: Default::default(),
             alloc_needs: Default::default(),
+            owned_string_needs: Default::default(),
         }
     }
 
@@ -439,6 +473,10 @@ impl KeepSet {
 
     pub fn io_needs(&self) -> IoRuntimeNeeds {
         self.io_needs
+    }
+
+    pub(crate) fn owned_string_needs(&self) -> OwnedStringNeeds {
+        self.owned_string_needs
     }
 
     pub(crate) fn alloc_needs(&self) -> &AllocNeeds {

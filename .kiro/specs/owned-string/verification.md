@@ -281,3 +281,17 @@ WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` も29件�
 WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` も38件成功した（`q41/runtime-ubuntu.*`）。作成・追加・消去・再使用の各時点で長さと容量は 0/4、4/4、7/8、0/8、2/8 になった。Windows・WSL Ubuntu の GCC/Clang C99 × O0/O2 と MSVC x64 C11/C17 × Od/O2 で各16実行と13件の負対照を確認し、出力・停止経路・終了値を独立に再照合した（`q41/access-audit.json`、`msvc-access/`）。既存5グループの生成 C と各 OS の640実行の観測は3.5と一致した（`q41/runtime-vs-q35.json`）。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,739件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q41/manifest.json` と `q41/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q41/match-q21.json`）。
+
+## 4.2 文字走査への到達と UTF-8 の検査（2026-12-25）
+
+タスク開始版は `0894b46`。要件 3.3・5.1・5.4・8.1・8.3・8.4 のうち、通常の文字列の走査と所有文字列の利用が共存する場合を検証した。所有文字列そのものを走査する構文は4.8で扱う。ログは 1.1 の `t11/` と同じ親フォルダーにある。
+
+- 実装前の `cargo test --lib owned_string_decoder_requires_both_reachable_features -- --nocapture` は、所有文字列の作成と通常の文字走査が両方あっても先頭バイトの検査がなく失敗した（`t42/red.*`、終了値101）。到達した型、具体化した本体、無名関数、使用されない操作、新しい局所名と利用者の名前の衝突を検証した。最終版の Windows の `cargo test --lib owned_string -- --nocapture` は43件成功した（`t42/owned-string-final.*`）。
+- 追加比較では同一の9入力 × 2プロファイルを前後の試験用読み込み経路で生成した。未使用、両操作とも到達しない、走査のみ、所有操作のみ、片方だけ到達しない2例の計12件は C 全体がバイト単位で一致した。両方に到達する通常例・入れ子の型・名前衝突の6件だけが変わった。旧版の最初の補助ビルドは別フォルダーの実装中ビルドと一部時間が重なったため、比較には単独で作り直した旧版を使用した（`extra-42.rs`、`extra-q41clean/`、`extra-q42p/reachability-diff.json`）。
+- Windows で Python の UTF-8 符号化から全1,112,064個の Unicode スカラー値の入力を用意した。通常例から生成された検査付き復号処理を GCC・Clang × C99 × O0/O2 × 2プロファイルの8構成で実行した。各入力の ASCII 接頭辞、スカラー値、消費バイト数を全件照合した（`probe-42.c`、`compare-42.py`、`extra-q42p/scalar-matrix.json`）。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存5ファイル829→836関数、新規2ファイル13関数（`baseline-cccc42/`、`after-cccc42/`、`new-cccc42/`）。認知的／循環的複雑度は `build_with_entry_plan` 36/24→38/26、`generate` 18/27→18/28、`string_support` 7/8→9/9、`compute_for_entry` は28/21のまま。新規の `OwnedStringNeeds::collect` は2/3、`checked_next_char_helper` は0/1、境界の実行試験は16/8、C の検査用 `main` は37/25。生成する C の文字列内の分岐は Rust の指標に含まれない。
+
+WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` は43件成功した（`q42/runtime-ubuntu.*`）。Windows と WSL Ubuntu で、読み取り禁止ページの直前に置いた正しい境界10件と不正な26件を GCC・Clang × C11 O2 × 2プロファイルで検証した。各 OS で正常40件、不正104件の計144件を観測し、入力を Python の UTF-8 復号でも照合した。停止は hosted の `SIGABRT` を終了値86、freestanding のハンドラーを87で識別した（`q42/decoder-audit.json`）。既存6グループの生成 C と各 OS の656実行の観測は4.1と一致した（`q42/runtime-vs-q41.json`）。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,744件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q42/manifest.json` と `q42/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q42/match-q21.json`）。

@@ -47,7 +47,15 @@ pub(super) fn string_support(
         ));
     }
     if let Some(next) = names.next_char.as_ref().filter(|_| needs.next_char) {
-        parts.push(next_char_helper(names, next));
+        parts.push(match &names.checked_next_char {
+            Some(checked) => checked_next_char_helper(
+                names,
+                next,
+                checked,
+                trap.expect("checked text decoding implies the trap entry"),
+            ),
+            None => next_char_helper(names, next),
+        });
     }
     if let Some(eq) = names.eq.as_ref().filter(|_| needs.eq) {
         parts.push(format!(
@@ -154,6 +162,7 @@ mod tests {
 
     pub(super) fn names() -> StringNames {
         StringNames {
+            checked_next_char: None,
             substring: None,
             ty: "cytlus_str".to_string(),
             bytes: "cytlus_bytes".to_string(),
@@ -260,6 +269,53 @@ pub(super) fn next_char_helper(names: &StringNames, helper: &str) -> String {
          *{index} = *{index} + 1;\n        \
          {remaining} = {remaining} - 1;\n    \
          }}\n    \
+         return {scalar};\n}}"
+    )
+}
+
+fn checked_next_char_helper(
+    names: &StringNames,
+    helper: &str,
+    checked: &crate::cnames::OwnedStringNames,
+    trap: &str,
+) -> String {
+    let StringNames {
+        ty,
+        bytes,
+        len,
+        value,
+        index,
+        ..
+    } = names;
+    let scalar = names
+        .scalar
+        .as_deref()
+        .expect("the decoder scalar is named");
+    let remaining = names
+        .remaining
+        .as_deref()
+        .expect("the decoder counter is named");
+    let crate::cnames::OwnedStringNames { minimum, byte } = checked;
+    format!(
+        "static u32 {helper}({ty} {value}, i64 *{index}) {{\n    \
+         u32 {scalar} = {value}.{bytes}[*{index}];\n    \
+         *{index} = *{index} + 1;\n    \
+         if ({scalar} < 0x80u) {{ return {scalar}; }}\n    \
+         if ({scalar} < 0xC2u || {scalar} > 0xF4u) {{ {trap}(); }}\n    \
+         unsigned int {remaining};\n    \
+         u32 {minimum};\n    \
+         if ({scalar} < 0xE0u) {{ {scalar} = {scalar} & 0x1Fu; {remaining} = 1; {minimum} = 0x80u; }}\n    \
+         else if ({scalar} < 0xF0u) {{ {scalar} = {scalar} & 0x0Fu; {remaining} = 2; {minimum} = 0x800u; }}\n    \
+         else {{ {scalar} = {scalar} & 0x07u; {remaining} = 3; {minimum} = 0x10000u; }}\n    \
+         while ({remaining} != 0) {{\n        \
+         if (*{index} >= {value}.{len}) {{ {trap}(); }}\n        \
+         unsigned int {byte} = {value}.{bytes}[*{index}];\n        \
+         if (({byte} & 0xC0u) != 0x80u) {{ {trap}(); }}\n        \
+         {scalar} = ({scalar} << 6) | ({byte} & 0x3Fu);\n        \
+         *{index} = *{index} + 1;\n        \
+         {remaining} = {remaining} - 1;\n    \
+         }}\n    \
+         if ({scalar} < {minimum} || ({scalar} >= 0xD800u && {scalar} <= 0xDFFFu) || {scalar} > 0x10FFFFu) {{ {trap}(); }}\n    \
          return {scalar};\n}}"
     )
 }

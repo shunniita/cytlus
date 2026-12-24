@@ -306,3 +306,6 @@ mod ownership;
 
 #[path = "owned_string_access_tests.rs"]
 mod access;
+
+#[path = "owned_string_decode_tests.rs"]
+mod decode;
