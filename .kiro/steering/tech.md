@@ -22,7 +22,7 @@
 
 名前付き定数と固定長配列の長さには、整数8型と `bool` を扱う `const fn` を利用できる。配列長の計算結果は1から `i64::MAX` までの整数とし、要素型を含めたオブジェクトサイズも検査する。定数文脈では全枝を型検査して選んだ枝だけを計算する。通常の式から同じ関数を呼ぶ場合は、既存の実行時算術検査を使う。単一リテラルの配列長には従来の解釈を適用する。[言語ガイド](../../docs/LANGUAGE_SPEC.md#名前付き定数とコンパイル時関数)・[初版の17要件と検証記録](../specs/compile-time-functions/verification.md#42-初版の統合検証)
 
-この節にはallocatorなど未実装の設計方針も含む。move型は実装・ローカル検証済みで、正式承認は保留中である。参照は通常の関数の引数と、外部C関数の8整数型の引数に実装済み。固定長配列全体を借りる引数には、読み取り専用の `&[T]` と要素を更新できる `&mut [T]` がある。どちらも添字の境界を検査する。正式承認は保留中。[読み取り専用の例](../../docs/LANGUAGE_SPEC.md#読み取り専用スライス引数)・[更新する例](../../docs/LANGUAGE_SPEC.md#可変スライス引数)
+この節には未実装の設計方針も含む。move型は実装・ローカル検証済みで、正式承認は保留中である。参照は通常の関数の引数と、外部C関数の8整数型の引数に実装済み。固定長配列全体を借りる引数には、読み取り専用の `&[T]` と要素を更新できる `&mut [T]` がある。どちらも添字の境界を検査する。正式承認は保留中。[読み取り専用の例](../../docs/LANGUAGE_SPEC.md#読み取り専用スライス引数)・[更新する例](../../docs/LANGUAGE_SPEC.md#可変スライス引数)
 現在の実装範囲は`product.md`、`roadmap.md`、各feature specの検証記録で確認する。
 
 ### Memory Management / メモリ管理
@@ -273,7 +273,7 @@ Every adopted rule in this section is fully defined in Cytlus. Generated C must 
 所有権の候補比較は過去の[`ownership-review.md`](ownership-review.md)に残す。現在のmove型は[move-types](../specs/move-types/requirements.md)の仮決定に基づき実装済みであり、正式承認は保留している。
 
 ### 所有権 (Ownership)
-move後の使用はコンパイル時に拒否し、分岐とループでは全到達経路の利用可能性を検査する。所有状態の実行時flag・heap確保・自動破棄は生成しない。参照は通常の関数の引数と、外部C関数の8整数型の引数に使える。保存・返却・exportの参照引数や一般の寿命推論は未提供。allocatorと所有する文字列は後続の対象とする。
+move後の使用はコンパイル時に拒否し、分岐とループでは全到達経路の利用可能性を検査する。所有状態の実行時flagと自動破棄は生成しない。メモリの確保は、同梱の `alloc` モジュールを使った場合だけ生成する。参照は通常の関数の引数と、外部C関数の8整数型の引数に使える。保存・返却・exportの参照引数や一般の寿命推論は未提供。所有する文字列は後続の対象とする。
 
 ### defer と所有権の競合
 deferが使う外側の所有値は登録時に利用可能でなければならず、そのdeferの実行まで移動を禁止する。return値を先に評価し、内側blockから登録と逆順にdeferを実行する。可変local全体の再代入とcopy fieldの更新は許し、実行時の値を使う。trapと外部Cの非復帰では実行しない。[利用例](../../docs/LANGUAGE_SPEC.md#deferで消費する)と[受入基準対応表](../specs/move-types/acceptance-coverage.md)を参照。[feature全体の回帰と独立統合レビュー](../specs/move-types/implementation-validation.md)を完了し、ローカルGOとした。正式承認は保留する。
