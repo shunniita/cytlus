@@ -38,3 +38,25 @@ gcc -std=c99 main.c -o main.exe
 - `str` を `strview` の仮引数に渡す変更は、`str-operations` で定めた規則を広げる。既存の拒否例の試験と文書を更新する必要がある。
 - 試作の `t.used + extra` と `t.block.len * 2` は通常の算術なので、桁あふれすると `Result::Err` を返さずに実行時停止する。要件2.4・2.9を満たすには、符号付きオーバーフロー前に飽和または検査して `Err` へ倒し、2倍伸長に失敗したら必要量ちょうどで再試行する必要がある。
 - 契約に反するラッパーが `resize` 中に `alloc.Block` の内容を書き換えたり縮小したりすると、UTF-8 復号（`next_char_helper`）が長さ検査なしで領域外を読む危険がある（要件5.4）。`resize` の戻りで長さと内容の不変条件を守る仕組みを設計で決める必要がある。
+
+## 設計時の調査（2026-12-24）
+
+[設計書](design.md)の判断に使った現行コンパイラ（`d14c044`、PR #22 統合後）の確認結果を記録する。
+
+### 既存処理との接続
+
+| 確認した箇所 | 確認結果と設計への反映 |
+|---|---|
+| `src/parser/traits.rs` の `parse_impl_function` | `impl` 内関数の型引数は構文で禁止（`impl functions cannot declare type parameters`）。allocator を取る操作はモジュール関数として提供する |
+| `src/modules.rs` の `load_import`・`BundledAlloc` | ローカル優先の仕組みを `ModuleInput::BundledString` へ踏襲。同梱 `string` 内の `import alloc;` はローカル `alloc.cyt` に乗っ取られないよう同梱 `alloc` へ直接解決する |
+| `src/semantic/typing.rs` の `type_argument`（3217行付近） | `declared.ty == ResolvedType::StrView && passing == Value` の専用入口が既にある。ここに `str` 値渡しと `&s` 全体借用を接続でき、汎用関数の型推論（`contains_unknown()`）を乱さない |
+| `src/semantic/moves/flow.rs` の `ForEach`・`infix_operand_modes` | `LegacyForEach` は現在 `Loan` を積まないため、所有文字列の `for` 走査には `Loan` フレームを追加する。`infix_operand_modes` の `operand_mode` は現在 `Identifier` のみ `PlaceRead` なので、所有文字列比較ではフィールド等も含め `PlaceRead` に広げる |
+| `src/semantic/evaluation.rs` の `ForEachSourcePlan::Text` | `cytlus_str` を1回スナップショットして文字走査する計画が既にある。`cytlus_string_view(&s)` でそのまま接続できる。所有文字列の比較は解放より先に確定させるため感受的（`sensitive = true`）とする |
+| `src/codegen/strings.rs` の `next_char_helper` | 現在は UTF-8 妥当性を前提に継続バイトの境界検査を行わない。同梱 `string` 未使用時の生成 C を変えないため、`uses_owned_string && needs_next_char` のときだけ境界＋UTF-8 スカラー値検査付き `next_char_helper` を出力する |
+
+### 設計判断と代案
+
+- **同梱モジュールの分離（`import string;`）**。`alloc` へ追加する案では全関数に `string_` 接頭辞が必要になり、既存の `import alloc;` 入力への影響も増える。独立モジュール `string` と型 `string.String` にすることで API を簡潔に保ち、未使用時の生成 C 完全一致を自明にした。
+- **Cytlus 本体 + 最小の補助関数**。`string.String` は実フィールド `block: alloc.Block, len: i64` を持ち、作成・伸長・追加・消去・解放を `src/stdlib/string.cyt` の Cytlus 汎用関数で書く。これにより既存の単相化で任意の `Allocator` とユーザー定義ラッパーに対応でき、C 生成側の追加は `cytlus_string_view`・`leaf_trap`・検査付き `next_char_helper` の最小構成に抑えられる。
+- **2倍成長＋必要量フォールバックと確保元優先照合**。`reserve` の全経路で確保元照合を先に行い、2倍成長が失敗して `target > need` なら `need` で再試行する。固定領域を最後まで使い切れ、十分な空きがあるときは `O(log2 n)` 回の再確保に収まる。
+- **全体借用の構文（`&s`）**。`strview` 仮引数へ所有文字列を渡すときは `&s` と明示する。`alloc.Block` の `&b` → `&[u8]` と構文が一貫し、`ReferenceArgument` として記録することで自己追加 `string.push(&mut a, &mut s, &s)` や別引数移動との競合が既存検査でそのまま拒否される。
