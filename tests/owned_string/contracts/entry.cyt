@@ -1,0 +1,92 @@
+import string; import alloc; import std;
+extern "C" fn note(value: i64);
+#[move] struct Recorder<A> { inner: A }
+impl alloc.Allocator for Recorder<alloc.Fixed> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> { return self.inner.alloc(n); }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        note(201); note(n); return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) { note(202); note(b.len); self.inner.free(b); }
+}
+fn wrong<A: alloc.Allocator, B: alloc.Allocator>(a: &mut A, other: &mut B, op: i64) -> std.Result<i32, alloc.Error> {
+    let cap = if op == 7 { 0i64 } else if op == 8 { 4i64 } else { 10i64 };
+    let mut s = string.create(&mut a, cap)?;
+    if cap != 0 { string.push(&mut a, &mut s, "A\0BC")?; }
+    string.watch(&s);
+    if op == 6 || op == 7 { string.free(&mut other, s); return std.Result::<i32, alloc.Error>::Ok(25); }
+    if op == 0 { string.push(&mut other, &mut s, "12345678")?; }
+    if op == 1 { string.push(&mut other, &mut s, "Z")?; }
+    if op == 2 { string.push(&mut other, &mut s, "")?; }
+    if op == 3 { string.reserve(&mut other, &mut s, 0)?; }
+    if op == 4 { string.reserve(&mut other, &mut s, -1)?; }
+    if op == 5 { string.reserve(&mut other, &mut s, 9223372036854775804)?; }
+    if op == 8 || op == 9 { string.push_char(&mut other, &mut s, 'Z')?; }
+    note(999); string.free(&mut a, s); return std.Result::<i32, alloc.Error>::Ok(26);
+}
+fn same<A: alloc.Allocator>(a: &mut A, s: &mut string.String) -> std.Result<Unit, alloc.Error> {
+    string.push(&mut a, &mut s, "Z")?;
+    string.push(&mut a, &mut s, "")?;
+    string.reserve(&mut a, &mut s, 0)?;
+    string.push(&mut a, &mut s, "12345678")?;
+    note(s.len); note(s.capacity);
+    for c in s { note((c as u32) as i64); }
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn unwrap(r: std.Result<i32, alloc.Error>) -> i32 { return match (r) { std.Result::Ok(v) => v, std.Result::Err(_) => 24 }; }
+#[export] fn run_case(op: i64) -> i32 {
+    let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32) };
+    if op >= 0 { return unwrap(wrong(&mut a, &mut b, op)); }
+    let mut first = Recorder::<alloc.Fixed> { inner: a };
+    let result = string.create(&mut first, 10);
+    match (result) {
+        std.Result::Ok(value) => {
+            let mut s = value;
+            match (string.push(&mut first.inner, &mut s, "A\0BC")) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 24; }, };
+            let Recorder { inner: transferred } = first;
+            let mut w = Recorder::<alloc.Fixed> { inner: transferred };
+            match (same(&mut w, &mut s)) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 24; }, };
+            string.free(&mut w, s);
+            match (string.create(&mut w, 0)) { std.Result::Ok(empty) => { string.free(&mut w, empty); }, std.Result::Err(_) => { return 24; }, };
+            let Recorder { inner: original } = w; alloc.finish(original);
+            let Recorder { inner: second } = b; alloc.finish(second);
+            return 7;
+        }, std.Result::Err(_) => { return 24; },
+    };
+}
+#[move] struct Poison { inner: alloc.Fixed, kind: i64 }
+impl alloc.Allocator for Poison {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> { return self.inner.alloc(n); }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        note(301); note(n); self.inner.resize(&mut b, n)?;
+        if self.kind == 0 { b[1] = 244u8; b[2] = 143u8; b[3] = 191u8; b[4] = 191u8; }
+        if self.kind == 1 { b[1] = 255u8; }
+        if self.kind == 2 { b[1] = 128u8; }
+        if self.kind == 3 { b[1] = 226u8; b[2] = 40u8; b[3] = 161u8; }
+        if self.kind == 4 { b[1] = 194u8; }
+        if self.kind == 5 { b[1] = 226u8; b[2] = 130u8; }
+        if self.kind == 6 { b[1] = 240u8; b[2] = 144u8; b[3] = 128u8; }
+        if self.kind == 7 { b[1] = 192u8; b[2] = 175u8; }
+        if self.kind == 8 { b[1] = 224u8; b[2] = 128u8; b[3] = 175u8; }
+        if self.kind == 9 { b[1] = 240u8; b[2] = 128u8; b[3] = 128u8; b[4] = 175u8; }
+        if self.kind == 10 { b[1] = 237u8; b[2] = 160u8; b[3] = 128u8; }
+        if self.kind == 11 { b[1] = 244u8; b[2] = 144u8; b[3] = 128u8; b[4] = 128u8; }
+        if self.kind == 12 { b[1] = 245u8; b[2] = 128u8; b[3] = 128u8; b[4] = 128u8; }
+        if self.kind == 13 { b[1] = 226u8; b[2] = 130u8; b[3] = 65u8; }
+        if self.kind == 14 { b[1] = 240u8; b[2] = 144u8; b[3] = 128u8; b[4] = 65u8; }
+        return std.Result::<Unit, alloc.Error>::Ok(());
+    }
+    fn free(self: &mut Self, b: alloc.Block) { self.inner.free(b); }
+}
+fn poison(a: alloc.Fixed, kind: i64) -> std.Result<i32, alloc.Error> {
+    let size = if kind == 1 || kind == 2 || kind == 4 { 2i64 } else if kind == 5 || kind == 7 { 3i64 } else if kind == 3 || kind == 6 || kind == 8 || kind == 10 || kind == 13 { 4i64 } else { 5i64 };
+    let mut original = a; let mut s = string.create(&mut original, size)?;
+    for i in 0..size { string.push_char(&mut original, &mut s, if i == 0 { 'A' } else { 'a' })?; }
+    let mut w = Poison { inner: original, kind: kind };
+    string.reserve(&mut w, &mut s, 0)?;
+    note(s.len); note(s.capacity);
+    for c in s { note((c as u32) as i64); }
+    note(302); string.free(&mut w, s);
+    let Poison { inner: source, kind: _ } = w; alloc.finish(source);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+#[export] fn run_poison(kind: i64) -> i32 { return unwrap(poison(alloc.fixed(5), kind)); }

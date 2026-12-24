@@ -1,0 +1,24 @@
+impl alloc.Allocator for Recorder<alloc.Heap> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> { return self.inner.alloc(n); }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        note(201); note(n); return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) { note(202); note(b.len); self.inner.free(b); }
+}
+#[export] fn run_heap(direction: i64, op: i64) -> i32 {
+    let mut fixed = Recorder::<alloc.Fixed> { inner: alloc.fixed(32) };
+    let mut heap = Recorder::<alloc.Heap> { inner: alloc.heap() };
+    if direction == 0 { return unwrap(wrong(&mut fixed.inner, &mut heap, op)); }
+    if direction == 1 { return unwrap(wrong(&mut heap.inner, &mut fixed, op)); }
+    let mut original = alloc.heap();
+    match (string.create(&mut original, 10)) {
+        std.Result::Ok(value) => {
+            let mut s = value;
+            match (string.push(&mut original, &mut s, "A\0BC")) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 24; }, };
+            match (same(&mut heap, &mut s)) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 24; }, };
+            string.free(&mut heap, s);
+            match (string.create(&mut original, 0)) { std.Result::Ok(empty) => { string.free(&mut heap, empty); }, std.Result::Err(_) => { return 24; }, };
+            let Recorder { inner: source } = fixed; alloc.finish(source); return 7;
+        }, std.Result::Err(_) => { return 24; },
+    };
+}

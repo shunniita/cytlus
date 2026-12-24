@@ -185,3 +185,12 @@ fn actual_bundled_owned_string_protection() {
         include_str!("../stdlib/string.cyt").to_owned(),
     );
 }
+
+#[test]
+fn actual_bundled_owned_string_contracts() {
+    let mut source = include_str!("../stdlib/string.cyt").to_owned();
+    source.push_str(include_str!(
+        "../../tests/owned_string/contracts/observations.cyt"
+    ));
+    run_fixture("contracts", source);
+}

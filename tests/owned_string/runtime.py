@@ -16,6 +16,7 @@ FIXTURES = Path(__file__).with_name("runtime")
 EXPECTED_SHA256 = "803f235103ed842666b4f981fb88646e1519e916860ddd0c920210db4154aff9"
 PROFILES = ("hosted", "freestanding")
 SUITE_PINS = {
+    "contracts": "9f0d10abd433b0000100354e0ff12d17a055498f4f3553d9302516cd469a083e",
     "protection": "0e21542991ea87f0c301292e1e08c2acbc82ed44043374505126a559511828d0",
     "foreach": "10add6e0dc9f148c4b708077d15757d6685ace973940dfd3eb99d004f3580211",
     "comparison": "b4c8c08d9dddfcec5297d06715b2d8ba7e1d27f17699d2980fbaa5c7c5301399",
