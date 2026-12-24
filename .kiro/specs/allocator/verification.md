@@ -50,7 +50,7 @@ Windows の `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、
 
 固定済みの比較は `STD/007.cyt` の2観測だけを一部の文字列で判定する。この入力は開始版の全バイトも追加の記録に入れた。ログは `t12/` にある。
 
-## 2〜5 段階ごとの標準検証
+## 段階ごとの標準検証
 
 `tests/run_compact.ps1` を単独で実行し、全32段が成功した。
 
@@ -59,6 +59,9 @@ Windows の `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、
 | 2.4 | `dd1b5dd` | `t24/run_compact.log` |
 | 3.3 | `fe7965f` | `t33/run_compact.log` |
 | 4.6 | `acb95c0` | `t46/run_compact.log` |
+| 6.3 | `30a9700` | `t63/run_compact.log` |
+
+6.3 の1回目（`t63/run_compact-attempt1.log`）は、`rust` 段で `tests/move_types.rs` の2件がファイルの書き込み時に `PermissionDenied` になり失敗した。この試験は変更していない。原因は特定できていない。ほかの処理を止めて全体をやり直し、成功した。
 
 各タスクは、実装とは別のエージェントが差分と証拠を確かめて承認した。差し戻しは4件で、すべて直して再確認した。内訳は、固定比較の2観測の見落としと開始版の記録、freestanding でのヒープ参照の重複診断、未使用になった試験用関数、秘密の消し方の説明。
 
