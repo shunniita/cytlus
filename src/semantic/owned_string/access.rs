@@ -8,6 +8,13 @@ impl ResolvedGlobals {
     }
 }
 impl SemanticModel {
+    pub(crate) fn is_text_foreach_source(&self, ty: &ResolvedType) -> bool {
+        matches!(ty, ResolvedType::Str | ResolvedType::StrView)
+            || self
+                .owned_string_binding()
+                .is_some_and(|(_, id)| *ty == ResolvedType::Struct(id))
+    }
+
     pub(crate) fn string_comparison_operand_types(&self, site: Span) -> Option<[&ResolvedType; 2]> {
         self.strings.comparison_at(site)?;
         self.evaluation_candidates

@@ -651,9 +651,13 @@ impl<'a> CodeGenerator<'a> {
             .filter(|(plan, _)| self.keeps_plan(SemanticModel::saturating_operation_sites, plan))
             .collect();
         let string_needs = StringHelperNeeds {
-            next_char: self
-                .kept_uses(SemanticModel::foreach_sources)
-                .any(|ty| matches!(ty, ResolvedType::Str | ResolvedType::StrView)),
+            next_char: self.kept_uses(SemanticModel::foreach_sources).any(|ty| {
+                matches!(ty, ResolvedType::Str | ResolvedType::StrView)
+                    || self
+                        .validated
+                        .owned_string_type()
+                        .is_some_and(|id| *ty == ResolvedType::Struct(id))
+            }),
             eq: self
                 .validated
                 .body_uses(|body| {

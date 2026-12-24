@@ -63,6 +63,11 @@ fn actual_bundled_owned_string_whole_view() {
     run_fixture("view", include_str!("../stdlib/string.cyt").to_owned());
 }
 
+#[test]
+fn actual_bundled_owned_string_foreach() {
+    run_fixture("foreach", include_str!("../stdlib/string.cyt").to_owned());
+}
+
 fn run_fixture(suite: &str, string_source: String) {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/owned_string")

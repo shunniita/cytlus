@@ -309,3 +309,6 @@ mod access;
 
 #[path = "owned_string_decode_tests.rs"]
 mod decode;
+
+#[path = "owned_string_foreach_tests.rs"]
+mod foreach;

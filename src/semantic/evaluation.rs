@@ -1427,6 +1427,16 @@ fn expressions(functions: &[crate::ast::FunctionDef]) -> Vec<&Expression> {
         .collect()
 }
 
+pub(crate) fn body_foreach_loops(body: &BlockStatement) -> Vec<&Statement> {
+    let mut result = Vec::new();
+    walk_body(body, &mut |node| {
+        if let BodyNode::Statement(statement @ Statement::ForEach { .. }) = node {
+            result.push(statement);
+        }
+    });
+    result
+}
+
 pub(crate) fn body_text_borrows(body: &BlockStatement) -> Vec<&Statement> {
     let mut result = Vec::new();
     walk_body(body, &mut |node| {
@@ -1959,7 +1969,7 @@ fn foreach_plan(
                     .is_some_and(|step| super::typing::eval_integer_const(step).is_none()),
             }
         }
-        ForEachSource::Array { .. } if matches!(ty, ResolvedType::Str | ResolvedType::StrView) => {
+        ForEachSource::Array { .. } if model.is_text_foreach_source(&ty) => {
             assert_eq!(binding_type, ResolvedType::Char);
             ForEachSourcePlan::Text {
                 snapshot: key(site, TempRole::ForEachArray, 0),
@@ -5424,3 +5434,7 @@ mod owned_string_bytes_tests;
 #[cfg(test)]
 #[path = "evaluation/owned_string_comparison_tests.rs"]
 mod owned_string_comparison_tests;
+
+#[cfg(test)]
+#[path = "evaluation/owned_string_foreach_tests.rs"]
+mod owned_string_foreach_tests;

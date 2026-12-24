@@ -97,7 +97,12 @@ fn check_header(
     };
     let binding_type = match &source_type {
         Some(ResolvedType::Array { element, .. }) => element.as_ref().clone(),
-        Some(ResolvedType::Str | ResolvedType::StrView) => ResolvedType::Char,
+        Some(ty)
+            if matches!(ty, ResolvedType::Str | ResolvedType::StrView)
+                || globals.is_owned_string(ty) =>
+        {
+            ResolvedType::Char
+        }
         Some(ty) => ty.clone(),
         None => ResolvedType::Unknown,
     };
@@ -151,6 +156,16 @@ fn array_type(
     cx: &mut typing::TypingContext<'_>,
 ) -> Option<ResolvedType> {
     let ty = ty?;
+    if cx.globals.is_owned_string(&ty) {
+        if cx.references.place_path(expression).is_none() {
+            cx.diagnostics.push(Diagnostic::new(
+                "bind the `string.String` to a variable before iterating over it",
+                expression.span(),
+            ));
+            return None;
+        }
+        return Some(ty);
+    }
     match &ty {
         ResolvedType::Str | ResolvedType::StrView => Some(ty),
         ResolvedType::Array { element, .. } => {

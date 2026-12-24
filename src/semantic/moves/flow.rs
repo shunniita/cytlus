@@ -322,8 +322,8 @@ fn statement_uses<'a>(
             body,
             ..
         } => {
-            let mode = inputs.foreach_source_mode(*header);
             for expression in source.expressions() {
+                let mode = inputs.foreach_source_mode(*header, expression);
                 expression_uses(expression, mode, inputs, uses)?;
             }
             block_uses(body, inputs, uses)?;
@@ -530,7 +530,19 @@ pub(in crate::semantic) fn check_functions(
 }
 
 impl FlowInputs<'_> {
-    fn foreach_source_mode(&self, header: Span) -> UseMode {
+    fn is_owned_string_source(&self, expression: &Expression) -> bool {
+        self.body_facts.is_some_and(|facts| {
+            facts
+                .expression_types
+                .iter()
+                .any(|(site, ty)| *site == expression.span() && self.globals.is_owned_string(ty))
+        })
+    }
+
+    fn foreach_source_mode(&self, header: Span, expression: &Expression) -> UseMode {
+        if self.is_owned_string_source(expression) {
+            return UseMode::PlaceRead;
+        }
         match self.iterator_headers.resolved.get(&header) {
             Some(resolved) if matches!(resolved.selected.receiver, Receiver::Place(_)) => {
                 UseMode::PlaceRead
@@ -1570,9 +1582,29 @@ impl<'a> MoveFlow<'a> {
                     }
                     _ => return None,
                 };
-                let mode = self.inputs.foreach_source_mode(*header);
                 for expression in source.expressions() {
+                    let mode = self.inputs.foreach_source_mode(*header, expression);
                     self.check_expression(expression, mode)?;
+                }
+                if let ForEachSource::Array { expression } = source.as_ref()
+                    && self.inputs.is_owned_string_source(expression)
+                {
+                    let Statement::ForEach {
+                        binding: ForEachBinding::Identifier(name),
+                        ..
+                    } = statement
+                    else {
+                        unreachable!()
+                    };
+                    let path = self.inputs.references.place_path(expression)?;
+                    let depth = self.frames.len();
+                    self.frames.push(Frame {
+                        deferred: Vec::new(),
+                        loan: Some(Loan { path, name }),
+                    });
+                    let exit = self.check_loop(LoopHead::LegacyForEach(binding), body, None);
+                    self.frames.truncate(depth);
+                    return exit;
                 }
                 return self.check_loop(LoopHead::LegacyForEach(binding), body, None);
             }
@@ -1844,7 +1876,7 @@ impl<'a> MoveFlow<'a> {
         body: &'a BlockStatement,
     ) -> Option<FlowExit> {
         let before = self.diagnostics.len();
-        let mode = self.inputs.foreach_source_mode(header);
+        let mode = self.inputs.foreach_source_mode(header, source);
         let exit = self.check_expression(source, mode).and_then(|()| {
             self.check_loop(LoopHead::Iterator(resolved, source.span()), body, None)
         });

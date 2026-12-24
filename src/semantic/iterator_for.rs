@@ -169,7 +169,7 @@ fn classify_source(
         ResolvedType::Enum(id) => cx.globals.enum_origins.get(id.0),
         _ => None,
     };
-    if origin.is_some_and(|origin| origin.arguments.is_empty()) {
+    if !cx.globals.is_owned_string(ty) && origin.is_some_and(|origin| origin.arguments.is_empty()) {
         SourceClassification::Eligible(ty.clone())
     } else {
         SourceClassification::Ineligible(ty.clone())

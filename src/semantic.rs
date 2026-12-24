@@ -74,7 +74,7 @@ use crate::types::{
     StructId, StructSchema, TypeDefinition, TypeSyntax, WrappingPlan,
 };
 pub(crate) use bodies::dependency_expressions;
-pub(crate) use evaluation::{body_expressions, body_text_borrows};
+pub(crate) use evaluation::{body_expressions, body_foreach_loops, body_text_borrows};
 use extern_buffers::ExternCLayout;
 use scopes::{BindingId, BindingKind, BindingOrigin, ScopeStack};
 
@@ -1139,6 +1139,10 @@ impl SemanticModel {
     /// 生成Cが文字列の型定義を必要とするかを返します。宣言の型にはstructのfieldも含みます。
     pub(crate) fn uses_strings(&self) -> bool {
         self.strings.literal_seen()
+            || self
+                .foreach_sources()
+                .iter()
+                .any(|(_, ty)| self.is_text_foreach_source(ty))
             || self.owned_string_bytes().next().is_some()
             || !self.strings.index_sites().is_empty()
             || !self.strings.comparison_sites().is_empty()

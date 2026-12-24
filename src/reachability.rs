@@ -210,7 +210,11 @@ impl OwnedStringNeeds {
         let needs_next_char = validated
             .body_uses(|model| model.foreach_sources().iter().map(|(site, ty)| (*site, ty)))
             .any(|((body, _), ty)| {
-                bodies.contains(&body) && matches!(ty, ResolvedType::Str | ResolvedType::StrView)
+                bodies.contains(&body)
+                    && (matches!(ty, ResolvedType::Str | ResolvedType::StrView)
+                        || validated
+                            .owned_string_type()
+                            .is_some_and(|id| *ty == ResolvedType::Struct(id)))
             });
         Self {
             uses_owned_string,
@@ -223,6 +227,13 @@ impl OwnedStringNeeds {
                             .string_accesses
                             .iter()
                             .any(|(_, access)| *access == crate::types::StringAccess::Element)
+                            || validated.body_semantics(*body).is_some_and(|model| {
+                                model.foreach_sources().iter().any(|(_, ty)| {
+                                    validated
+                                        .owned_string_type()
+                                        .is_some_and(|id| *ty == ResolvedType::Struct(id))
+                                })
+                            })
                             || !facts.string_substrings.is_empty()
                             || !facts.string_comparisons.is_empty()
                     })

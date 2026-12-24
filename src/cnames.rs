@@ -675,7 +675,7 @@ impl CNames {
                 validated.emission_body_models().any(|body| {
                     body.foreach_sources()
                         .iter()
-                        .any(|(_, ty)| matches!(ty, ResolvedType::Str | ResolvedType::StrView))
+                        .any(|(_, ty)| body.is_text_foreach_source(ty))
                 }),
                 "cytlus_str_next_char",
             );

@@ -7,6 +7,8 @@ mod comparison;
 mod substring;
 use crate::ast::Expression;
 use crate::types::{BodyOwner, StringAccess};
+#[path = "owned_string/foreach.rs"]
+mod foreach;
 impl ValidatedProgram<'_> {
     pub(crate) fn owned_string_type(&self) -> Option<StructId> {
         self.semantic.owned_string_binding().map(|(_, ty)| ty)
@@ -23,6 +25,7 @@ impl ValidatedProgram<'_> {
         self.check_string_bytes();
         self.check_string_substrings();
         self.check_string_comparisons();
+        self.check_string_foreach();
         if self.owned_string_type().is_none() {
             assert!(
                 self.semantic
