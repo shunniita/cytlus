@@ -4,6 +4,8 @@ use crate::types::{
 };
 use crate::validated::ValidatedProgram;
 
+mod slices;
+
 const DECLARATIONS: &str = "import std; import alloc;
     struct W<T> { value: T }
     #[move] struct Holder { block: alloc.Block, id: i64 }

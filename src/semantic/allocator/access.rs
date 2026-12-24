@@ -20,6 +20,7 @@ pub(in crate::semantic) fn record_block_access(
         let purpose = match access {
             BlockAccess::Length => "reading its length",
             BlockAccess::Element => "accessing its bytes",
+            BlockAccess::Range => "borrowing its bytes",
         };
         cx.report(
             format!("bind the `alloc.Block` to a variable before {purpose}"),

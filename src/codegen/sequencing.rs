@@ -640,6 +640,7 @@ impl CodeGenerator<'_> {
             ReferenceArgumentKind::Subslice { .. } => {
                 unreachable!("subslice requires its typed evaluation plan")
             }
+            ReferenceArgumentKind::BlockSlice => super::unsupported_block_access(),
             ReferenceArgumentKind::Address => access.address(),
             ReferenceArgumentKind::ForwardedSlice => access.into_expression(),
             ReferenceArgumentKind::SharedSliceReborrow => {

@@ -3483,6 +3483,9 @@ fn type_slice_argument(
     assert_eq!(access, *expected_access);
     let (base, range) = slice_parts(place);
     let source = reference_place(amp, access, base, true, typed, cx);
+    let lends_block = source
+        .as_ref()
+        .is_some_and(|(ty, _)| cx.globals.is_block(ty));
     let ends =
         range.map(|(start, end, _)| (type_subslice_end(start, cx), type_subslice_end(end, cx)));
     let (source, mut reference) = source?;
@@ -3494,6 +3497,7 @@ fn type_slice_argument(
         ResolvedType::Slice { access, .. } => {
             Some(crate::types::SubsliceSource::Slice { access: *access })
         }
+        _ if lends_block => Some(crate::types::SubsliceSource::Block),
         _ => None,
     };
     let (element, kind) = match source {
@@ -3512,6 +3516,10 @@ fn type_slice_argument(
                 assert_eq!(access, ReferenceAccess::Shared);
                 ReferenceArgumentKind::SharedSliceReborrow
             },
+        ),
+        _ if lends_block => (
+            Box::new(primitive_type("u8").expect("u8 is a primitive type")),
+            ReferenceArgumentKind::BlockSlice,
         ),
         _ => {
             cx.report(
@@ -3564,8 +3572,17 @@ fn type_slice_argument(
             source: subslice_source.expect("slice source is checked"),
         }
     } else {
+        if kind == ReferenceArgumentKind::BlockSlice {
+            reference.anchors.push(PlaceAnchor {
+                access: base.span(),
+                ty: source_type,
+            });
+        }
         kind
     };
+    if lends_block {
+        super::allocator::record_block_access(argument, base, BlockAccess::Range, cx);
+    }
     let ty = destination.clone();
     reference.ty = ty.clone();
     reference.kind = kind;
@@ -3706,12 +3723,17 @@ fn reference_place(
         return None;
     }
     let AssignTarget::Place { root, part } = assignment_place(place) else {
-        if typed.is_none() {
-            if allow_slice && matches!(place, Expression::ArrayLiteral { .. }) {
+        let ty = match typed {
+            None if allow_slice && matches!(place, Expression::ArrayLiteral { .. }) => {
                 check_without_array_context(place, cx);
-            } else {
-                operand_type(place, None, cx);
+                None
             }
+            None => operand_type(place, None, cx),
+            typed => typed,
+        };
+        if allow_slice && ty.is_some_and(|ty| cx.globals.is_block(&ty)) {
+            super::allocator::record_block_access(place.span(), place, BlockAccess::Range, cx);
+            return None;
         }
         cx.report("reference argument requires a place".to_string(), amp);
         return None;

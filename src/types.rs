@@ -130,6 +130,7 @@ pub enum ReferenceArgumentKind {
     ArraySlice { length: u64 },
     ForwardedSlice,
     SharedSliceReborrow,
+    BlockSlice,
     StrBytes,
     Subslice { source: SubsliceSource },
 }
@@ -139,6 +140,7 @@ pub enum SubsliceSource {
     Array { length: u64 },
     Slice { access: ReferenceAccess },
     StrBytes,
+    Block,
 }
 
 /// 固定長配列型に書かれた要素数です。
@@ -1344,6 +1346,7 @@ pub enum BoundsLength {
 pub(crate) enum BlockAccess {
     Length,
     Element,
+    Range,
 }
 
 /// 解決済みの構造体フィールドです。

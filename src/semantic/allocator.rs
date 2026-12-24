@@ -22,7 +22,7 @@ pub(super) struct AllocBindings {
     module: ModuleId,
     allocator: traits::TraitId,
     error: EnumId,
-    block: StructId,
+    pub(super) block: StructId,
     fixed: AllocSource,
     finish: FunctionId,
     /// freestanding では宣言ごと読み込まれない。

@@ -34,6 +34,7 @@ impl CodeGenerator<'_> {
             ResolvedType::Str | ResolvedType::StrView => {
                 format!("{base}.{}", self.names.string_names().len)
             }
+            ResolvedType::Struct(_) => super::unsupported_block_access(),
             _ => unreachable!("subslice base must have a length"),
         };
         vec![
@@ -70,6 +71,7 @@ impl CodeGenerator<'_> {
             ResolvedType::Str | ResolvedType::StrView => {
                 format!("{base}.{}", self.names.string_names().bytes)
             }
+            ResolvedType::Struct(_) => super::unsupported_block_access(),
             _ => unreachable!("subslice base must have data"),
         };
         let descriptor = self.names.slice_type(&reference.ty);
