@@ -57,6 +57,17 @@ gcc -std=c99 main.c -o main.exe
 ### 設計判断と代案
 
 - **同梱モジュールの分離（`import string;`）**。`alloc` へ追加する案では全関数に `string_` 接頭辞が必要になり、既存の `import alloc;` 入力への影響も増える。独立モジュール `string` と型 `string.String` にすることで API を簡潔に保ち、未使用時の生成 C 完全一致を自明にした。
-- **Cytlus 本体 + 最小の補助関数**。`string.String` は実フィールド `block: alloc.Block, len: i64` を持ち、作成・伸長・追加・消去・解放を `src/stdlib/string.cyt` の Cytlus 汎用関数で書く。これにより既存の単相化で任意の `Allocator` とユーザー定義ラッパーに対応でき、C 生成側の追加は `cytlus_string_view`・`leaf_trap`・検査付き `next_char_helper` の最小構成に抑えられる。
+- **Cytlus 本体 + 最小の補助関数**。`string.String` は実フィールド `block: alloc.Block, len: i64` を持ち、作成・伸長・追加・消去・解放を `src/stdlib/string.cyt` の Cytlus 汎用関数で書く。これにより既存の単相化で任意の `Allocator` とユーザー定義ラッパーに対応でき、C 生成側の追加は `cytlus_string_view`・検査付き `next_char_helper` の最小構成に抑えられる。
 - **2倍成長＋必要量フォールバックと確保元優先照合**。`reserve` の全経路で確保元照合を先に行い、2倍成長が失敗して `target > need` なら `need` で再試行する。固定領域を最後まで使い切れ、十分な空きがあるときは `O(log2 n)` 回の再確保に収まる。
 - **全体借用の構文（`&s`）**。`strview` 仮引数へ所有文字列を渡すときは `&s` と明示する。`alloc.Block` の `&b` → `&[u8]` と構文が一貫し、`ReferenceArgument` として記録することで自己追加 `string.push(&mut a, &mut s, &s)` や別引数移動との競合が既存検査でそのまま拒否される。
+
+## 設計レビュー（2026-12-24）
+
+設計 `46800d9` を Opus がレビューし、条件付きで可とした。次の点を設計に反映した。所有文字列は未実装なので、`alloc.Block` とコードの読み取りで確かめた。
+
+| 確認した点 | 結果 | 対応 |
+|---|---|---|
+| 実フィールドではない `s.capacity`・`s.bytes` と移動検査 | `aggregate_type` が関数全体の検査をやめる。`alloc.Block` の長さに入れてある対策だけを外すと、`b.len` を読んだ後の二重解放を受理した | 先に値として判定し、変異を含む試験を加える |
+| 参照の仮引数の比較 | `operand_mode` が参照の仮引数を除外し、値の使用として扱う。移動の診断になる（コードの読み取り） | 参照の仮引数も読むだけとして扱う |
+| 停止専用の関数 | `if b[b.len] == 0 { }` が GCC・Clang の C99、O0・O2、`-Wall -Wextra -Werror` で警告なしに停止した | コンパイラ側の `leaf_trap` をなくす |
+| 桁あふれ、2倍の伸長の再試行、照合の順序、契約に反するラッパー | 抜けは見つからなかった | 変更なし |

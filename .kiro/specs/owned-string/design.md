@@ -95,7 +95,7 @@ graph LR
 | 層 | 選択 | 制約 |
 |---|---|---|
 | 公開 API | 同梱 `string` モジュールの `#[move] pub struct String` と公開関数6本 | 同梱元 ID で保護。ローカル `string.cyt` 優先 |
-| 操作本体 | `src/stdlib/string.cyt` の Cytlus 汎用関数 + 非公開 `leaf_trap` | 既存の単相化で任意の `Allocator` とラッパーに対応 |
+| 操作本体 | `src/stdlib/string.cyt` の Cytlus 関数。停止用の非公開関数 `stop` も通常の Cytlus で書く | 既存の単相化で任意の `Allocator` とラッパーに対応 |
 | 意味解析 | Rust 2024 edition、型付き計画（`StringAccess`・`Loan`・`StringComparison`） | 未検証の AST だけで生成を決めない |
 | 出力 | C99 以降の単一翻訳単位、内部リンケージ | `cytlus_str` 補助群を再利用。未使用時は生成 C 不変 |
 
@@ -105,10 +105,10 @@ graph LR
 
 | 新規ファイル | 担当 | 責務 |
 |---|---|---|
-| `src/stdlib/string.cyt` | ModuleInput、StringRuntime | `String` 型、公開関数6本（`create`・`reserve`・`push`・`push_char`・`clear`・`free`）、非公開 `leaf_trap` |
-| `src/semantic/owned_string.rs` | StringBindings | 同梱 `string` の宣言照合、内部使用の拒否、`leaf_trap` の識別 |
+| `src/stdlib/string.cyt` | ModuleInput、StringRuntime | `String` 型、公開関数6本（`create`・`reserve`・`push`・`push_char`・`clear`・`free`）、非公開 `stop` |
+| `src/semantic/owned_string.rs` | StringBindings | 同梱 `string` の宣言照合、内部使用の拒否 |
 | `src/semantic/owned_string/access.rs` | StringAccess | `.len`・`.capacity`・`[i]`・`&s`・`&s.bytes`・一時値拒否の記録 |
-| `src/codegen/owned_string.rs` | StringEmitter、StringRuntime | `cytlus_string_view`・`leaf_trap` 本体・検査付き `next_char` 補助の出力 |
+| `src/codegen/owned_string.rs` | StringEmitter、StringRuntime | `cytlus_string_view`・検査付き `next_char` 補助の出力 |
 | `src/semantic/owned_string/tests.rs`、`src/codegen/owned_string/tests.rs` | StringBindings、StringAccess、StringEmitter | 型・所有・借用・生成単位の試験 |
 | `tests/owned_string.rs`、`tests/owned_string/compat.py`、`tests/owned_string/run.py` | ValidatedProgram、StringEmitter、StringRuntime | CLI・ライブラリ、契約違反ラッパー、両プロファイル、互換比較 |
 
@@ -121,9 +121,9 @@ graph LR
 | `src/semantic/typing.rs`、`src/semantic/patterns.rs` | StringBindings、StringAccess、StrViewCoercion | 内部構築・分解・`block` 参照の拒否、`.len`/`.capacity`/`[i]`/`&s`/`&s.bytes`/比較、`str` → `strview` 仮引数渡し |
 | `src/semantic/borrow_text.rs`、`src/semantic/range_foreach.rs` | StringAccess | `if let sub = s[a..b]` と `for c in s` の所有文字列対応および一時値拒否 |
 | `src/semantic/references.rs`、`src/semantic/evaluation.rs`、`src/semantic/moves/flow.rs` | StringAccess、StrViewCoercion | `for` 走査の `Loan` 保護、比較の `PlaceRead`（フィールド含む）と感受性、評価順計画 |
-| `src/types.rs`、`src/validated.rs` | ValidatedProgram | `StringAccess`・`ReferenceArgumentKind`・`SubsliceSource`・`OwnedStringLeaf` の型定義と生成前整合検査 |
+| `src/types.rs`、`src/validated.rs` | ValidatedProgram | `StringAccess`・`ReferenceArgumentKind`・`SubsliceSource` の型定義と生成前整合検査 |
 | `src/reachability.rs`、`src/cnames.rs` | StringNeeds、StringNames | 到達する型・補助関数・停止経路・検査付き `next_char` の収集と決定的命名 |
-| `src/codegen.rs`、`src/codegen/strings.rs`、`src/codegen/borrow_text.rs`、`src/codegen/subslices.rs`、`src/codegen/sequencing.rs` | StringEmitter、StringRuntime | `cytlus_string_view` 経由の読み出し・比較・走査・部分文字列・バイト列借用、`leaf_trap` 置換、検査付き `next_char` |
+| `src/codegen.rs`、`src/codegen/strings.rs`、`src/codegen/borrow_text.rs`、`src/codegen/subslices.rs`、`src/codegen/sequencing.rs` | StringEmitter、StringRuntime | `cytlus_string_view` 経由の読み出し・比較・走査・部分文字列・バイト列借用、検査付き `next_char` |
 | `docs/LANGUAGE_SPEC.md`、`docs/STD.md`、`README.md` | StringEmitter | 所有文字列の操作、`str` → `strview` 渡し、容量0解放・`defer`/`errdefer`・失敗回復・秘密残存の例 |
 
 ## System Flows
@@ -134,33 +134,33 @@ graph LR
 flowchart TD
     Start["reserve(a, s, extra)"] --> CheckNeg{"extra < 0 ?"}
     CheckNeg -- Yes --> OwnerNeg["a.resize(&mut s.block, s.block.len)"]
-    OwnerNeg --> TrapNeg["leaf_trap()"]
+    OwnerNeg --> TrapNeg["stop(&s.block)"]
     CheckNeg -- No --> CheckOvf{"extra > i64::MAX - s.len ?"}
     CheckOvf -- Yes --> OwnerOvf["a.resize(&mut s.block, s.block.len)"]
     OwnerOvf --> CheckShrink1{"s.block.len < s.len ?"}
-    CheckShrink1 -- Yes --> Trap1["leaf_trap()"]
+    CheckShrink1 -- Yes --> Trap1["stop(&s.block)"]
     CheckShrink1 -- No --> ErrOvf["Err(OutOfMemory)"]
     CheckOvf -- No --> Need["need = s.len + extra"]
     Need --> Enough{"need <= s.block.len ?"}
     Enough -- Yes --> OwnerEq["a.resize(&mut s.block, s.block.len)"]
     OwnerEq --> CheckInv1{"s.block.len < s.len || s.block.len < need ?"}
-    CheckInv1 -- Yes --> Trap2["leaf_trap()"]
+    CheckInv1 -- Yes --> Trap2["stop(&s.block)"]
     CheckInv1 -- No --> Ok1["Ok(())"]
     Enough -- No --> Target["target = max(min(cap*2, i64::MAX), need)"]
     Target --> Grow1["a.resize(&mut s.block, target)"]
     Grow1 -- Ok --> CheckInv2{"s.block.len < s.len || s.block.len < need ?"}
-    CheckInv2 -- Yes --> Trap3["leaf_trap()"]
+    CheckInv2 -- Yes --> Trap3["stop(&s.block)"]
     CheckInv2 -- No --> Ok2["Ok(())"]
     Grow1 -- Err --> CheckShrink2{"s.block.len < s.len ?"}
-    CheckShrink2 -- Yes --> Trap4["leaf_trap()"]
+    CheckShrink2 -- Yes --> Trap4["stop(&s.block)"]
     CheckShrink2 -- No --> SameTarget{"target == need ?"}
     SameTarget -- Yes --> Err1["Err(OutOfMemory)"]
     SameTarget -- No --> Grow2["a.resize(&mut s.block, need)"]
     Grow2 -- Ok --> CheckInv3{"s.block.len < s.len || s.block.len < need ?"}
-    CheckInv3 -- Yes --> Trap5["leaf_trap()"]
+    CheckInv3 -- Yes --> Trap5["stop(&s.block)"]
     CheckInv3 -- No --> Ok3["Ok(())"]
     Grow2 -- Err --> CheckShrink3{"s.block.len < s.len ?"}
-    CheckShrink3 -- Yes --> Trap6["leaf_trap()"]
+    CheckShrink3 -- Yes --> Trap6["stop(&s.block)"]
     CheckShrink3 -- No --> Err2["Err(OutOfMemory)"]
 ```
 
@@ -207,7 +207,7 @@ sequenceDiagram
 | 担当 | 層 | 関連要件 | 入力と依存 | 責務と出力 | 契約 |
 |---|---|---|---|---|---|
 | ModuleInput | 読込 | 8.1, 8.3, 8.4 | Inbound P0 モジュール探索、External P0 出力環境 | Outbound P0 同梱 `string` 宣言と由来 | API |
-| StringBindings | 意味解析 | 1.1, 1.5, 1.6, 1.7, 3.8, 5.2, 7.4 | Inbound P0 同梱元 ID・`AllocBindings` | Outbound P0 保護対象型・`leaf_trap` ID | State |
+| StringBindings | 意味解析 | 1.1, 1.5, 1.6, 1.7, 3.8, 5.2, 7.4 | Inbound P0 同梱元 ID・`AllocBindings` | Outbound P0 保護対象型 | State |
 | StringAccess | 意味解析 | 2.10, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.9, 4.1, 4.2, 4.3, 4.4, 5.2, 5.5 | Inbound P0 型・参照・移動・評価計画 | Outbound P0 読み出し計画・`Loan`・競合診断 | State |
 | StrViewCoercion | 意味解析 | 7.1, 7.2, 7.3, 7.4 | Inbound P0 仮引数型と実引数式 | Outbound P0 `str` → `strview` 値渡し受理 | API |
 | ValidatedProgram | 検証 | 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 5.4 | Inbound P0 意味解析完了モデル | Outbound P0 検証済み計画と整合検査 | API |
@@ -243,7 +243,7 @@ pub fn free<A: alloc.Allocator>(a: &mut A, s: String)
 
 ### StringBindings
 
-- 宣言段階と具体化後の双方で、同梱 `string` モジュールの `String`（`StructId`、`#[move]`、フィールド `block: alloc.Block`・`len: i64`）、公開関数6本、非公開の `fn leaf_trap()`（`FunctionId`）を照合する。欠落や型不整合は `import string;` の位置で内部エラーとして打ち切り、連鎖診断を抑える（`AllocBindings` と同一方式）。
+- 宣言段階と具体化後の双方で、同梱 `string` モジュールの `String`（`StructId`、`#[move]`、フィールド `block: alloc.Block`・`len: i64`）、公開関数6本を照合する。欠落や型不整合は `import string;` の位置で内部エラーとして打ち切り、連鎖診断を抑える（`AllocBindings` と同一方式）。
 - 同梱 `string` モジュールの**外側**からは、`String` のリテラル構築、構造体パターン分解、`s.block` の参照を解決済み `StructId` で拒否する。別名、型引数、`Result` ペイロード、無名関数、未使用関数でも同じ判定を行う。`String` を含む通常のユーザー構造体は全体を分解できる。
 - `String` は `block: alloc.Block` と `len: i64` の実フィールドを持つため、`MoveKinds`（非 `Copy`・C 外部 ABI 拒否・配列要素拒否）と `object_size_lower_bound`（18 + 8 = 26 バイト）は既存規則で自動伝播する。組み込み境界 `Copy`・`Eq`・`Ord` はいずれも満たさない。
 
@@ -256,7 +256,8 @@ pub fn free<A: alloc.Allocator>(a: &mut A, s: String)
   - **`if let sub = s[a..b] { ... } else e { ... }`**：`borrow_text.rs` の `TextSource::Substring` に `String` を追加する。`str` と同じ `i64` 端点検査と `std.SubstrError` 分岐、および `moves/flow.rs` の `Loan` 保護（成功ブロック終了・失敗側解除・`defer` 順序）を適用する。
   - **`&s.bytes` / `&s.bytes[a..b]`**：`typing.rs` の `type_bytes_argument` に `String` を追加する。`&mut s.bytes` は拒否し、共有のみ `ReferenceArgumentKind::OwnedStringBytes` / `SubsliceSource::OwnedStringBytes` として `&[u8]` 仮引数と外部 C 長さ付き引数へ渡す。不正な範囲には `&s.bytes[a..b]`（`str` バイト列）と同じ定数拒否・実行時停止を適用する。
   - **`for c in s { ... }`**：`range_foreach.rs` の `LegacyForEach` と `evaluation.rs` の `ForEachSourcePlan::Text` に `String` を追加し、ループ変数型を `char` とする。`moves/flow.rs` では `source` を `UseMode::PlaceRead` で検査したうえで `Frame { deferred: Vec::new(), loan: Some(Loan { path, name }) }` を積み、ループ本体と本体内の `defer` の間、`s` および重なる場所への変更・可変借用・移動・上書きを拒否する。ループ外で先に登録された `defer string.free(&mut a, s)` は、`return` 時にループの `Loan` フレームが先に pop されるため受理する。
-  - **比較（`==`, `!=`, `<`, `<=`, `>`, `>=`）**：`typing.rs` の `text_comparison` に `String` を加え、`str`・`strview`・`String` の任意の組（自己比較 `s == s` を含む）を受理し、`StringComparison` を記録する。`moves/flow.rs` の `infix_operand_modes` では `StringComparison` の所有文字列オペランドを（識別子だけでなく構造体フィールド等も含め）`UseMode::PlaceRead` とする。`evaluation.rs` では所有文字列を含む比較式を感受的（`sensitive = true`）とし、`f(s == "abc", string.free(&mut a, s))` のような式でも比較結果が先に確定・退避されてから後続引数が評価されるようにする。
+  - **比較（`==`, `!=`, `<`, `<=`, `>`, `>=`）**：`typing.rs` の `text_comparison` に `String` を加え、`str`・`strview`・`String` の任意の組（自己比較 `s == s` を含む）を受理し、`StringComparison` を記録する。`moves/flow.rs` の `infix_operand_modes` では `StringComparison` の所有文字列オペランドを（識別子だけでなく構造体フィールド等も含め）`UseMode::PlaceRead` とする。既存の `operand_mode` は参照の仮引数を除外し、そのままでは `s: &string.String` や `s: &mut string.String` の比較を「参照から移動できない」と拒否するため、所有文字列の比較では参照の仮引数も `PlaceRead` にする。型検査では、構造体を拒否する `report_refused_operands` より先に所有文字列の比較を判定する。`evaluation.rs` では所有文字列を含む比較式を感受的（`sensitive = true`）とし、`f(s == "abc", string.free(&mut a, s))` のような式でも比較結果が先に確定・退避されてから後続引数が評価されるようにする。
+  - **移動検査の維持**：`moves/flow.rs` の `aggregate_type` は、構造体に実在しないフィールドを解決情報の欠落とみなし、関数全体の所有検査を黙ってやめる。`s.capacity` と `s.bytes` は実フィールドではないので、`alloc.Block` の長さと同じく、所有に関係しない値（`Some(None)`）として先に判定する。この判定を欠くと、これらを読む関数で二重解放や解放後の使用を受理してしまう。
   - **読み取り専用の保護**：`string.reserve`・`string.push`・`string.push_char`・`string.clear` は `&mut String` を取るため、不変束縛や `&String` 参照引数に対する変更操作は既存の `check_place_update` が拒否する。
 
 ### StrViewCoercion
@@ -267,15 +268,14 @@ pub fn free<A: alloc.Allocator>(a: &mut A, s: String)
 
 ### ValidatedProgram
 
-- `OwnedStringLeaf::Trap`、`StringAccess`（`Length`, `Capacity`, `Element`）、`ReferenceArgumentKind::OwnedStringView`、`ReferenceArgumentKind::OwnedStringBytes`、`SubsliceSource::OwnedStringBytes` を `src/types.rs` に追加する。
-- `ValidatedProgram` に `owned_string_type() -> Option<StructId>`、`owned_string_trap(FunctionId) -> bool`、`string_access(BodyId, Span) -> Option<StringAccess>` を追加し、計画の欠落・重複・型不整合があれば生成前に内部エラーで中止する。
+- `StringAccess`（`Length`, `Capacity`, `Element`）、`ReferenceArgumentKind::OwnedStringView`、`ReferenceArgumentKind::OwnedStringBytes`、`SubsliceSource::OwnedStringBytes` を `src/types.rs` に追加する。
+- `ValidatedProgram` に `owned_string_type() -> Option<StructId>`、`string_access(BodyId, Span) -> Option<StringAccess>` を追加し、計画の欠落・重複・型不整合があれば生成前に内部エラーで中止する。
 
 ### StringNeeds
 
 - `KeepSet::compute_for_entry` に `OwnedStringNeeds` を追加する。
   - `uses_owned_string`：到達する型または本体に同梱 `string.String` が含まれるか。
   - `needs_view_helper`：`OwnedStringView`・`OwnedStringBytes`・`SubsliceSource::OwnedStringBytes`・`String` の添字/比較/部分文字列/`for` のいずれかが到達したか。
-  - `needs_trap_leaf`：`leaf_trap` が到達したか（到達時は停止経路 `trap` を残す）。
   - `needs_checked_next_char`：`uses_owned_string && needs_next_char`（到達時は停止経路 `trap` を残す）。
 - 同梱 `string` を使わないプログラムではすべて `false` となり、到達集合に影響しない。
 
@@ -287,7 +287,6 @@ pub fn free<A: alloc.Allocator>(a: &mut A, s: String)
 ### StringEmitter
 
 - `String` の構造体定義は通常の `format_struct` で出力する（`alloc.Block` と `i64` の2フィールド）。`String` の型定義の後、利用側の関数の前に `cytlus_string_view` を出力する。
-- `leaf_trap` 関数の本体を `trap_entry()` 呼び出し1行に差し替える。仮本体をそのまま出力してはならない。
 - 各読み出し・借用は `cytlus_string_view(&place)` を経由して既存の `str-operations` 補助関数へ渡す。
   - `s.len`：`place.<len_member>`
   - `s.capacity`：`place.<block_member>.<block_len_member>`
@@ -311,12 +310,20 @@ pub fn free<A: alloc.Allocator>(a: &mut A, s: String)
 
 ### StringRuntime
 
+#### 停止（`src/stdlib/string.cyt`）
+
+```cytlus
+fn stop(b: &alloc.Block) { if b[b.len] == 0 { } }
+```
+
+長さと同じ添字は必ず範囲外なので、既存の範囲検査から範囲外の添字と同じ停止処理に入る。専用の識別、計画、本体の差し替えは要らない。表の「停止」もこの関数を使う。
+
 #### 操作別の振る舞い（`src/stdlib/string.cyt`）
 
 | 操作 | 振る舞い |
 |---|---|
-| `create(a, capacity)` | `a.alloc(capacity)?` で確保（負数は `alloc` が停止、失敗は `Err`）。成功後に `b.len < capacity` なら `leaf_trap()`。`String { block: b, len: 0 }` を返す |
-| `reserve(a, s, extra)` | 1. `extra < 0`: `a.resize(&mut s.block, s.block.len)` で確保元を先に照合し、`leaf_trap()` で停止。<br>2. `extra > i64::MAX - s.len`: `a.resize(&mut s.block, s.block.len)` で照合し、`s.block.len < s.len` なら停止、そうでなければ `Err(OutOfMemory)`。<br>3. `need = s.len + extra <= s.block.len`: `a.resize(&mut s.block, s.block.len)` で照合し、`s.block.len < s.len \|\| s.block.len < need` なら停止、そうでなければ `Ok(())`。<br>4. `need > s.block.len`: `doubled = if cap > i64::MAX / 2 { i64::MAX } else { cap * 2 }`、`target = max(doubled, need)` で `a.resize(&mut s.block, target)` を試す。`Err` 時は `s.block.len < s.len` なら停止、`target > need` なら `a.resize(&mut s.block, need)` で再試行する。`Ok` 時は `s.block.len < s.len \|\| s.block.len < need` なら停止 |
+| `create(a, capacity)` | `a.alloc(capacity)?` で確保（負数は `alloc` が停止、失敗は `Err`）。成功後に `b.len < capacity` なら `stop(&b)`。`String { block: b, len: 0 }` を返す |
+| `reserve(a, s, extra)` | 1. `extra < 0`: `a.resize(&mut s.block, s.block.len)` で確保元を先に照合し、`stop(&s.block)` で停止。<br>2. `extra > i64::MAX - s.len`: `a.resize(&mut s.block, s.block.len)` で照合し、`s.block.len < s.len` なら停止、そうでなければ `Err(OutOfMemory)`。<br>3. `need = s.len + extra <= s.block.len`: `a.resize(&mut s.block, s.block.len)` で照合し、`s.block.len < s.len \|\| s.block.len < need` なら停止、そうでなければ `Ok(())`。<br>4. `need > s.block.len`: `doubled = if cap > i64::MAX / 2 { i64::MAX } else { cap * 2 }`、`target = max(doubled, need)` で `a.resize(&mut s.block, target)` を試す。`Err` 時は `s.block.len < s.len` なら停止、`target > need` なら `a.resize(&mut s.block, need)` で再試行する。`Ok` 時は `s.block.len < s.len \|\| s.block.len < need` なら停止 |
 | `push(a, s, text)` | `reserve(&mut a, &mut s, text.len)?` を呼ぶ（`text.len == 0` でも確保元照合が走る）。成功後に `0..text.len` を `s.block[s.len + i] = text[i]` でコピーし、最後に `s.len += text.len` を確定する |
 | `push_char(a, s, c)` | `c as u32` から UTF-8 バイト長 `size`（1〜4）を求め、`reserve(&mut a, &mut s, size)?` を呼ぶ。成功後に 1〜4 バイトを `s.block[s.len..]` へ書き込み、最後に `s.len += size` を確定する |
 | `clear(s)` | `s.len = 0;`（allocator 不要、容量維持） |
@@ -364,6 +371,8 @@ pub fn free<A: alloc.Allocator>(a: &mut A, s: String)
 
 - `&s` 借用中、`if let sub = s[a..b]` 成功ブロック中、`&s.bytes` 借用中、および `for c in s` ループ本体（および本体内 `defer`）での `push`/`reserve`/`clear`/`free`/移動/上書きを、別名や親構造体経由も含めて拒否する。
 - 失敗分岐、`for` 終了後、外側に先に登録した `defer string.free(&mut a, s)` があるループ内 `return`、同じ allocator の別 `String` の操作、親構造体の別フィールド更新を受理する。
+- `s.len`・`s.capacity`・`s[i]`・`&s`・`&s.bytes`・`&s.bytes[a..b]`・部分文字列・`for`・比較をそれぞれ1つ含む関数で、その後の二重解放と解放後の使用が拒否されることを検査する。`aggregate_type` の判定を外した変異では、この試験が失敗することも確かめる。
+- 変数、構造体のフィールド、`&string.String` と `&mut string.String` の仮引数で、6演算子の比較を左右どちらに置いても受理し、比較後も所有を保つ。
 - 自己追加（`string.push(&mut a, &mut s, &s)` および `if let v = s[0..1] { string.push(&mut a, &mut s, v)?; }`）を拒否する。
 - `f(s == "abc", string.free(&mut a, s))`、`f(s[0], string.free(&mut a, s))` を GCC・Clang の O0/O2 と ASan で実行し、比較・添字が解放より先に評価されて領域外読み取りが起きないことを検証する。
 
@@ -386,4 +395,6 @@ pub fn free<A: alloc.Allocator>(a: &mut A, s: String)
 
 - `allocator` と同じく、公開前に非公開の試験用入口で型検査・生成・実行試験を固め、全操作と文書例が揃った段階で `import string;` を公開経路へ切り替える。
 - `docs/LANGUAGE_SPEC.md` の `strview` 節は、`str` / リテラルを `strview` 仮引数へ直接渡せるようになった変更に合わせて更新し、既存の `str-operations` 仕様からの拡張箇所を明記する。
+- 確保元の照合のため、伸ばさない追加でも allocator の `resize` を1回呼ぶ。呼び出しを数えるラッパーでは回数が増えることを `docs/STD.md` に書く。
+- 同梱 `string` は常に同梱 `alloc` を使う。利用者が自分の `alloc.cyt` を置いた場合、その `alloc.Allocator` は同梱版とは別の trait なので `string` の操作には渡せない。このことも `docs/STD.md` に書く。
 - `clear` や `free` は中身をゼロ消去しないため、秘密情報を扱う場合の注意を `docs/STD.md` へ明記する。
