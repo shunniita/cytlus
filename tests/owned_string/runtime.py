@@ -16,6 +16,7 @@ FIXTURES = Path(__file__).with_name("runtime")
 EXPECTED_SHA256 = "803f235103ed842666b4f981fb88646e1519e916860ddd0c920210db4154aff9"
 PROFILES = ("hosted", "freestanding")
 SUITE_PINS = {
+    "ownership": "f35d1566fd897f3fd5c034c32840d4a99ef19e6405f2bc0d1b2b40c8b44a9c11",
     "runtime": EXPECTED_SHA256,
     "append": "d7b7b460792716c6e10d9718730a428196b121554e1eb8c9367b7826a4345e2a",
     "lifecycle": "04a4f896e11b9e78a0b763269a536c05d5f0df3611e6992fba786d5c6ea39d50",
@@ -238,7 +239,7 @@ def options():
     inputs.add_argument("--compiler", type=Path, help="published cytlusc; compile the same entry.cyt through the CLI")
     inputs.add_argument("--generated", type=Path, help="directory with hosted.c, freestanding.c and shared fixtures")
     parser.add_argument("--suite", choices=tuple(SUITE_PINS), default="runtime",
-                        help="lifecycle, reserve and append need internal test observations and accept only --generated")
+                        help="lifecycle, reserve, append and ownership need internal test observations and accept only --generated")
     parser.add_argument("--output", required=True, type=Path, help="new output directory")
     parser.add_argument("--cc", action="append", help="compiler configuration; repeat for a matrix")
     parser.add_argument("--self-test", action="store_true")

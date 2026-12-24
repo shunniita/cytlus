@@ -1,0 +1,7 @@
+
+extern "C" fn note(value: i64);
+pub fn inspect(s: &String) {
+    note(s.len);
+    note(s.block.len);
+    for i in 0..s.len { note(s.block[i] as i64); }
+}

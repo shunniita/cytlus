@@ -49,6 +49,15 @@ fn actual_bundled_string_append() {
     run_fixture("append", source);
 }
 
+#[test]
+fn actual_bundled_string_ownership_and_cleanup() {
+    let mut source = include_str!("../stdlib/string.cyt").to_owned();
+    source.push_str(include_str!(
+        "../../tests/owned_string/ownership/observations.cyt"
+    ));
+    run_fixture("ownership", source);
+}
+
 fn run_fixture(suite: &str, string_source: String) {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/owned_string")

@@ -300,3 +300,6 @@ mod runtime;
 
 #[path = "owned_string_binding_tests.rs"]
 mod bindings;
+
+#[path = "owned_string_ownership_tests.rs"]
+mod ownership;

@@ -251,3 +251,18 @@ Windows と WSL Ubuntu の `cargo test --lib modules::owned_string_tests -- --no
 最終版の `cargo test --locked --lib owned_string -- --nocapture` は WSL Ubuntu で21件成功した（`q34/runtime-ubuntu.*`）。Windows と WSL Ubuntu の C99 実行結果を 3.3 と照合し、各 OS とも4グループの計592件（16・108・328・140件）で終了値・標準出力・標準エラーが一致した（`q34/runtime-vs-q33.json`）。実際の本体に切り替えた `runtime` の生成 C は一時変数の番号を初出順に正規化すると一致し、ほかの3グループはバイト単位で一致した。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,722件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q34/manifest.json` と `q34/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q34/match-q21.json`）。
+
+## 3.5 所有の移動と既存の型規則（2026-12-25）
+
+タスク開始版は `5294a91`。要件 1.6・1.7・5.2・5.5・7.4 のうち移動、後始末、型の制約を検証した。既存の規則で成立し、変更は試験とその実行手順に限る。ログは 1.1 の `t11/` と同じ親フォルダーにある。
+
+- 同梱の宣言から得たサイズ下限は `String` が26バイト、`i64` を併せ持つ構造体とそれを包む構造体が各34バイトだった。タプルとその配列でも下限、移動規則、配列への格納禁止、サイズ上限超過の判定を検証した。これらの下限は対象環境の `sizeof` の実測値とは区別する。
+- 汎用関数を通した移動後の使用、二重解放、解放後の変更、外側の構造体を移動した後の使用を拒否した。直接の型と入れ子の型で配列要素、C との入出力、`Copy`・`Eq`・`Ord` を拒否した。不変束縛と共有参照からの追加・予約・消去は拒否し、可変参照からは受理した。解放しないことだけでは拒否しなかった。両プロファイルで診断の文言・位置・件数・順序を照合した。
+- 戻り式を `Ok(keep(s))` とした初期入力では、`errdefer` に保護された値の間接的な移動を拒否した（`t35/direct-3.log`）。既存の [結果型の後始末の規則](../result-errdefer/requirements.md) に沿って `Ok(s)` で値を返し、呼び出し側で単体と入れ子の値をそれぞれ汎用関数に渡した。成功時は内容 `A\0B` を保ち、明示的な失敗時には `errdefer`、通常の成功と予約失敗の伝播時には `defer` が解放した。どの経路でも4バイトを再確保して解放できた。
+- `cargo test --lib owned_string -- --nocapture` は Windows で29件成功（`t35/final.*`）。`--cc "gcc -std=c11 -O2"` で12実行と負対照、`--self-test-only` でプロセスの負対照を確認し、試験専用の内部観測に対する `--compiler` は実行前に拒否した（`t35/explicit-cc.*`、`self-test-only.*`、`cli-refusal.*`、終了値は順に0・0・1）。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存5ファイル83→87関数、新規2ファイル13関数、Cytlus は計測対象外（`baseline-cccc35/`、`after-cccc35/`、`new-cccc35/`）。認知的／循環的複雑度は `with_globals`・`compile`・`options` が0/1のまま、サイズと移動の試験が1/2、実行試験の入口は0/1、可変性と組み込み境界の各試験は3/3、C ドライバーの `main` は5/5。
+
+WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` も29件成功した（`q35/runtime-ubuntu.*`）。所有権の実行試験6例 × 2プロファイルを Windows・WSL Ubuntu の GCC/Clang C99 × O0/O2、MSVC x64 C11/C17 × Od/O2 で各48回実行した。各13件の負対照を検出し、全144実行の出力・終了値を入力と後始末の規則から独立に計算して照合した（`q35/ownership-audit.json`、`msvc-ownership/`）。既存4グループは両 OS とも3.4と生成 C が同一で、各592実行の結果も一致した（`q35/runtime-vs-q34.json`）。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,730件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q35/manifest.json` と `q35/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q35/match-q21.json`）。

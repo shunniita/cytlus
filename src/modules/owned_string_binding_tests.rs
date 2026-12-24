@@ -3,7 +3,11 @@ use super::*;
 const STRING: &str = include_str!("../stdlib/string.cyt");
 const INCONSISTENT: &str = "internal error: inconsistent bundled string declarations";
 
-fn compile(main: &str, string: &str, profile: TargetProfile) -> Result<String, Vec<Diagnostic>> {
+pub(super) fn compile(
+    main: &str,
+    string: &str,
+    profile: TargetProfile,
+) -> Result<String, Vec<Diagnostic>> {
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", main);
     let (loaded, std) = resolve_with_test_string("main.cyt", &sources, profile, string)

@@ -282,11 +282,16 @@ mod tests {
     use crate::TargetProfile;
     use crate::modules::{InMemoryModuleSource, resolve_with_test_string};
 
-    fn with_globals(profile: TargetProfile, check: impl FnOnce(&Program, &ResolvedGlobals)) {
+    fn with_globals(
+        profile: TargetProfile,
+        check: impl FnOnce(&Program, &ResolvedGlobals, &[NamedTypeId]),
+    ) {
         let mut sources = InMemoryModuleSource::new();
         sources.add_file(
             "main.cyt",
             "import string; import alloc; import std;
+            struct StringInner { text: string.String, id: i64 }
+            struct StringOuter { value: StringInner }
             fn exercise(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> {
                 let mut s = string.create(&mut a, 1)?;
                 string.reserve(&mut a, &mut s, 2)?;
@@ -317,13 +322,13 @@ mod tests {
             iterator_for::Checking::new(Some(&loaded.sources), None, formats.as_ref()),
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
-        check(&loaded.program, &inputs.globals);
+        check(&loaded.program, &inputs.globals, &inputs.order);
     }
 
     #[test]
     fn resolved_declarations_reject_schema_signature_and_origin_corruption() {
         for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
-            with_globals(profile, |program, globals| {
+            with_globals(profile, |program, globals, _| {
                 let bindings = globals.string.as_ref().unwrap();
                 assert_eq!(
                     StringBindings::resolve(program, globals, bindings.module).as_ref(),
@@ -349,7 +354,7 @@ mod tests {
     #[test]
     fn concrete_operation_signatures_are_checked_against_declaration_origins() {
         for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
-            with_globals(profile, |_, globals| {
+            with_globals(profile, |_, globals, _| {
                 let bindings = globals.string.as_ref().unwrap();
                 let mut checked = HashSet::new();
                 for call in globals.source_types.calls.values() {
@@ -377,6 +382,46 @@ mod tests {
                     5,
                     "all generic public operations must have concrete calls"
                 );
+            });
+        }
+    }
+
+    #[test]
+    fn actual_string_size_and_move_rules_propagate_through_nested_types() {
+        for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
+            with_globals(profile, |program, globals, order| {
+                let moves = moves::MoveKinds::of(program, &globals.structs, &globals.enums);
+                let (sizes, violations) = measure_named_sizes(globals, order);
+                assert!(violations.is_empty());
+                let ty = ResolvedType::Struct(globals.string.as_ref().unwrap().ty);
+                assert_eq!(object_size_lower_bound(&ty, &sizes), 26);
+                assert!(moves.contains_move(&ty));
+                for name in ["StringInner", "StringOuter"] {
+                    let id = StructId(
+                        globals
+                            .structs
+                            .iter()
+                            .position(|schema| schema.name == name)
+                            .unwrap(),
+                    );
+                    let nested = ResolvedType::Struct(id);
+                    assert_eq!(object_size_lower_bound(&nested, &sizes), 34);
+                    assert!(moves.contains_move(&nested));
+                }
+                let pair = ResolvedType::Tuple(vec![ty.clone(), primitive_type("i64").unwrap()]);
+                assert_eq!(object_size_lower_bound(&pair, &sizes), 34);
+                assert!(moves.contains_move(&pair));
+                let array = ResolvedType::Array {
+                    element: Box::new(pair),
+                    length: 3,
+                };
+                assert_eq!(object_size_lower_bound(&array, &sizes), 102);
+                assert!(moves.aggregate_element_is_forbidden(&array));
+                let oversized = ResolvedType::Array {
+                    element: Box::new(ty),
+                    length: OBJECT_SIZE_LIMIT / 26 + 1,
+                };
+                assert!(aggregate_size_exceeds_limit(&oversized, &sizes));
             });
         }
     }
