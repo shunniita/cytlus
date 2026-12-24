@@ -1,0 +1,26 @@
+import alloc;
+import std;
+
+#[move] pub struct String {
+    block: alloc.Block,
+    len: i64,
+}
+
+fn stop(b: &alloc.Block) {
+    if b[b.len] == 0 { }
+}
+
+pub fn create<A: alloc.Allocator>(a: &mut A, capacity: i64) -> std.Result<String, alloc.Error> {
+    let b = a.alloc(capacity)?;
+    if b.len < capacity { stop(&b); }
+    return std.Result::<String, alloc.Error>::Ok(String { block: b, len: 0 });
+}
+
+pub fn clear(s: &mut String) {
+    s.len = 0;
+}
+
+pub fn free<A: alloc.Allocator>(a: &mut A, s: String) {
+    let String { block: b, len: _ } = s;
+    a.free(b);
+}

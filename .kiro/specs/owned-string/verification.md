@@ -190,3 +190,18 @@ allocator の `--published` で除外した `missing.cyt`・`missing_unused.cyt`
 Windows と WSL Ubuntu の `cargo test --lib modules::owned_string_tests -- --nocapture` は各9件成功（`t23/green-refactor.log`、`q23/runtime-ubuntu.log`、終了値0）。両 OS でそれぞれ GCC・Clang の C99 × O0/O2 × 2プロファイルを8回ビルドし、正常例と範囲外の計16回を実行した。両方とも13件の負対照を検出した。全試験時の Windows と WSL の実測を独立の期待値で再照合した。観測ファイルのハッシュと保存先は `q23/runtime-audit.json`。通常の CLI を使った未公開時の実行も `entry.cyt` の1行8列で `string.cyt` 未配置の診断を出し終了値1となった（`q23/cli-unpublished/`）。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,710件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q23/manifest.json` と `q23/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1からも全観測ファイルが変わっていない（`q23/match-q21.json`）。
+
+## 3.1 所有文字列の作成・消去・解放（2026-12-25）
+
+タスク開始版は `15177de`。要件 1.1〜1.5・1.7・5.3・5.4・6.1・8.1 のうち作成・消去・解放を確認した。以下のログは 1.1 の `t11/` と同じ親フォルダーにある。
+
+- 実装前の専用試験は同梱ソースが未配置で失敗した（`t31/red.*`、終了値101）。実装後の負対照では、短い領域を検出する条件の削除、消去時の長さを1に変更、容量0の解放を省略、の3件を個別に試した。いずれも生成 C の実行結果の差で試験が失敗した（`mutation-{short-guard,clear,zero-free}.*`、各終了値101）。各変更を戻した。消去を空の関数にするだけでは C の未使用引数の警告で失敗したため、長さを1にする対照を採用した。
+- 実際の `src/stdlib/string.cyt` の末尾に試験時だけ内容を設定・観測する関数を加え、`String` の外から表現を読み書きせずに検査した。長さ0・容量4から NUL を含む3バイトを入れ、消去後は長さ0・容量4、再利用後は1バイトを読めた。解放後に同じ4バイトの領域を再び確保できた。実際の `push` を通じた追加は3.3で扱う。
+- 固定領域の9例は両プロファイル、ヒープを含む9例は hosted のみで実行した。通常・ラッパー経由の操作、空きのない固定領域での容量0、確保失敗、負の容量、要求より短い領域、生存数上限、容量0を含む異なる確保元への解放を区別した。固定領域の生存数上限は試験時に直接設定した。対象環境の上限は `SIZE_MAX` を `UINT32_MAX` に置き換えた模擬試験であり、32ビット実機の結果ではない。4,294,967,296バイトは確保関数を呼ばずに失敗し、4,294,967,295バイトは1回呼んで試験用の失敗を返した。
+- `lifecycle` は内部観測用の関数を含むため、`--generated` だけで実行する。公開後の CLI と共用する `runtime` も引き続き検査した。プロファイルの選択は試験ドライバーに明示し、C コンパイラの既定値から推定しない。
+
+`cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存2ファイルは24→26関数、新規 C 3ファイルは8関数（`baseline-cccc31/`、`after-cccc31/`、`new-cccc31/`）。認知的／循環的複雑度は Rust の既存試験が4/5→0/1、追加試験が0/1、共通の `run_fixture` が11/9。Python の `input_directory` が4/4→6/6、`run_matrix` はプロファイル固有の試験と計測用 C の結合が加わり10/7→26/11。C のドライバーの `main` は11/8、`owned_malloc` は1/2。`preamble.c` は宣言とマクロのみ。Cytlus ソースは計測対象外。
+
+Windows と WSL Ubuntu の `cargo test --lib modules::owned_string_tests -- --nocapture` は各10件成功した（`t31/green.*`、`q31/runtime-ubuntu.*`、終了値0）。GCC・Clang の C99 × O0/O2 で両 OS とも各108実行、同じ生成 C を MSVC x64 の C11・C17 × Od/O2 でも108実行した。3組それぞれ13件の負対照を検出し、全324実行の終了値と出力を入力から独立に算出した値で再照合した（`q31/lifecycle-audit.json`、`q31/msvc-life/`）。2.3の試験も両 OS とも各16実行・13件の負対照が成功した（`q31/runtime-audit.json`）。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,711件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q31/manifest.json` と `q31/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。 2.1の全観測と一致した（`q31/match-q21.json`）。

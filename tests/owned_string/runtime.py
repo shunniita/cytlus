@@ -15,16 +15,16 @@ import sys
 FIXTURES = Path(__file__).with_name("runtime")
 EXPECTED_SHA256 = "803f235103ed842666b4f981fb88646e1519e916860ddd0c920210db4154aff9"
 PROFILES = ("hosted", "freestanding")
-CASES = ("normal", "bounds")
+SUITE_PINS = {"runtime": EXPECTED_SHA256, "lifecycle": "04a4f896e11b9e78a0b763269a536c05d5f0df3611e6992fba786d5c6ea39d50"}
 
 
 def save_json(path, value):
     path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
 
 
-def expectations(path):
+def expectations(path, suite="runtime"):
     raw = path.read_bytes().replace(b"\r\n", b"\n")
-    if hashlib.sha256(raw).hexdigest() != EXPECTED_SHA256:
+    if hashlib.sha256(raw).hexdigest() != SUITE_PINS[suite]:
         raise ValueError("fixed expectations changed")
     return json.loads(raw)
 
@@ -94,7 +94,7 @@ def rejects(action):
     return False
 
 
-def negative_records(output, rows, configurations, expected):
+def negative_records(output, rows, configurations, expected, fixtures=FIXTURES):
     controls = []
     for name, changed in (("missing", rows[1:]), ("extra", rows + rows[:1]),
                           ("missing-case", [row for row in rows if row["case"] != "bounds"]),
@@ -109,19 +109,21 @@ def negative_records(output, rows, configurations, expected):
         save_json(output / f"expected-{stream}.json", {"expectations": changed, "detected": detected})
         controls.append({"control": f"expected-{stream}", "detected": detected})
     altered = output / "altered-expectations.json"
-    altered.write_bytes((FIXTURES / "expectations.json").read_bytes() + b" ")
-    controls.append({"control": "expectation-pin", "detected": rejects(lambda: expectations(altered))})
+    altered.write_bytes((fixtures / "expectations.json").read_bytes() + b" ")
+    controls.append({"control": "expectation-pin", "detected": rejects(lambda: expectations(altered, fixtures.name))})
     return controls
 
 
 def compiler_command(configuration, profile, source, driver, executable):
     arguments = configuration.split()
     if arguments[0] == "cl":
-        flags = ["/nologo", "/utf-8", "/W3", "/WX", "/wd4101", "/D_CRT_SECURE_NO_WARNINGS"]
+        flags = ["/nologo", "/utf-8", "/W3", "/WX", "/wd4101", "/D_CRT_SECURE_NO_WARNINGS",
+                 f"/DCYTLUS_TEST_HOSTED={int(profile == 'hosted')}"]
         if profile == "freestanding":
             flags.append("/GS-")
         return [*arguments, *flags, str(source), str(driver), f"/Fe{executable}"]
-    flags = ["-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
+    flags = ["-pedantic-errors", "-Wall", "-Wextra", "-Werror",
+             f"-DCYTLUS_TEST_HOSTED={int(profile == 'hosted')}"]
     if profile == "freestanding":
         flags.append("-ffreestanding")
     return [*arguments, *flags, str(source), str(driver), "-o", str(executable)]
@@ -135,7 +137,12 @@ def run_matrix(generated, output, configurations, expected):
             directory = output / f"{number}-{slug}" / profile
             directory.mkdir(parents=True)
             source = directory / "generated.c"
-            shutil.copyfile(generated / f"{profile}.c", source)
+            content = (generated / f"{profile}.c").read_bytes()
+            for extra, before in (("preamble.c", True), ("instrumentation.c", False)):
+                path = generated / extra
+                if path.exists():
+                    content = path.read_bytes() + content if before else content + path.read_bytes()
+            source.write_bytes(content)
             driver = directory / "driver.c"
             shutil.copyfile(generated / "driver.c", driver)
             executable = directory / "program.exe"
@@ -144,7 +151,9 @@ def run_matrix(generated, output, configurations, expected):
             builds.append({"configuration": configuration, "profile": profile, **build})
             if build["exit"] != 0 or build["error"] or build["timed_out"]:
                 continue
-            for case in CASES:
+            for case in expected:
+                if profile not in expected[case]:
+                    continue
                 row = execute([str(executable), case], directory / case, 10)
                 rows.append({"configuration": configuration, "profile": profile, "case": case, **row})
     save_json(output / "builds.json", builds)
@@ -171,13 +180,15 @@ def generate_cli(compiler, output):
 
 
 def input_directory(args, output, expected):
+    if args.compiler and args.suite == "lifecycle":
+        raise ValueError("lifecycle requires test-only observations inside bundled string; use --generated")
     if args.compiler:
         generated = generate_cli(args.compiler, output)
     elif args.generated:
         generated = args.generated.resolve()
     else:
         raise ValueError("--generated or --compiler is required")
-    if expectations(generated / "expectations.json") != expected:
+    if expectations(generated / "expectations.json", args.suite) != expected:
         raise ValueError("copied expectations differ")
     return generated
 
@@ -198,7 +209,8 @@ def compiler_configurations(requested):
 
 
 def run_suite(args, output, summary):
-    expected = expectations(FIXTURES / "expectations.json")
+    fixtures = FIXTURES.with_name(args.suite)
+    expected = expectations(fixtures / "expectations.json", args.suite)
     controls = summary["controls"]
     if args.self_test or args.self_test_only:
         controls.extend(negative_processes(output / "controls", expected))
@@ -209,7 +221,7 @@ def run_suite(args, output, summary):
         rows = run_matrix(generated, output, configurations, expected)
         summary["executions"] = len(rows)
         if args.self_test:
-            controls.extend(negative_records(output, rows, configurations, expected))
+            controls.extend(negative_records(output, rows, configurations, expected, fixtures))
     missed = [row["control"] for row in controls if not row["detected"]]
     if missed:
         raise ValueError("negative controls were accepted: " + ", ".join(missed))
@@ -220,6 +232,8 @@ def options():
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument("--compiler", type=Path, help="published cytlusc; compile the same entry.cyt through the CLI")
     inputs.add_argument("--generated", type=Path, help="directory with hosted.c, freestanding.c and shared fixtures")
+    parser.add_argument("--suite", choices=tuple(SUITE_PINS), default="runtime",
+                        help="lifecycle needs internal test observations and accepts only --generated")
     parser.add_argument("--output", required=True, type=Path, help="new output directory")
     parser.add_argument("--cc", action="append", help="compiler configuration; repeat for a matrix")
     parser.add_argument("--self-test", action="store_true")
@@ -231,7 +245,7 @@ def main():
     args = options()
     output = args.output.resolve()
     output.mkdir(parents=True)
-    summary = {"passed": False, "configurations": [], "executions": 0, "controls": []}
+    summary = {"suite": args.suite, "passed": False, "configurations": [], "executions": 0, "controls": []}
     try:
         run_suite(args, output, summary)
         summary["passed"] = True

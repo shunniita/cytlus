@@ -1,0 +1,12 @@
+
+extern "C" fn note(value: i64);
+pub fn inspect(s: &String) {
+    note(s.len);
+    note(s.block.len);
+    for i in 0..s.len { note(s.block[i] as i64); }
+}
+// Only tests populate contents before push is implemented. This stays inside string.
+pub fn seed(s: &mut String, text: strview) {
+    for i in 0..text.len { s.block[i] = text[i]; }
+    s.len = text.len;
+}

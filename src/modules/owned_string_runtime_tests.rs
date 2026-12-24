@@ -5,7 +5,27 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 #[test]
 fn generated_c_executes_with_fixed_oracles_before_publication() {
-    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/owned_string/runtime");
+    run_fixture(
+        "runtime",
+        include_str!("../../tests/owned_string/runtime/declarations.cyt").into(),
+    );
+}
+
+#[test]
+fn actual_bundled_string_lifecycle() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut source = std::fs::read_to_string(root.join("src/stdlib/string.cyt"))
+        .expect("Task 3.1 must supply the actual bundled String implementation");
+    source.push_str(include_str!(
+        "../../tests/owned_string/lifecycle/observations.cyt"
+    ));
+    run_fixture("lifecycle", source);
+}
+
+fn run_fixture(suite: &str, string_source: String) {
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/owned_string")
+        .join(suite);
     let parent = std::env::var_os("CYTLUS_OWNED_STRING_RUN_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -15,36 +35,37 @@ fn generated_c_executes_with_fixed_oracles_before_publication() {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let run = parent.join(format!("{}-{stamp}", std::process::id()));
+    let run = parent.join(format!("{suite}-{}-{stamp}", std::process::id()));
     std::fs::create_dir_all(&parent).unwrap();
     std::fs::create_dir(&run).unwrap();
-    for name in [
-        "entry.cyt",
-        "declarations.cyt",
-        "driver.c",
-        "expectations.json",
-    ] {
-        std::fs::copy(fixtures.join(name), run.join(name)).unwrap();
+    for file in std::fs::read_dir(&fixtures).unwrap() {
+        let path = file.unwrap().path();
+        if path.is_file() {
+            std::fs::copy(&path, run.join(path.file_name().unwrap())).unwrap();
+        }
     }
-    let mut sources = InMemoryModuleSource::new();
-    sources.add_file(
-        "main.cyt",
-        include_str!("../../tests/owned_string/runtime/entry.cyt"),
-    );
+    std::fs::write(run.join("string-test.cyt"), &string_source).unwrap();
     for profile in PROFILES {
-        let (loaded, std) = resolve_with_test_string(
-            "main.cyt",
-            &sources,
-            profile,
-            include_str!("../../tests/owned_string/runtime/declarations.cyt"),
-        )
-        .unwrap_or_else(|failure| {
-            panic!("{profile:?}: {:?}; {}", failure.diagnostics, run.display())
-        });
+        let mut sources = InMemoryModuleSource::new();
+        let mut entry = std::fs::read_to_string(fixtures.join("entry.cyt")).unwrap();
+        if profile == crate::TargetProfile::Hosted && fixtures.join("hosted.cyt").exists() {
+            entry.push_str(&std::fs::read_to_string(fixtures.join("hosted.cyt")).unwrap());
+        }
+        sources.add_file("main.cyt", &entry);
+        let (loaded, std) = resolve_with_test_string("main.cyt", &sources, profile, &string_source)
+            .unwrap_or_else(|failure| {
+                panic!("{profile:?}: {:?}; {}", failure.diagnostics, run.display())
+            });
         assert!(loaded.sources.bundled_string_module.is_some());
         let c = crate::compile_loaded(loaded, std, profile, true).unwrap_or_else(|failure| {
             panic!("{profile:?}: {:?}; {}", failure.diagnostics, run.display())
         });
+        if profile == crate::TargetProfile::Freestanding {
+            assert!(
+                !c.contains("malloc("),
+                "fixed operations must not need the heap"
+            );
+        }
         let name = match profile {
             crate::TargetProfile::Hosted => "hosted",
             crate::TargetProfile::Freestanding => "freestanding",
@@ -54,6 +75,8 @@ fn generated_c_executes_with_fixed_oracles_before_publication() {
     let python = std::env::var_os("CYTLUS_TEST_PYTHON").unwrap_or_else(|| "python3".into());
     let command = Command::new(python)
         .arg(fixtures.parent().unwrap().join("runtime.py"))
+        .arg("--suite")
+        .arg(suite)
         .arg("--generated")
         .arg(&run)
         .arg("--output")

@@ -1,0 +1,35 @@
+impl alloc.Allocator for Wrapper<alloc.Heap> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        note(n);
+        if self.undersized { return self.inner.alloc(n - 1); }
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) { note(b.len); self.inner.free(b); }
+}
+
+
+extern "C" fn fail_malloc();
+extern "C" fn malloc_calls() -> i64;
+#[export] fn run_heap(mode: i64) -> i32 {
+    let mut h = alloc.heap();
+    if mode == 0 { return unwrap(exercise(&mut h)); }
+    if mode == 1 { return unwrap(empty(&mut h)); }
+    if mode == 2 {
+        let mut w = Wrapper::<alloc.Heap> { inner: h, undersized: false };
+        return unwrap(exercise(&mut w));
+    }
+    if mode == 3 { fail_malloc(); let r = attempt(&mut h, 4); note(malloc_calls()); return r; }
+    if mode == 4 { let r = attempt(&mut h, 4294967296); note(malloc_calls()); return r; }
+    if mode == 5 { fail_malloc(); let r = attempt(&mut h, 4294967295); note(malloc_calls()); return r; }
+    if mode == 6 { return attempt(&mut h, -1); }
+    let mut a = alloc.fixed(4);
+    if mode == 7 {
+        let s = string.create(&mut a, 4);
+        match (s) { std.Result::Ok(v) => { note(13); string.free(&mut h, v); return 23; }, std.Result::Err(_) => { return 24; } };
+    }
+    let s = string.create(&mut h, 0);
+    match (s) { std.Result::Ok(v) => { note(13); string.free(&mut a, v); return 23; }, std.Result::Err(_) => { return 24; } };
+}
