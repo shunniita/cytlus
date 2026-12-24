@@ -204,7 +204,7 @@ use crate::reachability::KeepSet;
 use crate::semantic::SemanticModel;
 use crate::token::Token;
 use crate::types::{
-    AllocLeaf, ArrayAssignPlan, BitwiseOp, CallResultPlan, CheckedOp, EvaluationPlan,
+    AllocLeaf, ArrayAssignPlan, BitwiseOp, BlockAccess, CallResultPlan, CheckedOp, EvaluationPlan,
     EvaluationPlanKind, FloatOp, FloatWidth, FunctionId, IntegerEmission, ParameterPassing,
     ResolvedType, StructId, TypeDefinition, WrappingOp,
 };
@@ -3142,9 +3142,10 @@ impl<'a> CodeGenerator<'a> {
             self.names.slice_members().1
         } else if self
             .current_body
-            .is_some_and(|body| self.validated.block_access(body, access).is_some())
+            .and_then(|body| self.validated.block_access(body, access))
+            == Some(BlockAccess::Length)
         {
-            unsupported_block_access()
+            &self.block_members().len
         } else if self.body().strings().is_length(access) {
             &self.names.string_names().len
         } else if member.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -3272,10 +3273,6 @@ impl<'a> CodeGenerator<'a> {
             form: CExprForm::Comma,
         }
     }
-}
-
-fn unsupported_block_access() -> ! {
-    panic!("internal error: code generation for `alloc.Block` accesses is unsupported")
 }
 
 /// Finds the call named by a validated plan without rewriting the AST.

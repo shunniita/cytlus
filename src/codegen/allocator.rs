@@ -57,6 +57,15 @@ impl CodeGenerator<'_> {
             .expect("a used bundled type has a definition")
     }
 
+    pub(super) fn block_members(&self) -> &AllocBlockNames {
+        self.alloc_runtime().block()
+    }
+
+    /// 添字の検査とスライスは長さを `uint64_t` で受けます。ブロックの長さは負になりません。
+    pub(super) fn block_length(&self, place: &str) -> String {
+        format!("(uint64_t){place}.{}", self.block_members().len)
+    }
+
     pub(super) fn alloc_members(&self, ty: AllocType) -> Vec<String> {
         let runtime = self.alloc_runtime();
         match ty {

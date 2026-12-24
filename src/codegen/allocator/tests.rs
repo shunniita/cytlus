@@ -1,9 +1,10 @@
+mod bytes;
+
 use crate::TargetProfile::{self, Freestanding, Hosted};
 use crate::codegen::{CodeGenerator, trap_entry};
 use crate::creserved;
 use crate::semantic::SemanticModel;
 use crate::types::{AllocLeaf, AllocOperation};
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::process::Command;
 
@@ -19,17 +20,6 @@ pub(super) fn with_generator<T>(
     let (loaded, std) =
         crate::modules::resolve_with_test_alloc("main.cyt", &files, profile).unwrap();
     crate::compile_loaded_with(loaded, std, profile, true, run).unwrap()
-}
-
-pub(super) fn generation_failure(source: &str, profile: TargetProfile) -> String {
-    let payload = catch_unwind(AssertUnwindSafe(|| {
-        with_generator(source, profile, |generator| generator.generate())
-    }))
-    .expect_err("generation must abort");
-    match payload.downcast::<String>() {
-        Ok(message) => *message,
-        Err(payload) => (*payload.downcast::<&str>().unwrap()).to_owned(),
-    }
 }
 
 /// 警告をエラーにした C99 で翻訳します。`run` なら実行ファイルにして終了値0を確かめます。
