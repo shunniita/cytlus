@@ -1,22 +1,59 @@
 {
   "feature_name": "str-operations",
   "created_at": "2026-12-21T23:16:05Z",
-  "updated_at": "2026-12-22T08:36:41Z",
+  "updated_at": "2026-12-25T02:39:10Z",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": true
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "approved_at": "2026-12-25T02:24:42Z",
+      "authorization_basis": "利用者が v0.3 公開前に別 PR で負の添字の扱いを統一する方針を了承した。8.2・8.3・9.4の適用範囲と新しい8.4について、独立レビュー2件で必須修正なし。設計に進むための仮承認。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "fc1d96e81a7b1587d0dfc87c018ea1bd6a94596bf696eaacafe20a40803c2a40",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content"
     },
     "design": {
       "generated": true,
-      "approved": true
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "approved_at": "2026-12-25T02:32:31Z",
+      "authorization_basis": "改訂要件の仮承認後、3型の判定の共通化と従来の範囲検査を保つ設計、変更前との差2件を対象に独立レビュー2件で必須修正なし。タスク分解に進むための仮承認。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "3a0a6a02f5d1de5d8695e8ba8759200393572425c5cfeff3c0e816a5b3468b7e",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content"
     },
     "tasks": {
       "generated": true,
-      "approved": true
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "approved_at": "2026-12-25T02:39:10Z",
+      "authorization_basis": "初回指摘を反映して7.1〜7.3に分割し、修正後の独立レビュー2件で必須修正なし。owned-string 6.3完了後に別 PR で適用する仮承認。7.3の両 OS の対象試験には設計どおり Linux の標準検証、freestanding、文書検査も含める。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "075a67461f4c0eeb1b0051446d4a2b4cfca3442194cd510ace085ee812aeb024",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with task checkboxes normalized to unchecked"
     }
   },
-  "ready_for_implementation": true
+  "ready_for_implementation": true,
+  "previous_revision": {
+    "commit": "b1d721e8fefbae78195165200935401c54b7f73f",
+    "sha256": {
+      "spec.json": "5ca4e7e08b8142b69786c7494f2666670eda4da1258778b7f2b17a28f24188aa",
+      "requirements.md": "800a96c529267cd0895647b2a9cf53a067221c8a2098213a3486d4de44a66479",
+      "design.md": "b6005a356d2d59d1eb75e6eba57cd9889182afce3373ec153c9fba9a59000ab5",
+      "tasks.md": "23ef0be7e391bce704d5f84db50f7c418be934ad52971bbf2b93e2cd0fe1285c"
+    },
+    "sha256_basis": "SHA-256 of the original Windows checkout bytes (CRLF)",
+    "git_blob_sha256": {
+      "spec.json": "cc02bf4b8a786af7e9e31f6d6c05be91e4a69afb28fd4d48409869e4ad2eb35c",
+      "requirements.md": "3d7dfc2eae08f5720f093a20f9828381b25dc0347d6e8bcf1367d4fbfab2e1ea",
+      "design.md": "87b54ef781b88a1da2f66e407c95f5a45c88b7e49ce02a3dc7cfa684c6b489df",
+      "tasks.md": "a59bced8078769b4486ae9adfc71fa5715de62e64e261ffba7eb845bca0e2024"
+    }
+  }
 }
