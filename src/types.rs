@@ -1611,6 +1611,12 @@ impl StructSchema {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StringComparison {
+    Equality,
+    Ordering,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2171,10 +2177,4 @@ mod tests {
             }
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum StringComparison {
-    Equality,
-    Ordering,
 }
