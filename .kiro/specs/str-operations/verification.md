@@ -780,3 +780,263 @@ Linux の表中の相対ログパスは、外部証拠に保存した `linux-tes
 - 既存の記録にある差も保持した。ループ更新前の復元は通常終了経路にも必要（1.3）。`Loan.name` は位置と名前が必要なので `Identifier` への参照（4.1）。値を返す入れ子の `if` 条件では既存の `let … in` が有効（3.1・4.3の追加検証）。承認済みの設計・要件は変更していない。
 
 独立レビューは `APPROVED`。ソースのハッシュと検証結果の一致を確認し、Task 6.4 を `VERIFIED` とした。
+
+
+## Task 7.1 — v0.3 の負の添字を照合する基準と比較器
+
+2026-12-25 の保存ログを照合した。6.4以前の記録は変更していない。ここからの証拠は、
+一時作業領域内の実行ID `owned-string-20261224-fj825e7c/resume-ci-710` を基点とする。
+以下のログ名はすべてこの基点からの相対パス。
+
+Task 7.1 の開始版は `948be9673eed95c623c440b39c6eb37bfe0d9382`、
+完了版は `5414a628432d80cc10dbe0a7d0b87bfb13caf529`。
+このタスクでコンパイラは変更していない。`owned-string` 6.3 の開始版
+`b1d721e8fefbae78195165200935401c54b7f73f` の基準を引き継ぎ、
+従来比較器・固定物・許容差を維持したまま、統一後専用の比較器と再現手順を追加した。
+
+| 検証 | 結果・終了値 | 完全ログ・入力 |
+|---|---|---|
+| Windows の従来比較 `tests/owned_string/compat.py --through 6.2` | 14,578観測、失敗0、終了0 | `pre71/win.cmd`・`win.log`・`win.exit`、`pre71/cmp/` |
+| WSL Ubuntu の同じ比較 | 14,578観測、失敗0、終了0 | `pre71/linux.cmd`・`linux.log`・`linux.exit`、`pre71/linux.sh`、`pre71/wsl-cmp/` |
+| 新比較器の自己試験 `index_compat.py --self-test` | 14,578件、必須変更2件、117,587負の対照、終了0 | `impl71/final/self-test.command.json`・`self-test.stdout`・`self-test.stderr`・`self-test.exit`、`self-test/` |
+| 独立した診断全文と両変更の受理・改変拒否 | 成功、終了0 | `impl71/final/acceptance.*` |
+| 入力形式・観測集合の境界 | 17拒否対照、全コーパスのCLI正例、診断位置と下線を照合、終了0 | `impl71/final/boundary.*`・`boundary-controls.json`、`control-observations/` |
+| 正しい統一後観測のCLI比較 | 失敗0、終了0 | `impl71/final/cli-positive.*` |
+| 変更前の出力を新比較器へ指定 | 指定2件を検出し終了1（想定どおり） | `impl71/final/old-output.*` |
+| Python `-O` | 従来実行器のassertion無効化を拒否し終了1（想定どおり） | `impl71/final/optimized.*` |
+
+`pre71/rev.txt` は開始版とソースアーカイブのハッシュを保存している。
+Windows・Linux の両方で、3群は `frozen` 2,382件、`allocator` 11,208件、`owned` 988件。
+両OSの各群の観測ファイルは同一バイトであり、ハッシュは次のとおり。
+
+| `<群>.observations.json` | 統一前のSHA-256 |
+|---|---|
+| `frozen` | `1ee43e8d1e3abc96039b1e8374d4a4bba6f5c1ed5f2982c8ae37175b17a969cc` |
+| `allocator` | `cf9dbd46585139b5d043b8c497afda9f7e27142187a991a6b118caa3e7ff2d99` |
+| `owned` | `cdfa03a940f79a721eccc86ae59e873bf4a785401eee9562819301221303642d` |
+
+固定入力3群のハッシュ、独立に定めた変更2件の診断全文、再現コマンドは
+[`tests/str_operations/README.md`](../../../tests/str_operations/README.md#v03-の負の添字の固定比較task-71) に記載した。
+比較器は欠落・追加・対象外変更、診断2件それぞれの改変、旧出力の残存、ヘッダー不在と空ヘッダーの違いを拒否する。
+自己試験の期待値を統一後のコンパイラ出力から作成していない。
+
+`impl71/final/audit.json` は対象2ファイルのハッシュ、LF、従来READMEの保持と差分検査の終了0を記録する。
+`cccc --no-cache --table tests/str_operations/index_compat.py` とJSON計測は終了0、1ファイル・13関数・解析エラー0。
+`self_test` の認知的複雑度は37、循環的複雑度は20（最大値）。完全出力は `impl71/final/cccc-{table,json}.*`。
+新規比較器なので変更前の関数値はない。独立レビューで必須修正なし。
+要件8.1〜8.4・9.4に対する比較基準の証拠であり、製品全試験の完了を示すものではない。
+
+## Task 7.2 — 3型の1バイト添字の負値判定を統一
+
+開始版 `5414a628432d80cc10dbe0a7d0b87bfb13caf529` から
+`5e54d87652433ef5bbd8042c0a9c36d21dc74e9a` までの実装を確認した。
+`type_index_access` で、基底の型と添字の整数型を確認した後に `str`・`strview`・`string.String` の
+負の整数リテラルの判定を共通化した。動的な範囲検査の生成には変更を加えていない。
+
+REDでは新規拒否試験を変更前に実行し、負値が受理されて `unwrap_err()` が失敗した。
+`impl72/red.log`・`red.exit` は1件失敗・終了101を保存する（当時の試験入口は `tests/string_indices.rs`）。
+最終的な入口は `tests/str_operations.rs` 内の `indices` モジュール。
+
+| 検証 | 成功数・終了値 | 完全ログ |
+|---|---|---|
+| `cargo test --test str_operations` | 8件、終了0 | `impl72/static4.log`・`static4.exit` |
+| `cargo test --lib codegen::borrow_text_tests` | 15件、終了0 | `impl72/runtime3.log`・`runtime3.exit` |
+| `cargo test --lib owned_string_index` | 10件、終了0 | `impl72/owned-indices.log`・`owned-indices.exit` |
+| `cargo test --lib semantic::allocator::tests::access` | 40件、終了0 | `impl72/allocator-access.log`・`allocator-access.exit` |
+| `cargo test --lib subslices` | 6件、終了0 | `impl72/subslices.log`・`subslices.exit` |
+| `cargo test --lib semantic::borrow_text_tests` | 18件、終了0 | `impl72/borrow-semantic.log`・`borrow-semantic.exit` |
+| `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`git diff --check` | 各終了0 | `impl72/{fmt,clippy,diff}.log`・同名 `.exit` |
+
+主試験23件と既存の回帰試験74件を区別している。回帰試験の正確なコマンドと環境は `impl72/checks.py`。
+途中の `static.log`・`static3.log`・`runtime.log`・`runtime2.log` にある失敗を成功として扱わず、
+入力と位置の修正後の `static4`・`runtime3` を最終証拠とする。
+最終試験は両プロファイル、CLI・ライブラリ、3型、リテラル・括弧・接尾辞・多重負号・`-0` を含む。
+全診断の文言・位置・件数・順序、終了値、Cとヘッダーの有無、型エラーと所有一時値の診断順序を確認した。
+動的負値と `0 - 1`、長さ以上・空・符号なし最大値の停止、評価順、部分文字列の失敗分岐、
+バイト列範囲と配列・スライス・ブロックの従来の診断も確認した。
+
+追加の公開CLI比較 `probes-pre71/results.json` と `probes-post72/results.json` は各74件。
+3型・2出力のうち `str`・`strview` の負値5式×2出力×2型の20件だけが予定どおり変わり、
+残り54件は終了値・標準出力のハッシュ・診断全文・ヘッダーのハッシュが一致した。
+各入力、標準出力、標準エラー、ヘッダーは両ディレクトリのケース別フォルダーに保存されている。
+
+### 両OSの固定比較と対象版
+
+`post72/rev.txt` の開始版に `post72/overlay.json` の4ファイルを重ねたソースで比較した。
+これら4ファイルのハッシュが完了版の実ファイルと一致することを改めて確認した。
+差分の帰属は開始版＋このオーバーレイで固定し、当時未コミットだった実装を版名だけで推定していない。
+
+| 対象ファイル | SHA-256 |
+|---|---|
+| `src/semantic/typing.rs` | `f26dfae39ed153b35d00c8048918cd09c3c6540dfca87a40080fdbe1625641d9` |
+| `src/codegen/borrow_text_tests.rs` | `875d5da598e5927df9e09584dbcbe37bac59db3b9533dcd06bb15a8e70c89350` |
+| `tests/str_operations.rs` | `d10243abf25cae33a8d19d26a352a241baeec972ef5b2660612740cf4f264233` |
+| `tests/str_operations/indices.rs` | `f365487d51c5a3713324b19748654a9665fa7048b6dcb032fa98bfa38818e004` |
+
+| 構成 | 固定比較 | 終了値・完全ログ |
+|---|---|---|
+| Windows / hosted・freestanding | 14,578観測、予定の2変更、他14,576件の全バイト一致 | 0、`post72/win.cmd`・`win.log`・`win.exit`、`post72/cmp/` |
+| WSL Ubuntu / hosted・freestanding | 同14,578観測、同じ2変更、他14,576件の全バイト一致 | 0、`post72/linux.cmd`・`linux.log`・`linux.exit`、`post72/linux.sh`、`post72/wsl-cmp/` |
+
+コマンドは `index_compat.py --compiler <保存済みコンパイラ> --before <pre71のOS別観測> --scratch <OS別出力>`。
+いずれも群別件数は2,382・11,208・988で、失敗0。変更対象は
+`allocator:embedded/b8737da87c674c93/main.cyt` の両出力のみ。
+終了1・標準出力なし・ヘッダーなし・位置5:33の診断全文が7.1の期待値に一致した。
+統一後の `allocator.observations.json` は両OSとも
+`813bb02d9b14f23c4fbff6a9a6c74ea48db8252a69bf4f3c1915c187684bdf2c`。
+他2群のハッシュは7.1の表と同じ。全観測・入力のハッシュと失敗一覧はOS別の `summary.json`。
+WindowsコンパイラのSHA-256は `f02632697c53b02484469e46a216b6a3fea30f771cf591d6c0e7e35d175661b5`、
+Linuxは `4159380fc744067df8ec023cb61b00b05ec6d648ab21d81af1f14b7232192e58`。
+
+`cccc 1.8.0` の `--no-cache --table` とJSONの終了値は0。既存3ファイルの変更前は
+658関数、変更後は新規試験ファイルを含む4ファイル・669関数、どちらも解析エラー0。
+新規ファイル分を含む集計同士を同一対象の増減とは扱わない。
+共通の既存関数 `type_index_access` は認知的31→32、循環的31→30。
+完全な対象・関数値は `impl72/measure.py`・`baseline-all.{json,table}`・`after.{json,table}`・同名の終了値。
+独立レビューで必須修正なし。要件2.2・5.5・8.1〜8.4・9.2〜9.4と設計6の変更に対応する。
+
+## Task 7.3 — 利用者向け説明と統合検証
+
+対象は `5e54d87652433ef5bbd8042c0a9c36d21dc74e9a` に文書変更を重ねた版。
+`docs/LANGUAGE_SPEC.md` の文字列・所有文字列・借用文字列の説明を共通規則に揃え、
+v0.2との非互換、静的拒否と実行時停止の区別を記した。
+`docs/RELEASE-v0.3.0.md` は `UNRELEASED` とし、公開・リリースの完了を表していない。
+
+既存の `post72/s/target/debug/cytlusc.exe` を用いて、追加した本文からコードブロックと診断を抽出し、
+掲載表の式を3型・両出力で確認した。コンパイラの新規ビルドは行っていない。
+`check73.py` は終了0。66コンパイル事例、GCC・Clangによる20実行、完全診断2件の照合が成功。
+拒否例は `main.cyt:1:34` に単一診断、終了1、C・ヘッダーなし。
+変数の負値と `0 - 1` はコンパイルを通過し、hostedのSIGABRTまたはfreestandingの停止ハンドラーを
+検証用Cで終了99として捕捉した。`-0`・二重負号・部分文字列の負の端点は予定どおり終了0。
+文書に掲載した2つのCytlus例は改変せずにコンパイラへ渡し、C側にのみ停止の観測器を追加した。
+
+実行コマンドは `python3 <実行IDの基点>/check73.py`。
+集計・文書ハッシュ・全診断は `impl73/direct-summary.json`、終了値は `impl73/direct.exit`、
+各ケースの完全ログは `impl73/<ケース>-<出力>/` 内の `*.command.json`・`*.stdout`・`*.stderr`・`*.exit`。
+7.1・7.2から再利用した証拠の照合結果は `impl73/evidence-summary.json` に保存した。
+文書のみの変更なのでREDとコード複雑度の新規計測は対象外。
+
+### 統合結果と最終版（2026-12-25追記）
+
+上記の初回実測と7.1・7.2の保存記録は、実行当時のコミットIDのまま保持した。
+文書検査器の修正 `0e625e8105471682ed8fdd184b8d7628f19c175c` を前提に履歴を積み直した後、
+対応する版は次のとおり。公開文書2件の内容は初回実測から変わっていない。
+
+| 段階 | 初回証拠の版 | 積み直し後の版 |
+|---|---|---|
+| 7.1開始 | `948be9673eed95c623c440b39c6eb37bfe0d9382` | `ae0361f20aa4be18ec808b401dae0b8246c070da` |
+| 7.1完了・7.2開始 | `5414a628432d80cc10dbe0a7d0b87bfb13caf529` | `0d08dc601ee50c837029c36e22eac018f374bc3e` |
+| 7.2完了・7.3対象 | `5e54d87652433ef5bbd8042c0a9c36d21dc74e9a` | `6fa84a3159fafa0cf1214433674b0f85ddeb245e` |
+
+最終対象は `6fa84a3159fafa0cf1214433674b0f85ddeb245e` ＋公開文書2件。
+`5e54d87..6fa84a3` の差は `tests/traits/docs.py` だけで、コンパイラの `src` ツリーは同じ。
+7.1の比較器・README、7.2のオーバーレイ4ファイル、初回文書ハッシュの一致を `auditD.py` で照合した。
+7.1の両OS固定比較と7.2の予定された2変更・他14,576件の一致、7.3の直接検査を再利用できる。
+変更後の出力で期待値を更新していない。
+
+以下では従来の実行IDの基点を `V`、同じ一時作業領域内の別実行ID `idx73b-5e54d87` を `B` と記す。
+`B` は名前に旧IDを含むが、`B/snapshot.json` のHEADは最終版 `6fa84a3`。
+Windows初回は `V/win73/snapshot.json`、最終Windowsは `B/snapshot.json`、
+Linux初回は `V/linux73/files.sha256`、修正後は `V/linux73/fixed.sha256` で入力を固定した。
+Linuxの変更は検査器1ファイルだけ。修正後の3,733ファイルは最終Windowsと全件同じハッシュだった。
+完全な照合ログは `V/audit-final.log`（UTF-16、両OS監査の終了0）。
+この照合は本節追記前のソース・入力・公開文書を対象とし、本節自体の検証を循環して主張しない。
+
+### 実行環境と統合検証
+
+| ツール | Windows | WSL Ubuntu |
+|---|---|---|
+| Rust | 1.100.1 | 1.100.1 |
+| GCC | MSYS2 ucrt64 16.2.0 Rev7 | Ubuntu 15.2.0 |
+| Clang | MSYS2 23.1.6 | Ubuntu 18.1.8 |
+| Python | 3.14.7 | 3.14.4 |
+| PowerShell | 7.7.1 | 7.7.0 |
+
+バージョンの完全出力は `B/{rustc,gcc,clang,python,pwsh}.log` と `V/linux73/` の同名ログ。
+Windowsの通常PATHは ucrt64、clang64 の順、サニタイザーでは clang64 を先頭にした。
+正確なコマンドと環境は `V/win73.py`・`V/winB.py`・`V/linux73.sh`・`V/linuxfix.sh`、
+終了値は `B/commands.txt`・各 `.exit`、`V/linux73/{commands,exits}.txt` に保存した。
+各環境の重い試験群は直列実行した。Windows初回の標準検証は単独実行であり、他の試験群を重ねていない。
+
+| 検証 | Windows | WSL Ubuntu | 完全ログ |
+|---|---|---|---|
+| `tests/run_compact.ps1` | 初回32段階中31成功、`msvc-e2e` のみ失敗、全体終了1。後述の隔離再検証で同段階成功 | 対象24段階すべて成功、終了0。MSVC専用8段階はOS対象外 | `V/win73/compact.log`、`B/compact.log`、`V/linux73/compact.log` |
+| Rust試験（標準検証内） | 3,837成功、失敗・無視0 | 3,838成功、失敗・無視0 | OS別標準検証の `rust.stdout.log`・`rust.stderr.log` |
+| `cargo fmt --check` | 終了0 | 終了0 | `B/fmt.log`、`V/linux73/fmt.log` |
+| `cargo clippy --all-targets -- -D warnings` | 終了0 | 終了0 | `B/clippy.log`、`V/linux73/clippy.log` |
+| `cargo build --locked --offline` | 終了0 | 終了0 | `B/build.log`、`V/linux73/build.log` |
+| `tests/freestanding/run_matrix.ps1` | 構文1,120（140入力×8）、実行112、skip 0、終了0 | 同件数、skip 0、終了0 | `B/free.log`、`V/linux73/free.log` |
+| `tests/run_docs.py` | 22/22、終了0 | 初回21/22・終了1、検査器修正後22/22・終了0 | `B/docs.log`、`V/linux73/docs.log`・`docs-fixed.log` |
+| `tests/generic_types/docs.py --generic-functions` | 23ブロック（受理10・拒否13）、67コマンド、終了0 | 同件数、終了0 | `B/generic.log`、`V/linux73/generic.log` |
+
+追加のRust 1.101でのClippyも終了0。保存ログは `V/clippy72-101.log`・`clippy72-101.exit`。
+LinuxのMSVC専用8段階は `msvc-e2e`・`msvc-arith`・`msvc-float`・`msvc-c-interop`・
+`msvc-c-scalar-types`・`msvc-c-float-boundary`・`msvc-c-buffers-and-strings`・`msvc-c-callbacks`。
+Windowsではこれらも対象として実行した。
+
+Rustの件数差は共通3,834件に加えWindows固有3件、Linux固有4件で説明できる。
+全成功名の差は `V/rust-os-diff.txt`、Linuxの全成功名は `V/linux73/rust.stdout.log`。
+次の実ソースの条件と一致し、欠落や無視による差ではない。
+
+| 対象OS | 固有の試験と条件 |
+|---|---|
+| Windows | `filesystem_drive_relative_imports_stay_on_the_root_drive`（`src/modules.rs:1758`、`cfg(windows)`） |
+| Windows | `disconnected_standard_output_is_an_error`（`src/main.rs:200`、`cfg(all(windows, test))`） |
+| Windows | `emit_header_replace_failure_preserves_existing_file_and_cleans_temporary_file`（`tests/cli.rs:292`、`cfg(windows)`） |
+| Linux | `emit_header_accepts_non_unicode_output_path`、`emit_header_protects_symbolic_link_aliases_of_inputs`（`tests/cli.rs:315,335`、`cfg(unix)`） |
+| Linux | `root_source_from_a_pipe_is_compiled_on_the_first_read`（`tests/cli.rs:531`、`cfg(target_os = "linux")`） |
+| Linux | `filesystem_imports_preserve_backslashes_in_unix_names`（`tests/modules_cli.rs:153`、`cfg(unix)`） |
+
+### WindowsのMSVC失敗と出力先の長さの切り分け
+
+初回の `msvc-e2e` は140件中139成功、1件のCコンパイル失敗、skip 0。
+対象は `82_array_assignment_outer_index_trap_precedes_inner_spin`、診断はC1083
+（`Cannot open compiler generated file: '': Invalid argument`）。
+生成CのSHA-256は `48a5c281b44a9c10ad72ca01a915a5a496b1f96b7afd82a5b9500590b011ee81`。
+`V/pathcheck.ps1`・`V/pathcheck.log` は、この同一Cとコンパイラでオブジェクト出力先の長さだけを変え、
+267・260文字では終了1、259・231文字では終了0になることを記録した。
+生成Cの内容による失敗ではなく、MSVCの出力パス長に依存する環境条件を再現した証拠である。
+
+短い隔離先 `B` でも同じCハッシュを確認し、`V/recheck.ps1` が
+`tests/run_compact.ps1 -LibraryOnly` から `Get-CompactValidationSteps` の `msvc-e2e` だけを選び、
+既存の `Invoke-CompactValidation` で再検証した。結果は140/140、失敗・skip 0、終了0。
+完全ログは `B/compact.log` と
+`B/s/target/test-logs/msvc-recheck-69f7eecd12d54a21bf3aadb9147b95e4/`。
+初回31段階と再検証1段階を合わせて必要な32段階を確認したが、
+単一のWindows全体コマンドが終了0になったとは主張しない。
+初回の全体終了1とパス長の制限は保存し、成功した再実行だけで修復を認定していない。
+
+### 文書検査器の差分と境界の実行検証
+
+Linux初回の失敗は `tests/traits/docs.py --document` の、STDに追加済みの所有文字列バイト列例を
+traits用マーカー必須例として数えてしまう不整合だった。公開文書とコンパイラは変更せず、
+前提コミット `0e625e8` が検査器だけを修正した。
+`V/docfix/controls.log` はSTD・TRAITSの9種類の破損対照がすべて拒否されたことを示す。
+検査器のSHA-256は `145c44c67fa2085f78d0e523cb12ead38c01c943175c44ae82ebf4e9935c6d5d`。
+Linuxではこの1ファイルを重ねて22検査器を再実行し、Windowsの最終隔離版にも同じ検査器を含めた。
+
+| サニタイザー構成 | 終了値 | 完全ログ |
+|---|---|---|
+| Windows clang64 Clang / ASan | 0 | `B/address.log`・`address.exit`、`B/address/` |
+| Windows clang64 Clang / UBSan | 0 | `B/undefined.log`・`undefined.exit`、`B/undefined/` |
+| Linux GCC / ASan・UBSan | 各0 | `V/linux73/gcc-{address,undefined}.log`、対応する `commands.txt`・`exits.txt` |
+| Linux Clang / ASan・UBSan | 各0 | `V/linux73/clang-{address,undefined}.log`、対応する `commands.txt`・`exits.txt` |
+
+いずれも `tests/str_operations/boundaries.py` を保存コンパイラで実行した。
+各構成で検出能力の負の対照は想定どおり終了1、`97_str_bounds` はhosted・freestandingとも終了0、
+`98_str_slice_trap`・`99_str_index_trap`・`100_str_byte_trap` のfreestanding実行は停止ハンドラーの終了42。
+読み越しの検査と、期待した範囲違反による停止を区別した。
+Windowsで今回実行したサニタイザーはclang64の2構成であり、ucrt64 GCC・ucrt64 Clang・MSVCの
+サニタイザー成功を主張しない。LinuxのMSVCは対象外。
+
+Windowsの完全な段階別ログは初回の
+`V/win73/s/target/test-logs/20261225T043232981Z-62bda2c618b54b25acadcb9e4212bc5a/` と `B/s/target/test-logs/`、
+Linuxの段階別ログは `V/linux73/logs.tar.gz` に保存した。
+Linux標準検証の実行IDは `20261225T051812102Z-267501026cd64163aca887f080e20ad1`、
+freestandingは `20261225T055513268Z-865818`。
+Windows最終freestandingは `20261225T061213906Z-15648`。
+ログ内の絶対作業パスは実行時の記録であり、本節では個人パスを使わず相対参照にした。
+
+以上は要件8.1〜8.4・9.2・9.4、設計6とTesting Strategyの統合証拠である。
+OS固有試験、MSVCの出力パス条件、文書検査器の差分と再検証を説明した。
+Task 7.3の独立レビューと完了判定、feature全体の承認・公開は、この記録では行っていない。

@@ -279,7 +279,7 @@ fn borrowed_bytes_trap_before_reading_outside_the_view() {
 #[export] fn probe(mode: i32) -> u8 {
     let s = "AあB";
     if let t = s[1..4] {
-        if mode == 1 { return t[-1]; }
+        if mode == 1 { let negative = -1; return t[negative]; }
         if mode == 2 { return t[3u64]; }
         if mode == 3 { return t[18446744073709551615u64]; }
         if let empty = t[0..0] { return empty[0]; } else { return 2; }
@@ -472,5 +472,130 @@ static unsigned trace;
 void mark(i32 n) { trace = 10 * trace + n; }
 int main(void) { return !probe() || trace != 12345; }
 "#,
+    );
+}
+
+#[test]
+fn three_string_types_keep_dynamic_index_checks_and_valid_bytes() {
+    let body = r#"
+        if mode == 0 { let negative = -1; return s[negative]; }
+        if mode == 1 { return s[0 - 1]; }
+        if mode == 2 { return s[s.len]; }
+        if mode == 3 { return s[s.len as u64]; }
+        if mode == 4 { return s[18446744073709551615u64]; }
+        if mode == 5 { return s[0]; }
+        if mode == 6 { return s[2]; }
+        if mode == 7 { return s[-0]; }
+        if mode == 8 { return s[- -1]; }
+        if mode == 9 { return s[4]; }
+        return s[next_index()];
+    "#;
+    let harness = r#"
+#include <signal.h>
+static unsigned index_calls;
+i64 next_index(void) { ++index_calls; return 2; }
+static void stopped(int sig) { (void)sig; _Exit(99); }
+int main(int argc, char **argv) {
+    if (argc != 2 || signal(SIGABRT, stopped) == SIG_ERR) return 4;
+    int mode = atoi(argv[1]);
+    u8 value = probe(mode);
+    if (mode < 6) return 3;
+    const u8 expected[] = {129, 65, 227, 0, 129};
+    return value != expected[mode - 6] || index_calls != (unsigned)(mode == 10);
+}
+"#;
+    for (kind, ty, setup) in [
+        (
+            "str",
+            "str",
+            r#"
+#[export] fn probe(mode: i32) -> u8 {
+    let s = if mode == 5 { "" } else { "Aあ\0B" };
+    return read(s, mode);
+}"#,
+        ),
+        (
+            "strview",
+            "strview",
+            r#"
+#[export] fn probe(mode: i32) -> u8 {
+    let s = if mode == 5 { "" } else { "Aあ\0B" };
+    if let t = s[0..s.len] { return read(t, mode); } else { return 7; }
+}"#,
+        ),
+        (
+            "owned",
+            "&string.String",
+            r#"
+fn run(mode: i32) -> std.Result<u8, alloc.Error> {
+    let mut a = alloc.fixed(32);
+    defer alloc.finish(a);
+    let mut s = string.create(&mut a, 0)?;
+    defer string.free(&mut a, s);
+    if mode != 5 { string.push(&mut a, &mut s, "Aあ\0B")?; }
+    return std.Result::<u8, alloc.Error>::Ok(read(&s, mode));
+}
+#[export] fn probe(mode: i32) -> u8 {
+    return match (run(mode)) { std.Result::Ok(b) => b, std.Result::Err(_) => 7u8, };
+}"#,
+        ),
+    ] {
+        let source = format!(
+            "import string; import alloc; import std; extern \"C\" fn next_index() -> i64; fn read(s: {ty}, mode: i32) -> u8 {{ {body} }} {setup}"
+        );
+        execute_modes(
+            &format!("three-index-{kind}"),
+            &source,
+            harness,
+            &[99, 99, 99, 99, 99, 99, 0, 0, 0, 0, 0],
+        );
+    }
+}
+
+#[test]
+fn string_index_evaluates_the_base_before_the_index_once() {
+    execute(
+        "index-evaluation-order",
+        r#"
+extern "C" fn mark(n: i32) -> i64;
+fn text() -> str { mark(1); return "Aあ"; }
+#[export] fn probe() -> i32 {
+    return if text()[mark(2)] == 129 { 0 } else { 1 };
+}
+"#,
+        r#"
+static unsigned trace;
+i64 mark(i32 n) { trace = trace * 10 + (unsigned)n; return 2; }
+int main(void) { return probe() || trace != 12; }
+"#,
+    );
+}
+
+#[test]
+fn negative_substring_endpoints_still_take_the_failure_branch() {
+    execute(
+        "negative-substring",
+        r#"
+fn check(s: strview) -> i32 {
+    if let t = s[-1..0] { return 1; } else e {
+        match (e) { std.SubstrError::OutOfRange() => {}, std.SubstrError::NotBoundary() => { return 2; }, }
+    }
+    if let t = s[0..-1] { return 3; } else e {
+        match (e) { std.SubstrError::OutOfRange() => {}, std.SubstrError::NotBoundary() => { return 4; }, }
+    }
+    return 0;
+}
+#[export] fn probe() -> i32 {
+    let s = "Aあ";
+    if let t = s[-1..0] { return 5; } else e {
+        match (e) { std.SubstrError::OutOfRange() => {}, std.SubstrError::NotBoundary() => { return 6; }, }
+    }
+    if let t = s[0..-1] { return 7; } else e {
+        match (e) { std.SubstrError::OutOfRange() => {}, std.SubstrError::NotBoundary() => { return 8; }, }
+    }
+    if let t = s[0..s.len] { return check(t); } else { return 9; }
+}
+"#,
+        "int main(void) { return probe(); }",
     );
 }
