@@ -5944,7 +5944,7 @@ fn main() -> i32 {
 ### 今後の予定
 
 - Phase 3: 外部Cとの生ポインター、固定幅整数・Cの整数型・`#[repr(C)]` struct・不透明型以外の参照の境界、ビルドprofileの追加フラグ。外部C関数呼び出し、不透明なCハンドル、export、freestanding出力、モジュールと到達可能性解析は実装済み
-- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。[確保したバイト列](#確保したバイト列)は実装済み。所有する文字列、release時の境界検査無効化は後続。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
+- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。[確保したバイト列](#確保したバイト列)は実装済み。[所有文字列](#所有文字列)は実装済み。release時の境界検査無効化は後続。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
 - Phase 5: 単相enumと限定的matchは2026-11-22にmainへ統合済み。一般のpatternは実装・ローカル検証済み。正式承認とreleaseは保留中
 - Phase 6: トレイト、型引数付きstruct/enum、境界付き汎用関数、型の `impl`、メソッド呼び出しと型の関数のパス呼び出しは実装済み。[トレイトの利用ガイド](TRAITS.md)、[汎用関数の検証状況](../.kiro/specs/generic-functions/verification/task-9.md)
 
