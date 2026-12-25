@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Extract and execute the seven pre-publication owned-string documentation examples.
+"""Extract and execute the seven owned-string documentation examples.
 
-The Rust test uses the private Task 2.2 loader to generate C. --generated reuses
-that C for additional compiler configurations; --cc may be repeated for a matrix.
+The public CLI/library integration test generates C for each entry point.
+--generated reuses either set; --cc may be repeated for a matrix.
 """
 
 import argparse

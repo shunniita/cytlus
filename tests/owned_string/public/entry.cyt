@@ -1,0 +1,84 @@
+import string;
+import alloc;
+import std;
+
+extern "C" fn check_bytes(bytes: &[u8], #[length_of(bytes)] expected: i64) -> bool;
+#[move] struct Wrapper { inner: alloc.Fixed }
+impl alloc.Allocator for Wrapper {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> { return self.inner.alloc(n); }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> { return self.inner.resize(&mut b, n); }
+    fn free(self: &mut Self, b: alloc.Block) { self.inner.free(b); }
+}
+struct String { len: i64 }
+fn cytlus_string_view() -> i64 { return 19; }
+struct Holder { text: string.String, tag: i64 }
+fn check(ok: bool) -> std.Result<Unit, alloc.Error> {
+    if !ok { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn keep<T>(value: T) -> T { return value; }
+fn length(text: strview) -> i64 { return text.len; }
+fn append<A: alloc.Allocator>(a: &mut A, s: &mut string.String, text: strview) -> std.Result<Unit, alloc.Error> {
+    string.push(&mut a, &mut s, text)?;
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn make<A: alloc.Allocator>(a: &mut A, fail: bool) -> std.Result<string.String, alloc.Error> {
+    let mut s = string.create(&mut a, 0)?;
+    errdefer string.free(&mut a, s);
+    check(s.len == 0 && s.capacity == 0)?;
+    check(check_bytes(&s.bytes))?;
+    string.reserve(&mut a, &mut s, 12)?;
+    let capacity = s.capacity;
+    check(capacity >= 12)?;
+    let literal: str = "A\0";
+    string.push(&mut a, &mut s, literal)?;
+    append(&mut a, &mut s, "é")?;
+    string.push_char(&mut a, &mut s, '😀')?;
+    check(s.len == 8 && s.capacity == capacity && s[0] == 65 && s[1] == 0)?;
+    check(length(&s) == 8 && length("abc") == 3 && length(literal) == 2)?;
+    check(check_bytes(&s.bytes) && check_bytes(&s.bytes[8..8]))?;
+    check(s == "A\0é😀" && s != "z" && s < "z" && s <= s && s > "A" && s >= s)?;
+    if let sub = s[2..4] { check(sub == "é")?; } else { check(false)?; }
+    let mut count: i64 = 0;
+    let mut sum: i64 = 0;
+    for c in s { sum += (c as u32) as i64; count += 1; }
+    check(count == 4 && sum == 128810)?;
+    if fail { return std.Result::<string.String, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    return std.Result::<string.String, alloc.Error>::Ok(s);
+}
+fn exercise<A: alloc.Allocator>(a: &mut A) -> std.Result<Unit, alloc.Error> {
+    let returned = make(&mut a, false)?;
+    let holder = keep(Holder { text: returned, tag: 7 });
+    let Holder { text: original, tag: tag } = holder;
+    check(tag == 7)?;
+    let mut s = keep(original);
+    defer string.free(&mut a, s);
+    let capacity = s.capacity;
+    string.clear(&mut s);
+    check(s.len == 0 && s.capacity == capacity)?;
+    string.reserve(&mut a, &mut s, 0)?;
+    let other = make(&mut a, false)?;
+    string.push(&mut a, &mut s, &other)?;
+    string.free(&mut a, other);
+    check(s == "A\0é😀" && s.len == 8)?;
+    match (make(&mut a, true)) {
+        std.Result::Ok(unexpected) => { string.free(&mut a, unexpected); check(false)?; },
+        std.Result::Err(_) => {},
+    };
+    let zero = string.create(&mut a, 0)?;
+    string.free(&mut a, zero);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn main() -> i32 {
+    let own = String { len: 19 };
+    if own.len != cytlus_string_view() { return 3; }
+    let mut a = alloc.fixed(128);
+    let direct = exercise(&mut a);
+    alloc.finish(a);
+    if !std.is_ok(&direct) { return 1; }
+    let mut wrapped = Wrapper { inner: alloc.fixed(128) };
+    let result = exercise(&mut wrapped);
+    let Wrapper { inner: fixed } = wrapped;
+    alloc.finish(fixed);
+    return if std.is_ok(&result) { 0 } else { 2 };
+}

@@ -54,28 +54,43 @@ Rust の `format!` の文字列断片には、未展開の波括弧や補間が�
 
 初期採取と実測の証拠は `.kiro/specs/owned-string/verification.md` の1.2に記録する。
 
-## 文書例（Task 6.1）
+## 通常の CLI・ライブラリ（Task 6.2）
 
-`cargo test --lib owned_string_documentation_examples_execute_before_publication -- --nocapture`
-は `docs/LANGUAGE_SPEC.md` の4例、`docs/STD.md` の1例、README 両言語の各1例を
+`cargo test --test owned_string -- --nocapture` は通常の `compile_program`・
+`compile_program_with_header` と CLI（header の有無の両方）を検査する。
+T1 の全保護境界を受理・拒否し、診断の文言・位置・件数・順序を両profileで固定する。
+ローカルの同名型・関数、`string.cyt` の優先、読込失敗も再検査する。
+単一入力の `compile_with_profile`、反復構文の再解析と内部I/O差替え経路も検査する。
+
+固定領域・同梱ヒープ・固定領域ラッパーを同じ汎用関数に渡し、全6操作、
+移動・返却・外側の構造体分解・defer・errdefer、読み出し・全体/部分文字列・
+バイト列のC境界・走査・比較を両入口で実行する。固定領域は両profileで同じ
+値と終了値になることを固定oracleで確認し、freestandingの生成Cに
+ヒープ・標準入出力・ロケールへの依存を追加しない。
+
+文書は `docs/LANGUAGE_SPEC.md` の4例、`docs/STD.md` の1例、README 両言語の各1例を
 `owned-string-example` と `owned-string-result` から抽出する。固定した7つの識別子と
 独立した出力・終了値・profile表を照合し、欠落・重複・未標識の例・結果改変を拒否する。
-Task 2.2 の試験入口で実際の同梱モジュールを使って生成し、通常入口は開放しない。
-
-出力例だけは hosted 専用。他は両profileで、同一プロセスで2回実行する。
-固定領域の `alloc.finish` と各解放を1つずつ削除した変異版の停止により、
+CLI・ライブラリそれぞれから全例を生成・実行する。出力例だけは hosted 専用で、
+他は両profile。同一プロセスで各例を2回実行する。
+各 `string.free` を1箇所ずつ除去し、残した `alloc.finish` で検出する変異版により、
 通常例の解放（容量0、defer、errdeferを含む）を確かめる。停止は専用marker付きの
 終了98だけを認め、任意の失敗やtimeoutを解放漏れ検出と取り違えない。
 
-生成物の保存先は `CYTLUS_OWNED_STRING_RUN_ROOT`（未指定なら `target/owned-string-runtime`）。
-`docs-<pid>-<stamp>/` に抽出元、manifest、C、command・stdout・stderr・exit・負対照を残す。
-再実行では、そこを `GENERATED` として次のようにC構成を指定できる。
+生成物は `CYTLUS_OWNED_STRING_RUN_ROOT`（未指定時は両OSとも
+`target/owned-string-runtime`）以下の `public-docs-<pid>-<stamp>/` と
+`public-operations-<pid>-<stamp>/` に保存する。`inputs/` に文書抽出元とmanifest、
+`compilation/` に入力、CLI command・stdout・stderr・exit と library C/header/診断、
+`cli/`・`library/` に入口ごとの再利用C、`execution-cli/`・`execution-library/` に
+C構成ごとのcommand・build・run・負対照を残す。
 
 ```powershell
-python tests/owned_string/docs.py --generated GENERATED --output NEW_OUTPUT --cc "gcc -std=c99 -O0" --cc "clang -std=c23 -O2"
+python tests/owned_string/docs.py --generated PUBLIC_DOCS/cli --output NEW_OUTPUT --cc "gcc -std=c99 -O0" --cc "clang -std=c23 -O2"
+python tests/owned_string/docs.py --generated PUBLIC_DOCS/library --output NEW_OUTPUT_LIBRARY --cc "gcc -std=c11 -O2"
+python tests/owned_string/run.py --generated PUBLIC_OPERATIONS/cli --output NEW_OPERATIONS --cc "gcc -std=c99 -O0"
+python tests/owned_string/run.py --generated PUBLIC_OPERATIONS/library --output NEW_OPERATIONS_LIBRARY --cc "clang -std=c23 -O2"
 ```
 
-既定は既存 `runtime.py` と同じ構成。`CYTLUS_ALLOCATOR_CC` も同じく使える。
+既定のC構成は既存 `runtime.py` と同じ。`CYTLUS_ALLOCATOR_CC` も同じく使える。
 既存の `tests/allocator/docs.py` のmarkerと試験対象は変えない。
-Task 6.2 では同じ抽出例を通常 CLI・ライブラリからも検証し、README と手引きの
-「通常入口では未提供」の状態説明を公開状態へ同期する。
+内部の同梱ソース差替えは異常系・内部観測試験に残し、有効/無効の切替には使わない。

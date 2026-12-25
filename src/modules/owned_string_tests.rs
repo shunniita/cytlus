@@ -37,26 +37,19 @@ fn bundled_string_compiles_in_both_profiles() {
 }
 
 #[test]
-fn bundled_string_stays_disabled_at_normal_entry_points() {
+fn bundled_string_is_available_at_normal_entry_points() {
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", "import string; fn main() {}");
     for profile in PROFILES {
-        let failure = crate::compile_program("main.cyt", &sources, profile).unwrap_err();
-        assert_eq!(
-            failure.diagnostics,
-            [Diagnostic::new(
-                "module file `string.cyt` was not found",
-                Span::new(7, 13),
-            )]
-        );
-        assert_eq!(failure.sources.bundled_string_module, None);
+        crate::compile_program("main.cyt", &sources, profile).unwrap();
+        crate::compile_program_with_header("main.cyt", &sources, profile).unwrap();
     }
-    assert_eq!(
+    assert!(
         load_program("main.cyt", &sources)
-            .unwrap_err()
-            .diagnostics
-            .len(),
-        1
+            .unwrap()
+            .sources
+            .bundled_string_module
+            .is_some()
     );
 }
 
@@ -315,6 +308,3 @@ mod foreach;
 
 #[path = "owned_string_protection_tests.rs"]
 mod protection;
-
-#[path = "owned_string_docs_tests.rs"]
-mod documentation;

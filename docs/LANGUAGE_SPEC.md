@@ -4280,7 +4280,7 @@ fn greet(name: str) -> bool {
 
 ### 所有文字列
 
-同梱の `string.String` は、確保した領域に UTF-8 を持つ移動型です。現在は公開前の試験入口で検証しており、通常の CLI・ライブラリからはまだ使えません。以下は公開予定の API を使う実行例です。6操作の契約と確保元の注意は[標準ライブラリ](STD.md#所有文字列)も参照してください。
+同梱の `string.String` は、確保した領域に UTF-8 を持つ移動型です。通常の CLI・ライブラリで `import string;` から利用できます。以下は同梱 API を使う実行例です。6操作の契約と確保元の注意は[標準ライブラリ](STD.md#所有文字列)も参照してください。
 
 `import string;` と `import alloc;` を書き、`string.create`・`string.reserve`・`string.push`・`string.push_char`・`string.clear`・`string.free` を使います。所有文字列は allocator を内部に保存しません。追加・容量変更・解放には作成時と同じ確保元を渡します。`clear` は長さだけを0にして容量を保ちます。消去・解放はゼロ消去を保証せず、秘密情報が領域に残ることがあります。
 

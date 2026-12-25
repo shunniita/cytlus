@@ -31,7 +31,7 @@ v0.2.0 では、Cytlus だけで標準入力から整数を読み、合計を表
 | 浮動小数の忠実性 | 実装済み | `f32` / `f64`をIEEE binary32 / binary64として演算ごとに丸め、分母が正負のzeroなら除算前に停止する |
 | C識別子の安全化 | 実装済み | ソース名とコンパイラ導入名が、対応するCの予約名と衝突する経路を防ぐ |
 | 意味保存E2Eテスト | 実装済み | 生成Cをgccとclangでコンパイルし、実行結果まで照合する |
-| 不変の文字列 | 実装済み | `str`のリテラル（`\u{...}`を含む7種のエスケープ）、`s.len`、範囲検査付きのbyte読み出し`s[i]`、`==`/`!=`、UTF-8のbyte辞書順による`<`/`<=`/`>`/`>=`と`Ord`。`for c in s`はUnicodeスカラー値を順に返す。[所有文字列](docs/LANGUAGE_SPEC.md#所有文字列)は公開前の検証中 |
+| 不変の文字列 | 実装済み | `str`のリテラル（`\u{...}`を含む7種のエスケープ）、`s.len`、範囲検査付きのbyte読み出し`s[i]`、`==`/`!=`、UTF-8のbyte辞書順による`<`/`<=`/`>`/`>=`と`Ord`。`for c in s`はUnicodeスカラー値を順に返す。[所有文字列](docs/LANGUAGE_SPEC.md#所有文字列)は明示的に解放する確保領域を使う |
 | [借用文字列](docs/LANGUAGE_SPEC.md#借用文字列) | 実装済み | `if let` と `s[a..b]` または `strview::from_utf8(&buf)` で UTF-8 の範囲をコピーせずに読む。`match` の代わりに `==` で比較する。予約名 `strview` を使っていた宣言は `view_text` などに改名する。 |
 | 文字 | 実装済み | `char`は1つのUnicodeスカラー値。`'a'`のリテラルと`\u{...}`のエスケープ、比較、`match`の範囲、`u32`・`u8`との`as`変換、`std.char_from_u32`、`%c`での出力を使える。[文字型](docs/LANGUAGE_SPEC.md#文字型-char) |
 | 外部C関数の呼び出し | 実装済み | `extern "C" fn`でCの整数型、浮動小数点数、互換な構造体、ハンドル、バッファ、文字列、コールバックを扱える。[C連携](docs/C_INTEROP_ACCEPTANCE.md) |
@@ -47,7 +47,7 @@ v0.2.0 では、Cytlus だけで標準入力から整数を読み、合計を表
 | バイト列検索 | 実装・ローカル検証済み | `import bytes;` で [`bytes.find`](docs/LANGUAGE_SPEC.md#バイト列の検索) を使い、最初に一致した位置を `std.Option<i64>` で取得 |
 | バイト列の初期化 | 実装・ローカル検証済み | `import bytes;` で [`bytes.fill`](docs/LANGUAGE_SPEC.md#バイト列の初期化) を使い、可変バイトスライス `&mut [u8]` を指定した `u8` 値で埋める（hosted・freestanding 両対応） |
 | メモリの確保 | 実装済み | `import alloc;` で、固定領域（hosted・freestanding）かヒープ（hosted）からバイト列を確保する。確保元は引数で渡し、解放は明示する。[使い方](docs/STD.md#メモリの確保) |
-| [所有文字列](docs/STD.md#所有文字列) | 公開前の検証中 | `string.String` の作成・容量確保・文字列追加・文字追加・消去・解放。解放は明示する。通常の CLI・ライブラリの入口ではまだ利用できない。 |
+| [所有文字列](docs/STD.md#所有文字列) | 実装済み | `string.String` の作成・容量確保・文字列追加・文字追加・消去・解放。通常の CLI・ライブラリで `import string;` から使える。解放は明示する。 |
 | `Option` / `Result` | 実装済み | [`std.Option<T>`と`std.Result<T, E>`](docs/LANGUAGE_SPEC.md#標準optionとresult)を`import std;`なしで使用 |
 | 飽和加減算 | ローカル検証済み | `saturating_add(250u8, 10)` の結果は `255u8`。固定幅整数8型の加減算に使え、定数式と実行時で同じ結果を返す。[上下限で止める飽和加減算](docs/LANGUAGE_SPEC.md#上下限で止める飽和加減算) |
 | `checked_add`、`checked_sub`、`checked_neg`、`checked_mul`、`checked_div`、`checked_rem` | 実装済み（正式承認は保留） | `import std;` なしで[加算](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う加算)、[減算と符号付き整数の符号反転](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う減算と符号反転)、[乗算](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う乗算)、[除算](docs/LANGUAGE_SPEC.md#検査付き除算)、[剰余](docs/LANGUAGE_SPEC.md#検査付き剰余)の結果を `Some(value)` または `None()` で受け取る |
@@ -203,9 +203,9 @@ Lexer -> Parser -> 意味検証 -> ValidatedProgram -> Cコード生成
 
 このプロジェクトのライセンスは[MIT](LICENSE)です。
 
-## 検証中の所有文字列
+## 所有文字列
 
-次の例は、同梱 `string` の公開前に試験入口で実行するものです。出力はなく、終了コードは0です。`str` とリテラルは元の変数を借用せず `strview` 仮引数へ直接渡せます。所有文字列の `&s` は呼び出し終了まで借用します。容量内の追加や予約（空追加・増分0を含む）でも、確保元の照合のため同長の `resize` を1回呼びます。ローカルの `alloc.cyt` の型・trait は `string` が使う同梱版とは別です。消去・解放はゼロ消去を保証せず、秘密が残る場合があります。[6操作と出力例](docs/STD.md#所有文字列)、[後始末と失敗回復の例](docs/LANGUAGE_SPEC.md#所有文字列)を参照してください。
+次の例は、通常の CLI・ライブラリから同梱 `string` を使います。出力はなく、終了コードは0です。`str` とリテラルは元の変数を借用せず `strview` 仮引数へ直接渡せます。所有文字列の `&s` は呼び出し終了まで借用します。容量内の追加や予約（空追加・増分0を含む）でも、確保元の照合のため同長の `resize` を1回呼びます。ローカルの `alloc.cyt` の型・trait は `string` が使う同梱版とは別です。消去・解放はゼロ消去を保証せず、秘密が残る場合があります。[6操作と出力例](docs/STD.md#所有文字列)、[後始末と失敗回復の例](docs/LANGUAGE_SPEC.md#所有文字列)を参照してください。
 
 <!-- owned-string-example: readme-ja -->
 ```cytlus

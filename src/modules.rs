@@ -383,7 +383,7 @@ struct Loader<'a> {
     check_local_std: bool,
     profile: TargetProfile,
     bundled_io_source: &'a str,
-    bundled_string_source: Option<&'a str>,
+    bundled_string_source: &'a str,
     bundled_io_module: Option<ModuleId>,
     bundled_alloc_module: Option<ModuleId>,
     source_map: SourceMap,
@@ -434,7 +434,7 @@ impl<'a> Loader<'a> {
             check_local_std,
             profile,
             bundled_io_source: include_str!("stdlib/io.cyt"),
-            bundled_string_source: None,
+            bundled_string_source: include_str!("stdlib/string.cyt"),
             bundled_io_module: None,
             bundled_alloc_module: None,
             source_map: SourceMap::new(),
@@ -475,11 +475,7 @@ impl<'a> Loader<'a> {
                 ModuleInput::BundledIo(self.bundled_io_source)
             }
             Ok(false) if name == "alloc" => ModuleInput::BundledAlloc,
-            Ok(false) if name == "string" && self.bundled_string_source.is_some() => {
-                ModuleInput::BundledString(
-                    self.bundled_string_source.expect("enabled string source"),
-                )
-            }
+            Ok(false) if name == "string" => ModuleInput::BundledString(self.bundled_string_source),
             Ok(false) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
@@ -993,7 +989,9 @@ fn load_provisional_iterators_with_check(
         check_local_std,
         profile,
     );
-    loader.bundled_string_source = bundled_string_source;
+    if let Some(source) = bundled_string_source {
+        loader.bundled_string_source = source;
+    }
     if let Some(source) = bundled_io_source {
         loader.bundled_io_source = source;
     }
