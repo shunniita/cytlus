@@ -112,6 +112,67 @@ fn owned_string_comparison_rejects_mutation_in_the_same_expression() {
 }
 
 #[test]
+fn owned_string_comparison_rejects_move_in_the_same_expression() {
+    let helpers = "struct Holder { text: string.String } trait Take { fn eat(self: Self, a: &mut alloc.Fixed) -> str; } impl Take for string.String { fn eat(self: Self, a: &mut alloc.Fixed) -> str { string.free(&mut a, self); return \"\"; } } fn eat(a: &mut alloc.Fixed, s: string.String) -> str { string.free(&mut a, s); return \"\"; } fn eat_idx(a: &mut alloc.Fixed, s: string.String) -> i64 { string.free(&mut a, s); return 0; } fn eat_holder(a: &mut alloc.Fixed, h: Holder) -> str { let Holder { text: s } = h; string.free(&mut a, s); return \"\"; }";
+    for operator in ["==", "!=", "<", "<=", ">", ">="] {
+        for expression in [
+            format!("@s {operator} eat(&mut a, s)"),
+            format!("eat(&mut a, s) {operator} @s"),
+        ] {
+            rejects(
+                &format!(
+                    "{helpers} fn f(a: &mut alloc.Fixed, s: string.String) {{ {expression}; }}"
+                ),
+                "s",
+                "use of moved value",
+            );
+        }
+    }
+    for (body, marked) in [
+        (
+            "fn f(a: &mut alloc.Fixed, h: Holder) { @h.text == eat_holder(&mut a, h); }",
+            "h.text",
+        ),
+        (
+            "fn f(a: &mut alloc.Fixed, s: string.String, cond: bool) { @s == if cond { eat(&mut a, s) } else { \"\" }; }",
+            "s",
+        ),
+        (
+            "fn f(a: &mut alloc.Fixed, s: string.String, k: i32) { @s == match (k) { 0 => eat(&mut a, s), _ => \"\", }; }",
+            "s",
+        ),
+        (
+            "fn f(a: &mut alloc.Fixed, s: string.String) { @s == s.eat(&mut a); }",
+            "s",
+        ),
+        (
+            "fn f(a: &mut alloc.Fixed, s: string.String) { let arr: [str; 1] = [\"\"]; @s == arr[eat_idx(&mut a, s)]; }",
+            "s",
+        ),
+        (
+            "fn f(a: &mut alloc.Fixed, s: string.String, k: i32) { match (k) { 1 if @s == eat(&mut a, s) => {}, _ => {}, }; }",
+            "s",
+        ),
+        (
+            "fn f(a: &mut alloc.Fixed, s: string.String, other: &string.String) { (s == other) && (@s == eat(&mut a, s)); }",
+            "s",
+        ),
+        (
+            "fn call(g: fn() -> std.Result<bool, alloc.Error>) {} fn f() { call(fn() -> std.Result<bool, alloc.Error> { let mut a = alloc.fixed(4); let s = string.create(&mut a, 2)?; let eq = @s == eat(&mut a, s); alloc.finish(a); return std.Result::<bool, alloc.Error>::Ok(eq); }); }",
+            "s",
+        ),
+    ] {
+        rejects(&format!("{helpers} {body}"), marked, "use of moved value");
+    }
+    let ok = format!(
+        "import string; import alloc; import std; {helpers} fn f(a: &mut alloc.Fixed, s: string.String, other: string.String) -> bool {{ let same = s == s; let eq = s == eat(&mut a, other); string.free(&mut a, s); return same && eq; }} fn main() {{}}"
+    );
+    for profile in PROFILES {
+        compile(&ok, STRING, profile).unwrap();
+    }
+}
+
+#[test]
 fn owned_string_comparison_helpers_follow_reachability_without_literals() {
     for profile in PROFILES {
         let prefix = "import string; import alloc; import std; fn read(s: &string.String) -> bool { return s == s && s <= s; }";

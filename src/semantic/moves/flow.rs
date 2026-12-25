@@ -950,13 +950,7 @@ impl FlowInputs<'_> {
         let read_owned = self.is_bound_arithmetic(site)
             || self.is_opaque_comparison(site, operator, left, right);
         [left, right].map(|operand| {
-            if string_comparison
-                && self.body_facts.is_some_and(|facts| {
-                    facts.expression_types.iter().any(|(span, ty)| {
-                        *span == operand.span() && self.globals.is_owned_string(ty)
-                    })
-                })
-            {
+            if string_comparison && self.is_owned_string_source(operand) {
                 UseMode::PlaceRead
             } else {
                 self.operand_mode(operand, read_owned)
@@ -2023,6 +2017,7 @@ impl<'a> MoveFlow<'a> {
             Operand(&'a Expression, UseMode),
             ConditionalRight(&'a Expression, UseMode),
             Join(FlowState),
+            VerifyReadPlace(&'a Expression, bool),
         }
         let mut pending = vec![Frame::Operand(expression, UseMode::Value)];
         while let Some(frame) = pending.pop() {
@@ -2042,6 +2037,13 @@ impl<'a> MoveFlow<'a> {
                             left,
                             right,
                         );
+                        // 文字列比較は左辺の所有領域を右辺評価後まで読むため、右辺での移動を許さない
+                        if left_mode == UseMode::PlaceRead
+                            && self.inputs.is_owned_string_source(left)
+                        {
+                            let before = self.place_is_available(left)?;
+                            pending.push(Frame::VerifyReadPlace(left, before));
+                        }
                         let right = if matches!(operator.as_str(), "&&" | "||") {
                             Frame::ConditionalRight(right, right_mode)
                         } else {
@@ -2058,6 +2060,11 @@ impl<'a> MoveFlow<'a> {
                     pending.push(Frame::Operand(right, mode));
                 }
                 Frame::Join(left) => self.state = self.state.clone().intersect(&left),
+                Frame::VerifyReadPlace(place, before) => {
+                    if before && !self.place_is_available(place)? {
+                        self.report_moved(place)?;
+                    }
+                }
             }
         }
         Some(())
