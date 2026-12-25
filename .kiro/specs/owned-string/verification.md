@@ -409,3 +409,15 @@ WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` は119件
 実行後、試験の README にあった操作数とプロファイルの説明を実際の内訳に合わせた（`q52/docs-only.json`）。入力・実装・試験・期待値は実行版と同一。
 
 タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,821件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q52/manifest.json` と `q52/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。2.1の全観測と一致した（`q52/match-q21.json`）。
+
+## 6.1 文書から抽出した所有文字列の使用例（2026-12-25）
+
+タスク開始版は `e521e0b`。要件 1.5・1.6・2.4・3.6・5.3・7.1・8.2・8.4 を対象に文書と試験を追加した。記録の基点は 1.1 の `t11/` と同じ親フォルダー。通常の読み込みは引き続き無効であることも検査した。
+
+- 言語仕様書、標準ライブラリの手引き、日英 README から7例を抽出した。初回は空の所有文字列の例で固定領域自体に長さ0を指定してコンパイルに失敗した（`t61/docs-test.log`、終了値101）。1バイトの固定領域を別のブロックで使い切ってから容量0の文字列を作成・解放する例に直した。追加・変更した文書内リンク16か所を照合した（`q61/link-check.json`）。
+- 作成・追加・予約・消去・解放、容量0、`defer` と `errdefer`、失敗からの回復、バイト列出力を2.2の試験入口で生成した。出力例は hosted、ほかは両プロファイル。正常13入力は同一プロセスで各2回実行し、終了値0、標準エラーなし、出力例は1回につき `41 00 C3 A9 0A C3 A9`、ほかは出力なし。個々の解放を1か所ずつ除いた15入力では、終了値98、停止印、停止までの出力を確認した。抽出漏れや結果の改変を含む抽出8件・実行結果9件の負対照も検出した。
+- Windows と WSL Ubuntu の各 GCC・Clang × C99 × O0/O2、Windows x64 の MSVC × C11/C17 × Od/O2 で各112実行、計336実行が期待どおりだった（`q61/docs-audit.json`、`q61/msvc-docs/`）。Windows の `cargo test --lib owned_string -- --nocapture` と Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` は各121件成功（`t61/owned-string-tests.log`、`q61/runtime-ubuntu.*`）。既存14グループの生成 C と各 OS の1,212実行は5.2と一致し、復号試験も正常40件・不正104件を各 OS で照合した（`q61/runtime-vs-q52.json`、`q61/decoder-audit.json`）。
+- Windows の既存 CLI で `tests/allocator/docs.py` の22実行と拒否2件、`tests/str_operations/docs.py` の3例 × 2コンパイラと診断1件を照合し、いずれも終了値0（`t61/{allocator-docs,str-docs}-command.json` と同階層のログ）。同梱版を使う例の通常 CLI・ライブラリでの確認は6.2に分けた。
+- `cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。既存1ファイル18関数は変化なし、新規2ファイル23関数。認知的／循環的複雑度は `extract` 24/15、`validate` 13/10、`run_matrix` 9/8、Rust の `owned_string_documentation_examples_execute_before_publication` 3/3（`{baseline,after,new}-cccc61/`、`cccc-61.json`）。Markdown は対象外。
+
+タスク開始版の `git archive` に変更ファイルを重ね、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,822件）を実行した。Windows と WSL Ubuntu で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 2.1 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測を独立に突き合わせたところ全件一致し、開始版 `758979c` との差は指定済みの16件だけだった。対象・コマンド・終了値・ハッシュは `q61/manifest.json` と `q61/results.json`、ログ・全観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json` にある。2.1の全観測と一致した（`q61/match-q21.json`）。

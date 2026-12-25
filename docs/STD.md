@@ -517,3 +517,67 @@ fn main() -> i32 {
 ```
 
 終了コードは0です。使い終えたら、`Count` を分解して中の固定領域を `alloc.finish` に渡します。
+
+## 所有文字列
+
+同梱 `string` は、確保した領域で UTF-8 の文字列を組み立てるモジュールです。現在は公開前の試験入口で検証しており、通常の CLI・ライブラリからはまだ利用できません。以下は公開予定の API です。[作成から解放・容量0・後始末・失敗回復の実行例](LANGUAGE_SPEC.md#所有文字列)も参照してください。
+
+`import string;` と `import alloc;` を書きます。`string.String` は移動型で、内部の領域は直接組み立てたり変更したりできません。allocator は値の中に保存せず、操作ごとに渡します。
+
+| 操作 | 結果と契約 |
+|---|---|
+| `string.create(&mut a, capacity)` | `std.Result<string.String, alloc.Error>`。長さ0、指定した容量を確保する。容量0も解放が必要。負の容量は停止する |
+| `string.reserve(&mut a, &mut s, extra)` | `std.Result<Unit, alloc.Error>`。現在の長さ＋増分までの容量を用意する。負の増分は停止する |
+| `string.push(&mut a, &mut s, text)` | `std.Result<Unit, alloc.Error>`。`strview` 仮引数としてリテラル・`str`・借用名・別の所有文字列の `&other` を受け取り、末尾へ追加する |
+| `string.push_char(&mut a, &mut s, c)` | `std.Result<Unit, alloc.Error>`。1つの `char` を UTF-8 の1〜4バイトで追加する |
+| `string.clear(&mut s)` | `Unit`。allocator なしで長さを0にし、容量を保つ |
+| `string.free(&mut a, s)` | `Unit`。作成時の確保元へ返し、所有を終える |
+
+`push` への `str`・リテラルの直接渡しは元の変数を借用しません。`&other` は元の所有文字列を呼び出し終了まで借りるため、その間の変更・移動を拒否します。自分自身や自分から借りた文字列の追加は拒否します。借用名を保存・返却したり型引数にしたりはできません。
+
+確保できない場合や必要な長さを表せない場合、追加と容量拡張は `Err` を返し、内容・長さ・容量を保ちます。空の追加、容量内の追加、増分0の `reserve` でも、確保元の照合として現在の容量と同じ長さの `resize` を1回呼びます。伸長が必要なら拡大先で1回試し、失敗した場合に拡大先が必要長より大きければ必要長でもう1回試します。呼び出し回数を数えるラッパーでは、領域を増やさない場合の1回も数えてください。`push_char` も同じ経路です。
+
+同梱 `string` の依存先は常に同梱 `alloc` です。利用者の `alloc.cyt` があっても置き換わりません。ローカル版の `alloc.Allocator`・`alloc.Fixed` などは同梱版とは別の型・trait なので、その allocator やラッパーは同梱 `string` の操作に渡せません。同梱版の `alloc.Allocator` を満たすラッパーは使えます。ローカルの `string.cyt` があるときはそちらが優先され、ここで説明する特別な読み出しの規則は付きません。
+
+`clear` と `free` はゼロ消去を保証しません。`clear` 後の領域や解放後に再利用される領域に秘密の内容が残ることがあります。確実な秘密消去を必要とする用途向けの API は提供しません。生の容量残部や可変バイト列の取り出しもできません。
+
+### 所有文字列を出力する
+
+所有文字列は `io.Print` を実装せず、`io.print(s)` には直接渡せません。長さまでを `&[u8]` で借り、既存の出力関数へ渡します。次は hosted の例です。固定領域での文字列操作自体は freestanding でも使えますが、`io` は hosted 専用です。
+
+<!-- owned-string-example: bytes -->
+```cytlus
+import alloc;
+import string;
+import io;
+
+fn output(a: &mut alloc.Fixed) -> std.Result<Unit, io.Error> {
+    match (string.create(&mut a, 8)) {
+        std.Result::Ok(original) => {
+            let mut s = original;
+            defer string.free(&mut a, s);
+            match (string.push(&mut a, &mut s, "A\0é\n")) {
+                std.Result::Ok(_) => {},
+                std.Result::Err(_) => { return std.Result::<Unit, io.Error>::Err(io.Error::Write()); },
+            };
+            io.print_bytes(&s.bytes)?;
+            io.write_bytes(&s.bytes[2..4], io.Stream::Out())?;
+        },
+        std.Result::Err(_) => { return std.Result::<Unit, io.Error>::Err(io.Error::Write()); },
+    };
+    return std.Result::<Unit, io.Error>::Ok(());
+}
+fn main() -> i32 {
+    let mut a = alloc.fixed(8);
+    let result = output(&mut a);
+    alloc.finish(a);
+    return if std.is_ok(&result) { 0 } else { 1 };
+}
+```
+
+<!-- owned-string-result: bytes -->
+```json
+{"profiles": ["hosted"], "exit": 0, "stdout": "A\u0000é\né", "stderr": ""}
+```
+
+標準出力は UTF-8 のバイト列 `41 00 C3 A9 0A C3 A9`、標準エラーは空、終了コードは0です。NUL も出力し、`print_bytes` は改行を加えません。範囲指定はバイト位置で、外部 C に渡す場合も長さを付けます。出力が失敗して `?` で戻っても `defer` で解放します。

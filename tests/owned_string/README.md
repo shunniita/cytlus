@@ -53,3 +53,29 @@ Rust の `format!` の文字列断片には、未展開の波括弧や補間が�
 自己試験は全記録の欠落・終了値・出力の1バイト変更・ヘッダーの有無を破壊し、群/観測の追加、段階外の変更、許可された入力とは別の入力の変更も検出する。実行 oracle には正常なCと、誤った終了値・余分な出力を返すCを通す。Python の `-O` は検査を無効にするため、既存比較器のガードにより拒否する。
 
 初期採取と実測の証拠は `.kiro/specs/owned-string/verification.md` の1.2に記録する。
+
+## 文書例（Task 6.1）
+
+`cargo test --lib owned_string_documentation_examples_execute_before_publication -- --nocapture`
+は `docs/LANGUAGE_SPEC.md` の4例、`docs/STD.md` の1例、README 両言語の各1例を
+`owned-string-example` と `owned-string-result` から抽出する。固定した7つの識別子と
+独立した出力・終了値・profile表を照合し、欠落・重複・未標識の例・結果改変を拒否する。
+Task 2.2 の試験入口で実際の同梱モジュールを使って生成し、通常入口は開放しない。
+
+出力例だけは hosted 専用。他は両profileで、同一プロセスで2回実行する。
+固定領域の `alloc.finish` と各解放を1つずつ削除した変異版の停止により、
+通常例の解放（容量0、defer、errdeferを含む）を確かめる。停止は専用marker付きの
+終了98だけを認め、任意の失敗やtimeoutを解放漏れ検出と取り違えない。
+
+生成物の保存先は `CYTLUS_OWNED_STRING_RUN_ROOT`（未指定なら `target/owned-string-runtime`）。
+`docs-<pid>-<stamp>/` に抽出元、manifest、C、command・stdout・stderr・exit・負対照を残す。
+再実行では、そこを `GENERATED` として次のようにC構成を指定できる。
+
+```powershell
+python tests/owned_string/docs.py --generated GENERATED --output NEW_OUTPUT --cc "gcc -std=c99 -O0" --cc "clang -std=c23 -O2"
+```
+
+既定は既存 `runtime.py` と同じ構成。`CYTLUS_ALLOCATOR_CC` も同じく使える。
+既存の `tests/allocator/docs.py` のmarkerと試験対象は変えない。
+Task 6.2 では同じ抽出例を通常 CLI・ライブラリからも検証し、README と手引きの
+「通常入口では未提供」の状態説明を公開状態へ同期する。

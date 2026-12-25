@@ -315,3 +315,6 @@ mod foreach;
 
 #[path = "owned_string_protection_tests.rs"]
 mod protection;
+
+#[path = "owned_string_docs_tests.rs"]
+mod documentation;
