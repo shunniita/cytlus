@@ -255,3 +255,6 @@ fn public_distinguishes_value_if_let_in_from_borrow_statements() {
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+#[path = "str_operations/indices.rs"]
+mod indices;

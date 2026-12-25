@@ -6290,17 +6290,16 @@ fn type_index_access(
                     },
                 ));
             }
-            if is_owned_string
-                && let Some(value) = eval_integer_const(index)
-                && value < 0
-            {
-                cx.report(
-                    format!("string index `{value}` cannot be negative"),
-                    index.span(),
-                );
-                return TypeResult::Poisoned;
-            }
             if is_owned_string || matches!(array_type, ResolvedType::Str | ResolvedType::StrView) {
+                if let Some(value) = eval_integer_const(index)
+                    && value < 0
+                {
+                    cx.report(
+                        format!("string index `{value}` cannot be negative"),
+                        index.span(),
+                    );
+                    return TypeResult::Poisoned;
+                }
                 let signed = index_type
                     .as_ref()
                     .is_some_and(ResolvedType::is_signed_integer);
