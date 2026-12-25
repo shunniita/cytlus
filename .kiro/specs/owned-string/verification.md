@@ -431,3 +431,40 @@ WSL Ubuntu の `cargo test --locked --lib owned_string -- --nocapture` は119件
 - `cccc` 1.8.0 の `--no-cache --table` と JSON は全て終了値0、解析エラー0。変更前4ファイル162関数、移設元を除く変更後3ファイル155関数、新規3ファイル23関数。認知的／循環的複雑度は `load_import` 5/12 → 4/11、`load_provisional_iterators_with_check` 3/4 → 4/5、`run.py` の `main` 16/12、`validate` 8/8、`compile_both` 5/5（`{baseline,after,new}-cccc62/`、`cccc-62.json`）。Markdown と Cytlus は計測対象外。追加行のローカルリンク10件を確認した（`q62/link-check.json`）。
 
 開始版の `git archive` に変更と削除を反映し、Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,829件）、WSL Ubuntu で `cargo test --locked --lib owned_string -- --nocapture`（120件）と `cargo test --locked --test owned_string -- --nocapture`（8件）を実行した。両環境で `cargo build --locked --bin cytlusc` と `python3 tests/owned_string/compat.py <compiler> --through 6.2 --scratch <新規フォルダー>` を実行し、すべて終了値0。両環境の14,578観測が一致した。開始版 `758979c` との差は2.1の16件と今回の6件のみ。6.1との差は `owned/missing-{unused,type,used}` の3入力 × 両プロファイルの拒否から受理への変化に限られ、未使用4件は通常例と全バイト一致、使用2件は生成 C の実行に成功した。対象・コマンド・終了値・ハッシュは `q62/manifest.json`、`q62/results.json`、`q62/{runtime,public}-ubuntu.*`、ログ・観測・差分一覧は同階層の `*.log`、`cmp/`、`wsl-cmp/`、`transition-deltas.json`、`publication-delta.json` にある。
+
+## 6.3 全構成の照合と標準検証
+
+開始版 `b1d721e8fefbae78195165200935401c54b7f73f`。同じ版のアーカイブに試験と手順の変更を重ねた。製品コードと固定物は変更していない。対象ファイルは `q63/manifest.json`、環境は1.1と同じで、版は `q63/{version-*,wsl-*}.log` と下表の各フォルダーの `run.json`、`*.version` に保存した。試験手順書の Ubuntu 欄に漏れていた GCC のサニタイザー4構成と、負対照の実行場所の説明だけを後で訂正した（`q63/doc-only.json`）。開発者向け資料の「所有文字列は Phase 4 待ち」という記述を、明示的に確保・解放する実装に合わせた。
+
+### 通常の試験と固定比較
+
+- 集約試験は追加前に `ModuleNotFoundError` で終了1。追加後の `python3 -B tests/owned_string/test_matrix.py` は通常時と `-O` の両方で11件成功した。GCC C99 O0 の代表3群61実行も終了0（`t63/{red,green,optimized,smoke}.log`）。CI の `cargo test` と標準検証の `cargo test --all-targets --no-fail-fast` が既存の統合試験を実行するため、軽量な集約試験をここに追加した。全構成の実行は別に行う。
+- Windows で `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked --no-fail-fast`（3,830件）、WSL Ubuntu で `cargo test --locked --lib owned_string -- --nocapture`（120件）と `cargo test --locked --test owned_string -- --nocapture`（9件）が終了0。両環境で、T1 の拒否81件をヘッダー有無で照合し、公開入口の248実行、内部14群の1,212実行と復号の境界・不正列も確認した（`q63/{public-audit,public-t1-audit,runtime-vs-q62,decoder-audit}.json`）。
+- 両環境で `cargo build --locked --bin cytlusc`、`python3 tests/owned_string/compat.py <compiler> --through 6.2 --scratch <新規フォルダー>` が終了0。各7,289入力・14,578観測（ヘッダーあり912）。開始版 `758979c` から受理に変わったのは指定済みの22件のみ。残り14,556件と、6.2からの全14,578件が一致し、OS 間の差もない。対象・コマンド・終了値・完全ログは `q63/{manifest,results,transition-deltas,publication-delta,match-q62}.json`、同階層の `*.cmd.txt`、`*.exit`、`*.log`、`cmp/` と `wsl-cmp/`。6.2 の通常入口で既存の allocator 文書22実行と拒否2件、str-operations 文書3例 × 2コンパイラと診断1件も成功した（`q62/related-docs/result.json`）。
+- `cccc` 1.8.0 の `--no-cache --table` と JSON はいずれも終了0・解析エラー0。既存 Rust 1ファイルは16関数から17関数、新規 Python 2ファイルは計24関数。認知的／循環的複雑度は `inventory` 53/23、`validate` 15/18、`validate_decode` 17/11、`run_group` 12/10。入力一覧を作る `inventory` は各群の固定値、生成元の一意性、入力ファイルの有無を確認する。実行と結果照合は別の関数で行う（`{baseline,after,new}-cccc63/`、`cccc-63.json`）。Markdown は対象外。
+
+### 事前に定めた入力と全構成
+
+内部14群の181入力を対象プロファイルに展開した303件、文書7例の通常・解放漏れ変異28件 × 2入口、公開操作3件 × 2入口、復号27件 × 2プロファイルが各構成の419実行である。復号は正常10件をまとめた1実行と不正26件の個別実行に分けた。CLI とライブラリの生成物は別々に実行した。全体の期待値を先に `q63-matrix-plan.json`（SHA-256 `acbb2f302295dc6450e64ccf34d8333838c397fa4a03676b8319d8921b418c4c`）に固定し、各環境でも実行前に明細を列挙した。
+
+| 環境（`q63/` 以下） | 構成 | Cビルド | 予定実行 | 照合成功 | 終了値 |
+|---|---:|---:|---:|---:|---:|
+| `mg-win-ucrt` GCC・Clang | 16 | 1,472 | 6,704 | 6,704 | 0 |
+| `mg-win-clang64` Clang | 8 | 736 | 3,352 | 3,352 | 0 |
+| `mg-msvc` MSVC | 4 | 368 | 1,676 | 1,676 | 0 |
+| `mg-win-san` clang64 ASan・UBSan | 4 | 368 | 1,676 | 1,676 | 0 |
+| `mg-linux` Ubuntu GCC・Clang | 16 | 1,472 | 6,704 | 6,704 | 0 |
+| `mg-linux-san` Ubuntu GCC・Clang ASan・UBSan | 8 | 736 | 3,352 | 3,352 | 0 |
+| 合計 | 56 | 5,152 | 23,464 | 23,464 | 0 |
+
+GCC・Clang は C99/C11/C17/C23 × O0/O2、MSVC は C11/C17 × Od/O2、サニタイザーは C99 × O0/O2 で ASan と UBSan を分けた。1.1で利用できなかった Windows のサニタイザー構成はこの56構成に含まない。ASan は `detect_leaks=0:abort_on_error=1`、UBSan は `halt_on_error=1:print_stacktrace=1`。リーク検出は対象外で、解放の確認には固定領域の終了検査と変異例を使った。期待した停止を含む終了値、標準出力と標準エラーを各行で照合した。欠落・重複・起動失敗・時間切れ・サニタイザー報告はいずれも0。
+
+再現には [全構成の明示実行](../../../tests/owned_string/README.md#全構成の明示実行task-63) に従い、新しい生成先でライブラリ・統合試験を1回ずつ行い、同じ OS の生成物に対して `python3 -B tests/owned_string/matrix.py --generated <生成先> --output <新規出力先> --cc "<構成>"` に全対象の `--cc` を繰り返し指定する。各環境の `run.json` に実際の引数と入力ハッシュ、`log`・`exit` にログと終了値、`out/{plan,groups,observations,summary}.json` に計画・起動結果・観測・集計、群別ディレクトリにビルドと実行の全記録がある。独立に照合した結果は `q63/matrix-audit.json`。
+
+### 標準検証
+
+Windows で `pwsh -NoProfile -File tests/run_compact.ps1` を単独実行した。初回は27段成功、5段失敗で終了1（`q63/compact.log`、`compact.exit`、`compact-logs.json`）。アーカイブから展開した検証用コピーには Git の履歴がなく、`git rev-parse HEAD` が終了128になった。`float` 全18構成、`hosted-entry`、両コンパイラのコールバック試験がこの処理で失敗し、`float-release` は検証済みの入力を取得できなかった。初回のログ収集では試験固有のディレクトリも実行単位として数えたため、実行IDで絞り直して初回のログ一覧を保存した。
+
+検証用コピーだけに開始コミットをローカルから取得し、同じ場所の `git rev-parse HEAD` が終了0で `b1d721e` を返すことを確認した。初回と再実行の前後でアーカイブと変更分の3,730ファイルを照合し、コンパイラ、テスト、期待値を変更していない。`float` の各測定のソースハッシュも同じで、以前は空だったコミット ID が全18件で記録された（`q63/git-preflight.json`、`q63/git-repair.json`）。再現時にはコミット ID を取得できる検証用リポジトリを使う。
+
+再実行は **32段全成功、終了0**。Rust 3,830件・その他の各群の合計16,330件、失敗・無視・スキップ・未実施は0。上記の全構成試験とは別集計である。コマンドと集計は `q63/compactb.cmd.txt`、`compactb.log`、`compactb.exit`、`compactb-audit.json`、完全ログ2,709ファイルの一覧とハッシュは `q63/compactb-logs.json`、実体は `q63/s/target/test-logs/20261225T021830034Z-24ba0f93b36f4dfaa6f619bc9c8af073/` 以下にある。

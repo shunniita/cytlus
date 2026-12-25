@@ -94,3 +94,56 @@ python tests/owned_string/run.py --generated PUBLIC_OPERATIONS/library --output 
 既定のC構成は既存 `runtime.py` と同じ。`CYTLUS_ALLOCATOR_CC` も同じく使える。
 既存の `tests/allocator/docs.py` のmarkerと試験対象は変えない。
 内部の同梱ソース差替えは異常系・内部観測試験に残し、有効/無効の切替には使わない。
+
+## 全構成の明示実行（Task 6.3）
+
+標準検証とCIの `cargo test` は、既存の内部試験と `tests/owned_string.rs` を実行する。
+全構成のC行列は別に直列実行し、compactの成功と区別する。軽量な集約契約試験だけを
+同じRust統合試験から呼ぶため、標準検証のC構成数は増やさない。
+
+`matrix.py` は `CYTLUS_OWNED_STRING_RUN_ROOT` に保存した生成物を再利用する。
+内部14群、文書と公開操作のCLI・library各1群、復号1群の計19群について、
+入力×profile×明示したC構成を実行前に `plan.json` へ書き出す。
+1構成あたり、内部303、文書56、公開操作6、復号54の合計419実行。
+復号は各profileで正常10境界をまとめた1実行と不正26入力を別々に実行し、
+終了0、hostedの停止86、freestandingのhandler停止87を区別する。
+既存の復号harnessと固定したバイト列を使い、各読み取りを保護ページの直前で試す。
+
+```powershell
+python3 tests/owned_string/matrix.py --generated SAVED_GENERATION_ROOT --output NEW_OUTPUT --cc "gcc -std=c99 -O0" --cc "clang -std=c23 -O2"
+python3 -B tests/owned_string/test_matrix.py
+```
+
+`--cc` は必須で、各構成を1回ずつ指定する。同じ構成の重複、生成群の欠落・重複、
+入力ファイルの欠落を拒否し、構成の自動検出や失敗した構成の除外は行わない。
+親ディレクトリには各群の生成を1組だけ置く。再採取した世代を混ぜず、
+複数世代があるときは採用する生成物だけを別の親ディレクトリへコピーする。
+出力先は未作成のパスを指定し、失敗時の証拠も上書きしない。
+
+実行側でPATHと必要なMSVC環境を設定し、次の各環境を分けて呼ぶ。
+
+| 環境 | 明示する構成 |
+|---|---|
+| Windows ucrt64 | GCC・Clangそれぞれ `-std=c99/c11/c17/c23` × `-O0/-O2`（16） |
+| Windows clang64 | Clangの同じ8構成 |
+| Windows MSVC | `cl /std:c11/c17 /Od` と `/O2`（4） |
+| Windows clang64 sanitizer | Clangの `-std=c99` × `-O0/-O2` × ASan/UBSan（4） |
+| WSL Ubuntu | GCC・Clangの同じ16構成と、両方のC99 × O0/O2 × ASan/UBSan（8構成） |
+
+表中の `/` は選択肢を表す。たとえばMSVCは `--cc "cl /std:c11 /Od"`、
+ASanは `--cc "clang -std=c99 -O0 -fsanitize=address -fno-omit-frame-pointer"`、
+UBSanは `--cc "clang -std=c99 -O2 -fsanitize=undefined -fno-sanitize-recover=all"`。
+全56構成は23,464実行となる。sanitizerの報告は標準エラーの不一致として失敗する。
+
+`groups.json` は各runnerのcommand・終了値・timeout・成否を、
+`observations.json` は入力・profile・構成・全出力を記録する。
+各群の下にビルドと実行の完全ログが残る。内部14群の負対照は通常のRust試験で、文書・公開操作の負対照は各runnerで実行する。
+`summary.json` が `passed: true` になるには、予定した組が過不足なく1回ずつ揃い、
+各群の固定oracleによる検査が成功し、起動失敗とtimeoutがないことが必要。
+集約失敗時は成功実行数を0に保ち、取得済みの行数を `observed`、成功群数を
+`successful_groups` に分けて残す。結果が欠けた群や失敗は成功件数に含めない。
+
+固定比較は両OSで `compat.py <compiler> --through 6.2 --scratch NEW_SCRATCH` を使う。
+6.3は新たな挙動切替を追加しないため、比較器の最新段階6.2を指定する。
+標準検証は `pwsh -NoProfile -File tests/run_compact.ps1` を単独で実行する。
+版、コンパイラ・runner・入力のハッシュ、環境、コマンドと終了値は実行記録に結び付ける。

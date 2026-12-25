@@ -52,8 +52,8 @@
 *   **Floating-point comparison**: Floating-point literals are rejected as `match` and `let` patterns; compare in a guard with `std.approx_eq::<T>(a, b, tolerance)` or `==`. The built-in bound `Float` admits exactly `f32` and `f64` ([float-pattern-approx](../specs/float-pattern-approx/requirements.md)). [利用方法](../../docs/STD.md#浮動小数点の近似比較)
 *   **errdefer**: 同梱Resultを直接返す関数の本体直下で、Errのときだけ後始末を実行する。所有変数を直接Okへ渡す例外を実装し、掲載例を両profile・GCC/Clangで検証した。feature全体の検証と正式承認は別に管理する。[利用方法](../../docs/LANGUAGE_SPEC.md#errdefer文)・[掲載例の検証](../specs/result-errdefer/verification/task-5.1.md)
 *   **Traits and methods**: user-defined traits with `impl TRAIT for TYPE`, bounds on generic function type parameters, and `Trait::<T>::f(x)` calls. Non-generic structs and enums support `impl TYPE` in the declaring module. Trait calls and method calls `x.f()` resolve statically, and generic functions are monomorphized. Built-in bounds (`Copy`, `Eq`, `Ord`, arithmetic bounds and `Float`) are implemented. [Usage](../../docs/TRAITS.md)
-*   **Primitives**: Precise width integers (i8-i64, u8-u64), f32/f64, bool, and `str` (immutable UTF-8 text from string literals; owned strings wait for Phase 4 ownership).
-    (基本型：ビット幅指定整数、浮動小数点、bool、`str`（文字列リテラル由来の不変UTF-8テキスト。所有する文字列はPhase 4の所有権設計の後）)
+*   **Primitives**: Precise width integers (i8-i64, u8-u64), f32/f64, bool, and `str` (immutable UTF-8 text from string literals). The bundled `string.String` owns a growable UTF-8 buffer. Use `import string;` and free it explicitly through its allocator.
+    (基本型：ビット幅指定整数、浮動小数点、bool、`str`（文字列リテラル由来の不変UTF-8テキスト）。`import string;` で使う同梱の `string.String` は伸長可能なUTF-8領域を所有し、確保元のallocatorを使って明示的に解放する)
 
 ### Evaluation Order / 評価順序
 *   **Left-to-Right Evaluation**: An expression with several operands evaluates them left to right as written, each exactly once, before applying its operation. This covers binary operators, comparisons, call arguments, array and struct literals, and indexing. `&&` and `||` keep short-circuiting. Approved as `EO-POLICY` on 2026-09-15.
@@ -273,7 +273,7 @@ Every adopted rule in this section is fully defined in Cytlus. Generated C must 
 所有権の候補比較は過去の[`ownership-review.md`](ownership-review.md)に残す。現在のmove型は[move-types](../specs/move-types/requirements.md)の仮決定に基づき実装済みであり、正式承認は保留している。
 
 ### 所有権 (Ownership)
-move後の使用はコンパイル時に拒否し、分岐とループでは全到達経路の利用可能性を検査する。所有状態の実行時flagと自動破棄は生成しない。メモリの確保は、同梱の `alloc` モジュールを使った場合だけ生成する。参照は通常の関数の引数と、外部C関数の8整数型の引数に使える。保存・返却・exportの参照引数や一般の寿命推論は未提供。所有する文字列は後続の対象とする。
+move後の使用はコンパイル時に拒否し、分岐とループでは全到達経路の利用可能性を検査する。所有状態の実行時flagと自動破棄は生成しない。メモリの確保は、同梱の `alloc` モジュールを使った場合だけ生成する。参照は通常の関数の引数と、外部C関数の8整数型の引数に使える。保存・返却・exportの参照引数や一般の寿命推論は未提供。同梱の `string.String` は明示的な確保・解放と移動・借用の規則を使う。
 
 ### defer と所有権の競合
 deferが使う外側の所有値は登録時に利用可能でなければならず、そのdeferの実行まで移動を禁止する。return値を先に評価し、内側blockから登録と逆順にdeferを実行する。可変local全体の再代入とcopy fieldの更新は許し、実行時の値を使う。trapと外部Cの非復帰では実行しない。[利用例](../../docs/LANGUAGE_SPEC.md#deferで消費する)と[受入基準対応表](../specs/move-types/acceptance-coverage.md)を参照。[feature全体の回帰と独立統合レビュー](../specs/move-types/implementation-validation.md)を完了し、ローカルGOとした。正式承認は保留する。

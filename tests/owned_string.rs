@@ -330,3 +330,9 @@ fn public_owned_string_unused_imports_and_types_emit_no_extra_c_or_header() {
         }
     }
 }
+
+#[test]
+fn owned_string_matrix_result_contract() {
+    let run = run_directory("matrix-contract");
+    python("test_matrix.py", &run, "contract", &[]);
+}
