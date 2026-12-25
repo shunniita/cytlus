@@ -1,42 +1,45 @@
 {
   "feature_name": "str-operations",
   "created_at": "2026-12-21T23:16:05Z",
-  "updated_at": "2026-12-25T02:39:10Z",
+  "updated_at": "2026-12-25T13:43:46Z",
   "language": "ja",
-  "phase": "tasks-generated",
+  "phase": "implementation-complete",
   "approvals": {
     "requirements": {
       "generated": true,
       "approved": true,
-      "approval_kind": "provisional",
-      "human_reviewed": false,
-      "approved_at": "2026-12-25T02:24:42Z",
-      "authorization_basis": "利用者が v0.3 公開前に別 PR で負の添字の扱いを統一する方針を了承した。8.2・8.3・9.4の適用範囲と新しい8.4について、独立レビュー2件で必須修正なし。設計に進むための仮承認。",
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "approved_at": "2026-12-25",
+      "authorization_basis": "利用者が機能の説明と検証結果を確認し、PR #24 の負の定数添字に関する要件・設計の改訂、タスク7.1〜7.3と実装を正式承認した。",
       "artifact_path": "requirements.md",
       "artifact_sha256": "fc1d96e81a7b1587d0dfc87c018ea1bd6a94596bf696eaacafe20a40803c2a40",
-      "artifact_hash_basis": "SHA-256 of UTF-8 LF content"
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "artifact_commit": "f8ec19f20795013307c7b4d9831d0fdc1ad998f1"
     },
     "design": {
       "generated": true,
       "approved": true,
-      "approval_kind": "provisional",
-      "human_reviewed": false,
-      "approved_at": "2026-12-25T02:32:31Z",
-      "authorization_basis": "改訂要件の仮承認後、3型の判定の共通化と従来の範囲検査を保つ設計、変更前との差2件を対象に独立レビュー2件で必須修正なし。タスク分解に進むための仮承認。",
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "approved_at": "2026-12-25",
+      "authorization_basis": "利用者が機能の説明と検証結果を確認し、PR #24 の負の定数添字に関する要件・設計の改訂、タスク7.1〜7.3と実装を正式承認した。",
       "artifact_path": "design.md",
       "artifact_sha256": "3a0a6a02f5d1de5d8695e8ba8759200393572425c5cfeff3c0e816a5b3468b7e",
-      "artifact_hash_basis": "SHA-256 of UTF-8 LF content"
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "artifact_commit": "f8ec19f20795013307c7b4d9831d0fdc1ad998f1"
     },
     "tasks": {
       "generated": true,
       "approved": true,
-      "approval_kind": "provisional",
-      "human_reviewed": false,
-      "approved_at": "2026-12-25T02:39:10Z",
-      "authorization_basis": "初回指摘を反映して7.1〜7.3に分割し、修正後の独立レビュー2件で必須修正なし。owned-string 6.3完了後に別 PR で適用する仮承認。7.3の両 OS の対象試験には設計どおり Linux の標準検証、freestanding、文書検査も含める。",
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "approved_at": "2026-12-25",
+      "authorization_basis": "利用者が機能の説明と検証結果を確認し、PR #24 の負の定数添字に関する要件・設計の改訂、タスク7.1〜7.3と実装を正式承認した。",
       "artifact_path": "tasks.md",
       "artifact_sha256": "075a67461f4c0eeb1b0051446d4a2b4cfca3442194cd510ace085ee812aeb024",
-      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with task checkboxes normalized to unchecked"
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with task checkboxes normalized to unchecked",
+      "artifact_commit": "f8ec19f20795013307c7b4d9831d0fdc1ad998f1"
     }
   },
   "ready_for_implementation": true,
@@ -55,5 +58,82 @@
       "design.md": "87b54ef781b88a1da2f66e407c95f5a45c88b7e49ce02a3dc7cfa684c6b489df",
       "tasks.md": "a59bced8078769b4486ae9adfc71fa5715de62e64e261ffba7eb845bca0e2024"
     }
+  },
+  "approval_history": [
+    {
+      "phase": "requirements",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "approved_at": "2026-12-25T02:24:42Z",
+      "authorization_basis": "利用者が v0.3 公開前に別 PR で負の添字の扱いを統一する方針を了承した。8.2・8.3・9.4の適用範囲と新しい8.4について、独立レビュー2件で必須修正なし。設計に進むための仮承認。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "fc1d96e81a7b1587d0dfc87c018ea1bd6a94596bf696eaacafe20a40803c2a40",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content"
+    },
+    {
+      "phase": "design",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "approved_at": "2026-12-25T02:32:31Z",
+      "authorization_basis": "改訂要件の仮承認後、3型の判定の共通化と従来の範囲検査を保つ設計、変更前との差2件を対象に独立レビュー2件で必須修正なし。タスク分解に進むための仮承認。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "3a0a6a02f5d1de5d8695e8ba8759200393572425c5cfeff3c0e816a5b3468b7e",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content"
+    },
+    {
+      "phase": "tasks",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "approved_at": "2026-12-25T02:39:10Z",
+      "authorization_basis": "初回指摘を反映して7.1〜7.3に分割し、修正後の独立レビュー2件で必須修正なし。owned-string 6.3完了後に別 PR で適用する仮承認。7.3の両 OS の対象試験には設計どおり Linux の標準検証、freestanding、文書検査も含める。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "075a67461f4c0eeb1b0051446d4a2b4cfca3442194cd510ace085ee812aeb024",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with task checkboxes normalized to unchecked"
+    }
+  ],
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "3.5",
+      "4.1",
+      "4.2",
+      "4.3",
+      "5.1",
+      "5.2",
+      "5.3",
+      "5.4",
+      "6.1",
+      "6.2",
+      "6.3",
+      "6.4",
+      "7.1",
+      "7.2",
+      "7.3"
+    ],
+    "verification_record": "verification.md",
+    "approved_revision": "f8ec19f20795013307c7b4d9831d0fdc1ad998f1",
+    "approval_kind": "human",
+    "human_reviewed": true,
+    "approved_at": "2026-12-25",
+    "user_decision": "利用者が PR #24 の負の定数添字に関する要件・設計の改訂、タスク7.1〜7.3と実装を正式承認し、承認を記録してから PR #23、#24 の順にマージするよう指示した。v0.3.0 のリリースは別作業とする。"
   }
 }
