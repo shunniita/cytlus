@@ -6,7 +6,7 @@
 
 Cytlusは、読みやすい標準Cへ変換する実験的な静的型付け言語です。Cの挙動をそのまま言語仕様にせず、先にCytlusの意味を定め、Cバックエンドが未定義動作へ依存せずに再現します。
 
-v0.2.0 では、Cytlus だけで標準入力から整数を読み、合計を表示できます。[合計の例](examples/sum.cyt) は1行ずつ、[エコーの例](examples/echo.cyt) は UTF-8 を1文字ずつ処理します。
+Cytlus v0.3.0 では、UTF-8 の文字列を1文字ずつ読み、必要な範囲を借りて、[所有文字列](#所有文字列)に追加できます。C とのリンクや文字列の添字に関する変更は[リリースノート](docs/RELEASE-v0.3.0.md)を参照してください。[整数の合計](examples/sum.cyt)と[UTF-8 のエコー](examples/echo.cyt)も試せます。
 
 タプル値、分割宣言、分割代入、整数の閉区間をローカルで実装・検証しました。これらの仕様の正式承認は保留中です。[検証記録](.kiro/steering/roadmap.md#phase-5-タプルと閉区間)
 
@@ -16,7 +16,7 @@ v0.2.0 では、Cytlus だけで標準入力から整数を読み、合計を表
 
 | 項目 | 状態 | 補足 |
 |---|---|---|
-| 標準入出力 | 実装済み | `import io;` で[入力と整数変換](docs/LANGUAGE_SPEC.md#標準入力)、`print`、`println`、`printf`、`sprintf` を利用できます。 |
+| 標準入出力 | 実装済み | `import io;` で[入力と数値変換](docs/LANGUAGE_SPEC.md#標準入力)、`print`、`println`、`printf`、`sprintf` を利用できます。 |
 | 関数とローカル変数 | 実装済み | 関数呼び出し、再帰、前方定義を含む |
 | 固定幅の基本型 | 実装済み | `i8`から`i64`、`u8`から`u64`、`f32`、`f64`、`bool`、`Unit` |
 | 型検査と型推論 | 実装済み | 値域検査を伴う明示的な整数castを含む |
@@ -72,7 +72,7 @@ Cytlusは、必要な部分式を左から右へ各1回評価します。実引�
 - **言語規格:** 標準C99以降を対象とし、コンパイラ固有拡張は使わない方針です。
 - **実行環境:** 既定はhosted Cが前提です。`--freestanding`を指定しない生成Cは`<stdint.h>`、`<stdio.h>`、`<stdbool.h>`、`<stdlib.h>`を常に取り込みます。
 - **ランタイム:** VM、GC、別途リンクするCytlusランタイムはありません。ただし、安全性検査のヘルパ関数を生成し、失敗時に`abort()`を呼ぶため、「ランタイムオーバーヘッドゼロ」は現在の保証ではありません。
-- **検証構成:** CIはUbuntu 24.04のGCC 14とClang 18を選び、全E2Eと評価順序harnessをそれぞれC99/C11/C17/C23×`-O0`/`-O2`の16構成、算術harnessをC11/C23×`-O0`/`-O2`の8構成で実行する設定です。C23未対応は失敗とし、失敗時もログを保存します。これは設定の説明であり、この版のCI成功を示すものではありません。浮動小数点には別途、[候補検証とリリース受入検査](tests/float/README.md)があります。v0.2.0の配布版の認定結果はリリースページに掲載しています。
+- **検証構成:** CIはUbuntu 24.04のGCC 14とClang 18を選び、全E2Eと評価順序harnessをそれぞれC99/C11/C17/C23×`-O0`/`-O2`の16構成、算術harnessをC11/C23×`-O0`/`-O2`の8構成で実行する設定です。C23未対応は失敗とし、失敗時もログを保存します。これは設定の説明であり、この版のCI成功を示すものではありません。浮動小数点には別途、[候補検証とリリース受入検査](tests/float/README.md)があります。v0.3.0の配布版の認定結果はリリースページに掲載しています。
 - `cytlusc --freestanding`で生成したCは`<stdint.h>`と`<stdbool.h>`を取り込みます。使う機能に応じて`<stddef.h>`、`<limits.h>`、`<float.h>`も取り込みます。トラップハンドラー、起動処理、`memcpy`などのコンパイラ補助関数は対象環境が提供します。[freestanding向けの出力](docs/LANGUAGE_SPEC.md#freestanding向けの出力)
 - **未保証:** 独自の組み込みCコンパイラ。これはPhase 3のportable profileで扱います。
 
@@ -80,7 +80,7 @@ Cytlusは、必要な部分式を左から右へ各1回評価します。実引�
 
 Visual Studio Codeで `.cyt` ファイルを色分けするには、[Cytlus拡張](editors/vscode/README.md)をインストールしてください。
 
-[v0.2.0のリリースページ](https://github.com/shunniita/cytlus/releases/tag/v0.2.0)からWindows x64のZIPまたはLinux x64のtar.gzを取得できます。両方にクイックスタートとC連携の実行例を同梱しています。
+[v0.3.0のリリースページ](https://github.com/shunniita/cytlus/releases/tag/v0.3.0)からWindows x64のZIPまたはLinux x64のtar.gzを取得できます。両方にクイックスタートとC連携の実行例を同梱しています。
 
 ### Windows x64 版 ZIP で試す
 
