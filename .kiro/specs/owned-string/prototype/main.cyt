@@ -1,0 +1,21 @@
+import text;
+import alloc;
+import io;
+import std;
+fn show(t: strview) -> i64 { io.print_bytes(&t.bytes); return t.len; }
+fn run<A: alloc.Allocator>(a: &mut A) -> std.Result<i64, alloc.Error> {
+    let mut t = text.create(&mut a, 0)?;
+    defer text.destroy(&mut a, t);
+    text.push(&mut a, &mut t, "こんにちは、")?;
+    text.push_char(&mut a, &mut t, '😀')?;
+    text.push(&mut a, &mut t, "!")?;
+    let mut n = 0i64;
+    if let v = strview::from_utf8(&t.block[0..t.used]) { n = show(v); } else { }
+    return std.Result::<i64, alloc.Error>::Ok(n);
+}
+fn main() -> i32 {
+    let mut h = alloc.heap();
+    let mut f = alloc.fixed(128);
+    defer alloc.finish(f);
+    return match (run(&mut h)) { std.Result::Ok(n) => match (run(&mut f)) { std.Result::Ok(m) => if n == 23 && m == 23 { 0 } else { 1 }, std.Result::Err(_) => 2 }, std.Result::Err(_) => 3 };
+}

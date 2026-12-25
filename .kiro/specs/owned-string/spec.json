@@ -1,0 +1,120 @@
+{
+  "feature_name": "owned-string",
+  "created_at": "2026-12-24T06:18:16Z",
+  "updated_at": "2026-12-25T13:43:21Z",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "利用者が機能の説明と検証結果を確認し、PR #23 の所有文字列の要件・設計・全23タスクと実装を正式承認した。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "23f09c5c6db04ddfcccd589519c2fe4132ce2064d640748c9f6355943f2cce15",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-25",
+      "artifact_commit": "9b528afda5860eae3abd5f1e5982fd85adadd046"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "利用者が機能の説明と検証結果を確認し、PR #23 の所有文字列の要件・設計・全23タスクと実装を正式承認した。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "cfc0c7f8bb7d384a5706183480959d29b6a9e4fa08054b8d6fae58c5f1c020d3",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-25",
+      "artifact_commit": "9b528afda5860eae3abd5f1e5982fd85adadd046"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "human",
+      "human_reviewed": true,
+      "authorization_basis": "利用者が機能の説明と検証結果を確認し、PR #23 の所有文字列の要件・設計・全23タスクと実装を正式承認した。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "cc99b5ab674d3d555edfc1d204eff9d2bbc27405a080db41fdcb06ea41bf9eb2",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2026-12-25",
+      "artifact_commit": "9b528afda5860eae3abd5f1e5982fd85adadd046"
+    }
+  },
+  "ready_for_implementation": true,
+  "approval_history": [
+    {
+      "phase": "requirements",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 利用者が3点の推奨方針とNeonの4点の補完を承認し、Opusによる独立レビュー（高2・中7・低7）の全指摘を反映したうえで設計へ進むよう指示。設計着手のための仮承認。正式承認は保留。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "23f09c5c6db04ddfcccd589519c2fe4132ce2064d640748c9f6355943f2cce15",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-24T08:58:00Z"
+    },
+    {
+      "phase": "design",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 利用者が引き継ぎ先の設計（5d30e6e）を仮承認してタスク分解から進めるよう指示。所有検査の維持と参照仮引数の比較を補った版を対象とし、正式承認は保留。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "cfc0c7f8bb7d384a5706183480959d29b6a9e4fa08054b8d6fae58c5f1c020d3",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-24T14:13:36Z"
+    },
+    {
+      "phase": "tasks",
+      "status": "superseded",
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "2026-12-24 利用者のタスク分解から進める指示と引き継ぎの工程委任に基づく。独立したタスク依存関係の審査と要件・検証範囲の審査を経た6群23タスクを仮承認。正式承認は保留。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "cc99b5ab674d3d555edfc1d204eff9d2bbc27405a080db41fdcb06ea41bf9eb2",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2026-12-24T14:21:12Z"
+    }
+  ],
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "3.5",
+      "4.1",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.5",
+      "4.6",
+      "4.7",
+      "4.8",
+      "5.1",
+      "5.2",
+      "6.1",
+      "6.2",
+      "6.3"
+    ],
+    "verification_record": "verification.md",
+    "approved_revision": "9b528afda5860eae3abd5f1e5982fd85adadd046",
+    "approval_kind": "human",
+    "human_reviewed": true,
+    "approved_at": "2026-12-25",
+    "user_decision": "利用者が PR #23 の所有文字列の要件・設計・全23タスクと実装を正式承認し、承認を記録してから PR #23、#24 の順にマージするよう指示した。v0.3.0 のリリースは別作業とする。"
+  }
+}

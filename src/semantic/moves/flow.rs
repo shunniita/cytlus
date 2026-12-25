@@ -322,8 +322,8 @@ fn statement_uses<'a>(
             body,
             ..
         } => {
-            let mode = inputs.foreach_source_mode(*header);
             for expression in source.expressions() {
+                let mode = inputs.foreach_source_mode(*header, expression);
                 expression_uses(expression, mode, inputs, uses)?;
             }
             block_uses(body, inputs, uses)?;
@@ -530,7 +530,19 @@ pub(in crate::semantic) fn check_functions(
 }
 
 impl FlowInputs<'_> {
-    fn foreach_source_mode(&self, header: Span) -> UseMode {
+    fn is_owned_string_source(&self, expression: &Expression) -> bool {
+        self.body_facts.is_some_and(|facts| {
+            facts
+                .expression_types
+                .iter()
+                .any(|(site, ty)| *site == expression.span() && self.globals.is_owned_string(ty))
+        })
+    }
+
+    fn foreach_source_mode(&self, header: Span, expression: &Expression) -> UseMode {
+        if self.is_owned_string_source(expression) {
+            return UseMode::PlaceRead;
+        }
         match self.iterator_headers.resolved.get(&header) {
             Some(resolved) if matches!(resolved.selected.receiver, Receiver::Place(_)) => {
                 UseMode::PlaceRead
@@ -929,9 +941,21 @@ impl FlowInputs<'_> {
         left: &Expression,
         right: &Expression,
     ) -> [UseMode; 2] {
+        let string_comparison = self.body_facts.is_some_and(|facts| {
+            facts
+                .string_comparisons
+                .iter()
+                .any(|(span, _)| *span == site)
+        });
         let read_owned = self.is_bound_arithmetic(site)
             || self.is_opaque_comparison(site, operator, left, right);
-        [left, right].map(|operand| self.operand_mode(operand, read_owned))
+        [left, right].map(|operand| {
+            if string_comparison && self.is_owned_string_source(operand) {
+                UseMode::PlaceRead
+            } else {
+                self.operand_mode(operand, read_owned)
+            }
+        })
     }
 
     fn operand_mode(&self, operand: &Expression, read_owned: bool) -> UseMode {
@@ -1028,7 +1052,10 @@ impl FlowInputs<'_> {
                 let Some(ResolvedType::Struct(id)) = self.aggregate_type(object)? else {
                     return Some(None);
                 };
-                if self.globals.is_block(&ResolvedType::Struct(id)) {
+                if self.globals.is_block(&ResolvedType::Struct(id))
+                    || (self.globals.is_owned_string(&ResolvedType::Struct(id))
+                        && matches!(member.value.as_str(), "capacity" | "bytes"))
+                {
                     return Some(None);
                 }
                 self.globals
@@ -1549,9 +1576,29 @@ impl<'a> MoveFlow<'a> {
                     }
                     _ => return None,
                 };
-                let mode = self.inputs.foreach_source_mode(*header);
                 for expression in source.expressions() {
+                    let mode = self.inputs.foreach_source_mode(*header, expression);
                     self.check_expression(expression, mode)?;
+                }
+                if let ForEachSource::Array { expression } = source.as_ref()
+                    && self.inputs.is_owned_string_source(expression)
+                {
+                    let Statement::ForEach {
+                        binding: ForEachBinding::Identifier(name),
+                        ..
+                    } = statement
+                    else {
+                        unreachable!()
+                    };
+                    let path = self.inputs.references.place_path(expression)?;
+                    let depth = self.frames.len();
+                    self.frames.push(Frame {
+                        deferred: Vec::new(),
+                        loan: Some(Loan { path, name }),
+                    });
+                    let exit = self.check_loop(LoopHead::LegacyForEach(binding), body, None);
+                    self.frames.truncate(depth);
+                    return exit;
                 }
                 return self.check_loop(LoopHead::LegacyForEach(binding), body, None);
             }
@@ -1823,7 +1870,7 @@ impl<'a> MoveFlow<'a> {
         body: &'a BlockStatement,
     ) -> Option<FlowExit> {
         let before = self.diagnostics.len();
-        let mode = self.inputs.foreach_source_mode(header);
+        let mode = self.inputs.foreach_source_mode(header, source);
         let exit = self.check_expression(source, mode).and_then(|()| {
             self.check_loop(LoopHead::Iterator(resolved, source.span()), body, None)
         });
@@ -1970,6 +2017,7 @@ impl<'a> MoveFlow<'a> {
             Operand(&'a Expression, UseMode),
             ConditionalRight(&'a Expression, UseMode),
             Join(FlowState),
+            VerifyReadPlace(&'a Expression, bool),
         }
         let mut pending = vec![Frame::Operand(expression, UseMode::Value)];
         while let Some(frame) = pending.pop() {
@@ -1989,6 +2037,13 @@ impl<'a> MoveFlow<'a> {
                             left,
                             right,
                         );
+                        // 文字列比較は左辺の所有領域を右辺評価後まで読むため、右辺での移動を許さない
+                        if left_mode == UseMode::PlaceRead
+                            && self.inputs.is_owned_string_source(left)
+                        {
+                            let before = self.place_is_available(left)?;
+                            pending.push(Frame::VerifyReadPlace(left, before));
+                        }
                         let right = if matches!(operator.as_str(), "&&" | "||") {
                             Frame::ConditionalRight(right, right_mode)
                         } else {
@@ -2005,6 +2060,11 @@ impl<'a> MoveFlow<'a> {
                     pending.push(Frame::Operand(right, mode));
                 }
                 Frame::Join(left) => self.state = self.state.clone().intersect(&left),
+                Frame::VerifyReadPlace(place, before) => {
+                    if before && !self.place_is_available(place)? {
+                        self.report_moved(place)?;
+                    }
+                }
             }
         }
         Some(())

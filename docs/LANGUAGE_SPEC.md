@@ -4270,13 +4270,173 @@ fn greet(name: str) -> bool {
 - 外部C関数の`str`仮引数へ渡すと、[`const char *`](#バッファと文字列を渡す)に対応します。読み取り専用のバイト列が必要なら`&s.bytes`を`&[u8]`の実引数に使います。`as`による`str`からの型変換はありません。算術・shift・bit・論理演算子、単項の`-` `!` `~`は使えません。byteと長さには代入できません。
 - `str`は型名として予約され、関数・struct・仮引数・局所変数の名前には使えません。fieldの名前には使えます。`char`も予約された型名で、fieldの名前にはCのキーワードとして使えません（[宣言名の予約](#宣言名の予約)）。
 - 任意のbyte列は`[u8; N]`で扱います。
-- 部分文字列は[借用文字列](#借用文字列)として読み取れます。連結・変更・ヒープ確保・文字列補間は未対応です。1文字の値は[`char`](#文字型-char)で扱い、`for c in text` で文字単位に走査できます。出力は[`io.print`](#標準出力と標準エラーへの出力)を使います。
+- 部分文字列は[借用文字列](#借用文字列)として読み取れます。`str` 自体の連結・変更・ヒープ確保・文字列補間は未対応です。組み立てる文字列は[所有文字列](#所有文字列)を参照してください。1文字の値は[`char`](#文字型-char)で扱い、`for c in text` で文字単位に走査できます。出力は[`io.print`](#標準出力と標準エラーへの出力)を使います。
 
 `&s.bytes`は変数、仮引数、フィールド、配列やスライスの要素など、`str`を保持する場所から借ります。リテラルや関数の戻り値は変数に束縛してから借ります。`&mut s.bytes`、`&`のない`s.bytes`、`&s.bytes[i]`は使えません。単一のbyteは`s[i]`で読みます。`&s.bytes[a..b]`は`a`を含み`b`を除きます。境界はbyte数で比較し、`0 <= a <= b <= s.len`を満たさなければ範囲外です。定数で判明する負の端点と逆順はコンパイルエラーになり、実行時に範囲外と判明した場合は停止します。
 
 生成Cでは、`str`または`strview`を使うプログラムにだけ、byte列へのpointerと長さを持つ構造体と、使う演算のhelperを出力します。リテラルは静的な文字列リテラルを指します。印字可能ASCIIはそのまま出力し、`"` `\` `?`は`\"` `\\` `\?`、改行・復帰・タブは`\n` `\r` `\t`にします。`$` `@` `` ` ``と、それ以外のbyteは3桁の8進エスケープにします。ASCII互換の実行文字集合を前提とします。
 
 仕様と検証は[string-literals](../.kiro/specs/string-literals/)と[str-operations](../.kiro/specs/str-operations/)を参照してください。
+
+### 所有文字列
+
+同梱の `string.String` は、確保した領域に UTF-8 を持つ移動型です。通常の CLI・ライブラリで `import string;` から利用できます。以下は同梱 API を使う実行例です。6操作の契約と確保元の注意は[標準ライブラリ](STD.md#所有文字列)も参照してください。
+
+`import string;` と `import alloc;` を書き、`string.create`・`string.reserve`・`string.push`・`string.push_char`・`string.clear`・`string.free` を使います。所有文字列は allocator を内部に保存しません。追加・容量変更・解放には作成時と同じ確保元を渡します。`clear` は長さだけを0にして容量を保ちます。消去・解放はゼロ消去を保証せず、秘密情報が領域に残ることがあります。
+
+#### 作成から解放まで
+
+`str` とリテラルは `strview` 仮引数へ直接渡せます。元の `str` 変数の借用は作りません。所有文字列では `count(&s)` のように全体を借り、呼び出し中は元の所有文字列の変更・移動を禁止します。どちらもバイト列のコピーや失敗分岐は不要です。借用名は保存・返却できません。所有値を汎用の `T` 仮引数へ渡すと、借用へ変換せず移動します。
+
+<!-- owned-string-example: lifecycle -->
+```cytlus
+import alloc;
+import string;
+
+fn count(text: strview) -> i64 { return text.len; }
+fn build(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> {
+    let mut s = string.create(&mut a, 0)?;
+    defer string.free(&mut a, s);
+    string.reserve(&mut a, &mut s, 8)?;
+    let word = "A\0";
+    string.push(&mut a, &mut s, word)?;
+    string.push_char(&mut a, &mut s, 'あ')?;
+    if s.len != 5 || s.capacity < 8 || s[1] != 0 ||
+        count(&s) != 5 || count(word) != 2 || count("é") != 2 {
+        return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+    }
+    let capacity = s.capacity;
+    string.clear(&mut s);
+    if s.len != 0 || s.capacity != capacity { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    string.push(&mut a, &mut s, "B")?;
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn main() -> i32 {
+    let mut a = alloc.fixed(16);
+    let result = build(&mut a);
+    alloc.finish(a);
+    return if std.is_ok(&result) { 0 } else { 1 };
+}
+```
+
+<!-- owned-string-result: lifecycle -->
+```json
+{"profiles": ["hosted", "freestanding"], "exit": 0, "stdout": "", "stderr": ""}
+```
+
+この例は出力せず、終了コード0で終わります。`.len` と `.capacity` は `i64` のバイト数、`s[i]` は `u8` の1バイトです。`for c in s` は Unicode スカラー値を順に読み、6つの比較演算子は `str`・`strview`・別の所有文字列との間で UTF-8 のバイト辞書順を使います。`s[a..b]` は `if let` で範囲と文字境界を検査します。`&s.bytes` と `&s.bytes[a..b]` は長さまでの読み取り専用スライスで、容量の残部は公開しません。空でも外部 C には有効な非 NULL ポインターを長さ付きで渡します。
+
+読み出しは変数・フィールド・参照引数などの場所に束縛した所有文字列に限ります。一時値は先に変数へ束縛します。所有文字列の添字は定数の負値をコンパイル時に拒否し、実行時に負値または長さ以上になれば停止します。現在の `str`・`strview` の1バイト添字は、定数の負値も実行時の停止です。内部フィールドの直接操作、可変バイト列としての借用、`str` への取り出しはできません。借用中・走査中は元の値の追加・消去・解放などを拒否します。
+
+#### 容量0でも解放する
+
+容量0の作成も所有を開始するため、空き容量がない場合でも成功し、使い終えたら解放します。
+
+<!-- owned-string-example: zero -->
+```cytlus
+import alloc;
+import string;
+
+fn empty(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> {
+    let b = a.alloc(1)?;
+    defer a.free(b);
+    let s = string.create(&mut a, 0)?;
+    let is_empty = s.len == 0 && s.capacity == 0;
+    string.free(&mut a, s);
+    return if is_empty { std.Result::<Unit, alloc.Error>::Ok(()) }
+        else { std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()) };
+}
+fn main() -> i32 {
+    let mut a = alloc.fixed(1);
+    let result = empty(&mut a);
+    alloc.finish(a);
+    return if std.is_ok(&result) { 0 } else { 1 };
+}
+```
+
+<!-- owned-string-result: zero -->
+```json
+{"profiles": ["hosted", "freestanding"], "exit": 0, "stdout": "", "stderr": ""}
+```
+
+出力はなく、終了コードは0です。`alloc.finish` は生存する所有値が残っていると停止するため、`free` は容量0でも必要です。解放後の読み出しと二重解放はコンパイル時に拒否します。解放忘れそのものをコンパイラが拒否したり、自動で解放したりはしません。
+
+#### defer と errdefer
+
+`errdefer` は失敗を返す経路だけで解放し、成功経路では所有値を呼び出し元へ渡します。`defer` は成功・失敗のどちらで戻っても解放します。次の例は両方の経路を通り、4バイトの同じ固定領域を再利用します。
+
+<!-- owned-string-example: cleanup -->
+```cytlus
+import alloc;
+import string;
+
+fn make(a: &mut alloc.Fixed, fail: bool) -> std.Result<string.String, alloc.Error> {
+    let mut s = string.create(&mut a, 4)?;
+    errdefer string.free(&mut a, s);
+    string.push(&mut a, &mut s, "ok")?;
+    if fail { return std.Result::<string.String, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    return std.Result::<string.String, alloc.Error>::Ok(s);
+}
+fn use_text(a: &mut alloc.Fixed, fail: bool) -> std.Result<Unit, alloc.Error> {
+    let s = make(&mut a, fail)?;
+    defer string.free(&mut a, s);
+    if s != "ok" { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn main() -> i32 {
+    let mut a = alloc.fixed(4);
+    let failed = use_text(&mut a, true);
+    let result = use_text(&mut a, false);
+    alloc.finish(a);
+    return if std.is_err(&failed) && std.is_ok(&result) { 0 } else { 1 };
+}
+```
+
+<!-- owned-string-result: cleanup -->
+```json
+{"profiles": ["hosted", "freestanding"], "exit": 0, "stdout": "", "stderr": ""}
+```
+
+出力はなく、終了コードは0です。停止や外部 C の非復帰では `defer`・`errdefer` は実行しません。
+
+#### 追加失敗からの回復
+
+2バイトの領域で長い文字列の追加を試み、失敗後も元の内容・長さ・容量が変わっていないことを確認して、短い追加を続けます。
+
+<!-- owned-string-example: recovery -->
+```cytlus
+import alloc;
+import string;
+
+fn recover(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> {
+    let mut s = string.create(&mut a, 2)?;
+    defer string.free(&mut a, s);
+    string.push(&mut a, &mut s, "A")?;
+    let capacity = s.capacity;
+    let failed = string.push(&mut a, &mut s, "long");
+    if std.is_ok(&failed) || s != "A" || s.len != 1 || s.capacity != capacity {
+        return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+    }
+    string.push_char(&mut a, &mut s, 'B')?;
+    if s != "AB" { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn main() -> i32 {
+    let mut a = alloc.fixed(2);
+    let result = recover(&mut a);
+    alloc.finish(a);
+    return if std.is_ok(&result) { 0 } else { 1 };
+}
+```
+
+<!-- owned-string-result: recovery -->
+```json
+{"profiles": ["hosted", "freestanding"], "exit": 0, "stdout": "", "stderr": ""}
+```
+
+出力はなく、終了コードは0です。確保できない失敗は `Result` で扱えます。負の容量・増分や確保元の不一致は停止します。容量内の追加・空文字列の追加・増分0でも、確保元を照合する同長の `resize` を1回呼びます。利用者のローカル `alloc.cyt` の型・trait は同梱版と別で、その allocator は同梱 `string` に渡せません。[回数と型の詳細](STD.md#所有文字列)を参照してください。
+
+バイト列としての出力は[実行例](STD.md#所有文字列を出力する)のように `io.print_bytes(&s.bytes)` を使います。所有文字列を `io.print`・`io.println` へ直接渡すことや、`io.Print` の実装は提供しません。
 
 ### 借用文字列
 
@@ -4318,7 +4478,25 @@ fn main() -> i32 {
 
 既存の変数や関数、モジュールなどに予約名 `strview` を使っている場合は、宣言と参照をまとめて `view_text` などに改名してください。フィールド名には引き続き使えます。
 
-`strview` は通常の関数・汎用関数・メソッドの仮引数の型に書けます。借用名をそのまま渡し、呼び出し先からも転送できます。変数へのコピー、複合値への格納、無名関数への捕捉、参照の取得、型引数への指定はできません。次のように `str` として返すこともできません。借用中に必要な判定を済ませ、その結果を返します。
+`strview` は通常の関数・汎用関数・メソッドの仮引数の型に書けます。借用名をそのまま渡し、呼び出し先からも転送できます。値渡しの仮引数には、文字列リテラルや `str` の値（変数、関数の戻り値、条件式を含む）も直接渡せます。これは従来の [str-operations の実引数規則](../.kiro/specs/str-operations/requirements.md)を広げたものです。全バイトをコピーせず渡し、実引数は左から各1回評価します。元の `str` 変数の借用は作らず、同じ呼び出しで `&mut s` と `s` を渡す場合も通常の値渡しの規則に従います。
+
+<!-- str-example: direct -->
+```cytlus
+fn byte_count(t: strview) -> i64 { return t.len; }
+fn make() -> str { return "あ"; }
+fn main() -> i32 {
+    let s = "A\0B";
+    if byte_count("é") != 2 || byte_count(s) != 3 ||
+        byte_count(make()) != 3 || byte_count(if true { "a" } else { "bc" }) != 1 {
+        return 1;
+    }
+    return 0;
+}
+```
+
+この例の終了コードは0です。未確定の型仮引数へ渡す場合は従来どおり `str` と推論し、`strview` へは変換しません。受け手の `strview` は引き続き借用文字列として扱います。
+
+変数へのコピー、複合値への格納、無名関数への捕捉、参照の取得、型引数への指定はできません。次のように `str` として返すこともできません。借用中に必要な判定を済ませ、その結果を返します。
 
 <!-- str-example: return -->
 ```cytlus
@@ -5766,7 +5944,7 @@ fn main() -> i32 {
 ### 今後の予定
 
 - Phase 3: 外部Cとの生ポインター、固定幅整数・Cの整数型・`#[repr(C)]` struct・不透明型以外の参照の境界、ビルドprofileの追加フラグ。外部C関数呼び出し、不透明なCハンドル、export、freestanding出力、モジュールと到達可能性解析は実装済み
-- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。[確保したバイト列](#確保したバイト列)は実装済み。所有する文字列、release時の境界検査無効化は後続。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
+- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。[確保したバイト列](#確保したバイト列)は実装済み。[所有文字列](#所有文字列)は実装済み。release時の境界検査無効化は後続。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
 - Phase 5: 単相enumと限定的matchは2026-11-22にmainへ統合済み。一般のpatternは実装・ローカル検証済み。正式承認とreleaseは保留中
 - Phase 6: トレイト、型引数付きstruct/enum、境界付き汎用関数、型の `impl`、メソッド呼び出しと型の関数のパス呼び出しは実装済み。[トレイトの利用ガイド](TRAITS.md)、[汎用関数の検証状況](../.kiro/specs/generic-functions/verification/task-9.md)
 

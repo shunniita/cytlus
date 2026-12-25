@@ -132,6 +132,8 @@ pub enum ReferenceArgumentKind {
     SharedSliceReborrow,
     BlockSlice,
     StrBytes,
+    OwnedStringView,
+    OwnedStringBytes,
     Subslice { source: SubsliceSource },
 }
 
@@ -140,6 +142,7 @@ pub enum SubsliceSource {
     Array { length: u64 },
     Slice { access: ReferenceAccess },
     StrBytes,
+    OwnedStringBytes,
     Block,
 }
 
@@ -1092,6 +1095,9 @@ pub struct BodyAnalysis {
     pub(crate) constants: std::collections::HashMap<Span, crate::semantic::const_eval::ConstantUse>,
     pub(crate) fixed_sites: std::collections::HashMap<Span, crate::semantic::FixedSite>,
     pub(crate) block_accesses: std::collections::HashMap<Span, BlockAccess>,
+    pub(crate) string_accesses: Vec<(Span, StringAccess)>,
+    pub(crate) string_substrings: Vec<(Span, StringSubstring)>,
+    pub(crate) string_comparisons: Vec<(Span, StringComparison)>,
     pub parent: Option<BodyId>,
     pub standard_result: Option<StandardResult>,
     pub standard_propagation: Option<StandardPropagation>,
@@ -1350,6 +1356,32 @@ pub enum BoundsLength {
     Block(Span),
 }
 
+/// 所有文字列の部分借用で順に評価する入力位置です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) struct StringSubstring {
+    pub base: Span,
+    pub start: Span,
+    pub end: Span,
+}
+
+/// 同梱の所有文字列を読み出す式の種別です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum StringAccess {
+    Length,
+    Capacity,
+    Element,
+}
+
+impl StringAccess {
+    pub(crate) fn quantity(self) -> &'static str {
+        match self {
+            Self::Length => "length",
+            Self::Capacity => "capacity",
+            Self::Element => "byte",
+        }
+    }
+}
+
 /// 同梱の `alloc.Block` の内部に触れる式の種別です。
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub(crate) enum BlockAccess {
@@ -1577,6 +1609,12 @@ impl StructSchema {
     pub fn field(&self, name: &str) -> Option<&ResolvedStructField> {
         self.fields.iter().find(|field| field.name == name)
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StringComparison {
+    Equality,
+    Ordering,
 }
 
 #[cfg(test)]
@@ -2139,10 +2177,4 @@ mod tests {
             }
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum StringComparison {
-    Equality,
-    Ordering,
 }

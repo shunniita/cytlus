@@ -1,0 +1,42 @@
+import string;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+struct Holder { text: string.String, len: i64, capacity: i64, block: i64, cytlus_alloc_block_len: i64 }
+fn shared(s: &string.String) { note(s.len); note(s.capacity); }
+fn mutable(s: &mut string.String) { note(s.len); note(s.capacity); }
+fn cycle(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> {
+    let mut s = string.create(&mut a, 4)?;
+    note(s.len); note(s.capacity);
+    string.push(&mut a, &mut s, "A\0é")?;
+    note(s.len); note(s.capacity);
+    string.push_char(&mut a, &mut s, '界')?;
+    let mut h = Holder { text: s, len: 9, capacity: 11, block: 13, cytlus_alloc_block_len: 0 };
+    note(h.text.len); note(h.text.capacity);
+    shared(&h.text);
+    string.clear(&mut h.text);
+    note(h.text.len); note(h.text.capacity);
+    mutable(&mut h.text);
+    string.push(&mut a, &mut h.text, "xy")?;
+    note(h.text.len); note(h.text.capacity);
+    note(h.len); note(h.capacity); note(h.block);
+    let Holder { text: returned, .. } = h;
+    string.free(&mut a, returned);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+#[export] fn run_case(mode: i64) -> i32 {
+    let mut a = alloc.fixed(32);
+    if mode == 1 {
+        match (a.alloc(0)) {
+            std.Result::Ok(b) => { note(b[0] as i64); a.free(b); },
+            std.Result::Err(_) => { return 22; },
+        };
+    } else {
+        match (cycle(&mut a)) {
+            std.Result::Ok(_) => {},
+            std.Result::Err(_) => { return 23; },
+        };
+    }
+    alloc.finish(a);
+    return 7;
+}

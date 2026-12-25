@@ -1,0 +1,73 @@
+import string;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+
+#[move] struct Wrapper { inner: alloc.Fixed }
+impl alloc.Allocator for Wrapper {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) { note(b.len); self.inner.free(b); }
+}
+struct Inner { text: string.String }
+struct Outer { inner: Inner, tag: i64 }
+fn keep<T>(s: T) -> T { return s; }
+fn make<A: alloc.Allocator>(a: &mut A, fail: bool) -> std.Result<string.String, alloc.Error> {
+    let mut s = string.create(&mut a, 4)?;
+    errdefer string.free(&mut a, s);
+    string.push(&mut a, &mut s, "A\0B")?;
+    if fail { return std.Result::<string.String, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    return std.Result::<string.String, alloc.Error>::Ok(s);
+}
+fn deferred<A: alloc.Allocator>(a: &mut A, fail: bool) -> std.Result<Unit, alloc.Error> {
+    let mut s = make(&mut a, false)?;
+    defer string.free(&mut a, s);
+    string.inspect(&s);
+    if fail { string.reserve(&mut a, &mut s, 5)?; }
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+#[export] fn run_case(mode: i64) -> i32 {
+    let mut a = Wrapper { inner: alloc.fixed(4) };
+    if mode == 4 {
+        match (a.alloc(0)) {
+            std.Result::Ok(b) => { note(b[b.len] as i64); a.free(b); return 22; },
+            std.Result::Err(_) => { return 23; },
+        };
+    }
+    if mode < 2 || mode == 5 {
+        match (make(&mut a, mode == 1)) {
+            std.Result::Ok(s) => {
+                if mode == 5 {
+                    let returned = keep(s);
+                    string.inspect(&returned);
+                    string.free(&mut a, returned);
+                } else {
+                    let x = Outer { inner: Inner { text: s }, tag: 17 };
+                    let moved = keep(x);
+                    let Outer { inner: Inner { text: returned }, tag: tag } = moved;
+                    note(tag);
+                    string.inspect(&returned);
+                    string.free(&mut a, returned);
+                }
+            },
+            std.Result::Err(_) => { note(80); },
+        };
+    } else {
+        match (deferred(&mut a, mode == 3)) {
+            std.Result::Ok(_) => { note(70); },
+            std.Result::Err(_) => { note(80); },
+        };
+    }
+    // Reusing every byte and finishing the allocator proves cleanup happened exactly once.
+    match (a.alloc(4)) {
+        std.Result::Ok(b) => { note(90); a.free(b); },
+        std.Result::Err(_) => { return 21; },
+    };
+    let Wrapper { inner: original } = a;
+    alloc.finish(original);
+    return 7;
+}

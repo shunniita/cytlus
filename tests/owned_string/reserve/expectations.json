@@ -1,0 +1,508 @@
+{
+  "normal": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "20 0 4 20 65 0 66 67 20 0 1 20 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "20 0 4 20 65 0 66 67 20 0 1 20 90 10 ",
+      "stderr": ""
+    }
+  },
+  "zero": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "10 0 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "10 0 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    }
+  },
+  "spare": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "10 0 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "10 0 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    }
+  },
+  "fallback": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "20 11 0 4 11 65 0 66 67 11 0 1 11 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "20 11 0 4 11 65 0 66 67 11 0 1 11 90 10 ",
+      "stderr": ""
+    }
+  },
+  "oom": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "20 11 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "20 11 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    }
+  },
+  "exact-oom": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "20 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "20 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    }
+  },
+  "need-above-double": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "101 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "101 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    }
+  },
+  "sum-max": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "9223372036854775807 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "9223372036854775807 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    }
+  },
+  "sum-overflow": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "10 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "10 1 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    }
+  },
+  "negative": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "same-length-err": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "10 0 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "10 0 4 10 65 0 66 67 10 0 1 10 90 10 ",
+      "stderr": ""
+    }
+  },
+  "bounds": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "20 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "20 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "first-err-short": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "20 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "20 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "retry-ok-short": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "20 11 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "20 11 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "retry-err-short": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "20 11 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "20 11 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "first-ok-insufficient": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "20 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "20 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "retry-ok-insufficient": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "20 11 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "20 11 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "same-ok-short": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "same-err-short": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "overflow-ok-short": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "overflow-err-short": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "same-err-under-need": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "same-ok-under-need": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "empty": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "0 0 0 0 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "0 0 0 0 ",
+      "stderr": ""
+    }
+  },
+  "empty-growth": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "1 0 0 1 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "1 0 0 1 ",
+      "stderr": ""
+    }
+  },
+  "wrong-zero": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "71 10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "wrong-spare": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "71 10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "wrong-growth": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 20 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "71 20 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "wrong-negative": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "71 10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "wrong-overflow": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "71 10 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "rewrap": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "20 0 4 20 65 0 66 67 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "20 0 4 20 65 0 66 67 ",
+      "stderr": ""
+    }
+  },
+  "heap": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "20 0 4 20 65 0 66 67 20 0 1 20 90 10 ",
+      "stderr": ""
+    }
+  },
+  "heap-same-value": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "0 4 20 65 0 66 67 ",
+      "stderr": ""
+    }
+  },
+  "double-below-half": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "9223372036854775806 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "9223372036854775806 ",
+      "stderr": ""
+    }
+  },
+  "double-saturates": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "9223372036854775807 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "9223372036854775807 ",
+      "stderr": ""
+    }
+  },
+  "saturated-exact": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "9223372036854775807 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "9223372036854775807 ",
+      "stderr": ""
+    }
+  },
+  "target-size-over": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "4294967296 1 4 10 65 0 66 67 1 ",
+      "stderr": ""
+    }
+  },
+  "target-size-edge": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "4294967295 1 4 10 65 0 66 67 2 ",
+      "stderr": ""
+    }
+  },
+  "fixed-heap-zero": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "fixed-heap-spare": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "fixed-heap-growth": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 20 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "fixed-heap-negative": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "fixed-heap-overflow": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-fixed-zero": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-fixed-spare": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-fixed-growth": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 20 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-fixed-negative": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-fixed-overflow": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 10 ",
+      "stderr": "hosted-abort"
+    }
+  }
+}

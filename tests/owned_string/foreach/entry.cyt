@@ -1,0 +1,54 @@
+import string; import alloc; import std;
+extern "C" fn note(value: i64);
+struct Holder { text: string.String, other: i64 }
+fn plain(s: str) { for c in s { note((c as u32) as i64); } note(-1); }
+fn owned(s: &string.String) { for c in s { note((c as u32) as i64); } note(-1); }
+fn fail() -> std.Result<Unit,alloc.Error> { return std.Result::<Unit,alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+fn cleanup(a: &mut alloc.Fixed,s: string.String) { string.free(&mut a,s); note(9002); }
+fn exits(a: &mut alloc.Fixed,mode: i64) -> std.Result<Unit,alloc.Error> {
+    let mut s = string.create(&mut a,16)?;
+    string.push(&mut a,&mut s,"abc")?;
+    defer cleanup(&mut a,s);
+    defer note(9001);
+    for c in s {
+        defer note((c as u32) as i64);
+        if mode == 1 { continue; }
+        if mode == 2 { break; }
+        if mode == 3 { return std.Result::<Unit,alloc.Error>::Ok(()); }
+        if mode == 4 { fail()?; }
+    }
+    string.clear(&mut s);
+    string.push(&mut a,&mut s,"Z")?;
+    for c in s { note((c as u32) as i64); }
+    return std.Result::<Unit,alloc.Error>::Ok(());
+}
+fn cycle(a: &mut alloc.Fixed) -> std.Result<Unit,alloc.Error> {
+    let mut s = string.create(&mut a,40)?;
+    owned(&s); plain("");
+    string.push(&mut a,&mut s,"A\0e\u{0301}\u{1F600}")?;
+    owned(&s); plain("A\0e\u{0301}\u{1F600}");
+    let mut h = Holder { text: s, other: 0 };
+    for c in h.text { h.other += 1; }
+    note(h.other);
+    string.clear(&mut h.text);
+    for c in h.text { note(999); }
+    note(-2);
+    string.push_char(&mut a,&mut h.text,'界')?;
+    for c in h.text { note((c as u32) as i64); }
+    let Holder { text: value, .. } = h;
+    string.free(&mut a,value);
+    for mode in 0i64..5i64 {
+        match (exits(&mut a,mode)) { std.Result::Ok(_) => { note(1); }, std.Result::Err(_) => { note(2); }, };
+    }
+    return std.Result::<Unit,alloc.Error>::Ok(());
+}
+#[export] fn run_case(mode: i64) -> i32 {
+    let mut a = alloc.fixed(40);
+    if mode == 1 {
+        match (a.alloc(0)) { std.Result::Ok(b) => { note(b[0] as i64); a.free(b); }, std.Result::Err(_) => { return 22; }, };
+    } else {
+        match (cycle(&mut a)) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 23; }, };
+    }
+    alloc.finish(a);
+    return 7;
+}

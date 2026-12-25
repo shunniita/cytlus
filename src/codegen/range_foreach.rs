@@ -23,10 +23,27 @@ impl CodeGenerator<'_> {
             let snapshot = self.temp_for(snapshot).to_string();
             let index = self.temp_for(index).to_string();
             let binding = self.temp_for(plan.binding.key).to_string();
-            let value = in_context(
-                self.evaluate_expression(expression),
-                CExprContext::AssignmentValue,
-            );
+            let owned = self.validated.owned_string_type().is_some_and(|id| {
+                self.body().foreach_sources().iter().any(|(owner, ty)| {
+                    *owner == site && *ty == crate::types::ResolvedType::Struct(id)
+                })
+            });
+            let value = if owned {
+                let access = self.render_place_access(expression, std::iter::empty(), &[]);
+                assert!(
+                    access.prefix.is_empty(),
+                    "text place has no pending captures"
+                );
+                in_context(
+                    self.owned_string_view(access.address()),
+                    CExprContext::AssignmentValue,
+                )
+            } else {
+                in_context(
+                    self.evaluate_expression(expression),
+                    CExprContext::AssignmentValue,
+                )
+            };
             let names = self.names.string_names();
             let len = names.len.clone();
             let next = names.next_char.as_ref().expect("text decoder").clone();

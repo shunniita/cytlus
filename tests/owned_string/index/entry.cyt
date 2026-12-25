@@ -1,0 +1,65 @@
+import string;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+struct Holder { text: string.String }
+fn shared(s: &string.String) { note(s[0] as i64); }
+fn mutable(s: &mut string.String) { note(s[0] as i64); }
+fn generic<T>(s: &string.String, tag: T) -> T { note(s[0] as i64); return tag; }
+fn marker() -> i64 { note(91); return 0; }
+fn choose() -> std.Result<i64, alloc.Error> {
+    note(92); return std.Result::<i64, alloc.Error>::Ok(1);
+}
+fn later() { note(93); }
+fn sink(byte: u8, ignored: Unit) { ignored; note(byte as i64); }
+fn free_constant<A: alloc.Allocator>(a: &mut A, s: string.String) {
+    sink(s[0], string.free(&mut a, s));
+}
+fn free_dynamic<A: alloc.Allocator>(a: &mut A, s: string.String) {
+    sink(s[marker()], string.free(&mut a, s));
+}
+fn release<A: alloc.Allocator>(a: &mut A) -> std.Result<Unit, alloc.Error> {
+    let mut first = string.create(&mut a, 4)?;
+    string.push(&mut a, &mut first, "A")?;
+    free_constant(&mut a, first);
+    let mut second = string.create(&mut a, 4)?;
+    string.push(&mut a, &mut second, "Z")?;
+    free_dynamic(&mut a, second);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+fn cycle(a: &mut alloc.Fixed, mode: i64) -> std.Result<Unit, alloc.Error> {
+    let capacity = if mode == 9 { 0i64 } else { 16i64 };
+    let mut s = string.create(&mut a, capacity)?;
+    if mode == 9 { note(s[0] as i64); }
+    if mode == 2 { note(s[0] as i64); }
+    string.push(&mut a, &mut s, "A\0e\u{0301}😀")?;
+    if mode == 1 { note(s[9] as i64); }
+    if mode == 3 { string.clear(&mut s); note(s[0] as i64); }
+    if mode == 4 { let n = 0 - 1; note(s[n] as i64); }
+    if mode == 5 { let n = 18446744073709551615u64; note(s[n] as i64); }
+    if mode == 6 { let n = 9i64; note(s[n] as i64); }
+    if mode == 7 { let n = 9u64; note(s[n] as i64); }
+    if mode == 8 { sink(s[9], later()); }
+    note(s[0i8] as i64); note(s[1i16] as i64);
+    note(s[2i32] as i64); note(s[3i64] as i64);
+    note(s[4u8] as i64); note(s[5u16] as i64);
+    note(s[6u32] as i64); note(s[7u64] as i64);
+    note(s[8] as i64); note(s[marker()] as i64);
+    let mut h = Holder { text: s };
+    shared(&h.text); mutable(&mut h.text);
+    generic::<i32>(&h.text, 0); generic::<bool>(&h.text, true);
+    note(h.text[choose()?] as i64);
+    let Holder { text: returned } = h;
+    string.free(&mut a, returned);
+    release(&mut a)?;
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+#[export] fn run_case(mode: i64) -> i32 {
+    let mut a = alloc.fixed(128);
+    match (cycle(&mut a, mode)) {
+        std.Result::Ok(_) => {},
+        std.Result::Err(_) => { return 23; },
+    };
+    alloc.finish(a);
+    return 7;
+}

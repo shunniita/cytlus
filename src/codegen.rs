@@ -15,6 +15,7 @@ mod extern_calls;
 mod floats;
 mod io;
 mod iterator_foreach;
+mod owned_string;
 mod propagation;
 mod range_foreach;
 mod runtime;
@@ -52,6 +53,7 @@ struct CallStage<'a> {
 struct InfixRenderStep<'a> {
     site: Span,
     operator: &'a str,
+    owned_operands: [bool; 2],
     unit_equality: bool,
     sequenced_helper: Option<&'a str>,
 }
@@ -649,9 +651,13 @@ impl<'a> CodeGenerator<'a> {
             .filter(|(plan, _)| self.keeps_plan(SemanticModel::saturating_operation_sites, plan))
             .collect();
         let string_needs = StringHelperNeeds {
-            next_char: self
-                .kept_uses(SemanticModel::foreach_sources)
-                .any(|ty| matches!(ty, ResolvedType::Str | ResolvedType::StrView)),
+            next_char: self.kept_uses(SemanticModel::foreach_sources).any(|ty| {
+                matches!(ty, ResolvedType::Str | ResolvedType::StrView)
+                    || self
+                        .validated
+                        .owned_string_type()
+                        .is_some_and(|id| *ty == ResolvedType::Struct(id))
+            }),
             eq: self
                 .validated
                 .body_uses(|body| {
@@ -719,6 +725,7 @@ impl<'a> CodeGenerator<'a> {
             || string_needs.at_signed
             || string_needs.at_unsigned
             || string_needs.c_string
+            || self.keep_set.owned_string_needs().needs_checked_next_char
             || !self.names.extern_length_checks().is_empty()
             || self.keep_set.alloc_needs().trap();
         let trap_name = needs_trap.then(|| self.names.trap().to_string());
@@ -895,6 +902,7 @@ impl<'a> CodeGenerator<'a> {
 
     fn generate_declarations(&mut self) -> Vec<(FunctionId, &'a FunctionDef)> {
         self.generate_type_definitions();
+        self.emit_helper_section("// Owned String Support", &self.owned_string_view_helper());
         self.emit_helper_section("// Allocator Support", &self.alloc_support());
 
         if let Some(slice) = self
@@ -2713,6 +2721,12 @@ impl<'a> CodeGenerator<'a> {
                             frames.push(Frame::Finish(InfixRenderStep {
                                 site,
                                 operator,
+                                owned_operands: [left, right].map(|operand| {
+                                    self.validated.owned_string_type().is_some_and(|ty| {
+                                        self.expression_type(operand.span())
+                                            == Some(&ResolvedType::Struct(ty))
+                                    })
+                                }),
                                 unit_equality: self.is_unit_equality(operand),
                                 sequenced_helper,
                             }));
@@ -3055,6 +3069,7 @@ impl<'a> CodeGenerator<'a> {
         let InfixRenderStep {
             site,
             operator,
+            owned_operands,
             unit_equality,
             sequenced_helper,
         } = *step;
@@ -3073,6 +3088,20 @@ impl<'a> CodeGenerator<'a> {
             }
             .as_deref()
             .expect("a string comparison implies its helper");
+            let [left, right] =
+                [(left, owned_operands[0]), (right, owned_operands[1])].map(|(value, owned)| {
+                    if owned {
+                        self.owned_string_view(
+                            sequencing::AccessRender {
+                                prefix: Vec::new(),
+                                rooted_tail: value,
+                            }
+                            .address(),
+                        )
+                    } else {
+                        value
+                    }
+                });
             let lhs = in_context(left, AssignmentValue);
             let rhs = in_context(right, AssignmentValue);
             let call = format!("{helper}({lhs}, {rhs})");
@@ -3137,22 +3166,32 @@ impl<'a> CodeGenerator<'a> {
             })
     }
 
-    fn member_name<'s>(&'s self, access: Span, object: &Expression, member: &'s str) -> &'s str {
-        if self.is_slice_parameter(object) {
-            self.names.slice_members().1
+    fn member_name<'s>(
+        &'s self,
+        access: Span,
+        object: &Expression,
+        member: &'s str,
+    ) -> std::borrow::Cow<'s, str> {
+        use std::borrow::Cow::Borrowed;
+        if let Some(member) = self.owned_string_member(access) {
+            member
+        } else if self.is_slice_parameter(object) {
+            Borrowed(self.names.slice_members().1)
         } else if self
             .current_body
             .and_then(|body| self.validated.block_access(body, access))
             == Some(BlockAccess::Length)
         {
-            &self.block_members().len
+            Borrowed(&self.block_members().len)
         } else if self.body().strings().is_length(access) {
-            &self.names.string_names().len
+            Borrowed(&self.names.string_names().len)
         } else if member.bytes().all(|byte| byte.is_ascii_digit()) {
-            self.names
-                .tuple_member(member.parse().expect("typed tuple index must fit usize"))
+            Borrowed(
+                self.names
+                    .tuple_member(member.parse().expect("typed tuple index must fit usize")),
+            )
         } else {
-            self.names.c_name(member, NamePosition::Member)
+            Borrowed(self.names.c_name(member, NamePosition::Member))
         }
     }
 
@@ -3176,7 +3215,17 @@ impl<'a> CodeGenerator<'a> {
         let helper = helper
             .as_deref()
             .expect("a string index implies its range-check helper");
-        let object = object();
+        let mut object = object();
+        if self.validated.string_access(self.body_context(), access)
+            == Some(crate::types::StringAccess::Element)
+        {
+            let view = &names
+                .owned_view
+                .as_ref()
+                .expect("owned index has a view helper")
+                .helper;
+            object = format!("{view}(&({object}))");
+        }
         let index =
             self.expression_in_with(index, CExprContext::AssignmentValue, replacements, true);
         Some(CExpr {

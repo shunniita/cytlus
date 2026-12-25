@@ -97,7 +97,8 @@ impl CodeGenerator<'_> {
                 expression_at(expression, projection.site).expect("validated iterator projection");
             let member = match (&projection.kind, access) {
                 (IteratorProjectionKind::Field(field), Expression::MemberAccess { object, .. }) => {
-                    self.member_name(projection.site, object, field).to_owned()
+                    self.member_name(projection.site, object, field)
+                        .into_owned()
                 }
                 (
                     IteratorProjectionKind::Index { value, bounds, .. },

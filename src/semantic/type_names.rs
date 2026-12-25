@@ -168,70 +168,6 @@ fn check_name(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{lexer::Lexer, parser::Parser};
-
-    #[test]
-    fn only_admitted_declarations_contribute_type_names() {
-        for (suffix, rules) in [
-            ("", NameRules::Concrete),
-            ("struct Template<T> {}", NameRules::Generic),
-        ] {
-            let source = format!(
-                "const P: i32 = 1; struct P {{}} impl P {{ fn f(p: Self) {{}} }}
-                 enum Chosen {{ Variant }} struct Chosen {{}} struct Chosen {{}} {suffix}"
-            );
-            let mut parser = Parser::new(Lexer::new(source));
-            let program = parser.parse_program();
-            assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
-
-            let mut conflicts = Vec::new();
-            let constants =
-                const_eval::ConstIndex::collect_name_conflicts(&program, &mut conflicts);
-            let names = TypeNames::collect(&program, &constants, rules);
-            assert!(!names.names.contains_key(&(ModuleId(0), "P".to_owned())));
-            assert_eq!(
-                names.names[&(ModuleId(0), "Chosen".to_owned())],
-                NamedTypeDeclId::Struct(1)
-            );
-            assert_eq!(names.structs[0].status, NameStatus::ConstantConflict);
-            assert!(names.structs[0].diagnostics.is_empty());
-            assert_eq!(names.enums[0].status, NameStatus::Rejected);
-            assert_eq!(names.structs[2].status, NameStatus::Duplicate);
-            assert!(
-                !constants
-                    .type_impl_headers
-                    .ignores(program.impls[0].self_type.span())
-            );
-
-            let actual = analyze_for_compilation(&program, None).err().unwrap();
-            let expected = [
-                (
-                    "struct name `P` conflicts with constant name `P`",
-                    program.structs[0].name.token.span,
-                ),
-                (
-                    "enum name `Chosen` conflicts with struct name `Chosen`",
-                    program.enums[0].name.token.span,
-                ),
-                (
-                    "duplicate struct declaration `Chosen`",
-                    program.structs[2].name.token.span,
-                ),
-            ];
-            assert_eq!(
-                actual
-                    .iter()
-                    .map(|d| (d.message.as_str(), d.span))
-                    .collect::<Vec<_>>(),
-                expected
-            );
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(super) struct OpaqueNames {
     pub(super) names: HashMap<(ModuleId, String), crate::types::OpaqueTypeId>,
@@ -336,5 +272,69 @@ impl OpaqueNames {
             }
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{lexer::Lexer, parser::Parser};
+
+    #[test]
+    fn only_admitted_declarations_contribute_type_names() {
+        for (suffix, rules) in [
+            ("", NameRules::Concrete),
+            ("struct Template<T> {}", NameRules::Generic),
+        ] {
+            let source = format!(
+                "const P: i32 = 1; struct P {{}} impl P {{ fn f(p: Self) {{}} }}
+                 enum Chosen {{ Variant }} struct Chosen {{}} struct Chosen {{}} {suffix}"
+            );
+            let mut parser = Parser::new(Lexer::new(source));
+            let program = parser.parse_program();
+            assert!(parser.diagnostics.is_empty(), "{:?}", parser.diagnostics);
+
+            let mut conflicts = Vec::new();
+            let constants =
+                const_eval::ConstIndex::collect_name_conflicts(&program, &mut conflicts);
+            let names = TypeNames::collect(&program, &constants, rules);
+            assert!(!names.names.contains_key(&(ModuleId(0), "P".to_owned())));
+            assert_eq!(
+                names.names[&(ModuleId(0), "Chosen".to_owned())],
+                NamedTypeDeclId::Struct(1)
+            );
+            assert_eq!(names.structs[0].status, NameStatus::ConstantConflict);
+            assert!(names.structs[0].diagnostics.is_empty());
+            assert_eq!(names.enums[0].status, NameStatus::Rejected);
+            assert_eq!(names.structs[2].status, NameStatus::Duplicate);
+            assert!(
+                !constants
+                    .type_impl_headers
+                    .ignores(program.impls[0].self_type.span())
+            );
+
+            let actual = analyze_for_compilation(&program, None).err().unwrap();
+            let expected = [
+                (
+                    "struct name `P` conflicts with constant name `P`",
+                    program.structs[0].name.token.span,
+                ),
+                (
+                    "enum name `Chosen` conflicts with struct name `Chosen`",
+                    program.enums[0].name.token.span,
+                ),
+                (
+                    "duplicate struct declaration `Chosen`",
+                    program.structs[2].name.token.span,
+                ),
+            ];
+            assert_eq!(
+                actual
+                    .iter()
+                    .map(|d| (d.message.as_str(), d.span))
+                    .collect::<Vec<_>>(),
+                expected
+            );
+        }
     }
 }

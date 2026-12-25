@@ -1,0 +1,173 @@
+{
+  "normal": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "0 4 3 4 65 0 66 0 4 1 4 90 4 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "0 4 3 4 65 0 66 0 4 1 4 90 4 ",
+      "stderr": ""
+    }
+  },
+  "wrapper": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "4 0 4 3 4 65 0 66 0 4 1 4 90 4 4 4 4 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "4 0 4 3 4 65 0 66 0 4 1 4 90 4 4 4 4 ",
+      "stderr": ""
+    }
+  },
+  "zero": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "0 0 0 0 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "0 0 0 0 ",
+      "stderr": ""
+    }
+  },
+  "negative": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "oom": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "12 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "12 ",
+      "stderr": ""
+    }
+  },
+  "bounds": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "4 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "4 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "live-limit": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "wrong-free": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "13 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "13 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "wrong-zero-free": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "13 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "13 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "heap": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "0 4 3 4 65 0 66 0 4 1 4 90 4 ",
+      "stderr": ""
+    }
+  },
+  "heap-zero": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "0 0 0 0 ",
+      "stderr": ""
+    }
+  },
+  "heap-wrapper": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "4 0 4 3 4 65 0 66 0 4 1 4 90 4 4 4 4 ",
+      "stderr": ""
+    }
+  },
+  "heap-oom": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "12 1 ",
+      "stderr": ""
+    }
+  },
+  "size-limit": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "12 0 ",
+      "stderr": ""
+    }
+  },
+  "size-edge": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "12 1 ",
+      "stderr": ""
+    }
+  },
+  "heap-negative": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    }
+  },
+  "fixed-to-heap": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "13 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-to-fixed": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "13 ",
+      "stderr": "hosted-abort"
+    }
+  }
+}

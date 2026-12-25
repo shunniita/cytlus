@@ -27,7 +27,21 @@ impl CodeGenerator<'_> {
                     (start, &sub.start, "i64"),
                     (end, &sub.end, "i64"),
                 ] {
-                    let value = self.generate_initializer(expr);
+                    let value = if expr.span() == place.span()
+                        && self
+                            .validated
+                            .string_substring(self.current_body.unwrap(), name.token.span)
+                            .is_some()
+                    {
+                        let access = self.render_place_access(place, std::iter::empty(), &[]);
+                        assert!(
+                            access.prefix.is_empty(),
+                            "substring place has no pending captures"
+                        );
+                        self.owned_string_view(access.address()).text
+                    } else {
+                        self.generate_initializer(expr)
+                    };
                     self.emit(&format!("const {kind} {local} = {value};"));
                 }
                 self.emit(&format!("{ty} {};", sub.view));

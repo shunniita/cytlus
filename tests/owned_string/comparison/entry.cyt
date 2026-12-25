@@ -1,0 +1,188 @@
+import string; import alloc; import std;
+extern "C" fn note(value: i64);
+struct Holder { text: string.String }
+fn bit(b: bool) { if b { note(1); } else { note(0); } }
+fn matrix(left: &string.String, right: &string.String, pl: str, pr: str, vl: strview, vr: strview) {
+    bit(pl == pr);
+    bit(pl != pr);
+    bit(pl < pr);
+    bit(pl <= pr);
+    bit(pl > pr);
+    bit(pl >= pr);
+    bit(pl == vr);
+    bit(pl != vr);
+    bit(pl < vr);
+    bit(pl <= vr);
+    bit(pl > vr);
+    bit(pl >= vr);
+    bit(pl == right);
+    bit(pl != right);
+    bit(pl < right);
+    bit(pl <= right);
+    bit(pl > right);
+    bit(pl >= right);
+    bit(vl == pr);
+    bit(vl != pr);
+    bit(vl < pr);
+    bit(vl <= pr);
+    bit(vl > pr);
+    bit(vl >= pr);
+    bit(vl == vr);
+    bit(vl != vr);
+    bit(vl < vr);
+    bit(vl <= vr);
+    bit(vl > vr);
+    bit(vl >= vr);
+    bit(vl == right);
+    bit(vl != right);
+    bit(vl < right);
+    bit(vl <= right);
+    bit(vl > right);
+    bit(vl >= right);
+    bit(left == pr);
+    bit(left != pr);
+    bit(left < pr);
+    bit(left <= pr);
+    bit(left > pr);
+    bit(left >= pr);
+    bit(left == vr);
+    bit(left != vr);
+    bit(left < vr);
+    bit(left <= vr);
+    bit(left > vr);
+    bit(left >= vr);
+    bit(left == right);
+    bit(left != right);
+    bit(left < right);
+    bit(left <= right);
+    bit(left > right);
+    bit(left >= right);
+    bit(left == left);
+    bit(left != left);
+    bit(left < left);
+    bit(left <= left);
+    bit(left > left);
+    bit(left >= left);
+    if left.len < 0 || right.len < 0 { note(99); }
+}
+fn shared(s: &string.String) { bit(s == s); bit(s != s); bit(s < s); bit(s <= s); bit(s > s); bit(s >= s); }
+fn mutable(s: &mut string.String) { bit(s == s); bit(s != s); bit(s < s); bit(s <= s); bit(s > s); bit(s >= s); }
+fn field(h: &Holder) { bit(h.text == h.text); bit(h.text != h.text); bit(h.text < h.text); bit(h.text <= h.text); bit(h.text > h.text); bit(h.text >= h.text); }
+fn mutable_field(h: &mut Holder) { bit(h.text == h.text); bit(h.text != h.text); bit(h.text < h.text); bit(h.text <= h.text); bit(h.text > h.text); bit(h.text >= h.text); }
+fn pair(a: &mut alloc.Fixed, pl: str, pr: str) -> std.Result<Unit,alloc.Error> {
+    let mut left = string.create(&mut a,24)?;
+    let mut right = string.create(&mut a,24)?;
+    string.push(&mut a,&mut left,pl)?; string.push(&mut a,&mut right,pr)?;
+    matrix(&left,&right,pl,pr,pl,pr);
+    string.free(&mut a,left); string.free(&mut a,right);
+    return std.Result::<Unit,alloc.Error>::Ok(());
+}
+fn after(b: bool, ignored: Unit) { ignored; bit(b); }
+fn free_and_note<A: alloc.Allocator>(a: &mut A,s: string.String) { note(91); string.free(&mut a,s); }
+fn release<A: alloc.Allocator>(a: &mut A) -> std.Result<Unit,alloc.Error> {
+    let mut s = string.create(&mut a,16)?;
+    string.push(&mut a,&mut s,"A\0B")?;
+    after(s == "A\0B",free_and_note(&mut a,s));
+    let mut second = string.create(&mut a,16)?;
+    string.push(&mut a,&mut second,"A\0B")?;
+    after("A\0C" > second,free_and_note(&mut a,second));
+    return std.Result::<Unit,alloc.Error>::Ok(());
+}
+fn cycle(a: &mut alloc.Fixed) -> std.Result<Unit,alloc.Error> {
+    pair(&mut a,"","")?;
+    pair(&mut a,"","A")?;
+    pair(&mut a,"","A\0")?;
+    pair(&mut a,"","A\0B")?;
+    pair(&mut a,"","AB")?;
+    pair(&mut a,"","B")?;
+    pair(&mut a,"","e\u{301}")?;
+    pair(&mut a,"","\u{e9}")?;
+    pair(&mut a,"","\u{1f600}")?;
+    pair(&mut a,"A","")?;
+    pair(&mut a,"A","A")?;
+    pair(&mut a,"A","A\0")?;
+    pair(&mut a,"A","A\0B")?;
+    pair(&mut a,"A","AB")?;
+    pair(&mut a,"A","B")?;
+    pair(&mut a,"A","e\u{301}")?;
+    pair(&mut a,"A","\u{e9}")?;
+    pair(&mut a,"A","\u{1f600}")?;
+    pair(&mut a,"A\0","")?;
+    pair(&mut a,"A\0","A")?;
+    pair(&mut a,"A\0","A\0")?;
+    pair(&mut a,"A\0","A\0B")?;
+    pair(&mut a,"A\0","AB")?;
+    pair(&mut a,"A\0","B")?;
+    pair(&mut a,"A\0","e\u{301}")?;
+    pair(&mut a,"A\0","\u{e9}")?;
+    pair(&mut a,"A\0","\u{1f600}")?;
+    pair(&mut a,"A\0B","")?;
+    pair(&mut a,"A\0B","A")?;
+    pair(&mut a,"A\0B","A\0")?;
+    pair(&mut a,"A\0B","A\0B")?;
+    pair(&mut a,"A\0B","AB")?;
+    pair(&mut a,"A\0B","B")?;
+    pair(&mut a,"A\0B","e\u{301}")?;
+    pair(&mut a,"A\0B","\u{e9}")?;
+    pair(&mut a,"A\0B","\u{1f600}")?;
+    pair(&mut a,"AB","")?;
+    pair(&mut a,"AB","A")?;
+    pair(&mut a,"AB","A\0")?;
+    pair(&mut a,"AB","A\0B")?;
+    pair(&mut a,"AB","AB")?;
+    pair(&mut a,"AB","B")?;
+    pair(&mut a,"AB","e\u{301}")?;
+    pair(&mut a,"AB","\u{e9}")?;
+    pair(&mut a,"AB","\u{1f600}")?;
+    pair(&mut a,"B","")?;
+    pair(&mut a,"B","A")?;
+    pair(&mut a,"B","A\0")?;
+    pair(&mut a,"B","A\0B")?;
+    pair(&mut a,"B","AB")?;
+    pair(&mut a,"B","B")?;
+    pair(&mut a,"B","e\u{301}")?;
+    pair(&mut a,"B","\u{e9}")?;
+    pair(&mut a,"B","\u{1f600}")?;
+    pair(&mut a,"e\u{301}","")?;
+    pair(&mut a,"e\u{301}","A")?;
+    pair(&mut a,"e\u{301}","A\0")?;
+    pair(&mut a,"e\u{301}","A\0B")?;
+    pair(&mut a,"e\u{301}","AB")?;
+    pair(&mut a,"e\u{301}","B")?;
+    pair(&mut a,"e\u{301}","e\u{301}")?;
+    pair(&mut a,"e\u{301}","\u{e9}")?;
+    pair(&mut a,"e\u{301}","\u{1f600}")?;
+    pair(&mut a,"\u{e9}","")?;
+    pair(&mut a,"\u{e9}","A")?;
+    pair(&mut a,"\u{e9}","A\0")?;
+    pair(&mut a,"\u{e9}","A\0B")?;
+    pair(&mut a,"\u{e9}","AB")?;
+    pair(&mut a,"\u{e9}","B")?;
+    pair(&mut a,"\u{e9}","e\u{301}")?;
+    pair(&mut a,"\u{e9}","\u{e9}")?;
+    pair(&mut a,"\u{e9}","\u{1f600}")?;
+    pair(&mut a,"\u{1f600}","")?;
+    pair(&mut a,"\u{1f600}","A")?;
+    pair(&mut a,"\u{1f600}","A\0")?;
+    pair(&mut a,"\u{1f600}","A\0B")?;
+    pair(&mut a,"\u{1f600}","AB")?;
+    pair(&mut a,"\u{1f600}","B")?;
+    pair(&mut a,"\u{1f600}","e\u{301}")?;
+    pair(&mut a,"\u{1f600}","\u{e9}")?;
+    pair(&mut a,"\u{1f600}","\u{1f600}")?;
+    let mut s=string.create(&mut a,24)?;
+    string.push(&mut a,&mut s,"A\0B")?;
+    shared(&s); mutable(&mut s);
+    let mut h=Holder { text:s }; field(&h); mutable_field(&mut h);
+    string.clear(&mut h.text);
+    bit(h.text == ""); bit(h.text < "A");
+    let Holder { text:final_text }=h; string.free(&mut a,final_text);
+    release(&mut a)?;
+    return std.Result::<Unit,alloc.Error>::Ok(());
+}
+#[export] fn run_case(mode: i64) -> i32 {
+    let mut a=alloc.fixed(64);
+    if mode == 1 { match (a.alloc(0)) { std.Result::Ok(b) => { note(b[0] as i64); a.free(b); }, std.Result::Err(_) => { return 22; }, }; }
+    else { match (cycle(&mut a)) { std.Result::Ok(_) => {}, std.Result::Err(_) => { return 23; }, }; }
+    alloc.finish(a); return 7;
+}

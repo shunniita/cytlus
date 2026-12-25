@@ -12,7 +12,7 @@ def examples():
     pairs = re.findall(r"^<!-- str-example: ([a-z-]+) -->\n```(cytlus|text|c)\n(.*?)^```$",
                        spec, re.M | re.S)
     keys = [(name, lang) for name, lang, _ in pairs]
-    if keys != [("borrow", "cytlus"), ("return", "cytlus"), ("return", "text"),
+    if keys != [("borrow", "cytlus"), ("direct", "cytlus"), ("return", "cytlus"), ("return", "text"),
                 ("bytes", "cytlus"), ("bytes", "c")] or spec.count("<!-- str-example:") != len(keys):
         raise ValueError(f"unexpected string examples: {keys}")
     return {(name, lang): body for name, lang, body in pairs}
@@ -22,7 +22,7 @@ def main():
     compiler = Path(sys.argv[1]).resolve()
     out = Path(sys.argv[2]).resolve()
     blocks = examples()
-    for name in ("borrow", "return", "bytes"):
+    for name in ("borrow", "direct", "return", "bytes"):
         case = out / name
         case.mkdir(parents=True)
         (case / "main.cyt").write_text(blocks[name, "cytlus"], encoding="utf-8")
@@ -45,7 +45,7 @@ def main():
             exe = case / (cc + ".exe")
             subprocess.run([cc, "-std=c11", *sources, "-o", exe], cwd=case, check=True)
             subprocess.run([exe], cwd=case, check=True, timeout=10)
-    print(f"PASS borrowed strings: 2 examples x 2 compilers, 1 exact diagnostic, logs={out}")
+    print(f"PASS borrowed strings: 3 examples x 2 compilers, 1 exact diagnostic, logs={out}")
 
 
 if __name__ == "__main__":

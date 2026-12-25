@@ -448,6 +448,7 @@ fn intrinsic_sensitive(expression: &Expression, model: &super::SemanticModel) ->
         | Expression::Infix { .. }
         | Expression::CompoundAssign { .. } => {
             model.arithmetic_plan_at(expression.span()).is_some()
+                || owned_string_comparison_sensitive(expression.span(), model)
                 || model
                     .float_plan_at(expression.span())
                     .is_some_and(|plan| plan.op == FloatOp::Div)
@@ -457,8 +458,16 @@ fn intrinsic_sensitive(expression: &Expression, model: &super::SemanticModel) ->
             model.strings().index_at(expression.span()).is_some()
                 || runtime_bounds(model, expression.span())
         }
-        Expression::ReferenceArgument { .. }
-        | Expression::Identifier(_)
+        Expression::ReferenceArgument { .. } => model
+            .reference_argument_at(expression.span())
+            .is_some_and(|reference| {
+                matches!(
+                    reference.kind,
+                    ReferenceArgumentKind::OwnedStringView
+                        | ReferenceArgumentKind::OwnedStringBytes
+                )
+            }),
+        Expression::Identifier(_)
         | Expression::IntegerLiteral { .. }
         | Expression::FloatLiteral { .. }
         | Expression::UnitLiteral { .. }
@@ -477,6 +486,15 @@ fn intrinsic_sensitive(expression: &Expression, model: &super::SemanticModel) ->
         | Expression::If { .. } => false,
         Expression::Match { .. } | Expression::ValueIf { .. } | Expression::LetIn { .. } => true,
     }
+}
+
+fn owned_string_comparison_sensitive(site: Span, model: &super::SemanticModel) -> bool {
+    let Some((_, owned)) = model.owned_string_binding() else {
+        return false;
+    };
+    model
+        .string_comparison_operand_types(site)
+        .is_some_and(|types| types.contains(&&ResolvedType::Struct(owned)))
 }
 
 fn runtime_bounds(model: &super::SemanticModel, site: Span) -> bool {
@@ -1034,6 +1052,11 @@ impl EvaluationPlanner<'_> {
                     true
                 } else {
                     sensitive
+                        || matches!(
+                            reference.kind,
+                            ReferenceArgumentKind::OwnedStringView
+                                | ReferenceArgumentKind::OwnedStringBytes
+                        )
                 }
             }
             Expression::Prefix { right, .. } => {
@@ -1212,7 +1235,12 @@ impl EvaluationPlanner<'_> {
             }
             let call_operand = method_operand(expression, index);
             let reference = operand_reference(self.model, call_operand, operand.span);
-            if reference.is_some_and(|reference| reference.kind != ReferenceArgumentKind::Address) {
+            if reference.is_some_and(|reference| {
+                !matches!(
+                    reference.kind,
+                    ReferenceArgumentKind::Address | ReferenceArgumentKind::OwnedStringView
+                )
+            }) {
                 assert_slice_type(&operand.ty);
             } else if operand.ty != ResolvedType::StrView {
                 assert_value_type(&operand.ty);
@@ -1319,6 +1347,11 @@ impl EvaluationPlanner<'_> {
                     assert_eq!(element.as_ref(), &typed.result)
                 }
                 ResolvedType::Str | ResolvedType::StrView => assert!(typed.result.is_integer()),
+                ResolvedType::Struct(_)
+                    if self.model.strings().index_at(access.span()).is_some() =>
+                {
+                    assert!(typed.result.is_integer());
+                }
                 ResolvedType::Struct(_) => assert!(matches!(
                     self.model.bounds_site_at(access.span()),
                     Some(BoundsSite::Runtime { length: BoundsLength::Block(base), .. })
@@ -1392,6 +1425,26 @@ fn expressions(functions: &[crate::ast::FunctionDef]) -> Vec<&Expression> {
         .iter()
         .flat_map(|function| body_expressions(&function.body))
         .collect()
+}
+
+pub(crate) fn body_foreach_loops(body: &BlockStatement) -> Vec<&Statement> {
+    let mut result = Vec::new();
+    walk_body(body, &mut |node| {
+        if let BodyNode::Statement(statement @ Statement::ForEach { .. }) = node {
+            result.push(statement);
+        }
+    });
+    result
+}
+
+pub(crate) fn body_text_borrows(body: &BlockStatement) -> Vec<&Statement> {
+    let mut result = Vec::new();
+    walk_body(body, &mut |node| {
+        if let BodyNode::Statement(statement @ Statement::BorrowText { .. }) = node {
+            result.push(statement);
+        }
+    });
+    result
 }
 
 pub(crate) fn body_expressions(body: &BlockStatement) -> Vec<&Expression> {
@@ -1786,6 +1839,8 @@ fn operand_capture(
     reference: Option<&ReferenceArgument>,
 ) -> OperandCapture {
     let storage = |role| operand_temp_key(call_operand, operand.span, role);
+    let reference =
+        reference.filter(|reference| reference.kind != ReferenceArgumentKind::OwnedStringView);
     match reference {
         Some(reference) if reference.kind != ReferenceArgumentKind::Address => {
             OperandCapture::SliceDescriptor {
@@ -1914,7 +1969,7 @@ fn foreach_plan(
                     .is_some_and(|step| super::typing::eval_integer_const(step).is_none()),
             }
         }
-        ForEachSource::Array { .. } if matches!(ty, ResolvedType::Str | ResolvedType::StrView) => {
+        ForEachSource::Array { .. } if model.is_text_foreach_source(&ty) => {
             assert_eq!(binding_type, ResolvedType::Char);
             ForEachSourcePlan::Text {
                 snapshot: key(site, TempRole::ForEachArray, 0),
@@ -2848,7 +2903,10 @@ fn validate_ordered_values(
                     reference_plan_input(reference_expression, implicit, model).1,
                     reference
                 );
-                if reference.kind != ReferenceArgumentKind::Address {
+                if reference.kind == ReferenceArgumentKind::OwnedStringView {
+                    assert_eq!(reference.ty, ResolvedType::StrView);
+                    assert_eq!(reference.access, ReferenceAccess::Shared);
+                } else if reference.kind != ReferenceArgumentKind::Address {
                     let ResolvedType::Slice { access, .. } = &reference.ty else {
                         panic!("slice descriptor requires a slice type");
                     };
@@ -5368,3 +5426,15 @@ mod borrow_text_walk_tests {
         assert_eq!(count, 1);
     }
 }
+
+#[cfg(test)]
+#[path = "evaluation/owned_string_bytes_tests.rs"]
+mod owned_string_bytes_tests;
+
+#[cfg(test)]
+#[path = "evaluation/owned_string_comparison_tests.rs"]
+mod owned_string_comparison_tests;
+
+#[cfg(test)]
+#[path = "evaluation/owned_string_foreach_tests.rs"]
+mod owned_string_foreach_tests;

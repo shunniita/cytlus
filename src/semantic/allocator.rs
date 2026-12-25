@@ -29,8 +29,8 @@ impl AllocSource {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct AllocBindings {
     module: ModuleId,
-    allocator: traits::TraitId,
-    error: EnumId,
+    pub(super) allocator: traits::TraitId,
+    pub(super) error: EnumId,
     pub(super) block: StructId,
     fixed: AllocSource,
     finish: FunctionId,

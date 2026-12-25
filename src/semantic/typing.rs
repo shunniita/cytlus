@@ -2166,7 +2166,9 @@ fn type_expression_inner(
             ..
         } => {
             if let Some(typed) = type_bytes_object(array, cx) {
-                if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
+                if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView)
+                    || cx.globals.is_owned_string(&typed.object_type)
+                {
                     let ty = cx.show(&typed.object_type);
                     cx.report(
                         format!("borrow the bytes of a `{ty}` as `&s.bytes`"),
@@ -2818,13 +2820,35 @@ fn finish_infix(
         return TypeResult::Known(kind.result(left_type));
     }
 
-    if report_refused_operands(
-        kind,
-        operator,
-        operator_span,
-        [(left, &left_type), (right, &right_type)],
-        cx,
-    ) {
+    let text_comparison = matches!(kind, BinaryKind::Equality | BinaryKind::Ordering)
+        && [&left_type, &right_type].into_iter().all(|ty| {
+            matches!(ty, ResolvedType::Str | ResolvedType::StrView)
+                || cx.globals.is_owned_string(ty)
+        });
+    if text_comparison {
+        let mut temporary = false;
+        for (operand, ty) in [(left, &left_type), (right, &right_type)] {
+            if cx.globals.is_owned_string(ty) && cx.references.place_path(operand).is_none() {
+                cx.report(
+                    "bind the `string.String` to a variable before comparing it".to_owned(),
+                    operand.span(),
+                );
+                temporary = true;
+            }
+        }
+        if temporary {
+            return TypeResult::Poisoned;
+        }
+    }
+    if !text_comparison
+        && report_refused_operands(
+            kind,
+            operator,
+            operator_span,
+            [(left, &left_type), (right, &right_type)],
+            cx,
+        )
+    {
         return TypeResult::Poisoned;
     }
 
@@ -2832,9 +2856,6 @@ fn finish_infix(
         return poisoned;
     }
 
-    let text_comparison = matches!(kind, BinaryKind::Equality | BinaryKind::Ordering)
-        && matches!(left_type, ResolvedType::Str | ResolvedType::StrView)
-        && matches!(right_type, ResolvedType::Str | ResolvedType::StrView);
     if !text_comparison && !check_arithmetic_types(&left_type, &right_type, operator_span, cx) {
         return TypeResult::Poisoned;
     }
@@ -2888,6 +2909,18 @@ fn finish_infix(
         );
     }
     if text_comparison {
+        if (cx.globals.is_owned_string(&left_type) || cx.globals.is_owned_string(&right_type))
+            && let TypingOwner::Body(body) = cx.owner
+        {
+            cx.body_analyses.get_mut(body).string_comparisons.push((
+                site,
+                if kind == BinaryKind::Ordering {
+                    StringComparison::Ordering
+                } else {
+                    StringComparison::Equality
+                },
+            ));
+        }
         cx.strings.comparisons.push((
             site,
             if kind == BinaryKind::Ordering {
@@ -3171,7 +3204,9 @@ fn type_bytes_argument<'a>(
     let diagnostics_before = cx.diagnostics.len();
     let coverage_before = cx.matches.coverage_diagnostics.len();
     let typed = type_bytes_object(slice_parts(place).0, cx)?;
-    if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
+    if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView)
+        || cx.globals.is_owned_string(&typed.object_type)
+    {
         return Some(BytesArgument::Str(StrBytesArgument {
             argument: argument.span(),
             amp: token.span,
@@ -3204,6 +3239,71 @@ fn reject_text_reference(argument: &Expression, cx: &mut TypingContext<'_>) -> b
     false
 }
 
+fn coerce_strview_value_argument(actual: &mut ResolvedType, expected: &ResolvedType) {
+    if *actual == ResolvedType::Str && *expected == ResolvedType::StrView {
+        *actual = ResolvedType::StrView;
+    }
+}
+
+fn type_strview_argument(
+    argument: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    if let Expression::ReferenceArgument {
+        token,
+        access,
+        place,
+    } = argument
+    {
+        if cx.globals.string.is_none()
+            || matches!(place.as_ref(), Expression::Identifier(name)
+                if !cx.scopes.resolved_binding_type(&name.value).is_some_and(|ty| cx.globals.is_owned_string(ty)))
+        {
+            return text_operand(argument, cx);
+        }
+        let ty = operand_type(place, None, cx)?;
+        if cx.globals.is_owned_string(&ty) {
+            if cx.references.place_path(place).is_none() {
+                cx.report(
+                    "bind the `string.String` to a variable before borrowing it".into(),
+                    place.span(),
+                );
+                return None;
+            }
+            if *access != ReferenceAccess::Shared {
+                cx.report(
+                    "borrow a `string.String` with `&` for a `strview` parameter".into(),
+                    argument.span(),
+                );
+                return None;
+            }
+            let (_, mut reference) =
+                reference_place(token.span, *access, place, false, Some(ty), cx)?;
+            reference.ty = ResolvedType::StrView;
+            reference.kind = ReferenceArgumentKind::OwnedStringView;
+            cx.references
+                .arguments
+                .push((argument.span(), argument.span(), reference));
+            return Some(ResolvedType::StrView);
+        }
+        cx.report(
+            "references are only allowed as call arguments".into(),
+            token.span,
+        );
+        return None;
+    }
+    let mut actual = text_operand(argument, cx)?;
+    if cx.globals.is_owned_string(&actual) {
+        cx.report(
+            "borrow a `string.String` with `&` for a `strview` parameter".into(),
+            argument.span(),
+        );
+        return None;
+    }
+    coerce_strview_value_argument(&mut actual, &ResolvedType::StrView);
+    Some(actual)
+}
+
 pub(super) fn type_argument(
     argument: &Expression,
     declared: Option<&ParameterType>,
@@ -3216,7 +3316,7 @@ pub(super) fn type_argument(
     if declared
         .is_some_and(|p| p.ty == ResolvedType::StrView && p.passing == ParameterPassing::Value)
     {
-        return text_operand(argument, cx);
+        return type_strview_argument(argument, cx);
     }
     let typed_bytes_member = match type_bytes_argument(argument, declared, cx) {
         Some(BytesArgument::Str(bytes)) => {
@@ -3381,9 +3481,15 @@ fn type_str_bytes_argument(
         object,
         object_type,
     } = bytes;
+    let owned = cx.globals.is_owned_string(&object_type);
     if cx.references.place_path(object).is_none() {
         cx.report(
-            "bind the `str` to a variable before borrowing its bytes".to_string(),
+            if owned {
+                "bind the `string.String` to a variable before borrowing its bytes"
+            } else {
+                "bind the `str` to a variable before borrowing its bytes"
+            }
+            .to_string(),
             argument,
         );
         return None;
@@ -3431,13 +3537,21 @@ fn type_str_bytes_argument(
         if !check_subslice_bounds(start, end, range, None, cx) {
             return None;
         }
+        if owned {
+            record_known_expression(start.span(), &start_type, cx);
+            record_known_expression(end.span(), &end_type, cx);
+        }
         cx.evaluation.subslices.push((
             argument,
             super::evaluation::SubsliceCandidate {
                 access,
                 base: TypedOperand {
                     span: object.span(),
-                    ty: object_type,
+                    ty: if owned {
+                        ResolvedType::Str
+                    } else {
+                        object_type
+                    },
                 },
                 start: TypedOperand {
                     span: start.span(),
@@ -3450,8 +3564,14 @@ fn type_str_bytes_argument(
             },
         ));
         ReferenceArgumentKind::Subslice {
-            source: crate::types::SubsliceSource::StrBytes,
+            source: if owned {
+                crate::types::SubsliceSource::OwnedStringBytes
+            } else {
+                crate::types::SubsliceSource::StrBytes
+            },
         }
+    } else if owned {
+        ReferenceArgumentKind::OwnedStringBytes
     } else {
         ReferenceArgumentKind::StrBytes
     };
@@ -3745,6 +3865,16 @@ fn reference_place(
             operand_type(place, None, cx)
         }
     })?;
+    if let Some(access) = super::owned_string::external_access(place, cx) {
+        cx.report(
+            format!(
+                "reference argument requires a place; the {} of a `string.String` is not a place",
+                access.quantity()
+            ),
+            amp,
+        );
+        return None;
+    }
     if is_slice_length(place, cx) {
         cx.report(
             "reference argument requires a place; slice length is not a place".to_string(),
@@ -4101,9 +4231,17 @@ fn type_direct_value_call_chain(
     let mut calls = calls.into_iter().rev().peekable();
     while let Some((site, id, signature, operand)) = calls.next() {
         let expected = &signature.params[0].ty;
-        let Some(actual) = resolve_typed_value(result, Expectation::Value(expected), cx) else {
+        let Some(mut actual) = resolve_typed_value(result, Expectation::Value(expected), cx) else {
             return Some(TypeResult::Poisoned);
         };
+        if *expected == ResolvedType::StrView && cx.globals.is_owned_string(&actual) {
+            cx.report(
+                "borrow a `string.String` with `&` for a `strview` parameter".into(),
+                operand,
+            );
+            return Some(TypeResult::Poisoned);
+        }
+        coerce_strview_value_argument(&mut actual, expected);
         if &actual != expected {
             let expected = cx.show(expected);
             let found = cx.show(&actual);
@@ -6032,7 +6170,9 @@ fn type_index_access(
     let before = cx.diagnostics.len();
     let coverage_before = cx.matches.coverage_diagnostics.len();
     let array_type = if let Some(typed) = type_bytes_object(array, cx) {
-        if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView) {
+        if matches!(typed.object_type, ResolvedType::Str | ResolvedType::StrView)
+            || cx.globals.is_owned_string(&typed.object_type)
+        {
             let ty = cx.show(&typed.object_type);
             cx.report(
                 format!("index the `{ty}` directly with `s[i]` to read one byte"),
@@ -6049,6 +6189,9 @@ fn type_index_access(
     let is_block = array_type
         .as_ref()
         .is_some_and(|ty| cx.globals.is_block(ty));
+    let is_owned_string = array_type
+        .as_ref()
+        .is_some_and(|ty| cx.globals.is_owned_string(ty));
     let element = match &array_type {
         Some(ResolvedType::Array { element, .. }) => Some(element.as_ref().clone()),
         Some(ResolvedType::Slice { element, .. }) => Some(element.as_ref().clone()),
@@ -6056,6 +6199,13 @@ fn type_index_access(
             width: IntWidth::W8,
             signed: false,
         }),
+        Some(_) if is_owned_string => super::owned_string::record_access(
+            chain,
+            array,
+            crate::types::StringAccess::Element,
+            cx,
+        )
+        .then(|| primitive_type("u8").expect("u8 is a primitive type")),
         Some(_) if is_block => {
             super::allocator::record_block_access(chain, array, BlockAccess::Element, cx)
                 .then(|| primitive_type("u8").expect("u8 is a primitive type"))
@@ -6140,11 +6290,28 @@ fn type_index_access(
                     },
                 ));
             }
-            if matches!(array_type, ResolvedType::Str | ResolvedType::StrView) {
+            if is_owned_string
+                && let Some(value) = eval_integer_const(index)
+                && value < 0
+            {
+                cx.report(
+                    format!("string index `{value}` cannot be negative"),
+                    index.span(),
+                );
+                return TypeResult::Poisoned;
+            }
+            if is_owned_string || matches!(array_type, ResolvedType::Str | ResolvedType::StrView) {
                 let signed = index_type
                     .as_ref()
                     .is_some_and(ResolvedType::is_signed_integer);
                 cx.strings.indices.push((chain, StringIndexPlan { signed }));
+            }
+            if is_owned_string {
+                record_known_expression(
+                    index.span(),
+                    index_type.as_ref().expect("integer index"),
+                    cx,
+                );
             }
             cx.call_results.record_access(chain, array, array_type);
             cx.evaluation.accesses.push((
@@ -6305,6 +6472,35 @@ fn type_member_of(
         return TypeResult::Poisoned;
     };
 
+    if cx.globals.is_owned_string(&object_type)
+        && cx
+            .globals
+            .string
+            .as_ref()
+            .is_some_and(|binding| binding.module != cx.current_module)
+        && matches!(member.value.as_str(), "len" | "capacity")
+    {
+        let access = if member.value == "len" {
+            crate::types::StringAccess::Length
+        } else {
+            crate::types::StringAccess::Capacity
+        };
+        if !super::owned_string::record_access(chain, object, access, cx) {
+            return TypeResult::Poisoned;
+        }
+        cx.call_results.record_access(chain, object, &object_type);
+        return TypeResult::Known(primitive_type("i64").expect("i64 is a primitive type"));
+    }
+    if member.value != "len"
+        && super::owned_string::report_internal_use(
+            id,
+            &format!("does not expose field `{}`", member.value),
+            member.token.span,
+            cx,
+        )
+    {
+        return TypeResult::Poisoned;
+    }
     if let Some(field_type) = type_struct_field(chain, object, id, member, cx) {
         return TypeResult::Known(field_type);
     }
@@ -6427,7 +6623,12 @@ fn type_struct_literal(
     };
 
     let id = id.filter(|&id| {
-        !super::allocator::report_internal_use(
+        !super::owned_string::report_internal_use(
+            id,
+            "cannot be constructed directly",
+            name.token.span,
+            cx,
+        ) && !super::allocator::report_internal_use(
             id,
             "cannot be constructed directly",
             name.token.span,
@@ -7142,7 +7343,12 @@ fn type_compound_assign(
 /// 束縛の可変性によらず代入できない場所なので、可変性の診断より先に拒否します。
 fn report_unassignable_projection(place: &Expression, cx: &mut TypingContext<'_>) -> bool {
     let span = place.span();
-    let message = if cx.strings.index_at(span).is_some() || cx.strings.is_length(span) {
+    let message = if let Some(access) = super::owned_string::external_access(place, cx) {
+        format!(
+            "the {} of a `string.String` cannot be assigned; change it with the string operations",
+            access.quantity()
+        )
+    } else if cx.strings.index_at(span).is_some() || cx.strings.is_length(span) {
         let ty = projected_text_type(place, cx);
         format!("the bytes and length of a `{ty}` cannot be assigned")
     } else if super::allocator::is_block_length(span, cx) {
@@ -7524,6 +7730,7 @@ mod tests {
         functions: &[(&str, FunctionSignature)],
     ) -> ResolvedGlobals {
         ResolvedGlobals {
+            string: None,
             io: None,
             alloc: None,
             callback_functions: HashSet::new(),
@@ -10808,3 +11015,11 @@ mod tests {
         assert!(typed.arithmetic.wrapping_sites_are_well_formed());
     }
 }
+
+#[cfg(test)]
+#[path = "typing/owned_string_index_tests.rs"]
+mod owned_string_index_tests;
+
+#[cfg(test)]
+#[path = "typing/owned_string_comparison_tests.rs"]
+mod owned_string_comparison_tests;

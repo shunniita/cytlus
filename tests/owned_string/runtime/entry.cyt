@@ -1,0 +1,23 @@
+import string;
+import alloc;
+extern "C" fn note(value: i64);
+
+fn exercise(a: &mut alloc.Fixed, index: i64) -> std.Result<i32, alloc.Error> {
+    let mut b = a.alloc(4)?;
+    for i in 0..b.len { b[i] = 65u8 + (i as u8); }
+    note(b.len);
+    note(b[index] as i64);
+    a.free(b);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+
+#[export] fn run_case(index: i64) -> i32 {
+    let mut a = alloc.fixed(4);
+    let result = match (exercise(&mut a, index)) {
+        std.Result::Ok(value) => value,
+        std.Result::Err(_) => 11,
+    };
+    alloc.finish(a);
+    note(9);
+    return result;
+}

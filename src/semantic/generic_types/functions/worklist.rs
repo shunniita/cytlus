@@ -535,6 +535,7 @@ pub(in crate::semantic) fn check_instances_with_context(
     let mut builder = Builder::new(program, &declarations, diagnostics);
     builder.output.source_uses.bundled_io = checking.iterator_check.bundled_io();
     builder.output.source_uses.bundled_alloc = checking.iterator_check.bundled_alloc();
+    builder.output.source_uses.bundled_string = checking.iterator_check.bundled_string();
     builder.output.source_uses.formats = checking.iterator_check.formats.cloned();
     builder.output.standard_module = checking
         .checked_operations
@@ -676,6 +677,15 @@ pub(in crate::semantic) fn check_instances_with_context(
     builder.output.provenance.active = None;
     let mut inputs = function_check_inputs(program, &declarations, raw, builder, diagnostics);
     register_signatures(&mut inputs, program, &worklist);
+    if let Some(bindings) = &inputs.globals.string {
+        for (offset, instance) in worklist.instances.iter().enumerate() {
+            let signature = &inputs.globals.signatures[worklist.first_instance + offset];
+            if !bindings.valid_instance(&instance.key, signature, &inputs.globals) {
+                diagnostics.push(owned_string::invalid_bindings(program, bindings.module));
+                return result;
+            }
+        }
+    }
     let reentries = worklist.reentries();
     let oversized = check_sizes(&mut inputs, diagnostics);
     std::mem::take(&mut inputs.provenance).report(|owner, error| {

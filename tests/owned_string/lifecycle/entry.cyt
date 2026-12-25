@@ -1,0 +1,79 @@
+import string;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+extern "C" fn set_live_limit();
+
+#[move] struct Wrapper<A> { inner: A, undersized: bool }
+impl alloc.Allocator for Wrapper<alloc.Fixed> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        note(n);
+        if self.undersized { return self.inner.alloc(n - 1); }
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) { note(b.len); self.inner.free(b); }
+}
+
+fn exercise<A: alloc.Allocator>(a: &mut A) -> std.Result<i32, alloc.Error> {
+    let mut s = string.create(&mut a, 4)?;
+    string.inspect(&s);
+    string.seed(&mut s, "A\0B");
+    string.inspect(&s);
+    string.clear(&mut s);
+    string.inspect(&s);
+    string.seed(&mut s, "Z");
+    string.inspect(&s);
+    string.free(&mut a, s);
+    let b = a.alloc(4)?;
+    note(b.len);
+    a.free(b);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn empty<A: alloc.Allocator>(a: &mut A) -> std.Result<i32, alloc.Error> {
+    let full = a.alloc(4)?;
+    let mut s = string.create(&mut a, 0)?;
+    string.inspect(&s);
+    string.clear(&mut s);
+    string.inspect(&s);
+    string.free(&mut a, s);
+    a.free(full);
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn attempt<A: alloc.Allocator>(a: &mut A, n: i64) -> i32 {
+    match (string.create(&mut a, n)) {
+        std.Result::Ok(s) => { string.free(&mut a, s); return 21; },
+        std.Result::Err(alloc.Error::OutOfMemory()) => { note(12); return 7; },
+    };
+}
+fn unwrap(result: std.Result<i32, alloc.Error>) -> i32 {
+    return match (result) { std.Result::Ok(v) => v, std.Result::Err(_) => 22 };
+}
+#[export] fn run_case(mode: i64) -> i32 {
+    let mut a = alloc.fixed(4);
+    if mode == 0 { let r = unwrap(exercise(&mut a)); alloc.finish(a); return r; }
+    if mode == 1 {
+        let mut w = Wrapper::<alloc.Fixed> { inner: a, undersized: false };
+        let r = unwrap(exercise(&mut w));
+        let Wrapper { inner: original, undersized: _ } = w;
+        alloc.finish(original);
+        return r;
+    }
+    if mode == 2 { let r = unwrap(empty(&mut a)); alloc.finish(a); return r; }
+    if mode == 3 { return attempt(&mut a, -1); }
+    if mode == 4 { let r = attempt(&mut a, 5); alloc.finish(a); return r; }
+    if mode == 5 {
+        let mut w = Wrapper::<alloc.Fixed> { inner: a, undersized: true };
+        return attempt(&mut w, 4);
+    }
+    if mode == 6 { set_live_limit(); return attempt(&mut a, 0); }
+    let mut other = alloc.fixed(4);
+    let n = if mode == 8 { 0i64 } else { 4i64 };
+    let result = string.create(&mut a, n);
+    match (result) {
+        std.Result::Ok(s) => { note(13); string.free(&mut other, s); return 23; },
+        std.Result::Err(_) => { return 24; },
+    };
+}

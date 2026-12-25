@@ -304,7 +304,12 @@ impl<'pat> PatternChecker<'_, '_, 'pat> {
             }
         });
         let expected = expected.filter(|&id| {
-            !super::allocator::report_internal_use(
+            !super::owned_string::report_internal_use(
+                id,
+                "cannot be destructured",
+                type_name.span(),
+                self.cx,
+            ) && !super::allocator::report_internal_use(
                 id,
                 "cannot be destructured",
                 type_name.span(),

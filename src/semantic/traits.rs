@@ -611,6 +611,12 @@ impl ResolvedGlobals {
                 diagnostics.push(allocator::invalid_bindings(program, module));
             }
         }
+        if let Some(module) = self.source_types.bundled_string {
+            self.string = owned_string::StringBindings::resolve(program, self, module);
+            if self.string.is_none() {
+                diagnostics.push(owned_string::invalid_bindings(program, module));
+            }
+        }
         self.traits.impls = resolve_impls(program, self, move_kinds, diagnostics);
     }
 

@@ -1,3 +1,4 @@
+use super::typing::TypingOwner;
 use super::*;
 use crate::ast::TextSource;
 
@@ -24,8 +25,34 @@ pub(super) fn analyze(
         TextSource::Substring { place, start, end } => {
             let mut cx = context(scopes, globals, names, out);
             let ty = typing::text_operand(place, &mut cx);
+            let owned = ty.as_ref().is_some_and(|ty| cx.globals.is_owned_string(ty));
             if let Some(ty) = ty {
-                if !matches!(ty, ResolvedType::Str | ResolvedType::StrView) {
+                if owned {
+                    if cx.references.place_path(place).is_none() {
+                        cx.report(
+                            "bind the `string.String` to a variable before borrowing a substring"
+                                .into(),
+                            place.span(),
+                        );
+                    } else if let TypingOwner::Body(body) = cx.owner {
+                        let plan = crate::types::StringSubstring {
+                            base: place.span(),
+                            start: start.span(),
+                            end: end.span(),
+                        };
+                        let plans = &mut cx.body_analyses.get_mut(body).string_substrings;
+                        if let Some((_, recorded)) =
+                            plans.iter().find(|(site, _)| *site == name.token.span)
+                        {
+                            assert_eq!(
+                                *recorded, plan,
+                                "internal error: inconsistent owned string substring"
+                            );
+                        } else {
+                            plans.push((name.token.span, plan));
+                        }
+                    }
+                } else if !matches!(ty, ResolvedType::Str | ResolvedType::StrView) {
                     cx.report(
                         format!("expected `str` or `strview`, found `{}`", cx.show(&ty)),
                         place.span(),
@@ -45,13 +72,18 @@ pub(super) fn analyze(
                 signed: true,
             };
             for endpoint in [start, end] {
-                if let Some(actual) = typing::operand_type(endpoint, Some(&i64_type), &mut cx)
-                    && actual != i64_type
-                {
-                    cx.report(
-                        format!("expected `i64`, found `{}`", cx.show(&actual)),
-                        endpoint.span(),
-                    );
+                if let Some(actual) = typing::operand_type(endpoint, Some(&i64_type), &mut cx) {
+                    if actual != i64_type {
+                        cx.report(
+                            format!("expected `i64`, found `{}`", cx.show(&actual)),
+                            endpoint.span(),
+                        );
+                    } else if owned && let TypingOwner::Body(body) = cx.owner {
+                        cx.body_analyses
+                            .get_mut(body)
+                            .expression_types
+                            .push((endpoint.span(), actual));
+                    }
                 }
             }
         }

@@ -1,0 +1,79 @@
+impl alloc.Allocator for Recorder<alloc.Heap> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        note(n);
+        self.calls += 1;
+        let first = self.calls == 1;
+        let second = self.calls == 2;
+        if ((self.policy == 2 || self.policy == 3) && first) || ((self.policy == 4 || self.policy == 5) && second) {
+            self.inner.resize(&mut b, 3)?;
+            if self.policy == 3 || self.policy == 5 {
+                return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+            }
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        if (self.policy == 6 && first) || (self.policy == 7 && second) {
+            let cap = b.len;
+            self.inner.resize(&mut b, cap)?;
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        if self.policy == 10 || self.policy == 11 {
+            self.inner.resize(&mut b, 4)?;
+            if self.policy == 10 { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        if self.policy == 8 {
+            let cap = b.len;
+            self.inner.resize(&mut b, cap)?;
+            return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+        }
+        return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) { self.inner.free(b); }
+}
+
+extern "C" fn fail_allocations();
+extern "C" fn allocation_calls() -> i64;
+fn size_limit(extra: i64) -> std.Result<i32, alloc.Error> {
+    let mut a = Recorder::<alloc.Heap> { inner: alloc.heap(), policy: 0, calls: 0 };
+    let mut s = string.create(&mut a, 10)?;
+    string.seed(&mut s, "A\0BC");
+    fail_allocations();
+    status(string.reserve(&mut a, &mut s, extra)); string.inspect(&s);
+    string.free(&mut a, s); note(allocation_calls());
+    return std.Result::<i32, alloc.Error>::Ok(7);
+}
+fn heap_case(mode: i64) -> std.Result<i32, alloc.Error> {
+    if mode == 0 { let mut a = Recorder::<alloc.Heap> { inner: alloc.heap(), policy: 0, calls: 0 };
+        return exercise(&mut a, 7); }
+    if mode == 1 { let mut a = alloc.heap(); let mut b = alloc.heap();
+        let mut s = string.create(&mut a, 10)?; string.seed(&mut s, "A\0BC");
+        status(string.reserve(&mut b, &mut s, 7)); string.inspect(&s);
+        string.free(&mut b, s); return std.Result::<i32, alloc.Error>::Ok(7); }
+    if mode == 2 { return size_limit(4294967292); }
+    if mode == 3 { return size_limit(4294967291); }
+    if mode == 4 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Heap> { inner: alloc.heap(), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, 0); }
+    if mode == 5 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Heap> { inner: alloc.heap(), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, 6); }
+    if mode == 6 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Heap> { inner: alloc.heap(), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, 7); }
+    if mode == 7 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Heap> { inner: alloc.heap(), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, -1); }
+    if mode == 8 { let mut a = alloc.fixed(32); let mut b = Recorder::<alloc.Heap> { inner: alloc.heap(), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, 9223372036854775804); }
+    if mode == 9 { let mut a = alloc.heap(); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, 0); }
+    if mode == 10 { let mut a = alloc.heap(); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, 6); }
+    if mode == 11 { let mut a = alloc.heap(); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, 7); }
+    if mode == 12 { let mut a = alloc.heap(); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, -1); }
+    if mode == 13 { let mut a = alloc.heap(); let mut b = Recorder::<alloc.Fixed> { inner: alloc.fixed(32), policy: 0, calls: 0 };
+            return wrong(&mut a, &mut b, 9223372036854775804); }
+    return std.Result::<i32, alloc.Error>::Ok(95);
+}
+#[export] fn run_heap(mode: i64) -> i32 { return unwrap(heap_case(mode)); }

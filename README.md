@@ -31,7 +31,7 @@ The compiler has a working lexer, parser, semantic analyzer, validated-program b
 | Floating-point fidelity | Implemented | `f32`/`f64` are IEEE binary32/binary64, each operation is rounded, and division by positive or negative zero stops before dividing |
 | C identifier safety | Implemented | Source and compiler-generated names avoid supported C reserved-name conflicts |
 | Meaning-preserving E2E tests | Implemented | Generated C is compiled and executed with gcc and clang |
-| Immutable strings | Implemented | `str` literals with seven escapes, including `\u{...}`, `s.len`, range-checked byte reads `s[i]`, `==`/`!=`, and UTF-8 byte-order comparison with `<`/`<=`/`>`/`>=` and `Ord`. `for c in s` yields Unicode scalar values. Owned strings wait for Phase 4 ownership |
+| Immutable strings | Implemented | `str` literals with seven escapes, including `\u{...}`, `s.len`, range-checked byte reads `s[i]`, `==`/`!=`, and UTF-8 byte-order comparison with `<`/`<=`/`>`/`>=` and `Ord`. `for c in s` yields Unicode scalar values. [Owned strings](docs/LANGUAGE_SPEC.md#所有文字列) use explicitly freed allocator storage |
 | [Borrowed strings](docs/LANGUAGE_SPEC.md#借用文字列) | Implemented | Use `if let` with `s[a..b]` or `strview::from_utf8(&buf)` to read a UTF-8 range without copying. Compare a view with `==` instead of `match`. Rename existing declarations named `strview` to `view_text` or another free name. |
 | Characters | Implemented | `char` is one Unicode scalar value. Supports `'a'` literals with `\u{...}` escapes, comparison, `match` ranges, `as` conversion with `u32` and `u8`, `std.char_from_u32`, and `%c` output. [Characters](docs/LANGUAGE_SPEC.md#文字型-char) |
 | Calls to external C functions | Implemented | `extern "C" fn` accepts C integer types, floats, compatible structs, handles, buffers, strings, and callbacks. [C interop](docs/C_INTEROP_ACCEPTANCE.md) |
@@ -47,6 +47,7 @@ The compiler has a working lexer, parser, semantic analyzer, validated-program b
 | Byte search | Implemented and locally verified | `import bytes;` provides [`bytes.find`](docs/LANGUAGE_SPEC.md#バイト列の検索), which returns the first matching byte position as `std.Option<i64>`. |
 | Byte fill | Implemented and locally verified | `import bytes;` provides [`bytes.fill`](docs/LANGUAGE_SPEC.md#バイト列の初期化), which fills a mutable byte slice (`&mut [u8]`) with a `u8` value in hosted and freestanding profiles. |
 | Memory allocation | Implemented | `import alloc;` provides byte buffers from a fixed region (both profiles) or the heap (hosted). Functions take the allocator as an argument, and callers free buffers explicitly. [Allocators](docs/STD.md#メモリの確保) |
+| [Owned strings](docs/STD.md#所有文字列) | Implemented | `string.String` provides create, reserve, push, push_char, clear and free through `import string;` in the CLI and library. Cleanup is explicit. |
 | `Option`/`Result` | Implemented | [`std.Option<T>` and `std.Result<T, E>`](docs/LANGUAGE_SPEC.md#標準optionとresult) are available in every file without `import std;` |
 | Saturating addition and subtraction | Locally validated | `saturating_add(250u8, 10)` returns `255u8`. Both operations work in constants and at runtime for all eight fixed-width integer types. [Integer limits and examples](docs/LANGUAGE_SPEC.md#上下限で止める飽和加減算) |
 | `checked_add`, `checked_sub`, `checked_neg`, `checked_mul`, `checked_div`, `checked_rem` | Implemented. Formal approval is pending. | Use without `import std;` for [checked addition](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う加算), [subtraction and signed negation](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う減算と符号反転), [multiplication](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う乗算), [division](docs/LANGUAGE_SPEC.md#検査付き除算), and [remainder](docs/LANGUAGE_SPEC.md#検査付き剰余). A failed check returns `None()`. |
@@ -203,3 +204,33 @@ Lexer -> Parser -> semantic validation -> ValidatedProgram -> C generator
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
+
+## Owned strings
+
+The following example uses bundled `string` through the normal CLI and library entry points. It prints nothing and exits with 0. `str` and literals pass directly to `strview` parameters without borrowing their variables. `&s` borrows an owned string until the call returns. Appending and reserving within capacity still call the allocator's `resize` once to check its origin. This includes an empty append and a zero increment. Local `alloc.cyt` types and traits differ from the bundled allocator used by `string`. Clearing and freeing do not guarantee zeroing. Secret data may remain. See the [six operations and output example](docs/STD.md#所有文字列) and [cleanup and recovery examples](docs/LANGUAGE_SPEC.md#所有文字列).
+
+<!-- owned-string-example: readme -->
+```cytlus
+import alloc;
+import string;
+
+fn assemble(a: &mut alloc.Fixed) -> std.Result<Unit, alloc.Error> {
+    let mut s = string.create(&mut a, 0)?;
+    defer string.free(&mut a, s);
+    string.push(&mut a, &mut s, "Hello")?;
+    string.push_char(&mut a, &mut s, '!')?;
+    return if s == "Hello!" { std.Result::<Unit, alloc.Error>::Ok(()) }
+        else { std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()) };
+}
+fn main() -> i32 {
+    let mut a = alloc.fixed(16);
+    let result = assemble(&mut a);
+    alloc.finish(a);
+    return if std.is_ok(&result) { 0 } else { 1 };
+}
+```
+
+<!-- owned-string-result: readme -->
+```json
+{"profiles": ["hosted", "freestanding"], "exit": 0, "stdout": "", "stderr": ""}
+```

@@ -21,11 +21,24 @@ impl CodeGenerator<'_> {
     pub(super) fn subslice_base_capture(&self, site: Span, access: AccessRender) -> Vec<String> {
         let plan = self.subslice_plan(site);
         let base = self.temp_for(plan.base.key);
-        let value = match plan.base.kind {
-            EvaluationTempKind::PlacePointer | EvaluationTempKind::ReadOnlyPlacePointer => {
-                access.address()
+        let owned = self
+            .body()
+            .reference_argument_at(site)
+            .is_some_and(|reference| {
+                reference.kind
+                    == crate::types::ReferenceArgumentKind::Subslice {
+                        source: crate::types::SubsliceSource::OwnedStringBytes,
+                    }
+            });
+        let value = if owned {
+            self.owned_string_view(access.address())
+        } else {
+            match plan.base.kind {
+                EvaluationTempKind::PlacePointer | EvaluationTempKind::ReadOnlyPlacePointer => {
+                    access.address()
+                }
+                EvaluationTempKind::Value => access.into_expression(),
             }
-            EvaluationTempKind::Value => access.into_expression(),
         };
         let value = in_context(value, CExprContext::AssignmentValue);
         let length = match &plan.base.ty {

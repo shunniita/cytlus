@@ -1,0 +1,223 @@
+{
+  "normal": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "64 0 0 64 64 0 2 64 72 105 64 0 7 64 72 105 33 0 101 204 129 64 0 14 64 72 105 33 0 101 204 129 226 130 172 240 144 128 128 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "64 0 0 64 64 0 2 64 72 105 64 0 7 64 72 105 33 0 101 204 129 64 0 14 64 72 105 33 0 101 204 129 226 130 172 240 144 128 128 ",
+      "stderr": ""
+    }
+  },
+  "chars": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "4 0 1 4 0 4 0 1 4 127 4 0 2 4 194 128 4 0 2 4 223 191 4 0 3 4 224 160 128 4 0 3 4 239 191 191 4 0 4 4 240 144 128 128 4 0 4 4 244 143 191 191 4 0 1 4 65 4 0 2 4 204 129 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "4 0 1 4 0 4 0 1 4 127 4 0 2 4 194 128 4 0 2 4 223 191 4 0 3 4 224 160 128 4 0 3 4 239 191 191 4 0 4 4 240 144 128 128 4 0 4 4 244 143 191 191 4 0 1 4 65 4 0 2 4 204 129 ",
+      "stderr": ""
+    }
+  },
+  "fallback": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "18 0 18 18 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 36 1 22 0 22 22 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 87 88 89 90 44 1 24 0 24 24 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 87 88 89 90 195 169 48 1 25 1 1 24 24 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 87 88 89 90 195 169 48 1 25 1 1 24 24 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 87 88 89 90 195 169 0 24 24 0 2 24 90 0 24 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "18 0 18 18 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 36 1 22 0 22 22 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 87 88 89 90 44 1 24 0 24 24 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 87 88 89 90 195 169 48 1 25 1 1 24 24 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 87 88 89 90 195 169 48 1 25 1 1 24 24 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 87 88 89 90 195 169 0 24 24 0 2 24 90 0 24 ",
+      "stderr": ""
+    }
+  },
+  "reserved": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "10 0 10 0 10 0 4 10 65 0 66 67 10 0 10 0 10 0 10 10 65 0 66 67 120 121 122 195 169 33 10 0 20 0 20 0 4 20 65 0 66 67 20 0 20 0 20 20 65 0 66 67 49 50 51 52 53 54 55 56 57 48 49 50 51 52 195 169 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "10 0 10 0 10 0 4 10 65 0 66 67 10 0 10 0 10 0 10 10 65 0 66 67 120 121 122 195 169 33 10 0 20 0 20 0 4 20 65 0 66 67 20 0 20 0 20 20 65 0 66 67 49 50 51 52 53 54 55 56 57 48 49 50 51 52 195 169 ",
+      "stderr": ""
+    }
+  },
+  "growth-text": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "1024 1024 1 11 1013 0 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "1024 1024 1 11 1013 0 ",
+      "stderr": ""
+    }
+  },
+  "growth-char": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "1024 1024 1 11 1013 0 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "1024 1024 1 11 1013 0 ",
+      "stderr": ""
+    }
+  },
+  "empty": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "0 0 0 0 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "0 0 0 0 ",
+      "stderr": ""
+    }
+  },
+  "bounds": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 8 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "71 8 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "wrong-empty": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 8 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "71 8 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "wrong-char": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 8 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "71 8 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "wrong-growth": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 16 ",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "71 16 ",
+      "stderr": "freestanding-handler"
+    }
+  },
+  "rewrap": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "8 0 8 0 4 8 65 66 195 169 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "8 0 8 0 4 8 65 66 195 169 ",
+      "stderr": ""
+    }
+  },
+  "heap-text": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "0 64 2 64 72 105 7 64 72 105 33 0 101 204 129 14 64 72 105 33 0 101 204 129 226 130 172 240 144 128 128 ",
+      "stderr": ""
+    }
+  },
+  "heap-chars": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "1 4 0 1 4 127 2 4 194 128 2 4 223 191 3 4 224 160 128 3 4 239 191 191 4 4 240 144 128 128 4 4 244 143 191 191 1 4 65 2 4 204 129 ",
+      "stderr": ""
+    }
+  },
+  "heap-same-value": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "3 4 65 195 169 ",
+      "stderr": ""
+    }
+  },
+  "fixed-heap-spare": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 8 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "fixed-heap-empty": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 8 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "fixed-heap-char": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 8 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "fixed-heap-growth": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 16 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-fixed-spare": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 8 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-fixed-empty": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 8 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-fixed-char": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 8 ",
+      "stderr": "hosted-abort"
+    }
+  },
+  "heap-fixed-growth": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "71 16 ",
+      "stderr": "hosted-abort"
+    }
+  }
+}

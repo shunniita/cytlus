@@ -1,0 +1,74 @@
+{
+  "move-return": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "17 3 4 65 0 66 4 90 4 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "17 3 4 65 0 66 4 90 4 ",
+      "stderr": ""
+    }
+  },
+  "errdefer-failure": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "4 80 90 4 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "4 80 90 4 ",
+      "stderr": ""
+    }
+  },
+  "defer-success": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "3 4 65 0 66 4 70 90 4 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "3 4 65 0 66 4 70 90 4 ",
+      "stderr": ""
+    }
+  },
+  "defer-propagation": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "3 4 65 0 66 4 80 90 4 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "3 4 65 0 66 4 80 90 4 ",
+      "stderr": ""
+    }
+  },
+  "normal": {
+    "hosted": {
+      "exit": 7,
+      "stdout": "3 4 65 0 66 4 90 4 ",
+      "stderr": ""
+    },
+    "freestanding": {
+      "exit": 7,
+      "stdout": "3 4 65 0 66 4 90 4 ",
+      "stderr": ""
+    }
+  },
+  "bounds": {
+    "hosted": {
+      "exit": 98,
+      "stdout": "",
+      "stderr": "hosted-abort"
+    },
+    "freestanding": {
+      "exit": 99,
+      "stdout": "",
+      "stderr": "freestanding-handler"
+    }
+  }
+}
