@@ -25,22 +25,18 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 
 | 順 | 仕様 | 範囲 |
 |---|---|---|
-| 1 | `char-type` | `char` 型と文字リテラル `'a'`、エスケープ、比較、`match` の pattern、`u32` との相互変換（範囲外は失敗）、`io` での出力 |
+| 1 | `char-type` | `char` 型と文字リテラル `'a'`、エスケープ、比較、`match` の pattern、`u32` との相互変換（範囲外は失敗）、`io` での出力。[PR #13](https://github.com/shunniita/cytlus/pull/13) で統合 |
 | 1.5 | `c-internal-linkage` | 公開の `main` と `#[export]` 以外の定義済み関数を内部リンケージで出力し、到達しない関数は root module からも除く。2026-12-22 に [PR #14](https://github.com/shunniita/cytlus/pull/14) で main に統合。[要件](../specs/c-internal-linkage/requirements.md)・[検証記録](../specs/c-internal-linkage/verification.md) |
 | 2 | `str-operations` | 文字境界を検査した部分文字列と UTF-8 検査済みの `&[u8]` を成功分岐で借用文字列として扱う。文字単位の走査と辞書順比較も含む。[要件](../specs/str-operations/requirements.md)。2026-12-22に文字単位の走査と辞書順比較を[PR #16](https://github.com/shunniita/cytlus/pull/16)で部分統合。部分文字列と UTF-8 検査は2026-12-23に[PR #18](https://github.com/shunniita/cytlus/pull/18)で統合。[検証記録](../specs/str-operations/verification.md) |
-| 3 | `allocator` | allocator の型と確保・解放の契約、hosted用の同梱 allocator、固定領域から確保する allocator。2026-12-24に全タスクの実装とローカル検証を終えた。[要件](../specs/allocator/requirements.md)・[設計](../specs/allocator/design.md)・[検証記録](../specs/allocator/verification.md) |
-| 4 | `owned-string` | 所有する文字列型。allocator から確保して伸ばし、追加・借用文字列としての読み出し・解放を行う |
-| 5 | 文字列の負の添字を統一 | v0.3 公開前に別の PR で `str`・`strview` の診断を `string.String` に揃える。[4.4 の検証記録](../specs/owned-string/verification.md#負の添字と-v03-の公開条件) |
+| 3 | `allocator` | allocator の型と確保・解放の契約、hosted用の同梱 allocator、固定領域から確保する allocator。[PR #21](https://github.com/shunniita/cytlus/pull/21) で統合。[要件](../specs/allocator/requirements.md)・[設計](../specs/allocator/design.md)・[検証記録](../specs/allocator/verification.md) |
+| 4 | `owned-string` | `string.String` を作成し、文字や文字列を追加して、借用・解放できる。[PR #23](https://github.com/shunniita/cytlus/pull/23) で統合（`4e860f8`）。[検証記録](../specs/owned-string/verification.md) |
+| 5 | 文字列の負の添字を統一 | `str`・`strview`・`string.String` の1バイト添字の判定を [PR #24](https://github.com/shunniita/cytlus/pull/24) で統一（`c22461b`）。[検証記録](../specs/str-operations/verification.md) |
 
-2026-12-25 に、添字の変更を `owned-string` の固定比較（14,578 観測）から分けると決めた。配列・スライスと同じく `eval_integer_const` が負と判定できる添字（`s[-1]`、`s[-(1)]` など）はコンパイル時に拒否する。`s[0 - 1]` や負の値を持つ変数による添字は、評価時にこれまでどおり停止する。別 PR で [既存の要件](../specs/str-operations/requirements.md) 8.2・8.3・9.4 と試験を見直し、言語仕様と変更履歴に v0.2 との非互換を記す。両方の変更を統合し、3 型で判定が揃ったことを確認してから v0.3 を公開する。
+所有文字列の追加と添字の変更は別々に検証した。Windows と WSL Ubuntu で各14,578件を比較し、添字の変更による差は `t[-1]` の hosted・freestanding の2件だけだった。3型とも `s[-1]` と `s[-(1)]` はコンパイル時に拒否し、`s[0 - 1]` と変数による負の添字は実行時に停止する。[v0.2 からの移行](../../docs/RELEASE-v0.3.0.md)
 
 `char-type` は 2026-12-21 に全タスクの実装とローカル検証を終えた。Windows と WSL Ubuntu の標準検証・文書検査が同じ版で成功し、開始版との生成 C の比較（2,348件）に差分はない。作業の中で、参照されない std の関数を意味解析の前に関数単位で省く仕組みを入れた（std に関数を足しても、それを参照しないプログラムの生成 C は変わらない）。[検証記録](../specs/char-type/verification.md)
 
-仕様の間で先に照合する点:
-
-- `str` はコピーでき、どこにでも保存できる。所有する文字列から得た `str` が解放後の記憶域を指さないよう、借りられる範囲を `owned-string` の要件で決める
-- move型は自動では破棄されない。所有する文字列の解放を `defer` で書く形にするか、別の仕組みにするかを `owned-string` の設計で決める。`allocator` のブロックは `defer` で明示して解放する形にした
-- 確保・解放の関数は allocator を通して呼び出す。`allocator` では既存の trait で表した。ラッパーの実装は包む型ごとに必要になる
+所有文字列からはコピー可能な `str` を取り出せない。読み出しには `strview` や `&[u8]` を使い、借用中は元の値の変更・移動を禁止する。所有文字列は自動では解放されない。作成時と同じ確保元に `string.free` で返す。[後始末と失敗時の回復例](../../docs/LANGUAGE_SPEC.md#所有文字列)
 
 ### 技術的負債（2026-12-21 棚卸し）
 
