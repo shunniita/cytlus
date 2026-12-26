@@ -2334,7 +2334,7 @@ impl<'a> CodeGenerator<'a> {
                 if let Some(call) = self.fixed_init_call(expr) {
                     return call;
                 }
-                if let Some(value) = self.render_sequenced_scalar_calls(expr, replacements) {
+                if let Some(value) = self.render_unary_call_chain(expr, replacements) {
                     return value;
                 }
                 if let Some(call) =
@@ -2497,46 +2497,85 @@ impl<'a> CodeGenerator<'a> {
         CExpr { text, form }
     }
 
-    fn render_sequenced_scalar_calls(
+    fn render_unary_call_chain(
         &self,
         root: &Expression,
         replacements: &[(Span, CExpr)],
     ) -> Option<CExpr> {
         let mut expression = root;
         let mut stages = Vec::new();
-        while let Expression::Call { arguments, .. } = expression {
-            if !std::ptr::eq(root, expression)
-                && (replacements
-                    .iter()
-                    .any(|(site, _)| *site == expression.span())
-                    || self.ordered_value_captures(expression.span()).is_some())
-            {
+        let mut string_calls = Vec::new();
+        while let Some((id, ty, argument)) = self.unary_value_call(root, expression, replacements) {
+            if stages.is_empty() && matches!(ty, ResolvedType::Str | ResolvedType::StrView) {
+                string_calls.push(self.direct_callee_name(id));
+                expression = argument;
+                continue;
+            }
+            if !string_calls.is_empty() {
                 break;
             }
-            let [argument] = arguments.as_slice() else {
-                break;
-            };
-            let Some(id) = self.body().call_function_at(expression.span()) else {
-                break;
-            };
-            if self.validated.nullable_opaque_return(id).is_some() {
-                break;
-            }
-            let [parameter] = self.validated.function_signature(id).params.as_slice() else {
-                break;
-            };
-            if parameter.passing != ParameterPassing::Value {
-                break;
-            }
-            let Some(stage) =
-                self.call_stage(self.names.function_c_name(id), &parameter.ty, stages.last())
+            let Some(stage) = self.call_stage(self.names.function_c_name(id), ty, stages.last())
             else {
                 break;
             };
             stages.push(stage);
             expression = argument;
         }
-        self.render_call_sequence(expression, &stages, replacements)
+        if string_calls.is_empty() {
+            return self.render_call_sequence(expression, &stages, replacements);
+        }
+        if string_calls.len() == 1 {
+            return None;
+        }
+        // str and strview share a C representation. Keep the original nested
+        // expression without recursing through the renderer for each call.
+        let mut text = String::new();
+        for name in &string_calls {
+            text.push_str(name);
+            text.push('(');
+        }
+        text.push_str(&self.expression_in_with(
+            expression,
+            CExprContext::AssignmentValue,
+            replacements,
+            true,
+        ));
+        text.extend(std::iter::repeat_n(')', string_calls.len()));
+        Some(CExpr {
+            text,
+            form: CExprForm::Postfix,
+        })
+    }
+
+    fn unary_value_call<'e>(
+        &self,
+        root: &Expression,
+        expression: &'e Expression,
+        replacements: &[(Span, CExpr)],
+    ) -> Option<(FunctionId, &ResolvedType, &'e Expression)> {
+        let Expression::Call { arguments, .. } = expression else {
+            return None;
+        };
+        let [argument] = arguments.as_slice() else {
+            return None;
+        };
+        let site = expression.span();
+        if !std::ptr::eq(root, expression)
+            && (replacements.iter().any(|(span, _)| *span == site)
+                || self.ordered_value_captures(site).is_some())
+        {
+            return None;
+        }
+        let id = self.body().call_function_at(site)?;
+        let [parameter] = self.validated.function_signature(id).params.as_slice() else {
+            return None;
+        };
+        if parameter.passing != ParameterPassing::Value
+            || self.validated.nullable_opaque_return(id).is_some()
+        {
+            return None;
+        }
+        Some((id, &parameter.ty, argument))
     }
 
     fn call_stage<'f>(

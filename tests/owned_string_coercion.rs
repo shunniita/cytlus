@@ -33,7 +33,10 @@ extern "C" fn mark(n: i32);
 extern "C" fn trace() -> i32;
 fn read(t: strview) -> bool { return inspect(&t.bytes); }
 fn empty(t: strview) -> bool { return t.len == 0; }
-fn forward(t: strview) -> str { if read(t) { return "A\0é\u{301}😀Z"; } return ""; }
+extern "C" fn count_call();
+extern "C" fn calls() -> i32;
+fn identity(t: str) -> str { count_call(); return t; }
+fn forward(t: strview) -> str { count_call(); if read(t) { return "A\0é\u{301}😀Z"; } return ""; }
 fn relay<T: Eq>(t: strview, other: T, expected: T) -> bool { return other == expected && read(t); }
 fn make(n: i32) -> str { mark(n); return "A\0é\u{301}😀Z"; }
 fn choose() -> bool { mark(2); return false; }
@@ -49,6 +52,10 @@ fn main() -> i32 {
     if !pair(make(1), if choose() { make(9) } else { make(3) }, make(4)) { return 2; }
     if trace() != 1234 { return 3; }
     if !relay(s, 1, 1) || !relay::<bool>(s, true, true) { return 4; }
+    if !read(FORWARD_SHORT) { return 9; }
+    if !read(FORWARD_DEEP) { return 10; }
+    if !read(IDENTITY_DEEP) { return 11; }
+    if calls() != 32 + 128 + 128 { return 12; }
     let reader = Reader { marker: 0 };
     if !reader.read(s) { return 5; }
     if !change(&mut s, s) { return 6; }
@@ -59,24 +66,20 @@ fn main() -> i32 {
     return 0;
 }
 "#;
-    // The Windows debug CLI also overflows at 128 for ordinary str in the start version.
-    // Keep all 128 calls in library C; compare and execute the CLI at its verified depth 32.
-    let deep = format!("{}s{}", "forward(".repeat(128), ")".repeat(128));
-    let short = format!("{}s{}", "forward(".repeat(32), ")".repeat(32));
-    let source = source.replace(
-        "    let reader = Reader { marker: 0 };",
-        &format!(
-            "    if !read({}s{}) {{ return 9; }}\n    let reader = Reader {{ marker: 0 }};",
-            "forward(".repeat(128),
-            ")".repeat(128),
-        ),
-    );
-    let cli_source = source.replace(&deep, &short);
+    let nested =
+        |name: &str, depth| format!("{}s{}", format!("{name}(").repeat(depth), ")".repeat(depth));
+    let source = source
+        .replace("FORWARD_SHORT", &nested("forward", 32))
+        .replace("FORWARD_DEEP", &nested("forward", 128))
+        .replace("IDENTITY_DEEP", &nested("identity", 128));
     let source = source.as_str();
     let harness = r#"
 #include <string.h>
 #include <stdlib.h>
 static int32_t seen;
+static int32_t call_count;
+void count_call(void) { ++call_count; }
+int32_t calls(void) { return call_count; }
 bool inspect(const uint8_t *b, int64_t n) {
     static const uint8_t expected[] = {65, 0, 0xc3, 0xa9, 0xcc, 0x81, 0xf0, 0x9f, 0x98, 0x80, 90};
     return n == (int64_t)sizeof(expected) && memcmp(b, expected, sizeof(expected)) == 0;
@@ -86,7 +89,7 @@ int32_t trace(void) { return seen; }
 void cytlus_trap_handler(void) { exit(99); }
 "#;
     let root = directory();
-    fs::write(root.join("main.cyt"), &cli_source).unwrap();
+    fs::write(root.join("main.cyt"), source).unwrap();
     for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
         let single = compile(source, profile);
         let mut files = InMemoryModuleSource::new();
@@ -109,12 +112,9 @@ void cytlus_trap_handler(void) { exit(99); }
         assert!(output.stderr.is_empty());
         fs::write(root.join(format!("{profile:?}-cli.c")), &output.stdout).unwrap();
         fs::write(root.join(format!("{profile:?}-library.c")), &single).unwrap();
-        let cli_expected = compile(&cli_source, profile);
-        assert_eq!(
-            String::from_utf8(output.stdout).unwrap(),
-            format!("{cli_expected}\n")
-        );
-        for (route, code) in [("library128", single), ("cli32", cli_expected)] {
+        let cli_code = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(cli_code, format!("{single}\n"));
+        for (route, code) in [("library128", single), ("cli128", cli_code)] {
             let path = root.join(format!("{profile:?}-{route}.c"));
             fs::write(&path, format!("{code}\n{harness}")).unwrap();
             for cc in ["gcc", "clang"] {
