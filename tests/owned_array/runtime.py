@@ -2,6 +2,7 @@
 """Run owned-array fixtures with the owned-string executor and their own fixed oracles."""
 import importlib.util
 from pathlib import Path
+import shutil
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -12,6 +13,45 @@ runner.FIXTURES = HERE / "runtime"
 runner.SUITE_PINS = {
     "runtime": "acc537ee2f5aa2a7250c4ec8d9abfa1d823d0d7324ee755bac24d8d68a218ff4",
 }
+
+def compile_with_cli(compiler, generated, output):
+    """Compile the entry of each profile; a suite's declarations.cyt stands in for the array module."""
+    for profile in runner.PROFILES:
+        directory = generated / profile
+        directory.mkdir()
+        entry = (generated / "entry.cyt").read_bytes()
+        hosted = generated / "hosted.cyt"
+        if profile == "hosted" and hosted.exists():
+            entry += hosted.read_bytes()
+        (directory / "main.cyt").write_bytes(entry)
+        declarations = generated / "declarations.cyt"
+        if declarations.exists():
+            shutil.copyfile(declarations, directory / "array.cyt")
+        flags = ["--freestanding"] if profile == "freestanding" else []
+        result = runner.execute([compiler.resolve(), *flags, directory / "main.cyt"], output / f"cli-{profile}", 120)
+        if result["exit"] != 0 or result["error"] or result["timed_out"]:
+            raise ValueError(f"CLI compilation failed: {profile}")
+        (generated / f"{profile}.c").write_bytes(bytes.fromhex(result["stdout"]))
+
+
+def input_directory(args, output, _expected):
+    """Both entry points take the shared and suite files from here, so they cannot drift apart."""
+    if args.compiler:
+        generated = output / "cli-input"
+        generated.mkdir()
+    elif args.generated:
+        generated = args.generated.resolve()
+    else:
+        raise ValueError("--generated or --compiler is required")
+    for source in (HERE / "common", HERE / args.suite):
+        for path in source.iterdir():
+            shutil.copyfile(path, generated / path.name)
+    if args.compiler:
+        compile_with_cli(args.compiler, generated, output)
+    return generated
+
+
+runner.input_directory = input_directory
 
 if __name__ == "__main__":
     sys.exit(runner.main())

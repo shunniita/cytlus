@@ -37,3 +37,13 @@ python3 tests/owned_array/compat.py --self-test --scratch <別の新しい作業
 | `7.2` | `array/missing-*` の3入力×2プロファイル | 未使用の import と型は `array/plain` の開始版出力と全バイト一致。使用例は固定領域で作成・追加・走査・添字・解放を行い、生成 C を実行して終了値0・出力なし |
 
 7.1 までは `--through 1.2`、7.2 以降は `--through 7.2` を使う。一覧にない入力の差は失敗とする。測定結果から期待値や段階を書き換えない。
+
+## 生成 C の実行試験
+
+`runtime.py` は組ごとの入力を C にし、固定した期待値で実行する。組の入力は `tests/owned_array/<組>/`、共通の C は `common/` に置く。
+
+```powershell
+python3 tests/owned_array/runtime.py --suite runtime --compiler <compiler> --output <新しい作業フォルダー> --self-test
+```
+
+`--compiler` は通常の CLI で C にする。公開前の `src/modules/owned_array_runtime_tests.rs` は、試験用の入口で作った C を `--generated` で渡す。どちらも同じファイルを使う。組に `declarations.cyt` があれば、それを配列モジュールの代わりにする。なければ同梱版を使うので、7.2 の公開までは `--generated` だけで実行できる。

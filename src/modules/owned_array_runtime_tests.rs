@@ -25,12 +25,6 @@ fn run_fixture(suite: &str, array: [&str; 2]) {
     let run = parent.join(format!("{suite}-{}-{stamp}", std::process::id()));
     std::fs::create_dir_all(&parent).unwrap();
     std::fs::create_dir(&run).unwrap();
-    for directory in [root.join("common"), fixtures.clone()] {
-        for file in std::fs::read_dir(directory).unwrap() {
-            let path = file.unwrap().path();
-            std::fs::copy(&path, run.join(path.file_name().unwrap())).unwrap();
-        }
-    }
     for (profile, name) in PROFILES.into_iter().zip(["hosted", "freestanding"]) {
         let mut entry = read(&fixtures.join("entry.cyt")).unwrap();
         if profile == TargetProfile::Hosted
