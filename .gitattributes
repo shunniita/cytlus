@@ -43,3 +43,7 @@ tests/c_internal_linkage/compat/oracle/*        text eol=lf
 # allocator の互換比較は開始版のbyte列を固定するので、checkoutでも改行を変えない。
 tests/allocator/compat/names/** text eol=lf
 tests/allocator/compat/*.gz     binary
+
+# owned-array の互換比較も開始版のbyte列をhashで固定する。
+tests/owned_array/start.json.gz binary
+tests/owned_array/start.sha256  text eol=lf
