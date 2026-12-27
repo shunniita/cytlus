@@ -1,0 +1,5 @@
+fn both(xs: &mut [i32], ys: &mut [i32]) { xs.len; ys.len; }
+#[export] fn test() {
+    let mut a: [i32; 2] = [1, 2];
+    both(&mut a[0..1], &mut a[1..2]);
+}

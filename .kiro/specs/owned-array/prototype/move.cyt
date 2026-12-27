@@ -1,0 +1,4 @@
+import alloc;
+fn observe(xs: &[u8], b: alloc.Block) { xs.len; b.len; }
+fn test(b: alloc.Block) { observe(&b, b); }
+#[export] fn root() { }

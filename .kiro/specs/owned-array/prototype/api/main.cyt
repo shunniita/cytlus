@@ -1,0 +1,55 @@
+import array;
+import alloc;
+import std;
+
+fn fill<T: Copy>(a: &mut array.Source<T>, value: T, n: i64) -> std.Result<array.Array<T>, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    errdefer array.free(&mut a, xs);
+    for i in 0..n { i; array.push(&mut a, &mut xs, value)?; }
+    return std.Result::<array.Array<T>, alloc.Error>::Ok(xs);
+}
+
+fn run() -> std.Result<i32, alloc.Error> {
+    let mut a = array.mock(0i32, 10);
+    // 0, 1, 2, 4, 8 の後、16 に失敗して必要数の 9、10 で成功する。11個目は失敗して状態を保つ。
+    let mut xs = fill(&mut a, 7i32, 10)?;
+    if xs.len != 10 || xs.capacity != 10 || xs.moves != 6 { return std.Result::<i32, alloc.Error>::Ok(1); }
+    match (array.push(&mut a, &mut xs, 9)) {
+        std.Result::Ok(_) => { return std.Result::<i32, alloc.Error>::Ok(2); },
+        std.Result::Err(_) => {},
+    };
+    if xs.len != 10 || xs.capacity != 10 { return std.Result::<i32, alloc.Error>::Ok(3); }
+    match (array.reserve(&mut a, &mut xs, 9223372036854775807)) {
+        std.Result::Ok(_) => { return std.Result::<i32, alloc.Error>::Ok(4); },
+        std.Result::Err(_) => {},
+    };
+    array.reserve(&mut a, &mut xs, 0)?;
+    match (array.pop(&mut xs)) {
+        std.Option::Some(v) => { if v != 7 { return std.Result::<i32, alloc.Error>::Ok(5); } },
+        std.Option::None() => { return std.Result::<i32, alloc.Error>::Ok(6); },
+    };
+    if xs.len != 9 { return std.Result::<i32, alloc.Error>::Ok(7); }
+    array.clear(&mut xs);
+    match (array.pop(&mut xs)) {
+        std.Option::Some(_) => { return std.Result::<i32, alloc.Error>::Ok(8); },
+        std.Option::None() => {},
+    };
+    if xs.capacity != 10 { return std.Result::<i32, alloc.Error>::Ok(9); }
+    array.free(&mut a, xs);
+    // 途中で失敗しても errdefer が解放するので、同じ確保元から作り直せる。
+    match (fill(&mut a, 1i32, 11)) {
+        std.Result::Ok(ys) => { array.free(&mut a, ys); return std.Result::<i32, alloc.Error>::Ok(10); },
+        std.Result::Err(_) => {},
+    };
+    let again = fill(&mut a, 1i32, 3)?;
+    array.free(&mut a, again);
+    let mut u = array.mock((), 4);
+    let units = fill(&mut u, (), 3)?;
+    if units.len != 3 { return std.Result::<i32, alloc.Error>::Ok(11); }
+    array.free(&mut u, units);
+    return std.Result::<i32, alloc.Error>::Ok(0);
+}
+
+fn main() -> i32 {
+    return match (run()) { std.Result::Ok(code) => code, std.Result::Err(_) => 99, };
+}

@@ -1,0 +1,43 @@
+{
+  "feature_name": "owned-array",
+  "created_at": "2026-12-26T04:10:00Z",
+  "updated_at": "2026-12-27T17:14:07Z",
+  "language": "ja",
+  "phase": "tasks-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "利用者の「問題なさそうなら承認して次に進みましょう」に基づき、修正後の要件を確認して設計への移行を仮承認。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "2306afa2fda663ed847fa694e020e003b0fd6b3266a30e0d8e81a6da08b86f74",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-26T06:35:19Z"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "利用者の「設計書に反映して仮承認し、タスク作成まで進めて」に基づく。AstraとNeonの独立レビューの全指摘と、診断位置を報告時に関数ごとに決める修正を反映した版を仮承認。最後の修正は利用者の承諾により再レビューを省略。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "3eecf6f99fe5dd560fc45e1225429ae4787bce3b9f8ec8eae9e97631d3f87b00",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-26T14:33:20Z"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "利用者の「じゃあそれでよろしく」に基づく。AstraとNeonの独立レビューの計6件をすべて反映した7群25タスクを仮承認し、作業用ブランチへのコミットと実装の開始を許可。正式承認は保留。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "b1e55262e319b0abe5316872c4177edd6912bf45b1ae63777675711ad808f44e",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2026-12-27T17:14:07Z"
+    }
+  },
+  "ready_for_implementation": true
+}

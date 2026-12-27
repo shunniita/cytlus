@@ -1,0 +1,4 @@
+import alloc;
+fn see(xs: &[u8], y: &mut alloc.Block) { xs.len; y.len; }
+#[export] fn root() { }
+fn test(b: &mut alloc.Block) { see(&b[0..0], &mut b); }
