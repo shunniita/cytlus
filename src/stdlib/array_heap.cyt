@@ -1,0 +1,2 @@
+
+pub fn heap<T: Copy>() -> Source<T> { return absent::<T>(); }

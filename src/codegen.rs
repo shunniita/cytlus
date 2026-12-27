@@ -1076,6 +1076,11 @@ impl<'a> CodeGenerator<'a> {
         id: StructId,
         c_type: impl Fn(&ResolvedType) -> String + Copy,
     ) -> Vec<String> {
+        // 差し替える関数はどれも署名にこの型を持つので、仮の本体もここで止まる。
+        assert!(
+            self.validated.array_type(id).is_none(),
+            "internal error: code generation for `array` is unsupported"
+        );
         let name = self.names.struct_c_name(id).to_string();
         let mut lines = vec![format!("typedef struct {name} {{")];
         if self.validated.struct_fields(id).is_empty() {

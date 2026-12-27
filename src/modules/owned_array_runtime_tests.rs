@@ -64,6 +64,10 @@ fn run_fixture(suite: &str, array: [&str; 2]) {
 
 #[test]
 fn generated_c_runs_with_fixed_oracles_before_publication() {
-    let declarations = include_str!("../../tests/owned_array/runtime/declarations.cyt");
-    run_fixture("runtime", [declarations, ""]);
+    let array = concat!(
+        include_str!("../stdlib/array.cyt"),
+        "\n",
+        include_str!("../../tests/owned_array/runtime/declarations.cyt"),
+    );
+    run_fixture("runtime", [array, include_str!("../stdlib/array_heap.cyt")]);
 }

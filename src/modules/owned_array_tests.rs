@@ -1,11 +1,12 @@
 use super::*;
 use std::cell::Cell;
 
-const COMMON: &str = "import alloc; import std;
-    #[move] pub struct Source<T> { element: T }
-    pub fn value() -> i32 { return 7; }
-    pub fn failed() -> alloc.Error { return alloc.Error::OutOfMemory(); }";
-const HOSTED: &str = "\npub fn heap() -> i32 { return 9; }";
+const COMMON: &str = concat!(
+    include_str!("../stdlib/array.cyt"),
+    "\npub fn value() -> i32 { return 7; }",
+    "\npub fn failed() -> alloc.Error { return alloc.Error::OutOfMemory(); }\n",
+);
+const HOSTED: &str = include_str!("../stdlib/array_heap.cyt");
 const SOURCE: [&str; 2] = [COMMON, HOSTED];
 const INVALID: [&str; 2] = ["invalid source", ""];
 const PROFILES: [TargetProfile; 2] = [TargetProfile::Hosted, TargetProfile::Freestanding];
@@ -266,8 +267,8 @@ fn a_display_path_does_not_grant_the_bundled_origin() {
 #[test]
 fn freestanding_reports_the_heap_where_it_is_named() {
     // `heap` 以外は同じ名前でも環境の制約ではなく、通常の未定義として扱う。
-    let source = "import array; fn a() -> i32 { return array.heap(); }
-        fn b<T>(x: T) -> i32 { return array.heap(); } fn main() {}";
+    let source = "import array; fn a() { array.finish(array.heap::<i32>()); }
+        fn b<T: Copy>(x: T) { array.finish(array.heap::<T>()); } fn main() {}";
     let sources = files(&[("main.cyt", source)]);
     let failure =
         resolve_with_test_array("main.cyt", &sources, TargetProfile::Freestanding, SOURCE)

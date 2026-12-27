@@ -1415,6 +1415,28 @@ pub(crate) enum AllocLeaf {
     Heap(AllocOperation),
 }
 
+/// 生成時に専用の表現へ置き換える、同梱の `array` の型です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum ArrayType {
+    Source,
+    Array,
+}
+
+/// 生成時に本体を置き換える、同梱の `array` の関数です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum ArrayLeaf {
+    Fixed,
+    Heap,
+    Finish,
+    Create,
+    /// 確保元と増分の照合。
+    Check,
+    Resize,
+    Append,
+    Truncate,
+    Free,
+}
+
 /// 解決済みの構造体フィールドです。
 ///
 /// `ast::Identifier` を持ちません。名前の位置診断に必要な情報は `name_span` として

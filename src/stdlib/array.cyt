@@ -1,0 +1,29 @@
+import alloc;
+import std;
+
+// `element` は、要素型への依存を型の並び順と再帰の検査に伝えるためだけに置く。
+// 内部表現はコード生成が差し替える。
+#[move] pub struct Source<T> { element: T }
+#[move] pub struct Array<T> { element: T }
+
+// ここから `free` までの本体は仮のもので、コード生成が差し替える。
+fn absent<T: Copy>() -> Source<T> { return absent::<T>(); }
+
+pub fn fixed<T: Copy>(n: i64) -> Source<T> {
+    n;
+    return absent::<T>();
+}
+
+pub fn finish<T: Copy>(a: Source<T>) {}
+
+pub fn create<T: Copy>(a: &mut Source<T>, capacity: i64) -> std.Result<Array<T>, alloc.Error> {
+    capacity;
+    return std.Result::<Array<T>, alloc.Error>::Err(alloc.Error::OutOfMemory());
+}
+
+fn check<T: Copy>(a: &Source<T>, xs: &Array<T>, extra: i64) { extra; }
+fn resize<T: Copy>(xs: &mut Array<T>, capacity: i64) -> bool { return capacity == 0; }
+fn append<T: Copy>(xs: &mut Array<T>, value: T) { value; }
+fn truncate<T: Copy>(xs: &mut Array<T>, len: i64) { len; }
+
+pub fn free<T: Copy>(a: &mut Source<T>, xs: Array<T>) {}

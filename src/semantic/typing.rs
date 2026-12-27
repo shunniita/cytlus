@@ -7729,6 +7729,7 @@ mod tests {
     ) -> ResolvedGlobals {
         ResolvedGlobals {
             string: None,
+            array: None,
             io: None,
             alloc: None,
             callback_functions: HashSet::new(),

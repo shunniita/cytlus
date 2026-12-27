@@ -38,6 +38,10 @@ impl<'a> Checking<'a> {
         self.sources?.bundled_string_module
     }
 
+    pub(super) fn bundled_array(self) -> Option<ModuleId> {
+        self.sources?.bundled_array_module
+    }
+
     pub(super) fn has_errors(self, module: ModuleId, diagnostics: &[Diagnostic]) -> bool {
         self.sources
             .and_then(|sources| sources.files().get(module.0))

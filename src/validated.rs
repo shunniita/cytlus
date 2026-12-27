@@ -14,12 +14,12 @@ use crate::semantic::{
     analyze_function_instances_with_sources, has_generic_calls,
 };
 use crate::types::{
-    AllocLeaf, AllocType, ArithmeticPlan, ArrayAssignPlan, ArrayLiteralValuePlan, BitwisePlan,
-    BodyId, BoundsLength, BoundsSite, BufferAccess, CallOperandKey, CallResultPlan, CastPlan,
-    ConstructorSite, EnumId, EnumSchema, EvaluationPlan, EvaluationPlanKind, EvaluationTempRequest,
-    FloatEmission, FloatPlan, FunctionId, IntegerEmission, MatchPlan, MatchSite, ParameterPassing,
-    ReferenceArgument, ReferenceParameterUse, ResolvedStructField, ResolvedType, StandardResult,
-    StructId, TypeDefinition, WrappingPlan,
+    AllocLeaf, AllocType, ArithmeticPlan, ArrayAssignPlan, ArrayLiteralValuePlan, ArrayType,
+    BitwisePlan, BodyId, BoundsLength, BoundsSite, BufferAccess, CallOperandKey, CallResultPlan,
+    CastPlan, ConstructorSite, EnumId, EnumSchema, EvaluationPlan, EvaluationPlanKind,
+    EvaluationTempRequest, FloatEmission, FloatPlan, FunctionId, IntegerEmission, MatchPlan,
+    MatchSite, ParameterPassing, ReferenceArgument, ReferenceParameterUse, ResolvedStructField,
+    ResolvedType, StandardResult, StructId, TypeDefinition, WrappingPlan,
 };
 
 /// 検証を通過した入力です。
@@ -253,6 +253,18 @@ impl<'a> ValidatedProgram<'a> {
 
     pub(crate) fn alloc_type(&self, id: StructId) -> Option<AllocType> {
         self.semantic.alloc_type(id)
+    }
+
+    pub(crate) fn array_type(&self, id: StructId) -> Option<(ArrayType, &ResolvedType)> {
+        self.semantic.array_type(id)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn array_leaf(
+        &self,
+        id: FunctionId,
+    ) -> Option<(crate::types::ArrayLeaf, &ResolvedType)> {
+        self.semantic.array_leaf(id)
     }
 
     pub(crate) fn buffer_access(&self, body: BodyId, site: Span) -> Option<BufferAccess> {

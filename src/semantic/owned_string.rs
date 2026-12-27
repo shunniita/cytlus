@@ -5,7 +5,7 @@ pub(super) use access::{external_access, record_access};
 use io::{import_span, unique};
 use typing::{TypingContext, TypingOwner};
 
-const INCONSISTENT: &str = "internal error: inconsistent bundled string declarations";
+pub(super) const INCONSISTENT: &str = "internal error: inconsistent bundled string declarations";
 const OPERATIONS: [&str; 6] = ["create", "reserve", "push", "push_char", "clear", "free"];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,13 +18,6 @@ pub(super) struct StringBindings {
 
 pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
     Diagnostic::new(INCONSISTENT, import_span(program, module))
-}
-
-pub(super) fn keep_only_inconsistency(diagnostics: &mut Vec<Diagnostic>) {
-    if let Some(index) = diagnostics.iter().position(|d| d.message == INCONSISTENT) {
-        diagnostics.swap(0, index);
-        diagnostics.truncate(1);
-    }
 }
 
 pub(super) fn report_internal_use(

@@ -8,7 +8,7 @@ use typing::{Expectation, TypeResult, TypingContext, TypingOwner};
 mod access;
 pub(super) use access::{is_buffer_length, record_buffer_access};
 
-const INCONSISTENT: &str = "internal error: inconsistent bundled alloc declarations";
+pub(super) const INCONSISTENT: &str = "internal error: inconsistent bundled alloc declarations";
 
 /// 確保元の型と、その値を得る関数・`alloc`・`resize`・`free` の本体。
 #[derive(Debug, Clone, PartialEq)]
@@ -83,14 +83,6 @@ pub(super) fn type_fixed_call(
 
 pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
     Diagnostic::new(INCONSISTENT, import_span(program, module))
-}
-
-/// 同梱の宣言が壊れていると利用側の参照も連鎖して失敗するため、原因の1件だけを残します。
-pub(super) fn keep_only_inconsistency(diagnostics: &mut Vec<Diagnostic>) {
-    if let Some(index) = diagnostics.iter().position(|d| d.message == INCONSISTENT) {
-        diagnostics.swap(0, index);
-        diagnostics.truncate(1);
-    }
 }
 
 /// 同梱モジュールの外から所有型の内部に触れる操作なら、診断して `true` を返します。

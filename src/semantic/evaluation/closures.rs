@@ -103,6 +103,7 @@ fn literal_model(
         io: parent.io.clone(),
         alloc: parent.alloc.clone(),
         string: parent.string.clone(),
+        array: parent.array.clone(),
         extern_layouts: parent.extern_layouts.clone(),
         extern_arguments: Default::default(),
         nullable_opaque_returns: parent.nullable_opaque_returns.clone(),

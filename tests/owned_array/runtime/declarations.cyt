@@ -1,3 +1,1 @@
-import alloc;
-import std;
 pub fn test_declaration() -> i32 { return 7; }

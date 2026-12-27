@@ -1,0 +1,282 @@
+use super::*;
+use crate::ast::Import;
+use crate::types::{ArrayLeaf, ArrayType};
+use generic_types::{ConcreteOrigin, InstanceKey, NamedTypeDeclId};
+use io::{import_span, unique};
+use traits::BuiltinBound;
+
+pub(super) const INCONSISTENT: &str = "internal error: inconsistent bundled array declarations";
+
+/// 生成時に本体を差し替える操作の名前と、モジュールの外へ公開するかどうかです。
+const LEAVES: [(ArrayLeaf, &str, bool); 9] = [
+    (ArrayLeaf::Fixed, "fixed", true),
+    (ArrayLeaf::Heap, "heap", true),
+    (ArrayLeaf::Finish, "finish", true),
+    (ArrayLeaf::Create, "create", true),
+    (ArrayLeaf::Check, "check", false),
+    (ArrayLeaf::Resize, "resize", false),
+    (ArrayLeaf::Append, "append", false),
+    (ArrayLeaf::Truncate, "truncate", false),
+    (ArrayLeaf::Free, "free", true),
+];
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct ArrayBindings {
+    pub(super) module: ModuleId,
+    std: ModuleId,
+    source: NamedTypeDeclId,
+    array: NamedTypeDeclId,
+    /// freestanding では `heap` が宣言ごと読み込まれない。
+    leaves: Vec<(ArrayLeaf, FunctionId)>,
+}
+
+pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
+    Diagnostic::new(INCONSISTENT, import_span(program, module))
+}
+
+impl ResolvedGlobals {
+    /// 同梱の配列モジュールの型なら、種類と要素型を返します。
+    ///
+    /// 汎用関数の宣言を検査するときは、型仮引数が要素型になります。
+    pub(super) fn array_type(&self, id: StructId) -> Option<(ArrayType, &ResolvedType)> {
+        self.array
+            .as_ref()?
+            .classify(self.struct_origins.get(id.0)?)
+    }
+
+    fn array_struct(
+        &self,
+        declaration: NamedTypeDeclId,
+        element: &ResolvedType,
+    ) -> Option<ResolvedType> {
+        let index = self.struct_origins.iter().position(|origin| {
+            origin.declaration == declaration && origin.arguments == std::slice::from_ref(element)
+        })?;
+        Some(ResolvedType::Struct(StructId(index)))
+    }
+}
+
+impl SemanticModel {
+    pub(crate) fn array_type(&self, id: StructId) -> Option<(ArrayType, &ResolvedType)> {
+        self.array
+            .as_ref()?
+            .classify(self.struct_origins.get(id.0)?)
+    }
+
+    /// 具体化した関数が差し替える操作なら、その操作と要素型を返します。
+    #[cfg(test)]
+    pub(crate) fn array_leaf(&self, id: FunctionId) -> Option<(ArrayLeaf, &ResolvedType)> {
+        // 具体化は宣言と同じ名前の位置を持つので、位置で元の宣言へ対応づける。
+        let name = self.signature_spans.get(id.0)?;
+        let &(leaf, _) = self
+            .array
+            .as_ref()?
+            .leaves
+            .iter()
+            .find(|(_, declaration)| self.signature_spans[declaration.0] == *name)?;
+        let signature = &self.signatures[id.0];
+        let (_, element) = signature
+            .params
+            .iter()
+            .map(|parameter| &parameter.ty)
+            .chain([&signature.return_type])
+            .find_map(|ty| match ty {
+                ResolvedType::Struct(id) => self.array_type(*id),
+                _ => None,
+            })?;
+        Some((leaf, element))
+    }
+}
+
+impl ArrayBindings {
+    fn classify<'a>(&self, origin: &'a ConcreteOrigin) -> Option<(ArrayType, &'a ResolvedType)> {
+        let kind = if origin.declaration == self.source {
+            ArrayType::Source
+        } else if origin.declaration == self.array {
+            ArrayType::Array
+        } else {
+            return None;
+        };
+        Some((kind, origin.arguments.first()?))
+    }
+
+    /// 宣言上のフィールドは要素の大きさを持つので、生成する表現が必ず占めるバイト数を別に決めます。
+    pub(super) fn size_lower_bound(kind: ArrayType) -> u64 {
+        match kind {
+            ArrayType::Source => 1,
+            // 長さと容量に8バイトずつ、ポインター2つに最低1バイトずつ。
+            ArrayType::Array => 18,
+        }
+    }
+
+    pub(super) fn resolve(
+        program: &Program,
+        globals: &ResolvedGlobals,
+        module: ModuleId,
+    ) -> Option<Self> {
+        let import = |name| Import::resolve(&program.imports, module, name);
+        globals.alloc.as_ref()?;
+        if import("alloc") != globals.source_types.bundled_alloc {
+            return None;
+        }
+        let mut bindings = Self {
+            module,
+            std: import("std")?,
+            source: resolve_type(program, module, "Source")?,
+            array: resolve_type(program, module, "Array")?,
+            leaves: Vec::with_capacity(LEAVES.len()),
+        };
+        for (leaf, name, public) in LEAVES {
+            let declared = |f: &crate::ast::FunctionDef| {
+                f.module == module && f.owner == FunctionOwner::TopLevel && f.name.value == name
+            };
+            if leaf == ArrayLeaf::Heap && !program.functions.iter().any(declared) {
+                continue;
+            }
+            let (index, function) = unique(
+                program
+                    .functions
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, f)| declared(f)),
+            )?;
+            let id = FunctionId(index);
+            if function.public.is_some() != public
+                || function.export.is_some()
+                || function.callback.is_some()
+                || !globals.function_names.iter().any(|(_, known)| *known == id)
+                || !requires_only_copy(function, globals)
+                || !bindings.declares(leaf, id, globals)
+            {
+                return None;
+            }
+            bindings.leaves.push((leaf, id));
+        }
+        Some(bindings)
+    }
+
+    fn declares(&self, leaf: ArrayLeaf, id: FunctionId, globals: &ResolvedGlobals) -> bool {
+        // 具体化の作業表では汎用宣言の署名が Unknown になる。具体化した署名は `valid_instance` で照合する。
+        if globals.source_types.concrete_check {
+            return true;
+        }
+        let element = ResolvedType::OpaqueParameter {
+            declaration: id,
+            index: 0,
+        };
+        let expected = self.signature(leaf, &element, globals);
+        expected.is_some() && expected.as_ref() == globals.signatures.get(id.0)
+    }
+
+    fn signature(
+        &self,
+        leaf: ArrayLeaf,
+        element: &ResolvedType,
+        globals: &ResolvedGlobals,
+    ) -> Option<FunctionSignature> {
+        use ParameterPassing::{Reference, Value};
+        use ReferenceAccess::{Mutable, Shared};
+        let source = || globals.array_struct(self.source, element);
+        let array = || globals.array_struct(self.array, element);
+        let size = primitive_type("i64")?;
+        let unit = ResolvedType::Unit;
+        let (params, return_type) = match leaf {
+            ArrayLeaf::Fixed => (vec![(size, Value)], source()?),
+            ArrayLeaf::Heap => (Vec::new(), source()?),
+            ArrayLeaf::Finish => (vec![(source()?, Value)], unit),
+            ArrayLeaf::Create => {
+                let error = globals.alloc.as_ref()?.error;
+                let result = io::result_of(globals, self.std, array()?, error)?;
+                (
+                    vec![(source()?, Reference(Mutable)), (size, Value)],
+                    ResolvedType::Enum(result),
+                )
+            }
+            ArrayLeaf::Check => (
+                vec![
+                    (source()?, Reference(Shared)),
+                    (array()?, Reference(Shared)),
+                    (size, Value),
+                ],
+                unit,
+            ),
+            ArrayLeaf::Resize => (
+                vec![(array()?, Reference(Mutable)), (size, Value)],
+                ResolvedType::Bool,
+            ),
+            ArrayLeaf::Append => (
+                vec![(array()?, Reference(Mutable)), (element.clone(), Value)],
+                unit,
+            ),
+            ArrayLeaf::Truncate => (vec![(array()?, Reference(Mutable)), (size, Value)], unit),
+            ArrayLeaf::Free => (
+                vec![(source()?, Reference(Mutable)), (array()?, Value)],
+                unit,
+            ),
+        };
+        Some(FunctionSignature {
+            params: params
+                .into_iter()
+                .map(|(ty, passing)| ParameterType { ty, passing })
+                .collect(),
+            return_type,
+        })
+    }
+
+    pub(super) fn valid_instance(
+        &self,
+        key: &InstanceKey,
+        signature: &FunctionSignature,
+        globals: &ResolvedGlobals,
+    ) -> bool {
+        let Some(&(leaf, _)) = self.leaves.iter().find(|(_, id)| *id == key.declaration) else {
+            return true;
+        };
+        // 要素型そのものの誤りは別に診断済みで、宣言の食い違いではない。
+        let poisoned = signature.return_type.contains_unknown()
+            || signature.params.iter().any(|p| p.ty.contains_unknown());
+        let [element] = key.arguments.as_slice() else {
+            return false;
+        };
+        poisoned || self.signature(leaf, element, globals).as_ref() == Some(signature)
+    }
+}
+
+fn resolve_type(program: &Program, module: ModuleId, name: &str) -> Option<NamedTypeDeclId> {
+    let (index, definition) = unique(
+        program
+            .structs
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.module == module && s.name.value == name),
+    )?;
+    let ([parameter], [field]) = (
+        definition.type_parameters.as_slice(),
+        definition.fields.as_slice(),
+    ) else {
+        return None;
+    };
+    let holds_element = matches!(&field.field_type,
+        TypeSyntax::Named { name, module: None, arguments, .. }
+            if *name == parameter.value && arguments.is_empty());
+    (definition.public.is_some()
+        && definition.move_span.is_some()
+        && definition.repr_c.is_none()
+        && field.name.value == "element"
+        && holds_element)
+        .then_some(NamedTypeDeclId::Struct(index))
+}
+
+fn requires_only_copy(function: &crate::ast::FunctionDef, globals: &ResolvedGlobals) -> bool {
+    let ([_], [bounds]) = (
+        function.type_parameters.as_slice(),
+        function.bounds.as_slice(),
+    ) else {
+        return false;
+    };
+    matches!(bounds.as_slice(), [bound]
+        if globals.unshadowed_builtin_bound(function.module, bound) == Some(BuiltinBound::Copy))
+}
+
+#[cfg(test)]
+mod tests;

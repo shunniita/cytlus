@@ -39,6 +39,7 @@ pub(in crate::semantic) struct SourceTypeUses {
     pub(in crate::semantic) bundled_io: Option<ModuleId>,
     pub(in crate::semantic) bundled_alloc: Option<ModuleId>,
     pub(in crate::semantic) bundled_string: Option<ModuleId>,
+    pub(in crate::semantic) bundled_array: Option<ModuleId>,
     pub(in crate::semantic) formats: Option<crate::io_format::SharedFormats>,
     pub(in crate::semantic) entries: Vec<(Span, ResolvedType)>,
     complete: bool,
