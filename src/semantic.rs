@@ -816,8 +816,8 @@ impl SemanticModel {
             .filter(|(id, _)| matches!(id.owner(), crate::types::BodyOwner::Concrete(_)))
     }
 
-    /// `alloc.Block` のバイト列をスライスとして貸す引数の位置です。
-    pub(crate) fn block_borrow_sites(&self) -> impl Iterator<Item = Span> {
+    /// 所有する連続領域の要素列をスライスとして貸す引数の位置です。
+    pub(crate) fn buffer_borrow_sites(&self) -> impl Iterator<Item = Span> {
         use crate::types::{ReferenceArgumentKind, SubsliceSource};
         self.references
             .arguments
@@ -825,9 +825,9 @@ impl SemanticModel {
             .filter_map(|(site, _, argument)| {
                 matches!(
                     argument.kind,
-                    ReferenceArgumentKind::BlockSlice
+                    ReferenceArgumentKind::BufferSlice
                         | ReferenceArgumentKind::Subslice {
-                            source: SubsliceSource::Block
+                            source: SubsliceSource::Buffer
                         }
                 )
                 .then_some(*site)

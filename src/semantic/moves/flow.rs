@@ -1052,7 +1052,10 @@ impl FlowInputs<'_> {
                 let Some(ResolvedType::Struct(id)) = self.aggregate_type(object)? else {
                     return Some(None);
                 };
-                if self.globals.is_block(&ResolvedType::Struct(id))
+                if self
+                    .globals
+                    .buffer_element(&ResolvedType::Struct(id))
+                    .is_some()
                     || (self.globals.is_owned_string(&ResolvedType::Struct(id))
                         && matches!(member.value.as_str(), "capacity" | "bytes"))
                 {

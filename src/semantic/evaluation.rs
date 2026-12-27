@@ -339,15 +339,15 @@ fn operand_temp_key(operand: Option<CallOperandKey>, span: Span, role: TempRole)
     }
 }
 
-/// ブロック全体の貸し出しは同じ場所からデータと長さを読むので、添字がなくても基底を捕捉します。
-fn block_anchor(site: Span, model: &super::SemanticModel) -> Option<PlaceCapture> {
+/// 所有する連続領域の全体の貸し出しは同じ場所からデータと長さを読むので、添字がなくても基底を捕捉します。
+fn buffer_anchor(site: Span, model: &super::SemanticModel) -> Option<PlaceCapture> {
     let reference = model
         .reference_argument_at(site)
-        .filter(|reference| reference.kind == ReferenceArgumentKind::BlockSlice)?;
+        .filter(|reference| reference.kind == ReferenceArgumentKind::BufferSlice)?;
     let (anchor, path) = reference
         .anchors
         .split_last()
-        .expect("a lent block has a base anchor");
+        .expect("a lent buffer has a base anchor");
     Some(PlaceCapture {
         anchor: anchor.clone(),
         key: key(site, TempRole::ReferenceAnchor, path.len()),
@@ -590,7 +590,7 @@ impl EvaluationPlanner<'_> {
         let (sensitive, indices) = self.access(place, false);
         let mut anchors = self.place_anchors(site, reference_anchor_role(operand), &indices);
         if operand.is_none() {
-            anchors.extend(block_anchor(site, self.model));
+            anchors.extend(buffer_anchor(site, self.model));
         }
         self.table.insert(
             site,
@@ -1352,11 +1352,17 @@ impl EvaluationPlanner<'_> {
                 {
                     assert!(typed.result.is_integer());
                 }
-                ResolvedType::Struct(_) => assert!(matches!(
-                    self.model.bounds_site_at(access.span()),
-                    Some(BoundsSite::Runtime { length: BoundsLength::Block(base), .. })
-                        if *base == array.span()
-                )),
+                ResolvedType::Struct(_) => {
+                    assert_eq!(
+                        self.model.buffer_element(&typed.array.ty).as_ref(),
+                        Some(&typed.result)
+                    );
+                    assert!(matches!(
+                        self.model.bounds_site_at(access.span()),
+                        Some(BoundsSite::Runtime { length: BoundsLength::Buffer(base), .. })
+                            if *base == array.span()
+                    ));
+                }
                 _ => panic!("index base is neither an array nor a str"),
             }
             assert!(typed.index.ty.is_integer());
@@ -2401,6 +2407,17 @@ impl EvaluationTable {
             model.references.place_path(place).as_ref(),
             Some(&reference.path)
         );
+        let lent = (reference.kind == ReferenceArgumentKind::BufferSlice).then(|| {
+            let base = reference.anchors.last().expect("a lent buffer has a base");
+            let ResolvedType::Slice { element, .. } = &reference.ty else {
+                panic!("a lent buffer must become a slice");
+            };
+            assert_eq!(model.buffer_element(&base.ty).as_ref(), Some(&**element));
+            PlaceAnchor {
+                access: place.span(),
+                ty: base.ty.clone(),
+            }
+        });
         assert_eq!(
             path.iter()
                 .map(|access| {
@@ -2412,20 +2429,13 @@ impl EvaluationTable {
                             .clone(),
                     }
                 })
-                .chain(
-                    (reference.kind == ReferenceArgumentKind::BlockSlice).then(|| PlaceAnchor {
-                        access: place.span(),
-                        ty: ResolvedType::Struct(
-                            model.alloc.as_ref().expect("resolved bindings").block,
-                        ),
-                    }),
-                )
+                .chain(lent)
                 .collect::<Vec<_>>(),
             reference.anchors,
         );
         let mut expected = expected_reference_anchors(site, operand, place, model, sensitive);
         if operand.is_none() {
-            expected.extend(block_anchor(site, model));
+            expected.extend(buffer_anchor(site, model));
         }
         let actual = self
             .plans_at(site)

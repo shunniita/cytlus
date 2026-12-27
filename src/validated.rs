@@ -15,7 +15,7 @@ use crate::semantic::{
 };
 use crate::types::{
     AllocLeaf, AllocType, ArithmeticPlan, ArrayAssignPlan, ArrayLiteralValuePlan, BitwisePlan,
-    BlockAccess, BodyId, BoundsLength, BoundsSite, CallOperandKey, CallResultPlan, CastPlan,
+    BodyId, BoundsLength, BoundsSite, BufferAccess, CallOperandKey, CallResultPlan, CastPlan,
     ConstructorSite, EnumId, EnumSchema, EvaluationPlan, EvaluationPlanKind, EvaluationTempRequest,
     FloatEmission, FloatPlan, FunctionId, IntegerEmission, MatchPlan, MatchSite, ParameterPassing,
     ReferenceArgument, ReferenceParameterUse, ResolvedStructField, ResolvedType, StandardResult,
@@ -172,27 +172,27 @@ impl<'a> ValidatedProgram<'a> {
                 matches!(
                     bounds,
                     BoundsSite::Runtime {
-                        length: BoundsLength::Block(_),
+                        length: BoundsLength::Buffer(_),
                         ..
                     }
                 )
-                .then_some((*site, BlockAccess::Element))
+                .then_some((*site, BufferAccess::Element))
             })
         });
         let ranges = self.body_uses(|model| {
             model
-                .block_borrow_sites()
-                .map(|site| (site, BlockAccess::Range))
+                .buffer_borrow_sites()
+                .map(|site| (site, BufferAccess::Range))
         });
         let lengths = self.semantic.concrete_bodies().flat_map(|(body, _)| {
-            self.block_length_sites(body)
-                .map(move |site| ((body, site), BlockAccess::Length))
+            self.buffer_length_sites(body)
+                .map(move |site| ((body, site), BufferAccess::Length))
         });
         let mut planned = HashMap::new();
         for (key, access) in elements.chain(ranges).chain(lengths) {
             assert!(
                 planned.insert(key, access).is_none(),
-                "internal error: duplicate `alloc.Block` access plan"
+                "internal error: duplicate buffer access plan"
             );
         }
         let recorded: HashMap<_, _> = self
@@ -200,31 +200,30 @@ impl<'a> ValidatedProgram<'a> {
             .concrete_bodies()
             .flat_map(|(body, facts)| {
                 facts
-                    .block_accesses
+                    .buffer_accesses
                     .iter()
                     .map(move |(&site, &access)| ((body, site), access))
             })
             .collect();
         assert_eq!(
             recorded, planned,
-            "internal error: inconsistent `alloc.Block` access plans"
+            "internal error: inconsistent buffer access plans"
         );
     }
 
-    fn block_length_sites(&self, body: BodyId) -> impl Iterator<Item = Span> {
+    fn buffer_length_sites(&self, body: BodyId) -> impl Iterator<Item = Span> {
         let facts = self.body_analysis(body).expect("body has an analysis");
-        let is_block = |site: Span| {
-            facts.expression_types.iter().any(|(span, ty)| {
-                *span == site
-                    && matches!(ty, ResolvedType::Struct(id)
-                        if self.alloc_type(*id) == Some(AllocType::Block))
-            })
+        let is_buffer = |site: Span| {
+            facts
+                .expression_types
+                .iter()
+                .any(|(span, ty)| *span == site && self.semantic.buffer_element(ty).is_some())
         };
         crate::semantic::body_expressions(self.body_ast(body).1)
             .into_iter()
             .filter(move |expression| {
                 matches!(expression, crate::ast::Expression::MemberAccess { object, member, .. }
-                    if member.value == "len" && is_block(object.span()))
+                    if member.value == "len" && is_buffer(object.span()))
             })
             .map(crate::ast::Expression::span)
     }
@@ -256,8 +255,11 @@ impl<'a> ValidatedProgram<'a> {
         self.semantic.alloc_type(id)
     }
 
-    pub(crate) fn block_access(&self, body: BodyId, site: Span) -> Option<BlockAccess> {
-        self.body_analysis(body)?.block_accesses.get(&site).copied()
+    pub(crate) fn buffer_access(&self, body: BodyId, site: Span) -> Option<BufferAccess> {
+        self.body_analysis(body)?
+            .buffer_accesses
+            .get(&site)
+            .copied()
     }
 
     pub fn body_analysis(&self, id: crate::types::BodyId) -> Option<&crate::types::BodyAnalysis> {

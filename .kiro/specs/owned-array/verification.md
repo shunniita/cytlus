@@ -47,3 +47,15 @@
 | WSL Ubuntu | 21,758 | 0 | 153,415 | 0・0 |
 
 自己試験は、観測の欠落・追加、終了値・出力・診断・ヘッダーの破壊、指定外の差、別の入力の差を検出した。ログは `t12/windows-*`・`t12/wsl-*`。Rust のコードは変更していない。
+
+## 2.1 所有する連続領域への一般化（2026-12-28）
+
+タスク開始版は `a2f9ca6`。挙動を変えない整理なので、新しい失敗試験は作らず、固定比較と既存の試験で確かめた。
+
+- `alloc.Block` かどうかの判定を、要素型を返す `buffer_element` に置き換えた。添字・範囲・全体の借用・長さの計画と整合検査は `Buffer` を冠する名前になり、旧い名前と経路は残っていない。対象はまだ `alloc.Block` だけである。
+- 要素型を `u8` と決めていた型検査・代入先・評価計画の検査を、返された要素型で判定する形にした。評価計画の検査では、貸し出す基底の要素型とスライスの要素型の一致も確かめる。変わった文言は、利用者に見えない内部エラーの2件だけである。
+- `cargo fmt --check` と `cargo clippy --locked --all-targets -- -D warnings` は終了値0。Windows の `cargo test --locked --no-fail-fast` は3,838件すべて成功（`t21/test.log`）。
+- 両環境の `tests/owned_array/compat.py --through 1.2` は21,758観測で差0（`t21/cmp1/`・`t21/wsl-cmp/`）。
+- `cccc` の認知的／循環的複雑度は `type_slice_argument` が15/14→15/13、`type_index_access` が32/30のまま、`validate_reference_completeness` と `check_alloc_plans` も変わらない。
+
+別の担当による独立レビューは受けていない。差分は作成者が設計とタスクに照らして確認した。

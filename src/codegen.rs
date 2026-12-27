@@ -206,7 +206,7 @@ use crate::reachability::KeepSet;
 use crate::semantic::SemanticModel;
 use crate::token::Token;
 use crate::types::{
-    AllocLeaf, ArrayAssignPlan, BitwiseOp, BlockAccess, CallResultPlan, CheckedOp, EvaluationPlan,
+    AllocLeaf, ArrayAssignPlan, BitwiseOp, BufferAccess, CallResultPlan, CheckedOp, EvaluationPlan,
     EvaluationPlanKind, FloatOp, FloatWidth, FunctionId, IntegerEmission, ParameterPassing,
     ResolvedType, StructId, TypeDefinition, WrappingOp,
 };
@@ -3218,8 +3218,8 @@ impl<'a> CodeGenerator<'a> {
             Borrowed(self.names.slice_members().1)
         } else if self
             .current_body
-            .and_then(|body| self.validated.block_access(body, access))
-            == Some(BlockAccess::Length)
+            .and_then(|body| self.validated.buffer_access(body, access))
+            == Some(BufferAccess::Length)
         {
             Borrowed(&self.block_members().len)
         } else if self.body().strings().is_length(access) {

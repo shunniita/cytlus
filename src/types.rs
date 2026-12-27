@@ -130,7 +130,7 @@ pub enum ReferenceArgumentKind {
     ArraySlice { length: u64 },
     ForwardedSlice,
     SharedSliceReborrow,
-    BlockSlice,
+    BufferSlice,
     StrBytes,
     OwnedStringView,
     OwnedStringBytes,
@@ -143,7 +143,7 @@ pub enum SubsliceSource {
     Slice { access: ReferenceAccess },
     StrBytes,
     OwnedStringBytes,
-    Block,
+    Buffer,
 }
 
 /// 固定長配列型に書かれた要素数です。
@@ -1094,7 +1094,7 @@ pub struct BodyAnalysis {
     pub(crate) takes_substring: bool,
     pub(crate) constants: std::collections::HashMap<Span, crate::semantic::const_eval::ConstantUse>,
     pub(crate) fixed_sites: std::collections::HashMap<Span, crate::semantic::FixedSite>,
-    pub(crate) block_accesses: std::collections::HashMap<Span, BlockAccess>,
+    pub(crate) buffer_accesses: std::collections::HashMap<Span, BufferAccess>,
     pub(crate) string_accesses: Vec<(Span, StringAccess)>,
     pub(crate) string_substrings: Vec<(Span, StringSubstring)>,
     pub(crate) string_comparisons: Vec<(Span, StringComparison)>,
@@ -1353,7 +1353,7 @@ pub enum BoundsSite {
 pub enum BoundsLength {
     Fixed(u64),
     Slice(Span),
-    Block(Span),
+    Buffer(Span),
 }
 
 /// 所有文字列の部分借用で順に評価する入力位置です。
@@ -1382,9 +1382,9 @@ impl StringAccess {
     }
 }
 
-/// 同梱の `alloc.Block` の内部に触れる式の種別です。
+/// 所有する連続領域（`alloc.Block`）の内部に触れる式の種別です。
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub(crate) enum BlockAccess {
+pub(crate) enum BufferAccess {
     Length,
     Element,
     Range,
