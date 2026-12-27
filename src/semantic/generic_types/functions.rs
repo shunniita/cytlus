@@ -253,9 +253,14 @@ pub(in crate::semantic) fn type_declaration_bodies(
             Some(FunctionSizeLimits::new(&inputs, sizes.clone()));
     }
     let mut signature_errors = SignatureErrors::new();
-    std::mem::take(&mut inputs.provenance).report(|owner, mut error| match owner {
-        instances::TypeOwner::DeferredSignature => {}
-        instances::TypeOwner::CallSignatureAggregate(site) => {
+    let mut elements = Vec::new();
+    std::mem::take(&mut inputs.provenance).report(|owner, error| match (owner, error) {
+        (instances::TypeOwner::DeferredSignature, _) => {}
+        (_, instances::TypeError::Element(element)) => elements.push((owner.clone(), element)),
+        (
+            instances::TypeOwner::CallSignatureAggregate(site),
+            instances::TypeError::Located(mut error),
+        ) => {
             signature_errors
                 .entry(*site)
                 .or_default()
@@ -263,14 +268,54 @@ pub(in crate::semantic) fn type_declaration_bodies(
             error.diagnostic.span = *site;
             diagnostics.push(error);
         }
-        _ => diagnostics.push(error),
+        (_, instances::TypeError::Located(error)) => diagnostics.push(error),
     });
+    report_elements(
+        program,
+        &inputs,
+        elements,
+        &mut signature_errors,
+        &mut diagnostics,
+    );
     let bodies = check_bodies(program, &mut inputs, &checking, &mut diagnostics);
     let aggregates = std::mem::take(&mut inputs.declarations.aggregate_uses);
     diagnostics.extend(aggregates.into_iter().filter_map(|(span, ty)| {
         aggregate_size_exceeds_limit(&ty, &sizes).then(|| object_size_diagnostic(span))
     }));
     (bodies, inputs, diagnostics, signature_errors)
+}
+
+/// 要素型の違反を、要素型ごとに1件だけ報告します。
+fn report_elements(
+    program: &Program,
+    inputs: &GlobalInputs,
+    elements: Vec<(instances::TypeOwner, ResolvedType)>,
+    signature_errors: &mut SignatureErrors,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let globals = &inputs.globals;
+    let locator = owned_array::Locator { program, globals };
+    let mut reported = HashSet::new();
+    for (owner, element) in &elements {
+        let call = match owner {
+            instances::TypeOwner::Call(site) => Some(*site),
+            _ => None,
+        };
+        // 同じ呼び出しを具体化したときに、同じ違反をもう一度報告しない。
+        for call in globals
+            .source_types
+            .calls
+            .values()
+            .filter(|known| Some(known.explicit_span) == call)
+        {
+            let repeated = locator.in_function(call.target, &call.signature, &[], element);
+            let site = call.explicit_span;
+            signature_errors.entry(site).or_default().push(repeated);
+        }
+        if reported.insert(element) {
+            diagnostics.push(locator.in_declarations(element, call));
+        }
+    }
 }
 
 fn has_builtin_bounds(program: &Program, globals: &ResolvedGlobals) -> bool {

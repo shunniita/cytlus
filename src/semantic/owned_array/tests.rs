@@ -4,6 +4,8 @@ use crate::diagnostic::Diagnostic as Reported;
 use crate::modules::{BundledStd, InMemoryModuleSource, LoadedProgram, resolve_with_test_array};
 use crate::validated::{ValidatedProgram, analyze_loaded};
 
+#[path = "element_tests.rs"]
+mod element;
 #[path = "ownership_tests.rs"]
 mod ownership;
 

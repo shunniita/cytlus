@@ -1,10 +1,13 @@
 use super::*;
+mod elements;
 use crate::ast::Import;
 use crate::types::{ArrayLeaf, ArrayType};
 use generic_types::{ConcreteOrigin, InstanceKey, NamedTypeDeclId};
 use io::{import_span, unique};
 use traits::BuiltinBound;
 use typing::TypingContext;
+
+pub(super) use elements::{Locator, violations};
 
 pub(super) const INCONSISTENT: &str = "internal error: inconsistent bundled array declarations";
 

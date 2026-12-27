@@ -11,6 +11,14 @@ pub(in crate::semantic::generic_types) enum TypeOwner {
     Named(NamedTypeId),
 }
 
+/// 型の誤りです。
+#[derive(Debug, Clone)]
+pub(in crate::semantic) enum TypeError {
+    Located(Diagnostic),
+    /// 同梱の `array` の要素型の違反。書かれた位置は、報告先が決まってから求めます。
+    Element(ResolvedType),
+}
+
 #[derive(Debug, Default, Clone)]
 pub(in crate::semantic) struct TypeProvenance {
     pub(in crate::semantic::generic_types) active: Option<TypeOwner>,
@@ -22,7 +30,7 @@ pub(in crate::semantic) struct TypeProvenance {
 struct TypeUses {
     requests: Vec<NamedTypeId>,
     aggregates: Vec<(Span, ResolvedType)>,
-    errors: Vec<Diagnostic>,
+    errors: Vec<TypeError>,
 }
 
 impl TypeProvenance {
@@ -54,7 +62,8 @@ impl TypeProvenance {
         if errors.len() > start
             && let Some(owner) = self.active.clone()
         {
-            self.uses(owner).errors.extend(errors.drain(start..));
+            let located = errors.drain(start..).map(TypeError::Located);
+            self.uses(owner).errors.extend(located);
         }
     }
 
@@ -62,6 +71,14 @@ impl TypeProvenance {
         &mut self,
         id: NamedTypeId,
         error: Diagnostic,
+    ) {
+        self.record_error(id, TypeError::Located(error));
+    }
+
+    pub(in crate::semantic::generic_types) fn record_error(
+        &mut self,
+        id: NamedTypeId,
+        error: TypeError,
     ) {
         self.uses(TypeOwner::Named(id)).errors.push(error);
     }
@@ -74,14 +91,15 @@ impl TypeProvenance {
             uses.errors.extend(
                 uses.aggregates
                     .iter()
-                    .filter_map(|(span, ty)| check(*span, ty)),
+                    .filter_map(|(span, ty)| check(*span, ty))
+                    .map(TypeError::Located),
             );
         }
     }
 
     pub(in crate::semantic::generic_types) fn report(
         self,
-        mut emit: impl FnMut(&TypeOwner, Diagnostic),
+        mut emit: impl FnMut(&TypeOwner, TypeError),
     ) {
         if self.uses.values().all(|uses| uses.errors.is_empty()) {
             return;

@@ -722,8 +722,12 @@ pub(in crate::semantic) fn finish_globals(
     globals.resolve_function_bounds(program, diagnostics);
     let mut moves = frozen.moves;
     moves.apply_copy_bounds(program, &globals);
+    let mut provenance = frozen.provenance;
+    for (id, error) in owned_array::violations(&globals, &moves) {
+        provenance.record_error(NamedTypeId::Struct(id), error);
+    }
     let result = GlobalInputs {
-        provenance: frozen.provenance,
+        provenance,
         globals,
         moves,
         order: frozen.order,

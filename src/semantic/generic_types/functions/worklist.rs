@@ -696,11 +696,32 @@ pub(in crate::semantic) fn check_instances_with_context(
     }
     let reentries = worklist.reentries();
     let oversized = check_sizes(&mut inputs, diagnostics);
+    let locator = owned_array::Locator {
+        program,
+        globals: &inputs.globals,
+    };
     std::mem::take(&mut inputs.provenance).report(|owner, error| {
         let id = match owner {
             TypeOwner::Function(id) => Some(*id),
             TypeOwner::Signature(key) => worklist.keys.get(key).copied(),
             _ => None,
+        };
+        let error = match error {
+            instances::TypeError::Located(error) => error,
+            instances::TypeError::Element(element) => {
+                match id.and_then(|id| Some((id, worklist.instance(id)?))) {
+                    Some((id, instance)) => {
+                        let body = locator.globals.source_types.instance_types.get(&id);
+                        locator.in_function(
+                            instance.key.declaration,
+                            &instance.signature,
+                            body.map_or(&[], Vec::as_slice),
+                            &element,
+                        )
+                    }
+                    None => locator.in_declarations(&element, None),
+                }
+            }
         };
         if let Some(id) = id {
             concrete_errors.push((id, error));

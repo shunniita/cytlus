@@ -2,6 +2,7 @@ use super::*;
 use crate::types::{ResolvedPayload, ResolvedVariant, VariantId};
 
 mod provenance;
+pub(in crate::semantic) use provenance::TypeError;
 pub(super) use provenance::{TypeOwner, TypeProvenance};
 mod validation;
 pub(super) use validation::freeze_for_function_check;
@@ -50,7 +51,8 @@ pub(in crate::semantic) struct SourceTypeUses {
     pub(in crate::semantic) invalid_match_guards: HashSet<Span>,
     pub(in crate::semantic) calls: HashMap<Span, GenericCall>,
     pub(in crate::semantic) active: Option<FunctionId>,
-    pub(super) instance_types: std::collections::BTreeMap<FunctionId, Vec<(Span, ResolvedType)>>,
+    pub(in crate::semantic) instance_types:
+        std::collections::BTreeMap<FunctionId, Vec<(Span, ResolvedType)>>,
     pub(super) instance_calls: std::collections::BTreeMap<FunctionId, HashMap<Span, GenericCall>>,
     pub(in crate::semantic) probing_calls: bool,
     pub(in crate::semantic) concrete_check: bool,
