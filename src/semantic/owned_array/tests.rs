@@ -4,6 +4,9 @@ use crate::diagnostic::Diagnostic as Reported;
 use crate::modules::{BundledStd, InMemoryModuleSource, LoadedProgram, resolve_with_test_array};
 use crate::validated::{ValidatedProgram, analyze_loaded};
 
+#[path = "ownership_tests.rs"]
+mod ownership;
+
 const PROFILES: [TargetProfile; 2] = [TargetProfile::Hosted, TargetProfile::Freestanding];
 const ARRAY: &str = include_str!("../../stdlib/array.cyt");
 const HEAP: &str = include_str!("../../stdlib/array_heap.cyt");

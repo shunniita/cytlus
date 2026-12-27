@@ -6500,6 +6500,14 @@ fn type_member_of(
     {
         return TypeResult::Poisoned;
     }
+    if super::owned_array::report_internal_use(
+        id,
+        &format!("does not expose field `{}`", member.value),
+        member.token.span,
+        cx,
+    ) {
+        return TypeResult::Poisoned;
+    }
     if let Some(field_type) = type_struct_field(chain, object, id, member, cx) {
         return TypeResult::Known(field_type);
     }
@@ -6536,6 +6544,18 @@ fn type_struct_field(
     cx.call_results
         .record_access(chain, object, &ResolvedType::Struct(id));
     Some(ty)
+}
+
+/// 同梱モジュールが所有する型の組み立てや分解なら、診断して `true` を返します。
+pub(super) fn report_bundled_internal_use(
+    id: StructId,
+    operation: &str,
+    span: Span,
+    cx: &mut TypingContext<'_>,
+) -> bool {
+    super::owned_string::report_internal_use(id, operation, span, cx)
+        || super::allocator::report_internal_use(id, operation, span, cx)
+        || super::owned_array::report_internal_use(id, operation, span, cx)
 }
 
 /// 構造体リテラルの型を決めます。
@@ -6622,17 +6642,7 @@ fn type_struct_literal(
     };
 
     let id = id.filter(|&id| {
-        !super::owned_string::report_internal_use(
-            id,
-            "cannot be constructed directly",
-            name.token.span,
-            cx,
-        ) && !super::allocator::report_internal_use(
-            id,
-            "cannot be constructed directly",
-            name.token.span,
-            cx,
-        )
+        !report_bundled_internal_use(id, "cannot be constructed directly", name.token.span, cx)
     });
     if let Some(struct_id) = id {
         cx.struct_literals.record(literal, struct_id);

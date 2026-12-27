@@ -4,6 +4,7 @@ use crate::types::{ArrayLeaf, ArrayType};
 use generic_types::{ConcreteOrigin, InstanceKey, NamedTypeDeclId};
 use io::{import_span, unique};
 use traits::BuiltinBound;
+use typing::TypingContext;
 
 pub(super) const INCONSISTENT: &str = "internal error: inconsistent bundled array declarations";
 
@@ -32,6 +33,26 @@ pub(super) struct ArrayBindings {
 
 pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
     Diagnostic::new(INCONSISTENT, import_span(program, module))
+}
+
+/// 同梱モジュールの外から2つの型の内部に触れる操作なら、診断して `true` を返します。
+pub(super) fn report_internal_use(
+    id: StructId,
+    operation: &str,
+    span: Span,
+    cx: &mut TypingContext<'_>,
+) -> bool {
+    let outside = |bindings: &ArrayBindings| bindings.module != cx.current_module;
+    if !cx.globals.array.as_ref().is_some_and(outside) || cx.globals.array_type(id).is_none() {
+        return false;
+    }
+    // 要素型を書くと、汎用関数の具体化ごとに文面が変わって同じ誤りが重複する。
+    let name = &cx.globals.structs[id.0].name;
+    cx.report(
+        format!("`array.{name}` {operation}; use the operations of `array`"),
+        span,
+    );
+    true
 }
 
 impl ResolvedGlobals {
