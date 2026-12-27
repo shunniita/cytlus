@@ -182,8 +182,10 @@ fn bundled_string_identity_survives_iterator_reparsing() {
                 replay,
                 true,
                 profile,
-                None,
-                Some(DECLARATIONS),
+                BundledOverrides {
+                    string: Some(DECLARATIONS),
+                    ..Default::default()
+                },
             );
             let string = pass.loaded.sources.bundled_string_module.unwrap();
             assert_eq!(pass.loaded.sources.files()[string.0].source, DECLARATIONS);

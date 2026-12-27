@@ -15,6 +15,7 @@ pub struct SourceMap {
     pub(crate) bundled_io_module: Option<crate::ast::ModuleId>,
     pub(crate) bundled_alloc_module: Option<crate::ast::ModuleId>,
     pub(crate) bundled_string_module: Option<crate::ast::ModuleId>,
+    pub(crate) bundled_array_module: Option<crate::ast::ModuleId>,
 }
 
 impl SourceMap {

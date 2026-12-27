@@ -53,14 +53,16 @@ pub(crate) fn program_needs_sprintf_error(
     })
 }
 
-/// `alias.heap` と `alias.Heap` を参照しているすべての位置を返します。
-pub(crate) fn heap_references(
+/// `members` のどれかを `alias.member` の形で参照しているすべての位置を返します。
+pub(crate) fn member_references(
     program: &Program,
     aliases: &HashMap<ModuleId, HashSet<&str>>,
+    members: &[&str],
 ) -> Vec<(Span, String)> {
     let found = RefCell::new(Vec::new());
     program_mentions(program, |module| {
-        aliases.get(&module).map(|names| Search::Heap {
+        aliases.get(&module).map(|names| Search::Members {
+            members,
             names,
             found: &found,
             constants: program.const_syntax.as_ref(),
@@ -137,7 +139,8 @@ enum Search<'a> {
         constants: Option<&'a ConstSyntax>,
     },
     /// 全位置を集めるため、一致しても false を返して走査を打ち切らない。
-    Heap {
+    Members {
+        members: &'a [&'a str],
         names: &'a HashSet<&'a str>,
         found: &'a RefCell<Vec<(Span, String)>>,
         constants: Option<&'a ConstSyntax>,
@@ -147,8 +150,13 @@ enum Search<'a> {
 impl Search<'_> {
     fn qualified(&self, module: &str, name: &str, span: Span) -> bool {
         match self {
-            Self::Heap { names, found, .. } => {
-                if matches!(name, "heap" | "Heap") && names.contains(module) {
+            Self::Members {
+                members,
+                names,
+                found,
+                ..
+            } => {
+                if members.contains(&name) && names.contains(module) {
                     found.borrow_mut().push((span, format!("{module}.{name}")));
                 }
                 false
@@ -171,13 +179,13 @@ impl Search<'_> {
                 matches!(function, Expression::QualifiedName { module, name } if name.value == "sprintf" && names.contains(module.value.as_str()))
             }
             // Calls name the function with a QualifiedName, which `qualified` already covers.
-            Self::IoInput { .. } | Self::SubstrError { .. } | Self::Heap { .. } => false,
+            Self::IoInput { .. } | Self::SubstrError { .. } | Self::Members { .. } => false,
         }
     }
 
     fn array_length(&self, span: Span) -> bool {
         // Merged array lengths have no module ID. Resolve them in the declaring type's scope.
-        matches!(self, Self::SubstrError { constants: Some(syntax) } | Self::SprintfError { constants: Some(syntax), .. } | Self::IoInput { constants: Some(syntax), .. } | Self::Heap { constants: Some(syntax), .. }
+        matches!(self, Self::SubstrError { constants: Some(syntax) } | Self::SprintfError { constants: Some(syntax), .. } | Self::IoInput { constants: Some(syntax), .. } | Self::Members { constants: Some(syntax), .. }
             if syntax.array_length_expression(span).is_some_and(|expr| self.expression(expr)))
     }
 
