@@ -314,3 +314,6 @@ fn freestanding_reports_the_heap_where_it_is_named() {
     let (_, c) = compiled("main.cyt", &local, TargetProfile::Freestanding, INVALID);
     assert!(c.contains("return 5;"), "{c}");
 }
+
+#[path = "owned_array_runtime_tests.rs"]
+mod runtime;

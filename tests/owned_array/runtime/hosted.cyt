@@ -1,0 +1,13 @@
+
+// 1回目の確保だけを失敗させると Err になり、2回目は成功して1回だけ解放する。
+#[export] fn heap_case() -> i32 {
+    let mut a = alloc.heap();
+    match (a.alloc(8)) {
+        std.Result::Ok(b) => { a.free(b); return 1; },
+        std.Result::Err(_) => { note(3); },
+    };
+    match (a.alloc(8)) {
+        std.Result::Ok(b) => { a.free(b); return 0; },
+        std.Result::Err(_) => { return 2; },
+    };
+}

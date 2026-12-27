@@ -1,0 +1,75 @@
+use super::{PROFILES, files, resolve_with_test_array};
+use crate::TargetProfile;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+fn read(path: &Path) -> Option<String> {
+    path.exists()
+        .then(|| std::fs::read_to_string(path).unwrap().replace("\r\n", "\n"))
+}
+
+/// `tests/owned_array/<suite>` の入力を両プロファイルで C にし、固定した期待値で実行します。
+fn run_fixture(suite: &str, array: [&str; 2]) {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/owned_array");
+    let fixtures = root.join(suite);
+    let parent = std::env::var_os("CYTLUS_OWNED_ARRAY_RUN_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/owned-array-runtime")
+        });
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let run = parent.join(format!("{suite}-{}-{stamp}", std::process::id()));
+    std::fs::create_dir_all(&parent).unwrap();
+    std::fs::create_dir(&run).unwrap();
+    for directory in [root.join("common"), fixtures.clone()] {
+        for file in std::fs::read_dir(directory).unwrap() {
+            let path = file.unwrap().path();
+            std::fs::copy(&path, run.join(path.file_name().unwrap())).unwrap();
+        }
+    }
+    for (profile, name) in PROFILES.into_iter().zip(["hosted", "freestanding"]) {
+        let mut entry = read(&fixtures.join("entry.cyt")).unwrap();
+        if profile == TargetProfile::Hosted
+            && let Some(hosted) = read(&fixtures.join("hosted.cyt"))
+        {
+            entry += &hosted;
+        }
+        let sources = files(&[("main.cyt", &entry)]);
+        let c = resolve_with_test_array("main.cyt", &sources, profile, array)
+            .and_then(|(loaded, std)| {
+                assert!(loaded.sources.bundled_array_module.is_some());
+                crate::compile_loaded(loaded, std, profile, true)
+            })
+            .unwrap_or_else(|failure| {
+                panic!("{name}: {:?}; {}", failure.diagnostics, run.display())
+            });
+        std::fs::write(run.join(format!("{name}.c")), c).unwrap();
+    }
+    let python = std::env::var_os("CYTLUS_TEST_PYTHON").unwrap_or_else(|| "python3".into());
+    let output = Command::new(python)
+        .arg(root.join("runtime.py"))
+        .args(["--self-test", "--suite", suite, "--generated"])
+        .arg(&run)
+        .arg("--output")
+        .arg(run.join("execution"))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}: {}\n{}\n{}",
+        run.display(),
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn generated_c_runs_with_fixed_oracles_before_publication() {
+    let declarations = include_str!("../../tests/owned_array/runtime/declarations.cyt");
+    run_fixture("runtime", [declarations, ""]);
+}

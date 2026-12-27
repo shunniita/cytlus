@@ -47,3 +47,5 @@ tests/allocator/compat/*.gz     binary
 # owned-array の互換比較も開始版のbyte列をhashで固定する。
 tests/owned_array/start.json.gz binary
 tests/owned_array/start.sha256  text eol=lf
+tests/owned_array/**/*.cyt text eol=lf
+tests/owned_array/**/expectations.json text eol=lf

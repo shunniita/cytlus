@@ -1,0 +1,13 @@
+{
+  "normal": {
+    "hosted": {"exit": 7, "stdout": "67 9 65 9 ", "stderr": ""},
+    "freestanding": {"exit": 7, "stdout": "67 9 65 9 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "", "stderr": "freestanding-handler"}
+  },
+  "injected": {
+    "hosted": {"exit": 0, "stdout": "3 2 1 1 ", "stderr": ""}
+  }
+}
