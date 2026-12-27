@@ -252,6 +252,10 @@ pub(in crate::semantic) fn type_declaration_bodies(
         inputs.globals.source_types.argument_sizes =
             Some(FunctionSizeLimits::new(&inputs, sizes.clone()));
     }
+    if inputs.globals.array.is_some() {
+        inputs.globals.source_types.fixed_element_sizes =
+            Some(FunctionSizeLimits::new(&inputs, sizes.clone()));
+    }
     let mut signature_errors = SignatureErrors::new();
     let mut elements = Vec::new();
     std::mem::take(&mut inputs.provenance).report(|owner, error| match (owner, error) {

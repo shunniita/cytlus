@@ -285,7 +285,7 @@ mod tests {
         let (checked, formats) = std
             .map(|std| crate::attach_helpers(&mut loaded, std))
             .unzip();
-        let facts = const_eval::prepare_with_alloc(&loaded.program, loaded.bundled_alloc_module);
+        let facts = const_eval::prepare_with_sources(&loaded.program, Some(&loaded.sources));
         assert!(facts.diagnostics.is_empty(), "{:?}", facts.diagnostics);
         let (_, inputs, diagnostics, _) = generic_types::type_declaration_bodies(
             &loaded.program,

@@ -4432,9 +4432,10 @@ fn type_call(
         }
         CallSignature::Rejected => None,
     };
+    let globals = cx.globals;
     if let (Some(signature), [capacity]) = (&signature, arguments)
-        && let Some(alloc) = &cx.globals.alloc
-        && alloc.creates_fixed(id)
+        && (globals.alloc.as_ref().is_some_and(|b| b.creates_fixed(id))
+            || globals.array.as_ref().is_some_and(|b| b.creates_fixed(id)))
     {
         return super::allocator::type_fixed_call(call, id, signature, capacity, cx);
     }

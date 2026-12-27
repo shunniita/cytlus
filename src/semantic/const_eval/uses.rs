@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 
 use crate::ast::{
-    BlockStatement, ConstSyntax, DeferBody, Expression, ForEachBinding, Identifier, Import,
-    ModuleId, Parameter, Pattern, Program, Statement,
+    BlockStatement, CallTypeArguments, ConstSyntax, DeferBody, Expression, ForEachBinding,
+    Identifier, Import, ModuleId, Parameter, Pattern, Program, Statement,
 };
 use crate::types::{ArrayLengthSyntax, TypeSyntax};
 
@@ -91,7 +91,7 @@ struct Collector<'a> {
     type_impl_headers: &'a super::super::traits::TypeImplHeaders,
     length_expressions: &'a BTreeMap<(usize, usize), Expression>,
     imports: &'a [Import],
-    alloc: Option<ModuleId>,
+    modules: super::FixedModules,
     pending: Vec<(Node<'a>, ModuleId, Environment)>,
     sites: Sites<'a>,
 }
@@ -103,25 +103,25 @@ pub(in crate::semantic) fn collect(
     program
         .const_syntax
         .as_ref()
-        .map(|syntax| collect_sites(program, syntax, type_impl_headers, None).lengths)
+        .map(|syntax| collect_sites(program, syntax, type_impl_headers, Default::default()).lengths)
         .unwrap_or_default()
 }
 
-/// 配列長の式と、同梱モジュール `alloc` の `fixed` へ直接渡した引数を集めます。
+/// 配列長の式と、同梱の `alloc.fixed(n)` と `array.fixed::<T>(n)` へ直接渡した引数を集めます。
 pub(super) fn collect_sites<'a>(
     program: &'a Program,
     syntax: &'a ConstSyntax,
     type_impl_headers: &'a super::super::traits::TypeImplHeaders,
-    alloc: Option<ModuleId>,
+    modules: super::FixedModules,
 ) -> Sites<'a> {
-    if syntax.array_length_expressions.is_empty() && alloc.is_none() {
+    if syntax.array_length_expressions.is_empty() && modules.alloc.is_none() {
         return Sites::default();
     }
     let mut collector = Collector {
         type_impl_headers,
         length_expressions: &syntax.array_length_expressions,
         imports: &program.imports,
-        alloc,
+        modules,
         pending: Vec::new(),
         sites: Sites::default(),
     };
@@ -245,11 +245,21 @@ impl<'a> Collector<'a> {
     }
 
     /// 引数の型検査より先に要るので、宣言の ID ではなく同梱モジュール内の宣言名で照合する。
-    fn is_fixed(&self, function: &Expression, module: ModuleId) -> bool {
-        matches!(function, Expression::QualifiedName { module: qualifier, name }
-            if name.value == "fixed"
-                && self.alloc.is_some()
-                && Import::resolve(self.imports, module, &qualifier.value) == self.alloc)
+    fn is_fixed(
+        &self,
+        function: &Expression,
+        type_arguments: Option<&CallTypeArguments>,
+        module: ModuleId,
+    ) -> bool {
+        let bundled = match type_arguments.map(|types| types.arguments.len()) {
+            None => self.modules.alloc,
+            Some(1) => self.modules.array,
+            Some(_) => None,
+        };
+        bundled.is_some()
+            && matches!(function, Expression::QualifiedName { module: qualifier, name }
+                if name.value == "fixed"
+                    && Import::resolve(self.imports, module, &qualifier.value) == bundled)
     }
 
     fn signature(
@@ -549,9 +559,8 @@ impl<'a> Collector<'a> {
                     }
                 }
                 if let [capacity] = arguments.as_slice()
-                    && type_arguments.is_none()
                     && !shadows.constant
-                    && self.is_fixed(function, module)
+                    && self.is_fixed(function, type_arguments.as_ref(), module)
                 {
                     let span = capacity.span();
                     self.sites

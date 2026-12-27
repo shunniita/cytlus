@@ -19,7 +19,7 @@ impl FunctionSizeLimits {
         Self { named, invalid }
     }
 
-    pub(super) fn exceeded(&self, ty: &ResolvedType) -> bool {
+    pub(in crate::semantic) fn exceeded(&self, ty: &ResolvedType) -> bool {
         size_dependency(ty, &self.invalid) || known_oversized(ty, &self.named)
     }
 

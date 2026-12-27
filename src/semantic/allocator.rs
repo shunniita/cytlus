@@ -38,11 +38,13 @@ pub(super) struct AllocBindings {
     heap: Option<AllocSource>,
 }
 
-/// 1つの固定領域。汎用関数の具体化をまたいで、元の呼び出し位置ごとに1つです。
+/// 1つの固定領域。汎用関数の具体化をまたいで、元の呼び出し位置と要素型の組ごとに1つです。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct FixedSite {
     pub(crate) module: ModuleId,
     pub(crate) source: Span,
+    /// `array.fixed::<T>` が返す `Source<T>`。要素型と1対1に対応する。`alloc.fixed` では `None`。
+    pub(crate) owner: Option<StructId>,
     pub(crate) capacity: u64,
 }
 
@@ -66,10 +68,21 @@ pub(super) fn type_fixed_call(
     let Some(ty) = typing::resolve_value(argument, expectation, cx) else {
         return TypeResult::Poisoned;
     };
+    let owner = match &signature.return_type {
+        ResolvedType::Struct(id) if cx.globals.array_type(*id).is_some() => Some(*id),
+        _ => None,
+    };
+    if let Some(id) = owner
+        && owned_array::region_exceeds_limit(id, capacity, cx.globals)
+    {
+        cx.diagnostics.push(object_size_diagnostic(span));
+        return TypeResult::Poisoned;
+    }
     if let TypingOwner::Body(body) = cx.owner {
         let site = FixedSite {
             module: cx.current_module,
             source: call,
+            owner,
             capacity,
         };
         cx.body_analyses

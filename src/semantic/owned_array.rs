@@ -58,6 +58,29 @@ pub(super) fn report_internal_use(
     true
 }
 
+/// 固定領域の要素の列が、同じ長さの固定長配列の大きさの上限を超えるかを返します。
+///
+/// 要素型が型仮引数に依存する間は判定せず、具体化した本体で判定します。
+pub(super) fn region_exceeds_limit(
+    source: StructId,
+    capacity: u64,
+    globals: &ResolvedGlobals,
+) -> bool {
+    let (Some((_, element)), Some(sizes)) = (
+        globals.array_type(source),
+        &globals.source_types.fixed_element_sizes,
+    ) else {
+        return false;
+    };
+    let region = ResolvedType::Array {
+        element: Box::new(element.clone()),
+        length: capacity,
+    };
+    !globals.depends_on_type_parameter(element)
+        && !sizes.exceeded(element)
+        && sizes.exceeded(&region)
+}
+
 impl ResolvedGlobals {
     /// 同梱の配列モジュールの型なら、種類と要素型を返します。
     ///
@@ -87,17 +110,25 @@ impl SemanticModel {
             .classify(self.struct_origins.get(id.0)?)
     }
 
+    /// 宣言と具体化した関数のどちらからでも、差し替える操作を引きます。
+    fn array_operation(&self, id: FunctionId) -> Option<ArrayLeaf> {
+        // 具体化は宣言と同じ名前の位置を持つので、位置で元の宣言へ対応づける。
+        let name = self.signature_spans.get(id.0)?;
+        let leaves = &self.array.as_ref()?.leaves;
+        leaves
+            .iter()
+            .find(|(_, declaration)| self.signature_spans[declaration.0] == *name)
+            .map(|(leaf, _)| *leaf)
+    }
+
+    pub(super) fn creates_array_region(&self, id: FunctionId) -> bool {
+        self.array_operation(id) == Some(ArrayLeaf::Fixed)
+    }
+
     /// 具体化した関数が差し替える操作なら、その操作と要素型を返します。
     #[cfg(test)]
     pub(crate) fn array_leaf(&self, id: FunctionId) -> Option<(ArrayLeaf, &ResolvedType)> {
-        // 具体化は宣言と同じ名前の位置を持つので、位置で元の宣言へ対応づける。
-        let name = self.signature_spans.get(id.0)?;
-        let &(leaf, _) = self
-            .array
-            .as_ref()?
-            .leaves
-            .iter()
-            .find(|(_, declaration)| self.signature_spans[declaration.0] == *name)?;
+        let leaf = self.array_operation(id)?;
         let signature = &self.signatures[id.0];
         let (_, element) = signature
             .params
@@ -122,6 +153,10 @@ impl ArrayBindings {
             return None;
         };
         Some((kind, origin.arguments.first()?))
+    }
+
+    pub(super) fn creates_fixed(&self, id: FunctionId) -> bool {
+        self.leaves.contains(&(ArrayLeaf::Fixed, id))
     }
 
     /// 宣言上のフィールドは要素の大きさを持つので、生成する表現が必ず占めるバイト数を別に決めます。

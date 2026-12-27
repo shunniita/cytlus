@@ -696,6 +696,9 @@ pub(in crate::semantic) fn check_instances_with_context(
     }
     let reentries = worklist.reentries();
     let oversized = check_sizes(&mut inputs, diagnostics);
+    if inputs.globals.array.is_some() {
+        inputs.globals.source_types.fixed_element_sizes = Some(oversized.clone());
+    }
     let locator = owned_array::Locator {
         program,
         globals: &inputs.globals,

@@ -843,12 +843,13 @@ impl SemanticModel {
         let mut calls = HashSet::new();
         let mut regions = HashMap::new();
         for (body, call, target) in self.body_analyses.direct_calls() {
-            if alloc.creates_fixed(target) {
+            if alloc.creates_fixed(target) || self.creates_array_region(target) {
                 assert!(calls.insert((body, call)), "{INCONSISTENT}");
                 let site = self.fixed_site(body, call).expect(INCONSISTENT);
                 assert_eq!(site.source, call, "{INCONSISTENT}");
-                // 具体化した本体は同じ位置の領域を共有するので、容量も一致する。
-                assert_eq!(*regions.entry(call).or_insert(site), site, "{INCONSISTENT}");
+                // 具体化した本体は同じ位置と要素型の領域を共有するので、容量も一致する。
+                let region = regions.entry((call, site.owner)).or_insert(site);
+                assert_eq!(*region, site, "{INCONSISTENT}");
             }
         }
         let recorded: usize = self
@@ -1305,8 +1306,7 @@ pub(crate) fn analyze_for_compilation_with_sources(
     sources: Option<&crate::source_map::SourceMap>,
     formats: Option<&crate::io_format::SharedFormats>,
 ) -> Result<SemanticModel, Vec<crate::diagnostic::Diagnostic>> {
-    let preparation =
-        const_eval::prepare_with_alloc(program, sources.and_then(|s| s.bundled_alloc_module));
+    let preparation = const_eval::prepare_with_sources(program, sources);
     analyze_prepared_pipeline(
         program,
         checked,
@@ -1514,8 +1514,7 @@ pub(crate) fn analyze_function_instances_with_sources(
     formats: Option<&crate::io_format::SharedFormats>,
     switched_by_bundled_std: bool,
 ) -> Result<FunctionInstances, Vec<crate::diagnostic::Diagnostic>> {
-    let preparation =
-        const_eval::prepare_with_alloc(program, sources.and_then(|s| s.bundled_alloc_module));
+    let preparation = const_eval::prepare_with_sources(program, sources);
     analyze_prepared_function_instances(
         program,
         checked,

@@ -324,7 +324,8 @@ impl KeepSet {
                     .expect("validated body has an analysis");
                 io_needs.utf8_validate |= facts.validates_utf8;
                 needs_substring |= facts.takes_substring;
-                fixed_sites.extend(facts.fixed_sites.values().copied());
+                let sites = facts.fixed_sites.values().copied();
+                fixed_sites.extend(sites.filter(|site| site.owner.is_none()));
                 type_worklist.extend(facts.used_types.iter().cloned());
                 type_worklist.extend(facts.signature.iter().cloned());
                 type_worklist.extend(facts.captures.iter().map(|capture| capture.ty.clone()));

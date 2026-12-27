@@ -6,6 +6,8 @@ use crate::validated::{ValidatedProgram, analyze_loaded};
 
 #[path = "element_tests.rs"]
 mod element;
+#[path = "fixed_tests.rs"]
+mod fixed;
 #[path = "ownership_tests.rs"]
 mod ownership;
 
@@ -56,7 +58,7 @@ fn with_declarations(
     let (checked, formats) = std
         .map(|std| crate::attach_helpers(&mut loaded, std))
         .unzip();
-    let facts = const_eval::prepare_with_alloc(&loaded.program, loaded.bundled_alloc_module);
+    let facts = const_eval::prepare_with_sources(&loaded.program, Some(&loaded.sources));
     let (_, inputs, diagnostics, _) = generic_types::type_declaration_bodies(
         &loaded.program,
         checked,

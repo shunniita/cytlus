@@ -57,6 +57,9 @@ pub(in crate::semantic) struct SourceTypeUses {
     pub(in crate::semantic) probing_calls: bool,
     pub(in crate::semantic) concrete_check: bool,
     pub(in crate::semantic) argument_sizes: Option<super::functions::FunctionSizeLimits>,
+    /// `array.fixed` の領域の大きさの検査に使う。`argument_sizes` は具体化では空でなければならず、
+    /// 値があると汎用呼び出しの検査経路が変わるので、共有しない。
+    pub(in crate::semantic) fixed_element_sizes: Option<super::functions::FunctionSizeLimits>,
 }
 
 impl SourceTypeUses {
