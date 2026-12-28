@@ -89,3 +89,8 @@ fn one_body_grows_on_every_source_and_recovers_from_failures() {
 fn elements_are_read_written_and_popped_within_the_length() {
     run_fixture("index", [ARRAY, HEAP]);
 }
+
+#[test]
+fn whole_and_partial_ranges_reach_slices_and_c_without_a_copy() {
+    run_fixture("slices", [ARRAY, HEAP]);
+}

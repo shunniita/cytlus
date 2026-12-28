@@ -14,6 +14,7 @@ runner.SUITE_PINS = {
     "growth": "c34a774c3e62aa09e43282bb4f100ddf7c8e93032ea2a4421549f851bb202c5c",
     "index": "89cfad0d5d0a2c6e4760506a7cdeccd6949bed70a69f7b42f4f37c9dc3add143",
     "lifecycle": "14110cf6235e25694b68b736dca6556f00064ec9c11d5d8dfc1a7ee013edcfd2",
+    "slices": "d13e2fb8535e34058002945dced763465e7767f8583c3c60d976f8785f247bc0",
     "runtime": "acc537ee2f5aa2a7250c4ec8d9abfa1d823d0d7324ee755bac24d8d68a218ff4",
 }
 

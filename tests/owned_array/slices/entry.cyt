@@ -1,0 +1,61 @@
+import array;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+extern "C" fn mark(value: i64) -> i64;
+extern "C" fn c_sum(data: &[i32], #[length_of(data)] n: size_t) -> i64;
+extern "C" fn c_add(data: &mut [i32], #[length_of(data)] n: size_t);
+
+fn sum(xs: &[i32]) -> i64 {
+    let mut n = 0i64;
+    for i in 0..xs.len { n = n * 10 + (xs[i] as i64); }
+    return n;
+}
+fn raise(xs: &mut [i32]) { for i in 0..xs.len { xs[i] += 1; } }
+fn capacity<T: Copy>(xs: &array.Array<T>) -> i64 { return xs.capacity; }
+
+fn lend(a: &mut array.Source<i32>) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    // 空の配列でも、C へは長さ0と有効なポインターが渡る。
+    note(c_sum(&xs));
+    note(c_sum(&xs[0..0]));
+    for i in 1i32..5 { array.push(&mut a, &mut xs, i)?; }
+    note(sum(&xs));
+    raise(&mut xs[1..3]);
+    note(sum(&xs[mark(1)..mark(4)]));
+    raise(&mut xs);
+    note(sum(&xs));
+    note(c_sum(&xs[4..4]));
+    note(c_sum(&xs[2..xs.len]));
+    c_add(&mut xs[0..2]);
+    note(sum(&xs));
+    note(capacity(&xs));
+    // 貸し終えれば、伸長も消去もできる。
+    array.push(&mut a, &mut xs, 9)?;
+    note(sum(&xs));
+    array.clear(&mut xs);
+    note(c_sum(&xs));
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+#[export] fn normal_case() {
+    let mut a = array.fixed::<i32>(5);
+    lend(&mut a);
+    array.finish(a);
+}
+
+fn stop(a: &mut array.Source<i32>, start: i64, end: i64) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 4)?;
+    defer array.free(&mut a, xs);
+    array.push(&mut a, &mut xs, 1)?;
+    array.push(&mut a, &mut xs, 2)?;
+    note(sum(&xs[mark(start)..mark(end)]) + mark(90));
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+#[export] fn stop_case(start: i64, end: i64) {
+    let mut a = array.fixed::<i32>(4);
+    stop(&mut a, start, end);
+    array.finish(a);
+}

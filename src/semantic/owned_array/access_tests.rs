@@ -13,6 +13,8 @@ const PREFIX: &str = "import array; import alloc; import std;
     fn same_holder(h: Holder) -> Holder { return h; }
     fn item(n: &i32) {}
     fn item_mut(n: &mut i32) {}
+    fn view(x: &[i32]) {}
+    fn view_mut(x: &mut [i32]) {}
     fn next() -> u8 { return 0; }
     fn drop(a: &mut array.Source<i32>, xs: array.Array<i32>) { array.free(&mut a, xs); }
     ";
@@ -379,5 +381,110 @@ fn element_reads_keep_the_move_checks_and_temporaries_must_be_bound() {
             &format!("{PREFIX} fn f({parameters}) {{ let x = [|{value}|][0]; }}"),
             "bind the `array.Array` to a variable before accessing its elements",
         );
+    }
+}
+
+#[test]
+fn whole_and_partial_ranges_are_lent_as_slices() {
+    let shared = [
+        "view(&B);",
+        "view(&B[0..B.len]); view(&B[next()..2]);",
+        "view(&B[1..1]); item(&B[0]);",
+    ];
+    let mutable = ["view_mut(&mut B);", "view_mut(&mut B[0..next()]);"];
+    for base in WRITABLE {
+        for statement in shared.iter().chain(&mutable) {
+            accepts(&with(base, statement));
+        }
+    }
+    for (function, name, _) in READ_ONLY {
+        let base = (*function, *name);
+        let root = name.split('.').next().unwrap();
+        for statement in shared {
+            accepts(&with(&base, statement));
+        }
+        let message = format!("cannot create mutable reference to immutable place `{root}`");
+        rejects(&with(&base, "view_mut(&mut [|B|]);"), &message);
+        rejects(&with(&base, "view_mut(&mut [|B|][0..1]);"), &message);
+    }
+}
+
+#[test]
+fn lent_ranges_need_the_same_element_and_ordered_constant_ends() {
+    let function = |element: &str, body: &str| {
+        format!("{PREFIX} fn f(b: &mut array.Array<{element}>) {{ {body} }}")
+    };
+    for argument in ["&b", "&b[0..1]"] {
+        rejects(
+            &function("i64", &format!("view([|{argument}|]);")),
+            "expected `&[i32]`, found `&[i64]`",
+        );
+    }
+    rejects(
+        &function("i64", "view_mut([|&mut b|]);"),
+        "expected `&mut [i32]`, found `&mut [i64]`",
+    );
+    // 配列と `alloc.Block` で、端点の診断は同じ文面になる。
+    for ends in ["-1..1", "0..-1", "2..1"] {
+        let messages = |parameter: &str, callee: &str| {
+            let main = format!(
+                "{PREFIX} fn g(x: &[u8]) {{}} fn f(b: {parameter}) {{ {callee}(&b[{ends}]); }} fn main() {{}}"
+            );
+            errors(&main, TargetProfile::Hosted)
+                .into_iter()
+                .map(|error| error.message)
+                .collect::<Vec<_>>()
+        };
+        let array = messages("&array.Array<u8>", "g");
+        assert!(!array.is_empty(), "{ends}");
+        assert_eq!(array, messages("&alloc.Block", "g"), "{ends}");
+    }
+    for (parameters, value) in [
+        ("p: array.Array<i32>", "same(p)"),
+        ("p: Holder", "same_holder(p).xs"),
+    ] {
+        for range in ["", "[0..1]"] {
+            rejects(
+                &format!("{PREFIX} fn f({parameters}) {{ view(&[|{value}|]{range}); }}"),
+                "bind the `array.Array` to a variable before borrowing its elements",
+            );
+        }
+    }
+    let unit = format!(
+        "{PREFIX} fn g(x: &[Unit]) {{}} fn f(b: &array.Array<Unit>) {{ g(&b); }} fn main() {{}}"
+    );
+    for profile in PROFILES {
+        assert!(!errors(&unit, profile).is_empty());
+    }
+}
+
+#[test]
+fn an_ordinary_reference_parameter_still_takes_the_array_itself() {
+    accepts(&format!(
+        "{PREFIX} fn whole<T>(x: &T) {{}} fn own<T: Copy>(x: &array.Array<T>) -> i64 {{ return x.capacity; }}
+        fn f(b: &array.Array<i32>) {{ whole(&b); own(&b); view(&b); }}"
+    ));
+    rejects(
+        &format!("{PREFIX} fn f(x: &[i32]) {{ number(x.len); same([|x|]); }}"),
+        "a slice parameter cannot be used as a value",
+    );
+}
+
+#[test]
+fn a_loan_ends_with_the_call_and_does_not_hide_a_move() {
+    let function = |body: &str| {
+        format!(
+            "{PREFIX} fn f(a: &mut array.Source<i32>, p: array.Array<i32>) {{ let mut xs = p; {body} }}"
+        )
+    };
+    accepts(&function(
+        "view(&xs[0..0]); array.push(&mut a, &mut xs, 1); view_mut(&mut xs); array.clear(&mut xs); drop(&mut a, xs);",
+    ));
+    for body in [
+        "view(&xs); drop(&mut a, xs); drop(&mut a, [|xs|]);",
+        "view_mut(&mut xs[0..0]); drop(&mut a, xs); drop(&mut a, [|xs|]);",
+        "drop(&mut a, xs); view(&[|xs|]);",
+    ] {
+        rejects(&function(body), "use of moved value");
     }
 }
