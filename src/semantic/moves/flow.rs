@@ -539,8 +539,18 @@ impl FlowInputs<'_> {
         })
     }
 
+    /// 走査する間、所有したまま貸し出す値かを返します。
+    fn is_lent_source(&self, expression: &Expression) -> bool {
+        self.is_owned_string_source(expression)
+            || self.body_facts.is_some_and(|facts| {
+                let mut types = facts.expression_types.iter();
+                types
+                    .any(|(site, ty)| *site == expression.span() && self.globals.is_owned_array(ty))
+            })
+    }
+
     fn foreach_source_mode(&self, header: Span, expression: &Expression) -> UseMode {
-        if self.is_owned_string_source(expression) {
+        if self.is_lent_source(expression) {
             return UseMode::PlaceRead;
         }
         match self.iterator_headers.resolved.get(&header) {
@@ -1584,7 +1594,7 @@ impl<'a> MoveFlow<'a> {
                     self.check_expression(expression, mode)?;
                 }
                 if let ForEachSource::Array { expression } = source.as_ref()
-                    && self.inputs.is_owned_string_source(expression)
+                    && self.inputs.is_lent_source(expression)
                 {
                     let Statement::ForEach {
                         binding: ForEachBinding::Identifier(name),

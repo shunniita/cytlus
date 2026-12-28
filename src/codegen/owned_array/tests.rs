@@ -195,6 +195,28 @@ fn growth_doubles_then_fits_and_failures_keep_every_element() {
 }
 
 #[test]
+fn a_loop_copies_only_the_array_value() {
+    let source = "import array; import std;
+        fn sum(xs: &array.Array<i32>) -> i32 { let mut n = 0; for x in xs { n = x; } return n; }
+        #[export] fn f() {
+            let mut a = array.fixed::<i32>(4);
+            match (array.create(&mut a, 1)) {
+                std.Result::Ok(xs) => { sum(&xs); array.free(&mut a, xs); },
+                std.Result::Err(_) => {}
+            }
+            array.finish(a);
+        }";
+    for profile in PROFILES {
+        let c = generate(source, profile);
+        assert!(c.contains(" = (*xs);") || c.contains(" = *xs;"), "{c}");
+        assert!(c.contains(" < (uint64_t)"), "{c}");
+        for absent in ["malloc", "memcpy", "cytlus_items"] {
+            assert!(!c.contains(absent), "{absent}: {c}");
+        }
+    }
+}
+
+#[test]
 fn cytlus_reads_the_length_and_capacity_that_c_sees() {
     let source = "import array; import alloc; import std;
         struct Bag { xs: array.Array<i32>, capacity: i64 }

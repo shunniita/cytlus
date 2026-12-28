@@ -1,0 +1,91 @@
+import array;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+
+struct Pair { x: i32, name: str }
+
+// 続行・中断・後始末と、入れ子の走査。後始末は反復ごとに済む。
+fn walk(xs: &array.Array<i32>) -> i64 {
+    let mut n = 0i64;
+    for x in xs {
+        defer note(-1);
+        if x == 2 { continue; }
+        if x == 4 { break; }
+        for y in xs { n += (x * y) as i64; }
+        note(x as i64);
+    }
+    return n;
+}
+
+fn early(xs: &array.Array<i32>, stop: i32) -> std.Result<i64, alloc.Error> {
+    let mut n = 0i64;
+    for x in xs {
+        if x == stop { return std.Result::<i64, alloc.Error>::Ok(n); }
+        n += x as i64;
+    }
+    return std.Result::<i64, alloc.Error>::Err(alloc.Error::OutOfMemory());
+}
+
+fn numbers(a: &mut array.Source<i32>) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer { note(77); array.free(&mut a, xs); }
+    for x in xs { note(1000); }
+    for i in 1i32..6 { array.push(&mut a, &mut xs, i)?; }
+    note(walk(&xs));
+    note(early(&xs, 4)?);
+    // 走査を終えれば書き換えられる。
+    for i in 0..xs.len { xs[i] *= 2; }
+    let mut n = 0i64;
+    for x in xs { n = n * 100 + (x as i64); }
+    note(n);
+    for x in xs { early(&xs, 1)?; }
+    note(1001);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+fn pairs(a: &mut array.Source<Pair>) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 3)?;
+    defer array.free(&mut a, xs);
+    array.push(&mut a, &mut xs, Pair { x: 1, name: "one" })?;
+    array.push(&mut a, &mut xs, Pair { x: 2, name: "three" })?;
+    for p in xs { note((p.x as i64) * 10 + p.name.len); }
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+fn units(a: &mut array.Source<Unit>) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    array.push(&mut a, &mut xs, ())?;
+    array.push(&mut a, &mut xs, ())?;
+    for u in xs { note(8); }
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+#[export] fn normal_case() {
+    let mut a = array.fixed::<i32>(5);
+    numbers(&mut a);
+    array.finish(a);
+    let mut b = array.fixed::<Pair>(3);
+    pairs(&mut b);
+    array.finish(b);
+    let mut c = array.fixed::<Unit>(2);
+    units(&mut c);
+    array.finish(c);
+}
+
+#[export] fn stop_case() {
+    let mut a = array.fixed::<i32>(2);
+    match (array.create(&mut a, 2)) {
+        std.Result::Ok(p) => {
+            let mut xs = p;
+            array.push(&mut a, &mut xs, 3);
+            // 走査は長さまでで、容量までは進まない。添字は長さで停止する。
+            for x in xs { note(x as i64); }
+            for i in 0..xs.capacity { note(xs[i] as i64); }
+            array.free(&mut a, xs);
+        },
+        std.Result::Err(_) => {},
+    };
+    array.finish(a);
+}

@@ -94,3 +94,8 @@ fn elements_are_read_written_and_popped_within_the_length() {
 fn whole_and_partial_ranges_reach_slices_and_c_without_a_copy() {
     run_fixture("slices", [ARRAY, HEAP]);
 }
+
+#[test]
+fn loops_visit_the_length_and_leave_in_order() {
+    run_fixture("foreach", [ARRAY, HEAP]);
+}

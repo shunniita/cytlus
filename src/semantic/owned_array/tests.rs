@@ -10,6 +10,8 @@ mod access;
 mod element;
 #[path = "fixed_tests.rs"]
 mod fixed;
+#[path = "foreach_tests.rs"]
+mod foreach;
 #[path = "needs_tests.rs"]
 mod needs;
 #[path = "ownership_tests.rs"]

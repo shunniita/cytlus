@@ -1982,6 +1982,14 @@ fn foreach_plan(
                 index: key(site, TempRole::ForEachIndex, 0),
             }
         }
+        ForEachSource::Array { .. } if matches!(ty, ResolvedType::Struct(_)) => {
+            assert_eq!(model.buffer_element(&ty).as_ref(), Some(&binding_type));
+            ForEachSourcePlan::Buffer {
+                ty,
+                snapshot: key(site, TempRole::ForEachArray, 0),
+                index: key(site, TempRole::ForEachIndex, 0),
+            }
+        }
         ForEachSource::Array { .. } => {
             let ResolvedType::Array { element, .. } = &ty else {
                 panic!("for-each array requires a concrete array type")
@@ -2033,6 +2041,11 @@ fn foreach_requests(plan: &ForEachPlan) -> Vec<EvaluationTempRequest> {
             .map(|key| value(key, ty))
             .collect(),
         ForEachSourcePlan::Array {
+            ty,
+            snapshot,
+            index,
+        }
+        | ForEachSourcePlan::Buffer {
             ty,
             snapshot,
             index,

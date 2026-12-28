@@ -653,6 +653,12 @@ pub enum ForEachSourcePlan {
         snapshot: TempKey,
         index: TempKey,
     },
+    /// 所有する連続領域。要素列ではなく、位置と長さを持つ所有値だけを写す。
+    Buffer {
+        ty: ResolvedType,
+        snapshot: TempKey,
+        index: TempKey,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
