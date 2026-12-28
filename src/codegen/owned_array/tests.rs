@@ -113,7 +113,7 @@ fn harnessed(source: &str, profile: TargetProfile, overrides: &str, harness: &st
 
 fn with_headers(profile: TargetProfile, overrides: &str, c: &str) -> String {
     format!(
-        "#include <setjmp.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n{overrides}\n#define HOSTED {}\n#define abort harness_abort\nvoid harness_abort(void);\n{c}",
+        "#include <setjmp.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n{overrides}\n#define HOSTED {}\n#define abort harness_abort\nvoid harness_abort(void);\n{c}\n",
         i32::from(profile == Hosted)
     )
 }

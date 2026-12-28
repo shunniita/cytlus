@@ -432,9 +432,10 @@ fn local_names_and_modules_keep_their_own_meaning() {
             "{c}"
         );
         let broken = [("main.cyt", main), ("array.cyt", "pub fn heap( {")];
-        let (found, _) =
+        let (_, rendered) =
             compile_both(&run.join("broken").join(name), &broken, profile).unwrap_err();
-        assert!(!found.is_empty());
+        let expected = "error: expected a parameter name, found `{`\n --> array.cyt:1:14\n  |\n1 | pub fn heap( {\n";
+        assert!(rendered.starts_with(expected), "{rendered}");
         let (found, _) = compile_both(
             &run.join("missing").join(name),
             &[("main.cyt", missing)],

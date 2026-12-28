@@ -48,6 +48,16 @@ python3 tests/owned_array/runtime.py --suite runtime --compiler <compiler> --out
 
 `--compiler` は通常の CLI で C にする。`tests/owned_array.rs` は全組を CLI とライブラリの両方で C にし、出力・ヘッダー・診断が1バイトまで同じことを確かめてから、`--generated` で渡す。組に `declarations.cyt` があれば、それをローカルの配列モジュールとして置く。なければ同梱版を使う。
 
+`matrix.py` は、`tests/owned_array.rs` を1回実行して残した C を、指定した全構成でもう一度実行する。組・構成・事例の予定と結果を1件ずつ照合し、欠落・重複・失敗を成功に数えない。
+
+```powershell
+$env:CYTLUS_OWNED_ARRAY_RUN_ROOT = "<新しい作業フォルダー>"
+cargo test --locked --test owned_array
+python3 tests/owned_array/matrix.py --generated <その作業フォルダー> --output <別の新しい作業フォルダー> --cc "gcc -std=c99 -O2 -fstrict-aliasing" --cc "clang -std=c23 -O0"
+```
+
+MSVC は `--cc "cl /std:c11 /O2"` のように、Visual Studio の開発者環境から指定する。生成した状態を C から直接確かめる `src/codegen/owned_array/tests.rs` は、環境変数 `CYTLUS_ALLOCATOR_CC` に構成を1つ入れて `cargo test --lib codegen::owned_array` で実行する。
+
 ## 文書の例
 
 `docs.py` は、文書と README の `<!-- owned-array-example: 名前 -->` を付けた例を実行する。期待する終了コードは検査側の表に持ち、文書の記載とも照合する。拒否例は診断の全文を比べる。
