@@ -11,7 +11,6 @@ from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
 from pathlib import Path
-import re
 import shutil
 import sys
 
@@ -48,8 +47,7 @@ def inventory(parent):
     return groups
 
 
-def run_group(name, generated, configuration, output):
-    directory = output / re.sub(r"[^a-zA-Z0-9]+", "-", configuration).strip("-") / name
+def run_group(name, generated, configuration, directory):
     inputs = directory / "input"
     inputs.mkdir(parents=True)
     # runtime.py が入力の置き場所へ共通の C を写すので、並行する構成どうしで分ける。
@@ -109,8 +107,9 @@ def main():
     configurations = runner.compiler_configurations(args.cc)
     groups = inventory(args.generated.resolve())
     with ThreadPoolExecutor(args.jobs) as pool:
-        jobs = [pool.submit(run_group, name, generated, cc, output)
-                for name, (generated, _) in groups.items() for cc in configurations]
+        # 構成の名前をフォルダーに使うと、Windows のパスの長さの上限を超える。番号は summary.json の順。
+        jobs = [pool.submit(run_group, name, generated, cc, output / str(number) / name)
+                for name, (generated, _) in groups.items() for number, cc in enumerate(configurations)]
         results = [job.result() for job in jobs]
     failures = problems(groups, configurations, results)
     accepted = [] if failures else controls(groups, configurations, results)
