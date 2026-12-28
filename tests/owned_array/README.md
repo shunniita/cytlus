@@ -46,7 +46,7 @@ python3 tests/owned_array/compat.py --self-test --scratch <別の新しい作業
 python3 tests/owned_array/runtime.py --suite runtime --compiler <compiler> --output <新しい作業フォルダー> --self-test
 ```
 
-`--compiler` は通常の CLI で C にする。公開前の `src/modules/owned_array_runtime_tests.rs` は、試験用の入口で作った C を `--generated` で渡す。どちらも同じファイルを使う。組に `declarations.cyt` があれば、それを配列モジュールの代わりにする。なければ同梱版を使うので、7.2 の公開までは `--generated` だけで実行できる。
+`--compiler` は通常の CLI で C にする。`tests/owned_array.rs` は全組を CLI とライブラリの両方で C にし、出力・ヘッダー・診断が1バイトまで同じことを確かめてから、`--generated` で渡す。組に `declarations.cyt` があれば、それをローカルの配列モジュールとして置く。なければ同梱版を使う。
 
 ## 文書の例
 
@@ -54,4 +54,4 @@ python3 tests/owned_array/runtime.py --suite runtime --compiler <compiler> --out
 
 - 各例は1つのプロセスで2回実行する。解放か使用終了を1つ消した版が停止することと、秘密の上書きを消した版で領域に値が残ることも確かめる。
 - 印のない例、重複、ほかの検査の印や `string`・`io` を使う例は、抽出の段階で拒否する。`tests/traits/docs.py` は `docs/STD.md` の例を件数だけ数える。
-- 生成 C が要るので、`--extract` で入力を書き出し、C にしてから `--generated` で実行する。公開前は `src/modules/owned_array_docs_tests.rs` がこの手順を通しで行うため、`tests/run_docs.py` には含めない。
+- 生成 C が要るので、`--extract` で入力を書き出し、C にしてから `--generated` で実行する。`tests/owned_array.rs` がこの手順を CLI とライブラリで通しで行うため、`tests/run_docs.py` には含めない。

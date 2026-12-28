@@ -396,8 +396,7 @@ struct Loader<'a> {
     profile: TargetProfile,
     bundled_io_source: &'a str,
     bundled_string_source: &'a str,
-    /// 公開前なので、試験で渡したときだけ同梱版を使う。
-    bundled_array_source: Option<ArraySource<'a>>,
+    bundled_array_source: ArraySource<'a>,
     bundled_io_module: Option<ModuleId>,
     bundled_alloc_module: Option<ModuleId>,
     source_map: SourceMap,
@@ -449,7 +448,10 @@ impl<'a> Loader<'a> {
             profile,
             bundled_io_source: include_str!("stdlib/io.cyt"),
             bundled_string_source: include_str!("stdlib/string.cyt"),
-            bundled_array_source: None,
+            bundled_array_source: [
+                include_str!("stdlib/array.cyt"),
+                include_str!("stdlib/array_heap.cyt"),
+            ],
             bundled_io_module: None,
             bundled_alloc_module: None,
             source_map: SourceMap::new(),
@@ -491,12 +493,7 @@ impl<'a> Loader<'a> {
             }
             Ok(false) if name == "alloc" => ModuleInput::BundledAlloc,
             Ok(false) if name == "string" => ModuleInput::BundledString(self.bundled_string_source),
-            Ok(false)
-                if name == "array"
-                    && let Some(source) = self.bundled_array_source =>
-            {
-                ModuleInput::BundledArray(source)
-            }
+            Ok(false) if name == "array" => ModuleInput::BundledArray(self.bundled_array_source),
             Ok(false) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
@@ -1071,7 +1068,9 @@ fn load_provisional_iterators_with_check(
     if let Some(source) = bundled.io {
         loader.bundled_io_source = source;
     }
-    loader.bundled_array_source = bundled.array;
+    if let Some(source) = bundled.array {
+        loader.bundled_array_source = source;
+    }
     let (mut loaded, bundled_std, matches) = loader.load_syntax(root_file_name);
     if loader.diagnostics.is_empty() || !loader.iterator_candidates.is_empty() {
         associated_paths::classify(&mut loaded.program, &matches);

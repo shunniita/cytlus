@@ -63,18 +63,30 @@ fn bundled_array_loads_the_declarations_of_its_profile() {
 }
 
 #[test]
-fn normal_entry_points_do_not_offer_the_bundled_array_yet() {
-    let sources = files(&[("main.cyt", "import array; fn main() {}")]);
+fn normal_entry_points_offer_the_bundled_array() {
+    let used = files(&[(
+        "main.cyt",
+        "import array; fn main() { array.finish(array.fixed::<i32>(1)); }",
+    )]);
+    let imported = files(&[("main.cyt", "import array; fn main() {}")]);
+    let plain = files(&[("main.cyt", "fn main() {}")]);
     for profile in PROFILES {
-        let failure = crate::compile_program("main.cyt", &sources, profile).unwrap_err();
+        crate::compile_program("main.cyt", &used, profile).unwrap();
+        crate::compile_program_with_header("main.cyt", &used, profile).unwrap();
         assert_eq!(
-            failure.diagnostics,
-            [Diagnostic::new(
-                "module file `array.cyt` was not found",
-                Span::new(7, 12)
-            )]
+            crate::compile_program("main.cyt", &imported, profile).unwrap(),
+            crate::compile_program("main.cyt", &plain, profile).unwrap()
         );
     }
+    let loaded = load_program("main.cyt", &used).unwrap();
+    let array = loaded.sources.bundled_array_module.unwrap();
+    assert_eq!(
+        loaded.sources.files()[array.0].source,
+        concat!(
+            include_str!("../stdlib/array.cyt"),
+            include_str!("../stdlib/array_heap.cyt")
+        )
+    );
 }
 
 #[test]
@@ -315,8 +327,3 @@ fn freestanding_reports_the_heap_where_it_is_named() {
     let (_, c) = compiled("main.cyt", &local, TargetProfile::Freestanding, INVALID);
     assert!(c.contains("return 5;"), "{c}");
 }
-
-#[path = "owned_array_docs_tests.rs"]
-mod docs;
-#[path = "owned_array_runtime_tests.rs"]
-mod runtime;
