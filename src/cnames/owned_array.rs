@@ -30,13 +30,15 @@ pub(crate) struct ArrayElementNames {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct ArrayNames {
     pub members: Option<ArrayMemberNames>,
+    /// 領域の初期化が受け取る、制御構造体へのポインターの仮引数。
+    pub site: Option<String>,
     pub elements: Vec<ArrayElementNames>,
     pub sites: Vec<FixedSiteNames>,
 }
 
 impl ArrayNames {
     pub(super) fn allocate(needs: &ArrayNeeds, registry: &mut NameRegistry) -> Self {
-        use NamePosition::{FileScope, Member};
+        use NamePosition::{BlockScope, FileScope, Member};
         let mut name =
             |suffix: &str, position| registry.allocate(&format!("cytlus_owned_{suffix}"), position);
         Self {
@@ -47,6 +49,7 @@ impl ArrayNames {
                 active: name("active", Member),
                 live: name("live", Member),
             }),
+            site: (!needs.sites.is_empty()).then(|| name("site", BlockScope)),
             elements: needs
                 .elements
                 .iter()

@@ -410,29 +410,33 @@ fn concrete_signatures_are_checked_against_the_declared_operation() {
 }
 
 #[test]
-fn reached_array_types_stop_before_the_placeholder_bodies_are_emitted() {
+fn unfinished_operations_stop_before_the_placeholder_bodies_are_emitted() {
+    let array = format!("{ARRAY}{TOUCH}");
     let compile = |main: &str, profile| {
-        let (loaded, std) = load_from(main, [ARRAY, HEAP], profile);
+        let (loaded, std) = load_from(main, [&array, HEAP], profile);
         crate::compile_loaded(loaded, std, profile, true).unwrap()
     };
     let unused = "fn dead(xs: array.Array<i32>, a: array.Source<i32>) {} fn main() {}";
-    let reached = [
-        "fn main() { let a = array.fixed::<i32>(4); array.finish(a); }",
-        "struct Bag { xs: array.Array<i32> } fn main() {}",
-    ];
+    let touch = "fn main() { let mut a = array.fixed::<i32>(4);
+        match (array.create(&mut a, 1)) {
+            std.Result::Ok(xs) => { let mut ys = xs; array.touch(&mut a, &mut ys, 1); },
+            std.Result::Err(_) => {}
+        } }";
+    let heap = "fn main() { array.finish(array.heap::<i32>()); }";
     for profile in PROFILES {
         assert_eq!(
             compile(&format!("import array; {unused}"), profile),
             compile("import array; fn main() {}", profile)
         );
+        let mut reached = vec![touch];
+        if profile == TargetProfile::Hosted {
+            reached.push(heap);
+        }
         for main in reached {
-            let main = format!("import array; {main}");
+            let main = format!("import array; import std; {main}");
             let stopped = std::panic::catch_unwind(|| compile(&main, profile)).unwrap_err();
-            assert_eq!(
-                stopped.downcast_ref::<&str>(),
-                Some(&"internal error: code generation for `array` is unsupported"),
-                "{main}"
-            );
+            let message = stopped.downcast_ref::<String>().unwrap();
+            assert!(message.contains("of `array` is unsupported"), "{message}");
         }
     }
 }

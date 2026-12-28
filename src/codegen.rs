@@ -15,6 +15,7 @@ mod extern_calls;
 mod floats;
 mod io;
 mod iterator_foreach;
+mod owned_array;
 mod owned_string;
 mod propagation;
 mod range_foreach;
@@ -888,6 +889,9 @@ impl<'a> CodeGenerator<'a> {
         if let Some(control) = self.alloc_forward_declaration() {
             self.emit(&control);
         }
+        for control in self.array_forward_declarations() {
+            self.emit(&control);
+        }
         if !definitions.is_empty() {
             self.emit("// Struct Definitions");
             for definition in definitions {
@@ -907,6 +911,7 @@ impl<'a> CodeGenerator<'a> {
         self.generate_type_definitions();
         self.emit_helper_section("// Owned String Support", &self.owned_string_view_helper());
         self.emit_helper_section("// Allocator Support", &self.alloc_support());
+        self.emit_helper_section("// Owned Array Support", &self.array_support());
 
         if let Some(slice) = self
             .validated
@@ -1079,13 +1084,13 @@ impl<'a> CodeGenerator<'a> {
         id: StructId,
         c_type: impl Fn(&ResolvedType) -> String + Copy,
     ) -> Vec<String> {
-        // 差し替える関数はどれも署名にこの型を持つので、仮の本体もここで止まる。
-        assert!(
-            self.validated.array_type(id).is_none(),
-            "internal error: code generation for `array` is unsupported"
-        );
         let name = self.names.struct_c_name(id).to_string();
         let mut lines = vec![format!("typedef struct {name} {{")];
+        if let Some(members) = self.array_members(id, c_type) {
+            lines.extend(members.iter().map(|member| format!("    {member}")));
+            lines.push(format!("}} {name};"));
+            return lines;
+        }
         if self.validated.struct_fields(id).is_empty() {
             // 標準Cには空structが無い。Cytlusのfield集合には加えず、値コピーに使える
             // 完全型として1byteのstorageを持たせる（C互換layoutの保証はしない）。
@@ -1190,6 +1195,8 @@ impl<'a> CodeGenerator<'a> {
         let signature = self.validated.function_signature(func_id);
         let params: Vec<_> = if self.validated.lowers_extern_call(func_id) {
             self.extern_parameter_declarations(func_id, parameters)
+        } else if let Some(site) = self.array_fixed_parameter(func_id) {
+            vec![site]
         } else {
             parameters
                 .iter()
@@ -1299,6 +1306,11 @@ impl<'a> CodeGenerator<'a> {
         }
         if let Some(leaf) = self.validated.alloc_leaf(func_id) {
             self.generate_alloc_body(func_id, &func.params, leaf);
+            return;
+        }
+        if let Some((leaf, element)) = self.validated.array_leaf(func_id) {
+            let element = element.clone();
+            self.generate_array_body(func_id, &func.params, leaf, &element);
             return;
         }
         self.current_body = Some(crate::types::BodyId::Function(

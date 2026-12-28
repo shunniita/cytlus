@@ -7,6 +7,7 @@ pub(crate) use allocator::{
     AllocBlockNames, AllocControlNames, AllocLocalNames, AllocNames, BufferNames,
 };
 pub(crate) use io::io_header_conflict;
+pub(crate) use owned_array::ArrayMemberNames;
 
 use crate::ast::{BlockStatement, DeferBody, Expression, FunctionDef, ModuleId, Statement};
 use crate::cmacros::limits_macro_kind;

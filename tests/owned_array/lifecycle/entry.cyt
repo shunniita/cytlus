@@ -1,0 +1,87 @@
+import array;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+
+// 添字も検査付きの演算もない入力。停止は、確保元の状態と容量の検査だけから起こる。
+fn cycle(a: &mut array.Source<i32>, capacity: i64) -> i32 {
+    match (array.create(&mut a, capacity)) {
+        std.Result::Ok(xs) => {
+            array.free(&mut a, xs);
+            return 1;
+        },
+        std.Result::Err(_) => { return 0; },
+    };
+}
+
+// 1本目が生きている間は、容量0でも2本目を作れない。
+fn second(a: &mut array.Source<i32>) -> std.Result<i32, alloc.Error> {
+    let xs = array.create(&mut a, 0)?;
+    let refused = if (cycle(&mut a, 0) == 0) { 1 } else { 0 };
+    array.free(&mut a, xs);
+    return std.Result::<i32, alloc.Error>::Ok(refused);
+}
+
+fn region() -> array.Source<i32> { return array.fixed::<i32>(3); }
+
+#[export] fn normal_case() -> i32 {
+    let mut a = region();
+    note(cycle(&mut a, 3) as i64);
+    note(cycle(&mut a, 4) as i64);
+    note(cycle(&mut a, 0) as i64);
+    let refused = match (second(&mut a)) {
+        std.Result::Ok(value) => value,
+        std.Result::Err(_) => 2,
+    };
+    note(refused as i64);
+    note(cycle(&mut a, 3) as i64);
+    array.finish(a);
+    return 0;
+}
+
+#[export] fn negative_case() {
+    let mut a = region();
+    note(1);
+    cycle(&mut a, -1);
+    note(2);
+    array.finish(a);
+}
+
+#[export] fn reopen_case() {
+    let a = region();
+    note(1);
+    let b = region();
+    note(2);
+    array.finish(a);
+    array.finish(b);
+}
+
+#[export] fn unfinished_case() {
+    let mut a = region();
+    match (array.create(&mut a, 0)) {
+        std.Result::Ok(xs) => {
+            note(1);
+            array.finish(a);
+            note(2);
+            let mut b = region();
+            array.free(&mut b, xs);
+            array.finish(b);
+        },
+        std.Result::Err(_) => { array.finish(a); },
+    };
+}
+
+#[export] fn foreign_case() {
+    let mut a = region();
+    let mut b = array.fixed::<i32>(3);
+    match (array.create(&mut a, 0)) {
+        std.Result::Ok(xs) => {
+            note(1);
+            array.free(&mut b, xs);
+            note(2);
+        },
+        std.Result::Err(_) => {},
+    };
+    array.finish(a);
+    array.finish(b);
+}

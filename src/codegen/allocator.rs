@@ -9,7 +9,7 @@
 mod fixed;
 mod heap;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use super::{CExpr, CExprForm, CodeGenerator};
 use crate::ast::{Expression, Parameter};
@@ -334,11 +334,14 @@ impl CodeGenerator<'_> {
         self.emit_replaced_body(id, params, &lines);
     }
 
-    /// `alloc.fixed` の呼び出しは、容量の式を評価せず、その位置の領域の初期化に置き換えます。
+    /// 固定領域を作る呼び出しは、容量の式を評価せず、その位置の領域の初期化に置き換えます。
     pub(super) fn fixed_init_call(&self, expression: &Expression) -> Option<CExpr> {
         let site = self
             .validated
             .fixed_site(self.current_body?, expression.span())?;
+        if site.owner.is_some() {
+            return self.array_fixed_call(site);
+        }
         let names = &self.names.alloc;
         let region = names.sites.iter().find(|names| names.site == site)?;
         let init = names.fixed_init.as_ref()?;

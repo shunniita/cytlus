@@ -1,0 +1,283 @@
+use super::super::allocator::tests::check_c;
+use super::*;
+use crate::TargetProfile::{self, Freestanding, Hosted};
+
+const PROFILES: [TargetProfile; 2] = [Hosted, Freestanding];
+
+fn with_generator<T>(
+    source: &str,
+    profile: TargetProfile,
+    run: impl FnOnce(&mut CodeGenerator<'_>) -> T,
+) -> T {
+    let mut files = crate::modules::InMemoryModuleSource::new();
+    files.add_file("main.cyt", source);
+    let array = [
+        include_str!("../../stdlib/array.cyt"),
+        include_str!("../../stdlib/array_heap.cyt"),
+    ];
+    let (loaded, std) = crate::modules::resolve_with_test_array("main.cyt", &files, profile, array)
+        .unwrap_or_else(|failure| panic!("{source}: {:?}", failure.diagnostics));
+    crate::compile_loaded_with(loaded, std, profile, true, run)
+        .unwrap_or_else(|failure| panic!("{source}: {:?}", failure.diagnostics))
+}
+
+fn generate(source: &str, profile: TargetProfile) -> String {
+    with_generator(source, profile, |generator| generator.generate())
+}
+
+/// 要素型 `i32` の生成名を、試験用の C が使うマクロと型名へ結び付けます。
+fn bindings(generator: &CodeGenerator<'_>) -> String {
+    let element = ResolvedType::Int {
+        width: crate::types::IntWidth::W32,
+        signed: true,
+    };
+    let (members, buffer) = (generator.array_member_names(), generator.buffer_members());
+    let mut lines: Vec<_> = [
+        ("DATA", &buffer.data),
+        ("LEN", &buffer.len),
+        ("CONTROL", &members.control),
+        ("BASE", &members.base),
+        ("CAPACITY", &members.capacity),
+        ("ACTIVE", &members.active),
+        ("LIVE", &members.live),
+    ]
+    .iter()
+    .map(|(name, value)| format!("#define {name} {value}"))
+    .collect();
+    for (id, function) in generator.validated.defined_functions() {
+        let Some((leaf, of)) = generator.validated.array_leaf(id) else {
+            continue;
+        };
+        if *of != element || !generator.keep_set.keeps_function(id) {
+            continue;
+        }
+        let name = generator.names.function_c_name(id);
+        lines.push(format!("#define ARRAY_{leaf:?} {name}"));
+        if leaf == ArrayLeaf::Create {
+            let signature = generator.format_signature(id, &function.params);
+            let (before, _) = signature.split_once(&format!(" {name}(")).unwrap();
+            let result = before.strip_prefix("static ").unwrap();
+            lines.push(format!("typedef {result} CreateResult;"));
+        }
+    }
+    for (name, kind) in [("Source", ArrayType::Source), ("Array", ArrayType::Array)] {
+        lines.push(format!(
+            "typedef {} {name}Value;",
+            generator.array_c_name(kind, &element)
+        ));
+    }
+    let control = generator.array_control(&element);
+    let sites = generator.names.owned_array.sites.iter();
+    let regions: Vec<_> = sites.map(|site| format!("&{}", site.control)).collect();
+    lines.push(format!("typedef {control} Control;"));
+    lines.push(format!(
+        "static Control *const regions[] = {{ {} }};",
+        regions.join(", ")
+    ));
+    lines.join("\n")
+}
+
+const SESSION: &str = "import array; import alloc; import std;
+    fn cycle(a: &mut array.Source<i32>, n: i64) -> std.Result<Unit, alloc.Error> {
+        let xs = array.create(&mut a, n)?;
+        array.free(&mut a, xs);
+        return std.Result::<Unit, alloc.Error>::Ok(());
+    }";
+
+#[test]
+fn fixed_regions_follow_the_life_cycle_and_failures_change_nothing() {
+    let source = format!(
+        "{SESSION} #[export] fn f(n: i64) {{
+            let mut a = array.fixed::<i32>(4); cycle(&mut a, n); array.finish(a);
+            let mut b = array.fixed::<i32>(4); cycle(&mut b, n); array.finish(b);
+        }}"
+    );
+    for profile in PROFILES {
+        let c = with_generator(&source, profile, |generator| {
+            let c = generator.generate();
+            format!("{c}\n{}\n{}", bindings(generator), include_str!("fixed.c"))
+        });
+        let c = format!(
+            "#include <setjmp.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#define HOSTED {}\n#define abort harness_abort\nvoid harness_abort(void);\n{c}",
+            i32::from(profile == Hosted)
+        );
+        check_c("array-fixed", &c, profile, true);
+    }
+}
+
+#[test]
+fn the_declared_field_is_replaced_and_definitions_follow_the_element() {
+    let source = "import array;
+        struct Bag { xs: array.Array<[Pair; 3]>, a: array.Source<Unit>, tail: i32 }
+        struct Pair { x: i32, y: f64 }
+        #[export] fn f() -> i32 { return 1; }";
+    for profile in PROFILES {
+        let c = generate(source, profile);
+        for absent in [" element;", "static ", "Support"] {
+            assert!(!c.contains(absent), "{absent}: {c}");
+        }
+        for member in [
+            "cytlus_array_",
+            " *cytlus_alloc_block_data;",
+            "int64_t cytlus_alloc_block_len;",
+            "int64_t cytlus_owned_capacity;",
+            "cytlus_owned_control_0 *cytlus_owned_control;",
+        ] {
+            assert!(c.contains(member), "{member}: {c}");
+        }
+        check_c("array-types", &c, profile, false);
+    }
+}
+
+#[test]
+fn every_element_type_and_every_operation_alone_compile_without_library_calls() {
+    let elements = [
+        "i8",
+        "u64",
+        "f32",
+        "f64",
+        "bool",
+        "char",
+        "str",
+        "Unit",
+        "Pair",
+        "Slot",
+        "[i32; 3]",
+        "[[Pair; 2]; 2]",
+    ];
+    let calls: String = elements
+        .iter()
+        .map(|element| {
+            format!(
+                "let mut a = array.fixed::<{element}>(3);
+                match (array.create(&mut a, 2)) {{
+                    std.Result::Ok(xs) => {{ array.free(&mut a, xs); }},
+                    std.Result::Err(_) => {{}}
+                }}
+                array.finish(a);"
+            )
+        })
+        .map(|block| format!("if true {{ {block} }}"))
+        .collect();
+    let absent_array = |operation: &str| {
+        format!(
+            "fn run(a: &mut array.Source<i32>, held: std.Option<array.Array<i32>>) {{
+                match (held) {{ std.Option::Some(xs) => {{ {operation} }}, std.Option::None() => {{}} }}
+            }}
+            #[export] fn f() {{
+                let mut a = array.fixed::<i32>(4);
+                run(&mut a, std.Option::<array.Array<i32>>::None());
+            }}"
+        )
+    };
+    let programs = [
+        ("elements", format!("#[export] fn f() {{ {calls} }}")),
+        (
+            "fixed",
+            "#[export] fn f() { array.fixed::<i32>(4); }".to_owned(),
+        ),
+        (
+            "finish",
+            "#[export] fn f() { array.finish(array.fixed::<i32>(4)); }".to_owned(),
+        ),
+        (
+            "create",
+            "#[export] fn f(n: i64) { let mut a = array.fixed::<i32>(4); array.create(&mut a, n); }"
+                .to_owned(),
+        ),
+        ("free", absent_array("array.free(&mut a, xs);")),
+    ];
+    for profile in PROFILES {
+        for (name, body) in &programs {
+            let source = format!(
+                "import std; import array;
+                struct Pair {{ x: i32, y: f64 }} enum Slot {{ Empty, Full(Pair) }} {body}"
+            );
+            let c = generate(&source, profile);
+            let mut absent = vec!["malloc", "free(void", "realloc", "memcpy", "absent"];
+            if profile == Freestanding {
+                absent.extend(["stdlib.h", "abort"]);
+            }
+            for absent in absent {
+                assert!(!c.contains(absent), "{name} {absent}: {c}");
+            }
+            check_c(&format!("array-only-{name}"), &c, profile, false);
+        }
+    }
+}
+
+#[test]
+fn each_call_passes_its_own_region_and_never_evaluates_the_capacity() {
+    let source = "import array;
+        const SMALL: u8 = 8; fn keep<T>(x: T) -> T { return x; }
+        const fn twice(n: u32) -> u32 { return n * 2; }
+        fn generic<T: Copy, U>(x: T, u: U) { keep(x); keep(u); array.finish(array.fixed::<T>(twice(16) + 1)); }
+        #[export] fn f() {
+            array.finish(array.fixed::<bool>(SMALL * 2));
+            array.finish(array.fixed::<bool>(SMALL));
+            generic(1, 1); generic(1, true); generic(true, 1);
+        }";
+    for profile in PROFILES {
+        let c = generate(source, profile);
+        assert_eq!(c, generate(source, profile), "the output is deterministic");
+        let regions: Vec<_> = c
+            .lines()
+            .filter_map(|line| {
+                let (ty, rest) = line.strip_prefix("static ")?.split_once(' ')?;
+                Some((ty, rest.strip_prefix("cytlus_owned_storage_")?))
+            })
+            .collect();
+        // 要素型が同じ2つの具体化は、1つの領域を共有する。
+        assert_eq!(
+            regions,
+            [
+                ("bool", "0[33];"),
+                ("i32", "1[33];"),
+                ("bool", "2[16];"),
+                ("bool", "3[8];")
+            ]
+        );
+        for (index, calls) in [1, 2, 1, 1].into_iter().enumerate() {
+            let call = format!("(&cytlus_owned_state_{index})");
+            assert_eq!(c.matches(&call).count(), calls, "{c}");
+        }
+        for absent in ["twice", "SMALL"] {
+            assert!(!c.contains(absent), "{absent}: {c}");
+        }
+        check_c("array-regions", &c, profile, false);
+    }
+}
+
+#[test]
+fn changing_the_kept_set_renames_what_the_arrays_use() {
+    let source = "import array; #[export] fn f() { array.finish(array.fixed::<i32>(4)); }";
+    with_generator(source, Hosted, |generator| {
+        let empty = crate::reachability::KeepSet::selected_for_test(
+            vec![false; generator.validated.function_count()],
+            Default::default(),
+            vec![],
+        );
+        let kept = crate::reachability::KeepSet::compute(generator.validated);
+        let without = CodeGenerator::new(generator.validated).with_keep_set(empty);
+        assert!(without.names.owned_array.members.is_none());
+        let with = without.with_keep_set(kept);
+        assert!(with.names.owned_array.members.is_some());
+    });
+}
+
+#[test]
+fn the_public_header_does_not_reveal_the_arrays() {
+    let source = format!(
+        "{SESSION} #[repr(C)] struct Public {{ n: i32 }} struct Hidden {{ xs: array.Array<i32> }}
+        #[export] fn read(p: Public) -> i32 {{
+            let mut a = array.fixed::<i32>(4); cycle(&mut a, 1); array.finish(a); return p.n;
+        }}"
+    );
+    for profile in PROFILES {
+        let header = with_generator(&source, profile, |g| g.generate_export_header());
+        assert!(header.contains("typedef struct Public {"), "{header}");
+        for internal in ["owned", "alloc", "Hidden", "static", "Array", "Source"] {
+            assert!(!header.contains(internal), "{internal}: {header}");
+        }
+    }
+}

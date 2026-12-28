@@ -9,6 +9,9 @@ fn read(path: &Path) -> Option<String> {
         .then(|| std::fs::read_to_string(path).unwrap().replace("\r\n", "\n"))
 }
 
+const ARRAY: &str = include_str!("../stdlib/array.cyt");
+const HEAP: &str = include_str!("../stdlib/array_heap.cyt");
+
 /// `tests/owned_array/<suite>` の入力を両プロファイルで C にし、固定した期待値で実行します。
 fn run_fixture(suite: &str, array: [&str; 2]) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/owned_array");
@@ -69,5 +72,10 @@ fn generated_c_runs_with_fixed_oracles_before_publication() {
         "\n",
         include_str!("../../tests/owned_array/runtime/declarations.cyt"),
     );
-    run_fixture("runtime", [array, include_str!("../stdlib/array_heap.cyt")]);
+    run_fixture("runtime", [array, HEAP]);
+}
+
+#[test]
+fn fixed_regions_stop_through_the_real_trap_without_indexing_or_arithmetic() {
+    run_fixture("lifecycle", [ARRAY, HEAP]);
 }
