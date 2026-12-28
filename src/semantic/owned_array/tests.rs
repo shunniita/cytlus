@@ -252,6 +252,14 @@ fn broken_declarations_stop_at_the_import_with_one_diagnostic() {
             );
         }
     }
+    // `heap` を使わない入力でも、hosted では宣言の欠落を見逃さない。
+    assert_eq!(
+        errors_from(main, [ARRAY, ""], TargetProfile::Hosted),
+        [Reported::new(
+            "internal error: inconsistent bundled array declarations",
+            Span::new(7, 12)
+        )]
+    );
     let wrong_heap = HEAP
         .replace("Source<T>", "i32")
         .replace("absent::<T>()", "1");

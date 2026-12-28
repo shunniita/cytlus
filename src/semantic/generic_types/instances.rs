@@ -43,6 +43,10 @@ pub(in crate::semantic) struct SourceTypeUses {
     pub(in crate::semantic) bundled_array: Option<ModuleId>,
     pub(in crate::semantic) formats: Option<crate::io_format::SharedFormats>,
     pub(in crate::semantic) entries: Vec<(Span, ResolvedType)>,
+    /// 型宣言に書かれた、型仮引数によらない型。汎用宣言は具体化されなくても含む。
+    pub(in crate::semantic) declared: Vec<(Span, ResolvedType)>,
+    /// `Copy` がないまま `array` の要素になり、診断済みの型仮引数。
+    pub(in crate::semantic) reported_elements: HashSet<ResolvedType>,
     complete: bool,
     pub(in crate::semantic) parameters: Vec<Vec<Identifier>>,
     pub(in crate::semantic) body_ranges: Vec<(Span, FunctionId)>,
@@ -154,6 +158,7 @@ impl SourceTypeUses {
     pub(super) fn types_mut(&mut self) -> impl Iterator<Item = &mut (Span, ResolvedType)> {
         self.entries
             .iter_mut()
+            .chain(&mut self.declared)
             .chain(self.instance_types.values_mut().flatten())
     }
 }
@@ -351,6 +356,8 @@ impl<'d, 'p> Builder<'d, 'p> {
         }
         for usage in &declarations.closed_uses {
             let ty = builder.resolve_symbolic(&usage.ty, &[], diagnostics);
+            let declared = &mut builder.output.source_uses.declared;
+            declared.push((usage.span, ty.clone()));
             builder.output.closed_uses.push(ClosedTypeUse {
                 ty,
                 span: usage.span,

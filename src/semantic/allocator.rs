@@ -126,6 +126,10 @@ pub(super) fn report_internal_use(
 }
 
 impl AllocBindings {
+    pub(super) fn has_heap(&self) -> bool {
+        self.heap.is_some()
+    }
+
     pub(super) fn leaf(&self, id: FunctionId) -> Option<AllocLeaf> {
         if id == self.fixed.create {
             Some(AllocLeaf::FixedInit)

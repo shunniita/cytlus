@@ -1,6 +1,6 @@
 //! 要素型が `Copy` を満たすかを調べ、違反を書いた位置を決めます。
 use super::*;
-use generic_types::TypeError;
+use generic_types::{GenericCall, TypeError};
 
 /// 具体化した同梱の型のうち、要素型が `Copy` を満たさないものを記録します。
 ///
@@ -118,39 +118,12 @@ impl Locator<'_> {
             .min_by_key(|span| (span.start, span.end))
     }
 
-    /// 型引数のない構造体と列挙型のうち、原因の型を書いたフィールドかペイロードの位置です。
+    /// 型宣言のうち、原因の型を書いたフィールドかペイロードの位置です。
     fn definition(self, element: &ResolvedType) -> Option<Span> {
-        let globals = self.globals;
-        let fields = globals
-            .struct_origins
-            .iter()
-            .zip(&globals.structs)
-            .filter_map(|(origin, schema)| match origin.declaration {
-                NamedTypeDeclId::Struct(index) if origin.arguments.is_empty() => Some(
-                    self.program.structs[index]
-                        .fields
-                        .iter()
-                        .zip(&schema.fields),
-                ),
-                _ => None,
-            })
-            .flatten()
-            .filter(|(_, field)| self.reaches(&field.ty, element))
-            .map(|(syntax, _)| syntax.field_type.span());
-        let payloads = globals
-            .enum_origins
-            .iter()
-            .zip(&globals.enums)
-            .filter(|(origin, _)| origin.arguments.is_empty())
-            .flat_map(|(_, schema)| schema.variants.iter().flat_map(|v| &v.payload))
-            .filter(|payload| self.reaches(&payload.ty, element))
-            .map(|payload| payload.span);
-        fields
-            .chain(payloads)
-            .min_by_key(|span| (span.start, span.end))
+        self.first_use(&self.globals.source_types.declared, element)
     }
 
-    /// 宣言の検査で見つけた違反です。呼び出しからだけ至る違反は、その呼び出しを指します。
+    /// 宣言の検査で見つけた違反です。
     pub(in crate::semantic) fn in_declarations(
         self,
         element: &ResolvedType,
@@ -165,6 +138,36 @@ impl Locator<'_> {
                 import_span(self.program, bindings.module)
             });
         Diagnostic::new(self.message(element), span)
+    }
+
+    /// 汎用関数の宣言の中の呼び出しで見つけた、具体的な要素型の違反です。
+    ///
+    /// 呼び出しの境界検査が同じ違反を報告するなら `None` を返します。
+    pub(in crate::semantic) fn in_call(
+        self,
+        call: &GenericCall,
+        element: &ResolvedType,
+    ) -> Option<Diagnostic> {
+        let copy = traits::Bound::Builtin(BuiltinBound::Copy);
+        let mut arguments = call.type_arguments.iter().enumerate();
+        if arguments.any(|(index, ty)| {
+            let bounds = self.globals.bounds_of(call.target, index);
+            ty == element && bounds.is_some_and(|bounds| bounds.contains(&copy))
+        }) {
+            return None;
+        }
+        let uses = |signature: &FunctionSignature| {
+            let mut types = signature.params.iter().map(|parameter| &parameter.ty);
+            types.any(|ty| self.reaches(ty, element))
+                || self.reaches(&signature.return_type, element)
+        };
+        // 呼び出し先の宣言や型の定義に書かれた違反は、どの呼び出しのせいでもない。
+        let caused = uses(&call.signature) && !uses(&self.globals.signatures[call.target.0]);
+        Some(if caused {
+            Diagnostic::new(self.message(element), call.explicit_span)
+        } else {
+            self.in_declarations(element, Some(call.explicit_span))
+        })
     }
 
     /// 具体化した関数で見つけた違反です。引数、戻り値、本体の順に、書いた位置を探します。

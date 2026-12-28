@@ -276,7 +276,7 @@ pub(in crate::semantic) fn type_declaration_bodies(
     });
     report_elements(
         program,
-        &inputs,
+        &mut inputs,
         elements,
         &mut signature_errors,
         &mut diagnostics,
@@ -289,37 +289,42 @@ pub(in crate::semantic) fn type_declaration_bodies(
     (bodies, inputs, diagnostics, signature_errors)
 }
 
-/// 要素型の違反を、要素型ごとに1件だけ報告します。
+/// 要素型の違反を報告します。型仮引数の境界不足は、型仮引数ごとに1件だけです。
 fn report_elements(
     program: &Program,
-    inputs: &GlobalInputs,
+    inputs: &mut GlobalInputs,
     elements: Vec<(instances::TypeOwner, ResolvedType)>,
     signature_errors: &mut SignatureErrors,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     let globals = &inputs.globals;
     let locator = owned_array::Locator { program, globals };
+    let mut parameters = HashSet::new();
     let mut reported = HashSet::new();
-    for (owner, element) in &elements {
-        let call = match owner {
-            instances::TypeOwner::Call(site) => Some(*site),
+    for (owner, element) in elements {
+        let site = match owner {
+            instances::TypeOwner::Call(site) => Some(site),
             _ => None,
         };
+        let mut calls = globals.source_types.calls.values();
+        let call = calls.find(|call| Some(call.explicit_span) == site);
         // 同じ呼び出しを具体化したときに、同じ違反をもう一度報告しない。
-        for call in globals
-            .source_types
-            .calls
-            .values()
-            .filter(|known| Some(known.explicit_span) == call)
-        {
-            let repeated = locator.in_function(call.target, &call.signature, &[], element);
+        if let Some(call) = call {
+            let repeated = locator.in_function(call.target, &call.signature, &[], &element);
             let site = call.explicit_span;
             signature_errors.entry(site).or_default().push(repeated);
         }
-        if reported.insert(element) {
-            diagnostics.push(locator.in_declarations(element, call));
-        }
+        let error = match (&element, call) {
+            (ResolvedType::OpaqueParameter { .. }, _) => {
+                let error = locator.in_declarations(&element, site);
+                parameters.insert(element).then_some(error)
+            }
+            (_, Some(call)) => locator.in_call(call, &element),
+            (_, None) => Some(locator.in_declarations(&element, site)),
+        };
+        diagnostics.extend(error.filter(|error| reported.insert(error.key())));
     }
+    inputs.globals.source_types.reported_elements = parameters;
 }
 
 fn has_builtin_bounds(program: &Program, globals: &ResolvedGlobals) -> bool {

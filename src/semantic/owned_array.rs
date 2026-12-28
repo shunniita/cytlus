@@ -174,7 +174,7 @@ impl ArrayBindings {
         module: ModuleId,
     ) -> Option<Self> {
         let import = |name| Import::resolve(&program.imports, module, name);
-        globals.alloc.as_ref()?;
+        let hosted = globals.alloc.as_ref()?.has_heap();
         if import("alloc") != globals.source_types.bundled_alloc {
             return None;
         }
@@ -189,7 +189,7 @@ impl ArrayBindings {
             let declared = |f: &crate::ast::FunctionDef| {
                 f.module == module && f.owner == FunctionOwner::TopLevel && f.name.value == name
             };
-            if leaf == ArrayLeaf::Heap && !program.functions.iter().any(declared) {
+            if leaf == ArrayLeaf::Heap && !hosted {
                 continue;
             }
             let (index, function) = unique(

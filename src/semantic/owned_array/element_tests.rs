@@ -345,3 +345,84 @@ fn the_first_written_use_is_reported_once_per_instance() {
         ],
     );
 }
+
+#[test]
+fn a_missing_bound_is_reported_once_per_parameter_across_calls() {
+    for body in [
+        "fn f<T>() { array.fixed::[|<T>|](1); }",
+        "fn f<T>() { array.fixed::[|<T>|](1); array.fixed::<T>(2); }",
+        "fn copy<T: Copy>(x: T) {}
+        fn f<T>(x: T, xs: &[|array.Array<T>|]) { copy(x); array.fixed::<T>(1); }",
+        "fn f<T>(a: &mut [|array.Source<T>|], xs: array.Array<T>) { array.free(&mut a, xs); }",
+    ] {
+        rejects(body, &[missing("T")]);
+    }
+    rejects(
+        "fn copy<T: Copy>(x: T) {}
+        fn f<T, U>(y: U, xs: &[|array.Array<T>|]) { copy::<[|U|]>(y); }
+        fn g<T>(x: T) { copy::<[|T|]>(x); }",
+        &[missing("T"), missing("U"), missing("T")],
+    );
+    let (main, spans) = marked("fn f<T>() { array.heap::[|<T>|](); } fn main() {}");
+    assert_eq!(
+        errors(&main, TargetProfile::Hosted),
+        [Reported::new(missing("T"), spans[0])]
+    );
+}
+
+#[test]
+fn a_concrete_argument_of_a_bounded_call_is_reported_once_at_the_call() {
+    for main in ["fn main() {}", "fn main() { f(1); }"] {
+        let (source, spans) = marked(&format!(
+            "fn f<T>(x: T) {{ [|array.fixed::<Moved>(1)|]; }} {main}"
+        ));
+        for profile in PROFILES {
+            let found = errors(&source, profile);
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert_eq!(found[0].message, not_copy("Moved"));
+            assert!(spans[0].start <= found[0].span.start && found[0].span.end <= spans[0].end);
+        }
+    }
+}
+
+#[test]
+fn a_violation_caused_by_a_call_points_at_each_call() {
+    let make = MAKE.replace("[|", "").replace("|]", "");
+    rejects(
+        &format!(
+            "{make} fn f(xs: &[|array.Array<Box<Moved>>|]) {{}}
+            fn g<T>(x: T) {{ make::[|<Moved>|](); make::[|<Moved>|](); }}"
+        ),
+        &[
+            not_copy("Box<Moved>"),
+            not_copy("Box<Moved>"),
+            not_copy("Box<Moved>"),
+        ],
+    );
+}
+
+#[test]
+fn a_violation_written_in_the_callee_is_not_repeated_at_the_call() {
+    rejects(
+        "struct Holder { xs: [|array.Array<Moved>|] }
+        fn take<T>(h: &Holder, x: T) {} fn g<T>(h: &Holder, x: T) { take::<T>(&h, x); }",
+        &[not_copy("Moved")],
+    );
+    rejects(
+        "fn take<T>(xs: &[|array.Array<Moved>|], x: T) {}
+        fn g<T>(xs: &array.Array<Moved>, x: T) { take::<T>(&xs, x); }",
+        &[not_copy("Moved")],
+    );
+}
+
+#[test]
+fn a_concrete_type_in_a_generic_declaration_is_reported_where_it_is_written() {
+    for body in [
+        "struct Bad<T> { xs: [|array.Array<Moved>|], value: T }",
+        "enum Bad<T> { None(T), Some([|array.Source<Moved>|]) }",
+        "struct Bad<T> { xs: [|Bag<Moved>|], value: T }",
+        "struct Pair<A, B> { a: A, b: B } struct Bad<T> { p: Pair<T, [|array.Array<Moved>|]> }",
+    ] {
+        rejects(body, &[not_copy("Moved")]);
+    }
+}

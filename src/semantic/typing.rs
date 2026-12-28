@@ -5099,6 +5099,8 @@ fn check_forwarded_bounds(
                 traits::Bound::Trait(id) => {
                     report_missing_bound(ty, globals.traits.name(id), span, cx);
                 }
+                traits::Bound::Builtin(traits::BuiltinBound::Copy)
+                    if globals.source_types.reported_elements.contains(ty) => {}
                 traits::Bound::Builtin(bound) => cx.report(
                     format!(
                         "type parameter `{}` is missing built-in bound `{}`",
