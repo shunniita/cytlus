@@ -1,4 +1,4 @@
-use super::super::allocator::tests::check_c;
+use super::super::allocator::tests::{check_c, undefined_symbols};
 use super::*;
 use crate::TargetProfile::{self, Freestanding, Hosted};
 
@@ -508,6 +508,132 @@ fn the_public_header_does_not_reveal_the_arrays() {
         assert!(header.contains("typedef struct Public {"), "{header}");
         for internal in ["owned", "alloc", "Hidden", "static", "Array", "Source"] {
             assert!(!header.contains(internal), "{internal}: {header}");
+        }
+    }
+}
+
+/// 全操作と読み書きを1つの要素型で使う関数です。
+const EVERYTHING: &str = "import array; import alloc; import std;
+    fn view(x: &[i32]) -> i64 { return x.len; }
+    fn use_all(a: &mut array.Source<i32>) -> std.Result<i64, alloc.Error> {
+        let mut xs = array.create(&mut a, 0)?;
+        defer array.free(&mut a, xs);
+        array.reserve(&mut a, &mut xs, 2)?;
+        array.push(&mut a, &mut xs, 1)?;
+        xs[0] += 1;
+        let mut n = view(&xs[0..1]) + xs.capacity;
+        for x in xs { n += x as i64; }
+        match (array.pop(&mut xs)) { std.Option::Some(x) => { n += x as i64; }, std.Option::None() => {} }
+        array.clear(&mut xs);
+        return std.Result::<i64, alloc.Error>::Ok(n);
+    }
+    #[export] fn fixed_only() { let mut a = array.fixed::<i32>(4); use_all(&mut a); array.finish(a); }";
+
+fn heap_functions(symbols: &[String]) -> Vec<&str> {
+    let names = symbols
+        .iter()
+        .map(|name| name.trim_start_matches("__imp_").trim_start_matches('_'));
+    names
+        .filter(|name| ["malloc", "calloc", "realloc", "free"].contains(name))
+        .collect()
+}
+
+#[test]
+fn output_without_an_array_heap_neither_links_nor_mentions_one() {
+    for profile in PROFILES {
+        let c = generate(EVERYTHING, profile);
+        for absent in [
+            "malloc",
+            "realloc",
+            "free(void",
+            "control == 0",
+            "control != 0",
+        ] {
+            assert!(!c.contains(absent), "{absent}: {c}");
+        }
+        check_c("array-links-fixed", &c, profile, false);
+        let symbols = undefined_symbols("array-links-fixed", profile);
+        assert_eq!(heap_functions(&symbols), [""; 0], "{symbols:?}");
+    }
+    // 同じ調べ方で、ヒープを使う出力からは参照が見つかる。
+    let heap = format!(
+        "{EVERYTHING} #[export] fn on_heap() {{ let mut h = array.heap::<i32>(); use_all(&mut h); array.finish(h); }}"
+    );
+    check_c("array-links-heap", &generate(&heap, Hosted), Hosted, false);
+    let symbols = undefined_symbols("array-links-heap", Hosted);
+    let found = heap_functions(&symbols);
+    assert!(std::env::var("CYTLUS_ALLOCATOR_CC").is_ok() || found.contains(&"malloc"));
+    // `alloc.heap()` が持ち込む参照は残り、配列の関数には広がらない。
+    let beside = format!(
+        "{EVERYTHING} #[export] fn block() {{
+            let mut h = alloc.heap();
+            match (h.alloc(1)) {{ std.Result::Ok(b) => {{ h.free(b); }}, std.Result::Err(_) => {{}} }}
+        }}"
+    );
+    let c = generate(&beside, Hosted);
+    assert!(c.contains("malloc("), "{c}");
+    let found = bodies(&beside, Hosted);
+    assert_eq!(found.len(), 8);
+    for (leaf, _, body) in found {
+        for absent in ["malloc", "free(", "control == 0"] {
+            assert!(!body.contains(absent), "{leaf:?}: {body}");
+        }
+    }
+    check_c("array-links-beside", &c, Hosted, false);
+}
+
+#[test]
+fn types_without_a_source_and_discarded_results_compile_without_leftovers() {
+    let programs = [
+        (
+            "type",
+            "struct Bag { xs: std.Option<array.Array<str>>, a: std.Option<array.Source<Unit>> }
+             #[export] fn f() -> i32 { return 1; }",
+        ),
+        (
+            "clear",
+            "fn wipe(held: std.Option<array.Array<i32>>) -> i64 {
+                match (held) {
+                    std.Option::Some(p) => { let mut xs = p; array.clear(&mut xs); return xs.capacity; },
+                    std.Option::None() => { return 0; }
+                }
+             }
+             #[export] fn f() -> i64 { return wipe(std.Option::<array.Array<i32>>::None()); }",
+        ),
+        (
+            "index",
+            "fn view(x: &[i32]) -> i64 { return x.len; }
+             fn read(held: std.Option<array.Array<i32>>) -> i64 {
+                match (held) {
+                    std.Option::Some(xs) => { return view(&xs) + view(&xs[0..1]) + (xs[0] as i64); },
+                    std.Option::None() => { return 0; }
+                }
+             }
+             #[export] fn f() -> i64 { return read(std.Option::<array.Array<i32>>::None()); }",
+        ),
+        (
+            "discard",
+            "#[export] fn f() { let mut a = array.fixed::<f64>(2); array.create(&mut a, 1); }",
+        ),
+    ];
+    for profile in PROFILES {
+        for (name, body) in programs {
+            let c = generate(&format!("import array; import std; {body}"), profile);
+            let unused = match name {
+                "discard" => &["absent", "cytlus_alloc_control", "malloc"][..],
+                _ => &[
+                    "absent",
+                    "cytlus_alloc_control",
+                    "malloc",
+                    "_storage_",
+                    "_active)",
+                ],
+            };
+            for absent in unused {
+                assert!(!c.contains(absent), "{name} {absent}: {c}");
+            }
+            // 使わない静的関数や変数は、警告をエラーにした翻訳で見つかる。
+            check_c(&format!("array-leftover-{name}"), &c, profile, false);
         }
     }
 }

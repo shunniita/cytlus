@@ -11,6 +11,7 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 runner.FIXTURES = HERE / "runtime"
 runner.SUITE_PINS = {
+    "coexist": "1320846cc83c7cff516efa4011e30f9e8d207b0fa2fd819828fa4470b1bf90ad",
     "foreach": "dad520734e53dad8c2d48458ca9be0392fcb81ef016441cbfdfdecb930c2f223",
     "generic": "cc68ee0a0850036bf03e3139f9f48bac232278f64411753bf17216ce80c00b17",
     "growth": "c34a774c3e62aa09e43282bb4f100ddf7c8e93032ea2a4421549f851bb202c5c",

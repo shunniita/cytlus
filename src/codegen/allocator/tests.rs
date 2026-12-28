@@ -44,6 +44,24 @@ pub(in crate::codegen) fn check_c(label: &str, c: &str, profile: TargetProfile, 
     });
 }
 
+/// `check_c` が作ったオブジェクトの、未解決のシンボル名です。MSVC の構成では調べません。
+pub(in crate::codegen) fn undefined_symbols(label: &str, profile: TargetProfile) -> Vec<String> {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/allocator-codegen");
+    let found = std::sync::Mutex::new(Vec::new());
+    each_compiler(|compiler| {
+        if compiler.name.starts_with("cl-") {
+            return;
+        }
+        let object = directory.join(format!("{label}-{profile:?}-{}.o", compiler.name));
+        let printed = succeed(Command::new("nm").arg("-u").arg(&object));
+        let symbols = printed
+            .lines()
+            .filter_map(|line| line.split_whitespace().last());
+        found.lock().unwrap().extend(symbols.map(str::to_owned));
+    });
+    found.into_inner().unwrap()
+}
+
 /// 含む側を先に書いた、同梱型を持つ宣言です。
 const TYPES: &str = "import std; import alloc;
     #[move] struct Outer { stored: Stored, arena: Arena, wide: Generic<alloc.Fixed>, n: i32 }

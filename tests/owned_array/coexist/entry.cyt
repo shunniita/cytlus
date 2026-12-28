@@ -1,0 +1,106 @@
+import array;
+import alloc;
+import string;
+import std;
+extern "C" fn note(value: i64);
+
+// 呼ばれた回数を数える、利用者定義の確保元。
+struct Count<A> { inner: A, calls: i64 }
+impl alloc.Allocator for Count<alloc.Fixed> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        self.calls += 1;
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        self.calls += 1;
+        return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) {
+        self.calls += 1;
+        self.inner.free(b);
+    }
+}
+
+fn numbers(xs: &array.Array<i32>) {
+    let mut n = 0i64;
+    for x in xs { n = n * 20 + (x as i64); }
+    note(n);
+}
+fn bytes(b: &alloc.Block) {
+    let mut n = 0i64;
+    for i in 0..b.len { n = n * 10 + (b[i] as i64); }
+    note(n);
+}
+fn texts(ts: &array.Array<str>) {
+    let mut n = 0i64;
+    for t in ts { n += t.len; }
+    note(n * 100 + ts.capacity);
+}
+fn text(s: &string.String, expected: str) { note(if (s == expected) { s.len } else { -1 }); }
+
+// 4つの所有値を交互に伸縮し、1つを変えたり解放したりするたびに、残りの内容を確かめる。
+fn mix<A: alloc.Allocator, B: alloc.Allocator>(
+    c: &mut A, d: &mut B, a: &mut array.Source<i32>, t: &mut array.Source<str>
+) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    let mut b = c.alloc(1)?;
+    let mut s = string.create(&mut d, 0)?;
+    let mut ts = array.create(&mut t, 1)?;
+    b[0] = 7;
+    for i in 0i32..6 {
+        array.push(&mut a, &mut xs, i * 3)?;
+        c.resize(&mut b, b.len + 1)?;
+        b[b.len - 1] = i as u8;
+        string.push(&mut d, &mut s, "ab")?;
+        array.push(&mut t, &mut ts, "abc")?;
+    }
+    numbers(&xs); bytes(&b); text(&s, "abababababab"); texts(&ts);
+    string.clear(&mut s);
+    string.push(&mut d, &mut s, "z")?;
+    c.resize(&mut b, 2)?;
+    numbers(&xs); texts(&ts);
+    array.clear(&mut xs);
+    array.push(&mut a, &mut xs, 9)?;
+    ts[0] = "";
+    numbers(&xs); bytes(&b); text(&s, "z"); texts(&ts);
+    c.free(b);
+    array.free(&mut t, ts);
+    numbers(&xs); text(&s, "z");
+    array.free(&mut a, xs);
+    text(&s, "z");
+    string.free(&mut d, s);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+#[export] fn normal_case() {
+    let mut c = Count::<alloc.Fixed> { inner: alloc.fixed(16), calls: 0 };
+    let mut d = alloc.fixed(64);
+    let mut a = array.fixed::<i32>(8);
+    let mut t = array.fixed::<str>(8);
+    match (mix(&mut c, &mut d, &mut a, &mut t)) {
+        std.Result::Ok(_) => { note(c.calls); },
+        std.Result::Err(_) => { note(-1); },
+    };
+    let Count { inner: inner, .. } = c;
+    alloc.finish(inner);
+    alloc.finish(d);
+    array.finish(a);
+    array.finish(t);
+}
+
+#[export] fn stop_case() {
+    let mut c = alloc.fixed(8);
+    let mut a = array.fixed::<i32>(2);
+    match (c.alloc(8)) {
+        std.Result::Ok(b) => {
+            match (array.create(&mut a, 2)) {
+                std.Result::Ok(xs) => { note(b.len); note(xs[b.len] as i64); array.free(&mut a, xs); },
+                std.Result::Err(_) => {},
+            };
+            c.free(b);
+        },
+        std.Result::Err(_) => {},
+    };
+    alloc.finish(c);
+    array.finish(a);
+}

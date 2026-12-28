@@ -1,0 +1,28 @@
+
+impl alloc.Allocator for Count<alloc.Heap> {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        self.calls += 1;
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        self.calls += 1;
+        return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) {
+        self.calls += 1;
+        self.inner.free(b);
+    }
+}
+
+#[export] fn heap_case() {
+    let mut c = Count::<alloc.Heap> { inner: alloc.heap(), calls: 0 };
+    let mut d = alloc.heap();
+    let mut a = array.heap::<i32>();
+    let mut t = array.heap::<str>();
+    match (mix(&mut c, &mut d, &mut a, &mut t)) {
+        std.Result::Ok(_) => { note(c.calls); },
+        std.Result::Err(_) => { note(-1); },
+    };
+    array.finish(a);
+    array.finish(t);
+}

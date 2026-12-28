@@ -114,3 +114,8 @@ fn earlier_reads_finish_before_a_release_and_cleanup_runs_in_reverse() {
 fn a_region_is_used_once_at_a_time_and_only_until_it_is_finished() {
     run_fixture("regions", [ARRAY, HEAP]);
 }
+
+#[test]
+fn arrays_blocks_and_strings_keep_their_own_contents() {
+    run_fixture("coexist", [ARRAY, HEAP]);
+}
