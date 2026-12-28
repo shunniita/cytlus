@@ -70,13 +70,32 @@ fn bindings(generator: &CodeGenerator<'_>) -> String {
     let sites = generator.names.owned_array.sites.iter();
     let regions: Vec<_> = sites.map(|site| format!("&{}", site.control)).collect();
     lines.push(format!("typedef {control} Control;"));
-    lines.push(format!(
-        "static Control *const regions[] = {{ {} }};",
-        regions.join(", ")
-    ));
+    lines.push(format!("#define FIXED {}", i32::from(!regions.is_empty())));
+    if !regions.is_empty() {
+        lines.push(format!(
+            "static Control *const regions[] = {{ {} }};",
+            regions.join(", ")
+        ));
+    }
+    if let Some(empty) = &generator.array_element_names(&element).empty {
+        lines.push(format!("#define EMPTY {empty}"));
+    }
     lines.join("\n")
 }
 
+/// 生成 C と試験用の C を1つの翻訳単位にします。`overrides` は標準ヘッダーの後に置きます。
+fn harnessed(source: &str, profile: TargetProfile, overrides: &str, harness: &str) -> String {
+    let c = with_generator(source, profile, |generator| {
+        let c = generator.generate();
+        format!("{c}\n{}\n{SUPPORT}\n{harness}", bindings(generator))
+    });
+    format!(
+        "#include <setjmp.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n{overrides}\n#define HOSTED {}\n#define abort harness_abort\nvoid harness_abort(void);\n{c}",
+        i32::from(profile == Hosted)
+    )
+}
+
+const SUPPORT: &str = include_str!("support.c");
 const SESSION: &str = "import array; import alloc; import std;
     fn cycle(a: &mut array.Source<i32>, n: i64) -> std.Result<Unit, alloc.Error> {
         let xs = array.create(&mut a, n)?;
@@ -93,16 +112,84 @@ fn fixed_regions_follow_the_life_cycle_and_failures_change_nothing() {
         }}"
     );
     for profile in PROFILES {
-        let c = with_generator(&source, profile, |generator| {
-            let c = generator.generate();
-            format!("{c}\n{}\n{}", bindings(generator), include_str!("fixed.c"))
-        });
-        let c = format!(
-            "#include <setjmp.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#define HOSTED {}\n#define abort harness_abort\nvoid harness_abort(void);\n{c}",
-            i32::from(profile == Hosted)
-        );
+        let c = harnessed(&source, profile, "", include_str!("fixed.c"));
         check_c("array-fixed", &c, profile, true);
     }
+}
+
+#[test]
+fn the_heap_is_called_only_for_positive_capacities_that_fit() {
+    let heap = "let mut h = array.heap::<i32>(); cycle(&mut h, n); array.finish(h);";
+    let fixed = "let mut a = array.fixed::<i32>(4); cycle(&mut a, n); array.finish(a);";
+    for (label, body) in [
+        ("heap", heap.to_owned()),
+        ("both", format!("{heap} {fixed}")),
+    ] {
+        let source = format!("{SESSION} #[export] fn f(n: i64) {{ {body} }}");
+        for (width, narrow) in [
+            ("wide", ""),
+            ("narrow", "#undef SIZE_MAX\n#define SIZE_MAX UINT32_MAX\n"),
+        ] {
+            let overrides = format!("{narrow}{}", include_str!("recorder.c"));
+            let c = harnessed(&source, Hosted, &overrides, include_str!("heap.c"));
+            check_c(&format!("array-{label}-{width}"), &c, Hosted, true);
+        }
+    }
+}
+
+/// 差し替えた操作の本体を、要素型の C の名前と組にして返します。
+fn bodies(source: &str, profile: TargetProfile) -> Vec<(ArrayLeaf, String, String)> {
+    with_generator(source, profile, |generator| {
+        let found: Vec<_> = generator
+            .validated
+            .defined_functions()
+            .filter(|(id, _)| generator.keep_set.keeps_function(*id))
+            .filter_map(|(id, function)| {
+                let (leaf, element) = generator.validated.array_leaf(id)?;
+                let body = generator.array_body(id, &function.params, leaf, element);
+                Some((leaf, generator.c_type(element), body.unwrap().join("\n")))
+            })
+            .collect();
+        found
+    })
+}
+
+#[test]
+fn only_element_types_with_both_sources_tell_them_apart() {
+    let source = "import array; import std;
+        fn cycle<T: Copy>(a: &mut array.Source<T>) {
+            match (array.create(&mut a, 1)) {
+                std.Result::Ok(xs) => { array.free(&mut a, xs); },
+                std.Result::Err(_) => {}
+            }
+        }
+        #[export] fn f() {
+            let mut a = array.fixed::<i32>(4); cycle(&mut a); array.finish(a);
+            let mut b = array.heap::<f64>(); cycle(&mut b); array.finish(b);
+            let mut c = array.heap::<bool>(); cycle(&mut c); array.finish(c);
+            let mut d = array.fixed::<bool>(4); cycle(&mut d); array.finish(d);
+        }";
+    let found = bodies(source, Hosted);
+    assert_eq!(found.len(), 13);
+    for (leaf, element, body) in found {
+        let heap = element != "i32" && matches!(leaf, ArrayLeaf::Create | ArrayLeaf::Free);
+        let calls = body.contains("malloc(") || body.contains("free(");
+        assert_eq!(calls, heap, "{leaf:?} {element}: {body}");
+        let tells = element == "bool"
+            && matches!(
+                leaf,
+                ArrayLeaf::Create | ArrayLeaf::Free | ArrayLeaf::Finish
+            );
+        assert_eq!(
+            body.contains("control == 0"),
+            tells,
+            "{leaf:?} {element}: {body}"
+        );
+        let regions = body.contains("_live") || body.contains("_active");
+        let fixed = element != "f64" && leaf != ArrayLeaf::Heap;
+        assert_eq!(regions, fixed, "{leaf:?} {element}: {body}");
+    }
+    check_c("array-sources", &generate(source, Hosted), Hosted, false);
 }
 
 #[test]

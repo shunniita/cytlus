@@ -32,6 +32,8 @@ pub(crate) struct ArrayNames {
     pub members: Option<ArrayMemberNames>,
     /// 領域の初期化が受け取る、制御構造体へのポインターの仮引数。
     pub site: Option<String>,
+    /// ヒープから得た領域を持つ局所変数。
+    pub data: Option<String>,
     pub elements: Vec<ArrayElementNames>,
     pub sites: Vec<FixedSiteNames>,
 }
@@ -49,6 +51,11 @@ impl ArrayNames {
                 active: name("active", Member),
                 live: name("live", Member),
             }),
+            data: needs
+                .elements
+                .iter()
+                .any(|needs| needs.uses(ArrayLeaf::Heap) && needs.uses(ArrayLeaf::Create))
+                .then(|| name("data", BlockScope)),
             site: (!needs.sites.is_empty()).then(|| name("site", BlockScope)),
             elements: needs
                 .elements

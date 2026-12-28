@@ -11,7 +11,7 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 runner.FIXTURES = HERE / "runtime"
 runner.SUITE_PINS = {
-    "lifecycle": "f584dc657a7fb45eaaf0f769bef5c7cc18cc03dcae84d4050a6acc48e10f83d9",
+    "lifecycle": "14110cf6235e25694b68b736dca6556f00064ec9c11d5d8dfc1a7ee013edcfd2",
     "runtime": "acc537ee2f5aa2a7250c4ec8d9abfa1d823d0d7324ee755bac24d8d68a218ff4",
 }
 

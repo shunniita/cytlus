@@ -422,22 +422,15 @@ fn unfinished_operations_stop_before_the_placeholder_bodies_are_emitted() {
             std.Result::Ok(xs) => { let mut ys = xs; array.touch(&mut a, &mut ys, 1); },
             std.Result::Err(_) => {}
         } }";
-    let heap = "fn main() { array.finish(array.heap::<i32>()); }";
     for profile in PROFILES {
         assert_eq!(
             compile(&format!("import array; {unused}"), profile),
             compile("import array; fn main() {}", profile)
         );
-        let mut reached = vec![touch];
-        if profile == TargetProfile::Hosted {
-            reached.push(heap);
-        }
-        for main in reached {
-            let main = format!("import array; import std; {main}");
-            let stopped = std::panic::catch_unwind(|| compile(&main, profile)).unwrap_err();
-            let message = stopped.downcast_ref::<String>().unwrap();
-            assert!(message.contains("of `array` is unsupported"), "{message}");
-        }
+        let main = format!("import array; import std; {touch}");
+        let stopped = std::panic::catch_unwind(|| compile(&main, profile)).unwrap_err();
+        let message = stopped.downcast_ref::<String>().unwrap();
+        assert!(message.contains("of `array` is unsupported"), "{message}");
     }
 }
 

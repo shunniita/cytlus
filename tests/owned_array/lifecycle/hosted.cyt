@@ -1,0 +1,27 @@
+
+// 1回目の確保だけを失敗させる。容量0は確保せず、解放し忘れた配列があっても使用を終えられる。
+#[export] fn heap_case() -> i32 {
+    let mut h = array.heap::<i32>();
+    note(cycle(&mut h, 3) as i64);
+    note(cycle(&mut h, 3) as i64);
+    note(cycle(&mut h, 0) as i64);
+    note(cycle(&mut h, 9223372036854775807) as i64);
+    array.create(&mut h, 2);
+    array.finish(h);
+    return 0;
+}
+
+#[export] fn mixed_case() {
+    let mut a = region();
+    let mut h = array.heap::<i32>();
+    match (array.create(&mut a, 0)) {
+        std.Result::Ok(xs) => {
+            note(1);
+            array.free(&mut h, xs);
+            note(2);
+        },
+        std.Result::Err(_) => {},
+    };
+    array.finish(a);
+    array.finish(h);
+}

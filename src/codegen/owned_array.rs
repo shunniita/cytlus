@@ -5,7 +5,8 @@ mod tests;
 
 use super::{CExpr, CExprForm, CodeGenerator};
 use crate::ast::Parameter;
-use crate::cnames::ArrayMemberNames;
+use crate::cnames::{ArrayElementNames, ArrayMemberNames};
+use crate::reachability::ArrayElementNeeds;
 use crate::semantic::FixedSite;
 use crate::types::{
     ArrayLeaf, ArrayType, CallTarget, FunctionId, ResolvedType, StructId, TypeDefinition,
@@ -17,10 +18,20 @@ impl CodeGenerator<'_> {
         members.expect("a used array type has members")
     }
 
-    fn array_control(&self, element: &ResolvedType) -> &str {
+    fn array_element_names(&self, element: &ResolvedType) -> &ArrayElementNames {
         let elements = &self.names.owned_array.elements;
         let names = elements.iter().find(|names| names.element == *element);
-        &names.expect("a used element type has names").control
+        names.expect("a used element type has names")
+    }
+
+    fn array_element_needs(&self, element: &ResolvedType) -> &ArrayElementNeeds {
+        let elements = &self.keep_set.array_needs().elements;
+        let needs = elements.iter().find(|needs| needs.element == *element);
+        needs.expect("a used element type has needs")
+    }
+
+    fn array_control(&self, element: &ResolvedType) -> &str {
+        &self.array_element_names(element).control
     }
 
     fn array_c_name(&self, kind: ArrayType, element: &ResolvedType) -> &str {
@@ -86,6 +97,11 @@ impl CodeGenerator<'_> {
                 ));
             }
         }
+        for names in &self.names.owned_array.elements {
+            if let Some(empty) = &names.empty {
+                support.push(format!("static {} {empty};", self.c_type(&names.element)));
+            }
+        }
         for names in &self.names.owned_array.sites {
             let element = self.array_site_element(names.site);
             let (members, storage) = (self.array_member_names(), &names.storage);
@@ -140,6 +156,66 @@ impl CodeGenerator<'_> {
         })
     }
 
+    /// ヒープに `count` 個の要素の領域を確保し、できなければ `failure` を実行します。
+    fn array_allocation(&self, element: &ResolvedType, count: &str, failure: &str) -> [String; 3] {
+        let data = self.names.owned_array.data.as_ref();
+        let data = data.expect("an allocating operation has a local");
+        let size = format!("sizeof({})", self.c_type(element));
+        [
+            format!(
+                "if ((uint64_t){count} > ((uint64_t)SIZE_MAX < (uint64_t)INT64_MAX ? (uint64_t)SIZE_MAX : (uint64_t)INT64_MAX) / {size}) {{ {failure} }}"
+            ),
+            format!("{data} = malloc((size_t){count} * {size});"),
+            format!("if ({data} == 0) {{ {failure} }}"),
+        ]
+    }
+
+    fn array_create_body(
+        &self,
+        id: FunctionId,
+        element: &ResolvedType,
+        [a, requested]: [&str; 2],
+    ) -> Option<Vec<String>> {
+        let (members, buffer) = (self.array_member_names(), self.buffer_members());
+        let (control, capacity) = (&members.control, &members.capacity);
+        let failure = format!("return {};", self.std_result(id, Err("OutOfMemory"))?);
+        let success = |data: &str| {
+            let value = format!(
+                "({}){{ .{} = {data}, .{} = 0, .{capacity} = {requested}, .{control} = {a}->{control} }}",
+                self.array_c_name(ArrayType::Array, element),
+                buffer.data,
+                buffer.len
+            );
+            Some(format!("return {};", self.std_result(id, Ok(&value))?))
+        };
+        let trap = self.names.trap();
+        let mut lines = vec![format!("if ({requested} < 0) {{ {trap}(); }}")];
+        let needs = self.array_element_needs(element);
+        let mut heap = Vec::new();
+        if let Some(empty) = &self.array_element_names(element).empty {
+            let data = self.names.owned_array.data.as_ref()?;
+            heap.push(format!("{} *{data} = &{empty};", self.c_type(element)));
+            heap.push(format!("if ({requested} != 0) {{"));
+            let allocation = self.array_allocation(element, requested, &failure);
+            heap.extend(allocation.iter().map(|line| format!("    {line}")));
+            heap.push("}".to_owned());
+            heap.push(success(data)?);
+        }
+        let mut fixed = Vec::new();
+        if needs.fixed_side() {
+            let (region, live) = (format!("{a}->{control}"), &members.live);
+            fixed = vec![
+                format!(
+                    "if ({region}->{live} || {requested} > {region}->{capacity}) {{ {failure} }}"
+                ),
+                format!("{region}->{live} = true;"),
+                success(&format!("{region}->{}", members.base))?,
+            ];
+        }
+        lines.extend(by_source(&format!("{a}->{control}"), heap, fixed));
+        Some(lines)
+    }
+
     fn array_body(
         &self,
         id: FunctionId,
@@ -149,61 +225,64 @@ impl CodeGenerator<'_> {
     ) -> Option<Vec<String>> {
         let ArrayMemberNames {
             control,
-            base,
             capacity,
             active,
             live,
+            ..
         } = self.array_member_names();
         let trap = self.names.trap();
+        let source = |control_value: &str| {
+            let ty = self.array_c_name(ArrayType::Source, element);
+            format!("return ({ty}){{ .{control} = {control_value} }};")
+        };
+        let needs = self.array_element_needs(element);
+        let (heap, fixed) = (needs.uses(ArrayLeaf::Heap), needs.fixed_side());
         let parameter = |index: usize| Some(self.parameter_name(params.get(index)?));
         Some(match leaf {
             ArrayLeaf::Fixed => {
                 let site = self.names.owned_array.site.as_ref()?;
-                let source = self.array_c_name(ArrayType::Source, element);
                 vec![
                     format!("if ({site}->{active}) {{ {trap}(); }}"),
                     format!("{site}->{active} = true;"),
-                    format!("return ({source}){{ .{control} = {site} }};"),
+                    source(site),
                 ]
             }
+            ArrayLeaf::Heap => vec![source("0")],
             ArrayLeaf::Finish => {
                 let a = parameter(0)?;
-                vec![
-                    format!("if ({a}.{control}->{live}) {{ {trap}(); }}"),
-                    format!("{a}.{control}->{active} = false;"),
-                ]
+                let mut lines = Vec::new();
+                match (heap, fixed) {
+                    (true, true) => lines.push(format!("if ({a}.{control} == 0) {{ return; }}")),
+                    (true, false) => lines.push(format!("(void){a};")),
+                    _ => {}
+                }
+                if fixed {
+                    lines.push(format!("if ({a}.{control}->{live}) {{ {trap}(); }}"));
+                    lines.push(format!("{a}.{control}->{active} = false;"));
+                }
+                lines
             }
             ArrayLeaf::Create => {
-                let (a, requested) = (parameter(0)?, parameter(1)?);
-                let buffer = self.buffer_members();
-                let value = format!(
-                    "({}){{ .{} = {a}->{control}->{base}, .{} = 0, .{capacity} = {requested}, .{control} = {a}->{control} }}",
-                    self.array_c_name(ArrayType::Array, element),
-                    buffer.data,
-                    buffer.len
-                );
-                vec![
-                    format!("if ({requested} < 0) {{ {trap}(); }}"),
-                    format!(
-                        "if ({a}->{control}->{live} || {requested} > {a}->{control}->{capacity}) {{ return {}; }}",
-                        self.std_result(id, Err("OutOfMemory"))?
-                    ),
-                    format!("{a}->{control}->{live} = true;"),
-                    format!("return {};", self.std_result(id, Ok(&value))?),
-                ]
+                self.array_create_body(id, element, [parameter(0)?, parameter(1)?])?
             }
             ArrayLeaf::Free => {
                 let (a, xs) = (parameter(0)?, parameter(1)?);
-                vec![
-                    format!("if ({xs}.{control} != {a}->{control}) {{ {trap}(); }}"),
-                    format!("{xs}.{control}->{live} = false;"),
-                ]
+                let mut lines = vec![format!(
+                    "if ({xs}.{control} != {a}->{control}) {{ {trap}(); }}"
+                )];
+                let release = heap.then(|| {
+                    let data = &self.buffer_members().data;
+                    format!("if ({xs}.{capacity} != 0) {{ free({xs}.{data}); }}")
+                });
+                let finish = fixed.then(|| format!("{xs}.{control}->{live} = false;"));
+                lines.extend(by_source(
+                    &format!("{xs}.{control}"),
+                    release.into_iter().collect(),
+                    finish.into_iter().collect(),
+                ));
+                lines
             }
-            ArrayLeaf::Heap
-            | ArrayLeaf::Check
-            | ArrayLeaf::Resize
-            | ArrayLeaf::Append
-            | ArrayLeaf::Truncate => {
+            ArrayLeaf::Check | ArrayLeaf::Resize | ArrayLeaf::Append | ArrayLeaf::Truncate => {
                 panic!("internal error: code generation for {leaf:?} of `array` is unsupported")
             }
         })
@@ -221,4 +300,19 @@ impl CodeGenerator<'_> {
             .expect("bundled array functions have checked signatures");
         self.emit_replaced_body(id, params, &lines);
     }
+}
+
+/// 両方の確保元に到達した要素型でだけ、実行時に確保元を見分けます。
+fn by_source(control: &str, heap: Vec<String>, fixed: Vec<String>) -> Vec<String> {
+    if heap.is_empty() || fixed.is_empty() {
+        return heap.into_iter().chain(fixed).collect();
+    }
+    let indent = |lines: Vec<String>| lines.into_iter().map(|line| format!("    {line}"));
+    [format!("if ({control} == 0) {{")]
+        .into_iter()
+        .chain(indent(heap))
+        .chain(["} else {".to_owned()])
+        .chain(indent(fixed))
+        .chain(["}".to_owned()])
+        .collect()
 }
