@@ -109,3 +109,8 @@ fn one_generic_body_runs_every_operation_for_every_element_and_source() {
 fn earlier_reads_finish_before_a_release_and_cleanup_runs_in_reverse() {
     run_fixture("order", [ARRAY, HEAP]);
 }
+
+#[test]
+fn a_region_is_used_once_at_a_time_and_only_until_it_is_finished() {
+    run_fixture("regions", [ARRAY, HEAP]);
+}

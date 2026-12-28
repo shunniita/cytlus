@@ -1,5 +1,8 @@
+#ifndef HEAP
+#define HEAP 0
+#endif
 /* 容量の伸び方、失敗時の状態、移す要素の範囲を、手で決めた値と照合する。
-   HEAP は、確保を記録する関数を差し込んだときだけ定義される。 */
+   HEAP は、確保を記録する関数を差し込んだときだけ1になる。 */
 static void do_reserve(void) {
     StepResult result = ARRAY_reserve(call.source, call.array, call.n);
     call.outcome = result.cytlus_tag == 0 ? SUCCEEDED : FAILED;
@@ -107,6 +110,51 @@ static void fixed_counts(void) {
 }
 #endif
 
+#if FIXED
+/* どの確保元の配列も、ほかの確保元を渡すと、空きや増分によらず何も変えずに停止する。
+   移動した後の同じ領域と、別に作ったヒープの値は、同じ確保元として受理する。 */
+static void owners(void) {
+    enum { OWNERS = HEAP ? 3 : 2 };
+    static SourceValue source[3], same[3];
+    static ArrayValue xs;
+    static const int64_t extras[] = { 0, 1, -1, INT64_MIN, INT64_MAX - 1, INT64_MAX };
+    CHECK(open(0, &source[0]) == SUCCEEDED && open(1, &source[1]) == SUCCEEDED);
+    same[0] = source[0];
+    same[1] = source[1];
+#if HEAP
+    source[2] = ARRAY_Heap();
+    same[2] = ARRAY_Heap();
+#endif
+    for (int owner = 0; owner < OWNERS; owner++) {
+        for (int64_t capacity = 0; capacity <= 4; capacity += 4) {
+            CHECK(create(&source[owner], &xs, capacity) == SUCCEEDED);
+            fill(&source[owner], &xs, capacity / 2);
+#if HEAP
+            int made = attempts, freed = releases;
+#endif
+            for (int other = 0; other < OWNERS; other++) {
+                if (other == owner) { continue; }
+                for (int i = 0; i < (int)(sizeof extras / sizeof *extras); i++) {
+                    CHECK(reserve(&source[other], &xs, extras[i]) == TRAPPED);
+                }
+                CHECK(push(&source[other], &xs, 1) == TRAPPED);
+                CHECK(release(&source[other], &xs) == TRAPPED);
+                holds(&xs, capacity / 2, capacity);
+            }
+#if HEAP
+            CHECK(attempts == made && releases == freed);
+#endif
+            CHECK(reserve(&same[owner], &xs, 0) == SUCCEEDED);
+            CHECK(push(&same[owner], &xs, value(xs.LEN)) == SUCCEEDED);
+            holds(&xs, capacity / 2 + 1, capacity == 0 ? 1 : 4);
+            CHECK(reserve(&same[owner], &xs, -1) == TRAPPED);
+            CHECK(release(&same[owner], &xs) == SUCCEEDED);
+        }
+    }
+    CHECK(finish(&same[0]) == SUCCEEDED && finish(&same[1]) == SUCCEEDED);
+}
+#endif
+
 #if HEAP
 static void heap_steps(void) {
     static SourceValue h;
@@ -194,6 +242,9 @@ int main(void) {
 #endif
     heap_steps();
     heap_counts();
+#endif
+#if FIXED
+    owners();
 #endif
     return 0;
 }

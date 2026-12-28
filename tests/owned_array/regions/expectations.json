@@ -1,0 +1,34 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "2 12 22 22 12 2 222 711 711 78 3 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "2 12 22 22 12 2 222 711 711 78 3 ", "stderr": ""}
+  },
+  "calls": {
+    "hosted": {"exit": 0, "stdout": "1 2 4 1 2 -1 1 2 4 1 2 -1 1 2 4 1 2 -1 0 2 99 0 2 99 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "1 2 4 1 2 -1 1 2 4 1 2 -1 1 2 4 1 2 -1 0 2 99 0 2 99 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "2 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "2 ", "stderr": "freestanding-handler"}
+  },
+  "recursion": {
+    "hosted": {"exit": 98, "stdout": "22 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "22 ", "stderr": "freestanding-handler"}
+  },
+  "shared": {
+    "hosted": {"exit": 98, "stdout": "2 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "2 ", "stderr": "freestanding-handler"}
+  },
+  "reentry": {
+    "hosted": {"exit": 98, "stdout": "1 2 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "1 2 ", "stderr": "freestanding-handler"}
+  },
+  "forgotten": {
+    "hosted": {"exit": 98, "stdout": "2 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "2 ", "stderr": "freestanding-handler"}
+  },
+  "empty": {
+    "hosted": {"exit": 98, "stdout": "5 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "5 ", "stderr": "freestanding-handler"}
+  }
+}

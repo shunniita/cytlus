@@ -1,0 +1,138 @@
+import array;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+// C から同じ公開関数をもう一度呼ぶ。
+extern "C" fn reenter(depth: i32);
+
+fn made<T: Copy>(a: &mut array.Source<T>) -> i64 {
+    match (array.create(&mut a, 2)) {
+        std.Result::Ok(xs) => {
+            let n = xs.capacity;
+            array.free(&mut a, xs);
+            return n;
+        },
+        std.Result::Err(_) => { return -1; },
+    };
+}
+
+// 使用を終えてから次の反復や再帰に入れば、同じ領域を何度でも使える。
+fn rounds() {
+    for i in 0i64..3 {
+        let mut a = array.fixed::<i32>(2);
+        note(i * 10 + made(&mut a));
+        array.finish(a);
+    }
+}
+fn down(n: i64) {
+    let mut a = array.fixed::<i32>(2);
+    note(n * 10 + made(&mut a));
+    array.finish(a);
+    if n > 0 { down(n - 1); }
+}
+
+// 同じ位置でも、要素型が違えば別の領域になる。`U` だけが違う具体化は、同じ領域を使う。
+fn same<T>(x: T) -> T { return x; }
+fn open<T: Copy, U>(u: U) -> array.Source<T> {
+    same(u);
+    return array.fixed::<T>(2);
+}
+
+// 早期に戻っても、解放が使用終了より先に働く。
+fn session(a: &mut array.Source<i32>, limit: i32) -> std.Result<i64, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer { note(1); array.free(&mut a, xs); }
+    for i in 0i32..limit { array.push(&mut a, &mut xs, i)?; }
+    return std.Result::<i64, alloc.Error>::Ok(xs.len);
+}
+fn handle(limit: i32) -> std.Result<i64, alloc.Error> {
+    let mut a = array.fixed::<i32>(4);
+    defer { note(2); array.finish(a); }
+    let n = session(&mut a, limit)?;
+    return std.Result::<i64, alloc.Error>::Ok(n);
+}
+#[export] fn call_case(limit: i32) -> i64 {
+    return match (handle(limit)) { std.Result::Ok(n) => n, std.Result::Err(_) => -1 };
+}
+
+// 2本目は容量0でも作れず、1本目の内容は残る。解放すれば最大要素数まで使える。
+fn second(a: &mut array.Source<i32>) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 1)?;
+    array.push(&mut a, &mut xs, 7)?;
+    for capacity in 0i64..2 {
+        match (array.create(&mut a, capacity)) {
+            std.Result::Ok(ys) => { array.free(&mut a, ys); note(-1); },
+            std.Result::Err(_) => { note(xs[0] as i64 * 100 + xs.len * 10 + xs.capacity); },
+        };
+    }
+    array.push(&mut a, &mut xs, 8)?;
+    note(xs[0] as i64 * 10 + xs[1] as i64);
+    array.free(&mut a, xs);
+    let ys = array.create(&mut a, 3)?;
+    note(ys.capacity);
+    array.free(&mut a, ys);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+#[export] fn normal_case() {
+    rounds();
+    down(2);
+    let mut p = open::<i32, bool>(true);
+    let mut q = open::<bool, bool>(true);
+    let mut r = open::<[u8; 2], bool>(true);
+    note(made(&mut p) * 100 + made(&mut q) * 10 + made(&mut r));
+    array.finish(p);
+    let s = open::<i32, f64>(1.0);
+    array.finish(s);
+    array.finish(q);
+    array.finish(r);
+    let mut a = array.fixed::<i32>(3);
+    second(&mut a);
+    array.finish(a);
+}
+
+#[export] fn loop_case() {
+    for i in 0i64..3 {
+        let mut a = array.fixed::<i32>(2);
+        note(i * 10 + made(&mut a));
+    }
+}
+
+fn deep(n: i64) {
+    let mut a = array.fixed::<i32>(2);
+    note(n * 10 + made(&mut a));
+    if n > 0 { deep(n - 1); }
+    array.finish(a);
+}
+#[export] fn recursion_case() { deep(2); }
+
+#[export] fn shared_case() {
+    let mut a = open::<i32, bool>(true);
+    note(made(&mut a));
+    let b = open::<i32, f64>(1.0);
+    note(99);
+    array.finish(a);
+    array.finish(b);
+}
+
+#[export] fn reentry_case(depth: i32) {
+    let mut a = array.fixed::<i32>(2);
+    note(depth as i64);
+    note(made(&mut a));
+    if depth > 0 { reenter(depth - 1); }
+    note(99);
+    array.finish(a);
+}
+
+// 使用終了を忘れても、抜けるときに暗黙には終わらない。
+#[export] fn forgotten_case() {
+    let mut a = array.fixed::<i32>(2);
+    note(made(&mut a));
+}
+
+#[export] fn empty_case() {
+    let mut a = array.fixed::<i32>(2);
+    array.create(&mut a, 0);
+    note(5);
+    array.finish(a);
+}
