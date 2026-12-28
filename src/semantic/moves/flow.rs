@@ -1054,7 +1054,7 @@ impl FlowInputs<'_> {
                 };
                 if self
                     .globals
-                    .buffer_element(&ResolvedType::Struct(id))
+                    .buffer_quantity(&ResolvedType::Struct(id), &member.value)
                     .is_some()
                     || (self.globals.is_owned_string(&ResolvedType::Struct(id))
                         && matches!(member.value.as_str(), "capacity" | "bytes"))

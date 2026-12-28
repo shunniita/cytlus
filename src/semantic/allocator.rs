@@ -6,7 +6,7 @@ use io::{import_span, plain_enum, unique};
 use typing::{Expectation, TypeResult, TypingContext, TypingOwner};
 
 mod access;
-pub(super) use access::{is_buffer_length, record_buffer_access};
+pub(super) use access::{read_only_quantity, record_buffer_access};
 
 pub(super) const INCONSISTENT: &str = "internal error: inconsistent bundled alloc declarations";
 

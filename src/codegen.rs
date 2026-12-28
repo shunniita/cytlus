@@ -3236,12 +3236,8 @@ impl<'a> CodeGenerator<'a> {
             member
         } else if self.is_slice_parameter(object) {
             Borrowed(self.names.slice_members().1)
-        } else if self
-            .current_body
-            .and_then(|body| self.validated.buffer_access(body, access))
-            == Some(BufferAccess::Length)
-        {
-            Borrowed(&self.buffer_members().len)
+        } else if let Some(member) = self.buffer_quantity_member(access) {
+            Borrowed(member)
         } else if self.body().strings().is_length(access) {
             Borrowed(&self.names.string_names().len)
         } else if member.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -3251,6 +3247,14 @@ impl<'a> CodeGenerator<'a> {
             )
         } else {
             Borrowed(self.names.c_name(member, NamePosition::Member))
+        }
+    }
+
+    fn buffer_quantity_member(&self, access: Span) -> Option<&str> {
+        match self.validated.buffer_access(self.current_body?, access)? {
+            BufferAccess::Length => Some(&self.buffer_members().len),
+            BufferAccess::Capacity => Some(self.array_capacity_member()),
+            BufferAccess::Element | BufferAccess::Range => None,
         }
     }
 

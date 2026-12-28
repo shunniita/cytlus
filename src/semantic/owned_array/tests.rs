@@ -4,6 +4,8 @@ use crate::diagnostic::Diagnostic as Reported;
 use crate::modules::{BundledStd, InMemoryModuleSource, LoadedProgram, resolve_with_test_array};
 use crate::validated::{ValidatedProgram, analyze_loaded};
 
+#[path = "access_tests.rs"]
+mod access;
 #[path = "element_tests.rs"]
 mod element;
 #[path = "fixed_tests.rs"]

@@ -1382,10 +1382,12 @@ impl StringAccess {
     }
 }
 
-/// 所有する連続領域（`alloc.Block`）の内部に触れる式の種別です。
+/// 所有する連続領域（`alloc.Block` と `array.Array<T>`）の内部に触れる式の種別です。
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub(crate) enum BufferAccess {
     Length,
+    /// `array.Array<T>` だけが公開する。
+    Capacity,
     Element,
     Range,
 }

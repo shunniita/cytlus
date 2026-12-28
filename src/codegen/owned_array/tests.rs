@@ -89,6 +89,10 @@ fn harnessed(source: &str, profile: TargetProfile, overrides: &str, harness: &st
         let c = generator.generate();
         format!("{c}\n{}\n{SUPPORT}\n{harness}", bindings(generator))
     });
+    with_headers(profile, overrides, &c)
+}
+
+fn with_headers(profile: TargetProfile, overrides: &str, c: &str) -> String {
     format!(
         "#include <setjmp.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n{overrides}\n#define HOSTED {}\n#define abort harness_abort\nvoid harness_abort(void);\n{c}",
         i32::from(profile == Hosted)
@@ -134,6 +138,67 @@ fn the_heap_is_called_only_for_positive_capacities_that_fit() {
             let c = harnessed(&source, Hosted, &overrides, include_str!("heap.c"));
             check_c(&format!("array-{label}-{width}"), &c, Hosted, true);
         }
+    }
+}
+
+#[test]
+fn cytlus_reads_the_length_and_capacity_that_c_sees() {
+    let source = "import array; import alloc; import std;
+        struct Bag { xs: array.Array<i32>, capacity: i64 }
+        fn direct(xs: &array.Array<i32>) -> i64 { return xs.capacity * 100 + xs.len; }
+        fn generic<T: Copy>(xs: &array.Array<T>) -> i64 { return xs.capacity * 100 + xs.len; }
+        fn measure(a: &mut array.Source<i32>, n: i64) -> std.Result<i64, alloc.Error> {
+            let xs = array.create(&mut a, n)?;
+            let own = xs.capacity * 100 + xs.len;
+            let same = direct(&xs) == own && generic(&xs) == own;
+            let bag = Bag { xs: xs, capacity: 5 };
+            let inner = bag.xs.capacity * 100 + bag.xs.len + bag.capacity;
+            let Bag { xs: back, capacity: _ } = bag;
+            array.free(&mut a, back);
+            return std.Result::<i64, alloc.Error>::Ok(if (same && inner == own + 5) { own } else { -1 });
+        }
+        fn attempt(a: &mut array.Source<i32>, n: i64) -> i64 {
+            return match (measure(&mut a, n)) { std.Result::Ok(x) => x, std.Result::Err(_) => -2 };
+        }
+        #[export] fn read_fixed(n: i64) -> i64 {
+            let mut a = array.fixed::<i32>(4); let x = attempt(&mut a, n); array.finish(a); return x;
+        }";
+    let heap = "#[export] fn read_heap(n: i64) -> i64 {
+        let mut a = array.heap::<i32>(); let x = attempt(&mut a, n); array.finish(a); return x;
+    }";
+    for profile in PROFILES {
+        let hosted = profile == Hosted;
+        let source = format!("{source} {}", if hosted { heap } else { "" });
+        let c = with_generator(&source, profile, |generator| {
+            let c = generator.generate();
+            let mut functions = generator.validated.defined_functions();
+            let (direct, _) = functions.find(|(_, f)| f.name.value == "direct").unwrap();
+            let direct = generator.names.function_c_name(direct);
+            let mut reads = "CHECK(read_fixed(n) == (n <= 4 ? n * 100 : -2));".to_owned();
+            if hosted {
+                reads += " CHECK(read_heap(n) == n * 100);";
+            }
+            format!(
+                "{c}\n{}\n{SUPPORT}
+                int main(void) {{
+                    ArrayValue xs = {{ .DATA = 0, .LEN = 3, .CAPACITY = 7, .CONTROL = 0 }};
+                    CHECK({direct}(&xs) == 703);
+                    for (int64_t n = 0; n <= 5; n++) {{ {reads} }}
+                    static SourceValue a;
+                    static ArrayValue ys;
+                    CHECK(open(0, &a) == SUCCEEDED && create(&a, &ys, 2) == SUCCEEDED);
+                    CHECK({direct}(&ys) == 200 && release(&a, &ys) == SUCCEEDED);
+                    return finish(&a) == SUCCEEDED ? 0 : 1;
+                }}",
+                bindings(generator)
+            )
+        });
+        check_c(
+            "array-quantities",
+            &with_headers(profile, "", &c),
+            profile,
+            true,
+        );
     }
 }
 

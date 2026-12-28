@@ -18,6 +18,10 @@ impl CodeGenerator<'_> {
         members.expect("a used array type has members")
     }
 
+    pub(super) fn array_capacity_member(&self) -> &str {
+        &self.array_member_names().capacity
+    }
+
     fn array_element_names(&self, element: &ResolvedType) -> &ArrayElementNames {
         let elements = &self.names.owned_array.elements;
         let names = elements.iter().find(|names| names.element == *element);

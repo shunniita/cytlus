@@ -3606,7 +3606,10 @@ fn type_slice_argument(
     let buffer = source
         .as_ref()
         .and_then(|(ty, _)| cx.globals.buffer_element(ty));
-    let lends_buffer = buffer.is_some();
+    let lent_buffer = buffer
+        .as_ref()
+        .and(source.as_ref())
+        .map(|(ty, _)| ty.clone());
     let ends =
         range.map(|(start, end, _)| (type_subslice_end(start, cx), type_subslice_end(end, cx)));
     let (source, mut reference) = source?;
@@ -3618,7 +3621,7 @@ fn type_slice_argument(
         ResolvedType::Slice { access, .. } => {
             Some(crate::types::SubsliceSource::Slice { access: *access })
         }
-        _ if lends_buffer => Some(crate::types::SubsliceSource::Buffer),
+        _ if lent_buffer.is_some() => Some(crate::types::SubsliceSource::Buffer),
         _ => None,
     };
     let (element, kind) = match source {
@@ -3700,8 +3703,8 @@ fn type_slice_argument(
         }
         kind
     };
-    if lends_buffer {
-        super::allocator::record_buffer_access(argument, base, BufferAccess::Range, cx);
+    if let Some(ty) = &lent_buffer {
+        super::allocator::record_buffer_access(argument, base, ty, BufferAccess::Range, cx);
     }
     let ty = destination.clone();
     reference.ty = ty.clone();
@@ -3851,8 +3854,12 @@ fn reference_place(
             None => operand_type(place, None, cx),
             typed => typed,
         };
-        if allow_slice && ty.is_some_and(|ty| cx.globals.buffer_element(&ty).is_some()) {
-            super::allocator::record_buffer_access(place.span(), place, BufferAccess::Range, cx);
+        if allow_slice
+            && let Some(ty) = &ty
+            && cx.globals.buffer_element(ty).is_some()
+        {
+            let access = BufferAccess::Range;
+            super::allocator::record_buffer_access(place.span(), place, ty, access, cx);
             return None;
         }
         cx.report("reference argument requires a place".to_string(), amp);
@@ -3882,10 +3889,9 @@ fn reference_place(
         );
         return None;
     }
-    if super::allocator::is_buffer_length(place.span(), cx) {
+    if let Some((quantity, _)) = super::allocator::read_only_quantity(place, cx) {
         cx.report(
-            "reference argument requires a place; the length of an `alloc.Block` is not a place"
-                .to_string(),
+            format!("reference argument requires a place; the {quantity} is not a place"),
             amp,
         );
         return None;
@@ -6209,8 +6215,8 @@ fn type_index_access(
             cx,
         )
         .then(|| primitive_type("u8").expect("u8 is a primitive type")),
-        Some(_) if buffer.is_some() => {
-            super::allocator::record_buffer_access(chain, array, BufferAccess::Element, cx)
+        Some(ty) if buffer.is_some() => {
+            super::allocator::record_buffer_access(chain, array, ty, BufferAccess::Element, cx)
                 .then(|| buffer.clone().expect("the guard found an element type"))
         }
         Some(other) => {
@@ -6503,6 +6509,12 @@ fn type_member_of(
     {
         return TypeResult::Poisoned;
     }
+    if let Some(access) = cx.globals.buffer_quantity(&object_type, &member.value) {
+        if !super::allocator::record_buffer_access(chain, object, &object_type, access, cx) {
+            return TypeResult::Poisoned;
+        }
+        return TypeResult::Known(primitive_type("i64").expect("i64 is a primitive type"));
+    }
     if super::owned_array::report_internal_use(
         id,
         &format!("does not expose field `{}`", member.value),
@@ -6515,12 +6527,6 @@ fn type_member_of(
         return TypeResult::Known(field_type);
     }
 
-    if member.value == "len" && cx.globals.buffer_element(&object_type).is_some() {
-        if !super::allocator::record_buffer_access(chain, object, BufferAccess::Length, cx) {
-            return TypeResult::Poisoned;
-        }
-        return TypeResult::Known(primitive_type("i64").expect("i64 is a primitive type"));
-    }
     if super::allocator::report_internal_use(
         id,
         &format!("does not expose field `{}`", member.value),
@@ -7363,8 +7369,8 @@ fn report_unassignable_projection(place: &Expression, cx: &mut TypingContext<'_>
     } else if cx.strings.index_at(span).is_some() || cx.strings.is_length(span) {
         let ty = projected_text_type(place, cx);
         format!("the bytes and length of a `{ty}` cannot be assigned")
-    } else if super::allocator::is_buffer_length(span, cx) {
-        "the length of an `alloc.Block` cannot be assigned; change it with `resize`".to_string()
+    } else if let Some((quantity, operation)) = super::allocator::read_only_quantity(place, cx) {
+        format!("the {quantity} cannot be assigned; change it with {operation}")
     } else {
         return false;
     };

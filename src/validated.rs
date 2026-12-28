@@ -184,12 +184,12 @@ impl<'a> ValidatedProgram<'a> {
                 .buffer_borrow_sites()
                 .map(|site| (site, BufferAccess::Range))
         });
-        let lengths = self.semantic.concrete_bodies().flat_map(|(body, _)| {
-            self.buffer_length_sites(body)
-                .map(move |site| ((body, site), BufferAccess::Length))
+        let quantities = self.semantic.concrete_bodies().flat_map(|(body, _)| {
+            self.buffer_quantity_sites(body)
+                .map(move |(site, access)| ((body, site), access))
         });
         let mut planned = HashMap::new();
-        for (key, access) in elements.chain(ranges).chain(lengths) {
+        for (key, access) in elements.chain(ranges).chain(quantities) {
             assert!(
                 planned.insert(key, access).is_none(),
                 "internal error: duplicate buffer access plan"
@@ -211,21 +211,21 @@ impl<'a> ValidatedProgram<'a> {
         );
     }
 
-    fn buffer_length_sites(&self, body: BodyId) -> impl Iterator<Item = Span> {
+    fn buffer_quantity_sites(&self, body: BodyId) -> impl Iterator<Item = (Span, BufferAccess)> {
         let facts = self.body_analysis(body).expect("body has an analysis");
-        let is_buffer = |site: Span| {
-            facts
-                .expression_types
-                .iter()
-                .any(|(span, ty)| *span == site && self.semantic.buffer_element(ty).is_some())
-        };
         crate::semantic::body_expressions(self.body_ast(body).1)
             .into_iter()
-            .filter(move |expression| {
-                matches!(expression, crate::ast::Expression::MemberAccess { object, member, .. }
-                    if member.value == "len" && is_buffer(object.span()))
+            .filter_map(move |expression| {
+                let crate::ast::Expression::MemberAccess { object, member, .. } = expression else {
+                    return None;
+                };
+                let mut types = facts.expression_types.iter();
+                let access = types.find_map(|(span, ty)| {
+                    let quantity = || self.semantic.buffer_quantity(ty, &member.value);
+                    (*span == object.span()).then(quantity).flatten()
+                })?;
+                Some((expression.span(), access))
             })
-            .map(crate::ast::Expression::span)
     }
 
     #[cfg(test)]
