@@ -316,5 +316,7 @@ fn freestanding_reports_the_heap_where_it_is_named() {
     assert!(c.contains("return 5;"), "{c}");
 }
 
+#[path = "owned_array_docs_tests.rs"]
+mod docs;
 #[path = "owned_array_runtime_tests.rs"]
 mod runtime;

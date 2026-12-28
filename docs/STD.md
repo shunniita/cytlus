@@ -2,7 +2,7 @@
 
 同梱の `std` は、値の比較と交換、`Option`・`Result` の判定と変換、`u32` から `char` への変換に使う関数を提供します。これらの関数は hosted と freestanding の両方で使えます。列挙型と列挙子の書き方は[言語仕様の標準OptionとResult](LANGUAGE_SPEC.md#標準optionとresult)を参照してください。
 
-ヒープや固定領域からバイト列を確保する同梱モジュール `alloc` は、[メモリの確保](#メモリの確保)で説明します。
+ヒープや固定領域からバイト列を確保する同梱モジュール `alloc` は、[メモリの確保](#メモリの確保)で説明します。文字列を組み立てるには[所有文字列](#所有文字列)、要素の個数が実行時に決まる列には[所有配列](#所有配列)を使います。
 
 ## 読み込みと呼び出し
 
@@ -581,3 +581,210 @@ fn main() -> i32 {
 ```
 
 標準出力は UTF-8 のバイト列 `41 00 C3 A9 0A C3 A9`、標準エラーは空、終了コードは0です。NUL も出力し、`print_bytes` は改行を加えません。範囲指定はバイト位置で、外部 C に渡す場合も長さを付けます。出力が失敗して `?` で戻っても `defer` で解放します。
+
+## 所有配列
+
+`import array;` を書くと、個数が実行時に決まる数値や構造体の列を持てます。型は `array.Array<T>`、確保元は `array.Source<T>` です。添字・スライス・`for` の書き方と、要素にできる型は[言語仕様の所有配列](LANGUAGE_SPEC.md#所有配列)で説明します。
+
+確保元は所有配列の中に保存せず、操作ごとに引数で渡します。固定領域とヒープは同じ型なので、次の `middle` はどちらでも使えます。型引数を書くのは、確保元を作る1か所だけです。
+
+<!-- owned-array-example: sources -->
+```cytlus
+import alloc;
+import array;
+
+fn sort<T: Copy + Ord>(xs: &mut array.Array<T>) {
+    for i in 1i64..xs.len {
+        let x = xs[i];
+        let mut j = i;
+        while j > 0 && x < xs[j - 1] {
+            xs[j] = xs[j - 1];
+            j -= 1;
+        }
+        xs[j] = x;
+    }
+}
+
+fn middle<T: Copy + Ord>(a: &mut array.Source<T>, p: T, q: T, r: T) -> std.Result<T, alloc.Error> {
+    let mut xs = array.create(&mut a, 3)?;
+    defer array.free(&mut a, xs);
+    array.push(&mut a, &mut xs, p)?;
+    array.push(&mut a, &mut xs, q)?;
+    array.push(&mut a, &mut xs, r)?;
+    sort(&mut xs);
+    return std.Result::<T, alloc.Error>::Ok(xs[1]);
+}
+
+fn main() -> i32 {
+    let mut a = array.fixed::<i32>(3);
+    defer array.finish(a);
+    let mut h = array.heap::<i32>();
+    defer array.finish(h);
+    let x = std.unwrap_or(std.ok(middle(&mut a, 9, 2, 5)), 0);
+    let y = std.unwrap_or(std.ok(middle(&mut h, 30, 10, 20)), 0);
+    return x + y;
+}
+```
+
+終了コードは25です。
+
+### 確保元と操作
+
+| 呼び出し | 内容 |
+|---|---|
+| `array.fixed::<T>(N)` | 最大 `N` 要素の固定領域を使い始める。hosted と freestanding で使える |
+| `array.heap::<T>()` | ヒープを使う確保元を返す。hosted だけで使える |
+| `array.finish(a)` | 確保元の使用を終える |
+| `array.create(&mut a, capacity)` | 長さ0、指定した容量の所有配列を作り、`std.Result<array.Array<T>, alloc.Error>` を返す |
+| `array.push(&mut a, &mut xs, value)` | 末尾に1つ追加し、`std.Result<Unit, alloc.Error>` を返す |
+| `array.reserve(&mut a, &mut xs, extra)` | あと `extra` 個を追加できる容量を用意し、`std.Result<Unit, alloc.Error>` を返す |
+| `array.pop(&mut xs)` | 末尾を取り出し、`std.Option<T>` を返す。空なら `None` |
+| `array.clear(&mut xs)` | 長さを0にする。容量は変わらない |
+| `array.free(&mut a, xs)` | 解放する。以後 `xs` は使えない |
+
+長さと容量は `i64` の要素数です。どの確保元で作った所有配列かは型に現れないので、作成に使ったものと同じ確保元を渡します。次の場合は `Err` ではなく、[範囲外の添字と同じ経路](LANGUAGE_SPEC.md#実行時の検査と停止)でプログラムを停止します。
+
+- 負の容量や増分を指定した。
+- 別の確保元で作った所有配列を `push`、`reserve`、`free` に渡した。空きが足りている場合や、容量0の所有配列でも同じです。`array.heap::<T>()` で作った確保元は、`T` が同じなら互いに同じ確保元です。
+
+`array.Source` と `array.Array` は[move型](LANGUAGE_SPEC.md#move型)です。複数のスレッドから同時に使うことはできません。
+
+`array` は常に同梱の `alloc` を使います。ローカルに `alloc.cyt` があっても、失敗の型は同梱版の `alloc.Error` で、ローカル版の `alloc.Error` とは別の型です。`alloc.Fixed` や `alloc.Allocator` を実装したラッパーを `array` の操作に渡すこともできません。ローカルの `array.cyt` があれば、`import array;` はそちらを読みます。
+
+### 容量と失敗
+
+`push` は、容量が足りなければ倍に増やします。倍の容量を確保できなければ、必要な個数ちょうどで試します。それでも足りなければ `Err` を返し、内容・長さ・容量は変わりません。固定領域では、`N` を超えない限り追加は成功します。
+
+<!-- owned-array-example: recover -->
+```cytlus
+import alloc;
+import array;
+
+fn fill(a: &mut array.Source<i32>) -> std.Result<i32, alloc.Error> {
+    let mut xs = array.create(&mut a, 2)?;
+    defer array.free(&mut a, xs);
+    array.push(&mut a, &mut xs, 7)?;
+    let widened = array.reserve(&mut a, &mut xs, 3);
+    if std.is_ok(&widened) { return std.Result::<i32, alloc.Error>::Ok(0); }
+    array.push(&mut a, &mut xs, 8)?;
+    return std.Result::<i32, alloc.Error>::Ok(xs[0] * 10 + xs[1]);
+}
+
+fn main() -> i32 {
+    let mut a = array.fixed::<i32>(3);
+    defer array.finish(a);
+    return std.unwrap_or(std.ok(fill(&mut a)), 1);
+}
+```
+
+終了コードは78です。長さ1の配列にあと3個を入れる容量は、最大3要素の領域では用意できません。失敗した後も7は残り、続けて8を追加できます。
+
+ヒープで容量を増やす間は、新旧両方の領域が必要です。新しい領域を確保してから要素を移し、古い領域を解放するためです。個数の見当がつくなら、`create` の容量か `reserve` で先に確保すると、移動の回数も減ります。
+
+### 固定領域に置ける所有配列
+
+`array.fixed` の `N` には、配列長と同じく1以上の整数の[定数式](LANGUAGE_SPEC.md#配列長と文法)を書きます。1つの固定領域に同時に置ける所有配列は1本です。解放する前に2本目を作ろうとすると、空きがあっても、容量0でも `Err` になります。同時に2本使うなら、`array.fixed` を2か所に書きます。
+
+<!-- owned-array-example: regions -->
+```cytlus
+import alloc;
+import array;
+
+fn both(a: &mut array.Source<i32>, b: &mut array.Source<i32>) -> std.Result<i32, alloc.Error> {
+    let mut xs = array.create(&mut a, 1)?;
+    defer array.free(&mut a, xs);
+    let second = array.create(&mut a, 1);
+    if std.is_ok(&second) { return std.Result::<i32, alloc.Error>::Ok(0); }
+    let mut ys = array.create(&mut b, 1)?;
+    defer array.free(&mut b, ys);
+    array.push(&mut a, &mut xs, 3)?;
+    array.push(&mut b, &mut ys, 4)?;
+    return std.Result::<i32, alloc.Error>::Ok(xs[0] * 10 + ys[0]);
+}
+
+fn main() -> i32 {
+    let mut a = array.fixed::<i32>(4);
+    defer array.finish(a);
+    let mut b = array.fixed::<i32>(4);
+    defer array.finish(b);
+    return std.unwrap_or(std.ok(both(&mut a, &mut b)), 1);
+}
+```
+
+終了コードは34です。
+
+固定領域は、`array.fixed` を書いた場所と要素型の組ごとに1つです。`alloc.fixed` と同じく、使用中の領域を `array.finish` の前にもう一度使い始めると停止します。ループの次の回、再帰の内側、C を経由した再入でも同じです。所有配列を解放する前に `array.finish` を呼んだ場合も停止します。`array.finish` を呼ばなければ、スコープを抜けても使用中のままです。
+
+`defer array.finish(a);` を作成より先に登録しておけば、途中で失敗しても解放の後に使用を終えます。C から同じ関数を繰り返し呼べます。
+
+<!-- owned-array-example: handle -->
+```cytlus
+import alloc;
+import array;
+
+fn total(a: &mut array.Source<i32>, n: i32) -> std.Result<i32, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    for i in 0..n { array.push(&mut a, &mut xs, i)?; }
+    let mut sum = 0;
+    for x in xs { sum += x; }
+    return std.Result::<i32, alloc.Error>::Ok(sum);
+}
+
+#[export] fn handle(n: i32) -> i32 {
+    let mut a = array.fixed::<i32>(8);
+    defer array.finish(a);
+    return match (total(&mut a, n)) {
+        std.Result::Ok(sum) => sum,
+        std.Result::Err(_) => -1,
+    };
+}
+```
+
+```c
+#include <stdint.h>
+
+int32_t handle(int32_t n);
+
+int main(void) {
+    if (handle(8) != 28) { return 1; }
+    if (handle(9) != -1) { return 2; }
+    if (handle(8) != 28) { return 3; }
+    return 0;
+}
+```
+
+この C ファイルを生成 C と一緒にビルドすると、終了コードは0です。`handle(9)` は9個目の追加に失敗しますが、次の `handle(8)` は8要素すべてを使えます。
+
+### 解放した後に残る内容
+
+`array.pop`、`array.clear`、`array.free`、`array.finish` は、要素の内容を消しません。ヒープで容量を増やしたときの古い領域にも、以前の内容が残ることがあります。
+
+秘密を入れるなら、必要な容量を最初に確保して伸長を避け、解放する前に全体を上書きします。`pop` や `clear` で長さを短くすると、その部分は上書きできなくなります。先に上書きしてください。
+
+<!-- owned-array-example: wipe -->
+```cytlus
+import alloc;
+import array;
+import bytes;
+
+fn checksum(a: &mut array.Source<u8>) -> std.Result<i32, alloc.Error> {
+    let mut key = array.create(&mut a, 4)?;
+    defer {
+        bytes.fill(&mut key, 0);
+        array.free(&mut a, key);
+    }
+    for i in 0u8..4 { array.push(&mut a, &mut key, i + 1)?; }
+    let mut sum = 0;
+    for k in key { sum += k as i32; }
+    return std.Result::<i32, alloc.Error>::Ok(sum);
+}
+
+fn main() -> i32 {
+    let mut a = array.fixed::<u8>(4);
+    defer array.finish(a);
+    return std.unwrap_or(std.ok(checksum(&mut a)), 1);
+}
+```
+
+終了コードは10です。`bytes.fill` の行を消すと、プログラムが終わっても固定領域に `1, 2, 3, 4` が残ります。C コンパイラの最適化によって上書きが省かれる可能性があるため、確実な消去は保証しません。

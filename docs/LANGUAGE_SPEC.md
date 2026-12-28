@@ -2595,6 +2595,7 @@ C形式ではヘッダの括弧と2つのセミコロン、本体の波括弧は
 本体の波括弧は必須で、空の本体も書けます。
 どちらも一つの識別子で値を受け取ります。`_` もこの場合は変数名です。
 `str` と [`strview`](#借用文字列) も `for c in text { ... }` で走査できます。`str` の式または借用名を1回だけ評価し、各 Unicode スカラー値を不変の `char` として順に渡します。空なら本体を実行せず、NUL の後も続きます。結合文字と4バイト文字もそれぞれ1文字です。`continue`・`break` は本体の `defer` を実行してから次の文字へ進むか終了します。
+[所有配列](#所有配列)も `for x in xs { ... }` で走査できます。固定長配列と違い、[走査中は元の配列を変更できません](#走査中の書き換え)。
 
 <!-- str-iteration-example -->
 ```cyt
@@ -3937,9 +3938,10 @@ fn main() -> i32 {
 
 固定長配列の境界検査では、以下を提供しません。
 
-- 可変長の所有配列。読み取り専用スライス引数の検査は[次の節](#読み取り専用スライス引数)を参照してください。
 - release時に検査を無効化するビルドprofileの設定
 - 整数定数式以外で範囲内と分かる添字の検査の省略
+
+スライスと所有配列の検査は、[読み取り専用スライス引数](#読み取り専用スライス引数)と[所有配列](#所有配列)で説明します。
 
 文字列型`str`の既存の添字検査は変更されません。
 
@@ -4042,7 +4044,7 @@ fn main() -> i32 {
 
 動的な負の添字や、長さ以上の添字も要素へ触れる前に停止します。大きな`u64`の添字を小さい値へ切り詰めません。hostedでは`abort()`を呼び、`--freestanding`では既存の`cytlus_trap_handler`契約を使います。借用元の場所と添字は左から順に一度だけ評価し、境界検査で停止した後の添字や実引数は評価しません。
 
-要素には`i32`や`str`などの具体型を使えます。固定長配列、タプル、具体化済みの名前付き型、`c_char`も含みます。可変スライスは[次の節](#可変スライス引数)、外部C関数への受け渡しは[バッファと文字列を渡す](#バッファと文字列を渡す)を参照してください。型仮引数に依存する要素型、値型`[T]`、`#[export]`のスライス引数は提供しません。長さ0の固定長配列、可変長の所有配列、スライスを直接走査するfor-eachも対象外です。
+要素には`i32`や`str`などの具体型を使えます。固定長配列、タプル、具体化済みの名前付き型、`c_char`も含みます。可変スライスは[次の節](#可変スライス引数)、外部C関数への受け渡しは[バッファと文字列を渡す](#バッファと文字列を渡す)を参照してください。型仮引数に依存する要素型、値型`[T]`、`#[export]`のスライス引数は提供しません。長さ0の固定長配列と、スライスを直接走査するfor-eachも対象外です。[所有配列](#所有配列)は、全体か一部をスライスとして渡せます。
 
 この節の例は、repository rootで次を実行すると文書から抽出して検証できます。Cargo、Python 3、gcc、clangをPATHに置いてください。受理例と停止例は両Cコンパイラで実行し、拒否例の診断は両プロファイルで照合します。
 
@@ -4784,6 +4786,164 @@ fn main() -> i32 {
 ```
 
 終了コードは0です。`forget` が確保した6バイトが残るので、8バイトの領域から4バイトを確保できません。解放していないブロックがあるため、`main` の最後で `alloc.finish(a)` を呼ぶと停止します。ヒープでは、解放していない分がプログラムの終了まで残ります。
+
+## 所有配列
+
+`import array;` で使える `array.Array<T>` は、同じ型の要素を連続して持ち、実行時に長さを変えられる[move型](#move型)です。以下では**所有配列**と呼びます。長さが型の一部になる[固定長配列](#配列)と違い、要素の個数を先に決める必要はありません。作成・追加・解放の操作と確保元の選び方は、[標準ライブラリの所有配列](STD.md#所有配列)で説明します。
+
+| 書き方 | 意味 |
+|---|---|
+| `xs.len`、`xs.capacity` | 要素数と、確保済みの要素数を `i64` で読む。代入と参照の取得はできない |
+| `xs[i]` | 要素を読む。書き込める所有配列なら、代入と複合代入もできる |
+| `&xs[i]`、`&mut xs[i]` | 要素を `&T`、`&mut T` の引数に渡す |
+| `&xs`、`&xs[i..j]` | 全体か一部を `&[T]` の引数に渡す |
+| `&mut xs`、`&mut xs[i..j]` | 全体か一部を `&mut [T]` の引数に渡す |
+| `for x in xs` | 先頭から順に要素の値を受け取る |
+
+書き込めるのは、`let mut` で宣言した所有配列と、`&mut` で受け取った所有配列です。`&xs` を渡す仮引数の型が `&array.Array<T>` なら、要素の列ではなく所有配列自体の参照になります。
+
+<!-- owned-array-example: basics -->
+```cytlus
+import alloc;
+import array;
+
+fn double_all(xs: &mut [i32]) {
+    for i in 0..xs.len { xs[i] *= 2; }
+}
+
+fn run(a: &mut array.Source<i32>) -> std.Result<i32, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    for i in 1..5 { array.push(&mut a, &mut xs, i)?; }
+    xs[0] = 10;
+    double_all(&mut xs[1..3]);
+    let mut sum = std.unwrap_or(array.pop(&mut xs), 0);
+    for x in xs { sum += x; }
+    return std.Result::<i32, alloc.Error>::Ok(sum);
+}
+
+fn main() -> i32 {
+    let mut a = array.fixed::<i32>(8);
+    defer array.finish(a);
+    return match (run(&mut a)) {
+        std.Result::Ok(sum) => sum,
+        std.Result::Err(_) => -1,
+    };
+}
+```
+
+終了コードは24です。1から4までを追加し、先頭を10に、次の2要素を2倍にすると `10, 4, 6, 4` になります。取り出した末尾の4と、残りの合計20を足しています。
+
+添字と範囲には[スライス](#読み取り専用スライスに範囲を渡す)と同じ規則を適用します。定数式でわかる負の値と逆順の範囲はコンパイル時に拒否し、それ以外は要素に触れる前に検査して、違反すれば停止します。比べる相手は容量ではなく長さです。外部 C 関数には、[長さ付きのスライス](#バッファと文字列を渡す)として渡します。空の所有配列や空範囲でも、ポインターは NULL になりません。
+
+使えない書き方は次のとおりです。
+
+- `array.Array` と `array.Source` の組み立てと、パターンによる分解。どちらかを含む構造体は分解できます。
+- 戻り値を変数に束縛せずに使う `array.create(&mut a, 8)?.len` のような式。
+- `extern "C"` 関数や `#[export]` 関数との直接の受け渡し。
+
+### 要素にできる型
+
+要素型には、[型引数にできる型](GENERIC_FUNCTIONS.md#型引数を検査する時点)のうち、コピーできる型を使います。固定幅整数、`f32`、`f64`、`bool`、`char`、`str`、`Unit` と、それらだけでできた構造体・列挙型・固定長配列です。
+
+move型は要素にできません。所有配列の所有配列も作れません。参照、スライス、`strview`、関数型、タプル、`c_int` などの C の整数型も使えません。
+
+型仮引数 `T` を要素にする汎用関数には `T: Copy` を書きます。境界がなければ、その関数を呼んでいなくても診断します。
+
+### 走査中の書き換え
+
+`for x in xs` の本体では、`xs` の要素の書き換え、追加、取り出し、容量の変更、消去、解放、移動を拒否します。`xs` を含む構造体全体を `&mut` で渡すこともできません。本体で登録した `defer` にも同じ制限がかかります。固定長配列の `for` と違い、要素の列を写さずに読むためです。
+
+<!-- owned-array-example: walking -->
+```cytlus
+import array;
+
+fn double_all(xs: &mut array.Array<i32>) {
+    for x in xs {
+        xs[0] = x * 2;
+    }
+}
+
+fn main() {}
+```
+
+```text
+error: cannot change, mutably borrow or move this place while `x` borrows it
+ --> main.cyt:5:9
+  |
+5 |         xs[0] = x * 2;
+  |         ^^^^^
+```
+
+要素を書き換えながら進むときは、区間の `for` と添字を使います。
+
+<!-- owned-array-example: update -->
+```cytlus
+import alloc;
+import array;
+
+fn double_all(xs: &mut array.Array<i32>) {
+    for i in 0..xs.len { xs[i] *= 2; }
+}
+
+fn run(a: &mut array.Source<i32>) -> std.Result<i32, alloc.Error> {
+    let mut xs = array.create(&mut a, 3)?;
+    defer array.free(&mut a, xs);
+    for i in 1..4 { array.push(&mut a, &mut xs, i)?; }
+    double_all(&mut xs);
+    return std.Result::<i32, alloc.Error>::Ok(xs[0] + xs[1] + xs[2]);
+}
+
+fn main() -> i32 {
+    let mut a = array.fixed::<i32>(3);
+    defer array.finish(a);
+    return match (run(&mut a)) {
+        std.Result::Ok(sum) => sum,
+        std.Result::Err(_) => -1,
+    };
+}
+```
+
+終了コードは12です。
+
+走査中でも、`xs` の要素・長さ・容量の読み取りと、`&xs` による共有借用はできます。別の所有配列や、同じ構造体のほかのフィールドも変更できます。制限は、`break` や `return` を含め、ループを抜けると終わります。[引数に渡している間](#同じ場所を参照するとき)の制限はスライスと同じです。
+
+### 所有配列を解放する
+
+所有配列は自動では解放されません。使い終えたら `array.free` に、作成に使った確保元と一緒に渡します。容量0で作成した所有配列にも必要です。解放した所有配列の使用と二重の解放は、[移動した値の使用](#値渡しと再初期化)として拒否します。解放を忘れてもコンパイルエラーにはなりません。
+
+関数の中で使い終えるなら、作成の直後に `defer array.free(&mut a, xs);` を書きます。呼び出し元に返すなら `errdefer` にします。成功すれば所有を渡し、失敗したときだけ解放します。
+
+<!-- owned-array-example: transfer -->
+```cytlus
+import alloc;
+import array;
+
+fn count_up(a: &mut array.Source<i32>, n: i32) -> std.Result<array.Array<i32>, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    errdefer array.free(&mut a, xs);
+    for i in 1..=n { array.push(&mut a, &mut xs, i)?; }
+    return std.Result::<array.Array<i32>, alloc.Error>::Ok(xs);
+}
+
+fn total(a: &mut array.Source<i32>, n: i32) -> std.Result<i32, alloc.Error> {
+    let xs = count_up(&mut a, n)?;
+    defer array.free(&mut a, xs);
+    let mut sum = 0;
+    for x in xs { sum += x; }
+    return std.Result::<i32, alloc.Error>::Ok(sum);
+}
+
+fn main() -> i32 {
+    let mut a = array.fixed::<i32>(4);
+    defer array.finish(a);
+    let failed = total(&mut a, 5);
+    if std.is_ok(&failed) { return 1; }
+    return std.unwrap_or(std.ok(total(&mut a, 4)), 2);
+}
+```
+
+終了コードは10です。最大4要素の領域に5個目を追加できず、`errdefer` が解放します。そのため、次の呼び出しは4要素まで使えます。
 
 ## 標準出力と標準エラーへの出力
 
@@ -5975,7 +6135,7 @@ fn main() -> i32 {
 ### 今後の予定
 
 - Phase 3: 外部Cとの生ポインター、固定幅整数・Cの整数型・`#[repr(C)]` struct・不透明型以外の参照の境界、ビルドprofileの追加フラグ。外部C関数呼び出し、不透明なCハンドル、export、freestanding出力、モジュールと到達可能性解析は実装済み
-- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。[確保したバイト列](#確保したバイト列)は実装済み。[所有文字列](#所有文字列)は実装済み。release時の境界検査無効化は後続。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
+- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。[確保したバイト列](#確保したバイト列)は実装済み。[所有文字列](#所有文字列)は実装済み。[所有配列](#所有配列)は実装済み。release時の境界検査無効化は後続。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
 - Phase 5: 単相enumと限定的matchは2026-11-22にmainへ統合済み。一般のpatternは実装・ローカル検証済み。正式承認とreleaseは保留中
 - Phase 6: トレイト、型引数付きstruct/enum、境界付き汎用関数、型の `impl`、メソッド呼び出しと型の関数のパス呼び出しは実装済み。[トレイトの利用ガイド](TRAITS.md)、[汎用関数の検証状況](../.kiro/specs/generic-functions/verification/task-9.md)
 

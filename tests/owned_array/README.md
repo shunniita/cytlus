@@ -47,3 +47,11 @@ python3 tests/owned_array/runtime.py --suite runtime --compiler <compiler> --out
 ```
 
 `--compiler` は通常の CLI で C にする。公開前の `src/modules/owned_array_runtime_tests.rs` は、試験用の入口で作った C を `--generated` で渡す。どちらも同じファイルを使う。組に `declarations.cyt` があれば、それを配列モジュールの代わりにする。なければ同梱版を使うので、7.2 の公開までは `--generated` だけで実行できる。
+
+## 文書の例
+
+`docs.py` は、文書と README の `<!-- owned-array-example: 名前 -->` を付けた例を実行する。期待する終了コードは検査側の表に持ち、文書の記載とも照合する。拒否例は診断の全文を比べる。
+
+- 各例は1つのプロセスで2回実行する。解放か使用終了を1つ消した版が停止することと、秘密の上書きを消した版で領域に値が残ることも確かめる。
+- 印のない例、重複、ほかの検査の印や `string`・`io` を使う例は、抽出の段階で拒否する。`tests/traits/docs.py` は `docs/STD.md` の例を件数だけ数える。
+- 生成 C が要るので、`--extract` で入力を書き出し、C にしてから `--generated` で実行する。公開前は `src/modules/owned_array_docs_tests.rs` がこの手順を通しで行うため、`tests/run_docs.py` には含めない。
