@@ -73,7 +73,7 @@ fn case_6(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
 
 fn case_7(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
     let mut b = p;
-    if (b[1] as i64) < rel(&mut a, b) { return 0; } return 1;
+    if (b[1] as i64) < rel(&mut a, b) * 5 { return 1; } return 0;
 }
 
 fn case_8(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
