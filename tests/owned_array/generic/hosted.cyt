@@ -1,0 +1,16 @@
+
+#[export] fn heap_case() {
+    let mut a = array.heap::<i32>();
+    let mut b = array.heap::<f64>();
+    let mut c = array.heap::<str>();
+    let mut d = array.heap::<Pair>();
+    let mut e = array.heap::<Unit>();
+    let mut f = array.heap::<[u8; 2]>();
+    all(&mut a, &mut b, &mut c, &mut d, &mut e, &mut f);
+    array.finish(a);
+    array.finish(b);
+    array.finish(c);
+    array.finish(d);
+    array.finish(e);
+    array.finish(f);
+}

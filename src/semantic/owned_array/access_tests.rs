@@ -488,3 +488,25 @@ fn a_loan_ends_with_the_call_and_does_not_hide_a_move() {
         rejects(&function(body), "use of moved value");
     }
 }
+
+#[test]
+fn the_concrete_element_decides_what_a_generic_body_may_do() {
+    let main = |body: &str, call: &str| {
+        format!(
+            "{PREFIX} fn see<T>(x: &T) {{}}
+            fn g<T: Copy>(b: &mut array.Array<T>) {{ {body} }}
+            fn f(b: &mut array.Array<{call}>) {{ g(&mut b); }} fn main() {{}}"
+        )
+    };
+    for profile in PROFILES {
+        for body in ["b[0]; b[1] = b[0];", "for x in b { b.len; }", "see(&b[0]);"] {
+            assert_eq!(errors(&main(body, "i32"), profile), [], "{body}");
+        }
+        for body in ["b[0]; b[1] = b[0];", "for x in b { b.len; }"] {
+            assert_eq!(errors(&main(body, "Unit"), profile), [], "{body}");
+        }
+        let found = errors(&main("see(&b[0]);", "Unit"), profile);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].message.contains("(in g::<Unit>"), "{found:?}");
+    }
+}

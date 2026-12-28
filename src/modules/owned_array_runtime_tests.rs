@@ -99,3 +99,8 @@ fn whole_and_partial_ranges_reach_slices_and_c_without_a_copy() {
 fn loops_visit_the_length_and_leave_in_order() {
     run_fixture("foreach", [ARRAY, HEAP]);
 }
+
+#[test]
+fn one_generic_body_runs_every_operation_for_every_element_and_source() {
+    run_fixture("generic", [ARRAY, HEAP]);
+}

@@ -1,0 +1,107 @@
+import array;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+
+struct Pair { x: i32, y: i32 }
+
+// 確保元を渡すだけの関数を1段はさみ、作成から解放までの全操作を1つの本体で行う。
+fn forward<T: Copy>(a: &mut array.Source<T>, xs: &mut array.Array<T>, value: T) -> std.Result<Unit, alloc.Error> {
+    return array.push(&mut a, &mut xs, value);
+}
+
+fn cycle<T: Copy>(a: &mut array.Source<T>, first: T, second: T) -> std.Result<T, alloc.Error> {
+    let mut xs = array.create(&mut a, 1)?;
+    defer array.free(&mut a, xs);
+    forward(&mut a, &mut xs, first)?;
+    forward(&mut a, &mut xs, second)?;
+    array.reserve(&mut a, &mut xs, 1)?;
+    note(xs.len * 10 + xs.capacity);
+    let kept = xs[0];
+    xs[0] = xs[1];
+    xs[1] = kept;
+    let mut last = kept;
+    for x in xs { last = x; }
+    let popped = match (array.pop(&mut xs)) { std.Option::Some(x) => x, std.Option::None() => second };
+    array.clear(&mut xs);
+    match (array.pop(&mut xs)) { std.Option::Some(_) => { note(-1); }, std.Option::None() => { note(xs.len); } };
+    forward(&mut a, &mut xs, popped)?;
+    forward(&mut a, &mut xs, last)?;
+    return std.Result::<T, alloc.Error>::Ok(xs[1]);
+}
+
+// 挿入ソート。比較の境界があれば、要素型によらず並べ替えられる。
+fn sort<T: Copy + Ord>(xs: &mut array.Array<T>) {
+    for i in 1i64..xs.len {
+        let x = xs[i];
+        let mut j = i;
+        while j > 0 && x < xs[j - 1] {
+            xs[j] = xs[j - 1];
+            j -= 1;
+        }
+        xs[j] = x;
+    }
+}
+
+fn sorted<T: Copy + Ord>(a: &mut array.Source<T>, p: T, q: T, r: T) -> std.Result<T, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    array.push(&mut a, &mut xs, p)?;
+    array.push(&mut a, &mut xs, q)?;
+    array.push(&mut a, &mut xs, r)?;
+    sort(&mut xs);
+    note(if (xs[0] <= xs[1] && xs[1] <= xs[2]) { 1 } else { 0 });
+    return std.Result::<T, alloc.Error>::Ok(xs[1]);
+}
+
+fn or<T>(x: std.Result<T, alloc.Error>, fallback: T) -> T {
+    return match (x) { std.Result::Ok(v) => v, std.Result::Err(_) => fallback };
+}
+
+fn all(
+    a: &mut array.Source<i32>, b: &mut array.Source<f64>, c: &mut array.Source<str>,
+    d: &mut array.Source<Pair>, e: &mut array.Source<Unit>, f: &mut array.Source<[u8; 2]>
+) {
+    note(or(cycle(&mut a, 5, 6), 0) as i64);
+    note(or(sorted(&mut a, 9, -4, 3), 0) as i64);
+    note(if (or(cycle(&mut b, 1.5, 2.5), 0.0) == 1.5) { 1 } else { 0 });
+    note(if (or(sorted(&mut b, 2.5, 0.5, 1.5), 0.0) == 1.5) { 1 } else { 0 });
+    note(or(cycle(&mut c, "abc", "z"), "").len);
+    let p = or(cycle(&mut d, Pair { x: 1, y: 2 }, Pair { x: 3, y: 4 }), Pair { x: 0, y: 0 });
+    note((p.x * 10 + p.y) as i64);
+    or(cycle(&mut e, (), ()), ());
+    let q: [u8; 2] = [7, 8];
+    let r: [u8; 2] = [0, 0];
+    let s = or(cycle(&mut f, q, r), r);
+    note((s[0] as i64) * 10 + (s[1] as i64));
+}
+
+#[export] fn normal_case() {
+    let mut a = array.fixed::<i32>(3);
+    let mut b = array.fixed::<f64>(3);
+    let mut c = array.fixed::<str>(3);
+    let mut d = array.fixed::<Pair>(3);
+    let mut e = array.fixed::<Unit>(3);
+    let mut f = array.fixed::<[u8; 2]>(3);
+    all(&mut a, &mut b, &mut c, &mut d, &mut e, &mut f);
+    array.finish(a);
+    array.finish(b);
+    array.finish(c);
+    array.finish(d);
+    array.finish(e);
+    array.finish(f);
+}
+
+fn read<T: Copy>(a: &mut array.Source<T>, x: T, i: u8) -> std.Result<T, alloc.Error> {
+    let mut xs = array.create(&mut a, 2)?;
+    defer array.free(&mut a, xs);
+    array.push(&mut a, &mut xs, x)?;
+    note(xs.len);
+    return std.Result::<T, alloc.Error>::Ok(xs[i]);
+}
+
+#[export] fn stop_case() {
+    let mut e = array.fixed::<Unit>(2);
+    or(read(&mut e, (), 1), ());
+    array.finish(e);
+}
