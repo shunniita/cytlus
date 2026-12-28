@@ -106,6 +106,8 @@ def extract(documents):
                 require(claims and claims[-1 if document.startswith("README") else 0] == code,
                         f"{name}: the document claims {claims}, expected {code}")
             found[name] = {"source": source, "attached": attached or ""}
+    missing = sorted(set(CODES) - set(found))
+    require(not missing, f"missing examples: {missing}")
     return found
 
 
@@ -164,6 +166,12 @@ def extract_controls(documents):
         controls.append({"control": label, "detected": runner.rejects(lambda: extract({**documents, path: changed}))})
     other = {**documents, "docs/TRAITS.md": documents["docs/TRAITS.md"] + unmarked}
     controls.append({"control": "unmarked-in-another-document", "detected": runner.rejects(lambda: extract(other))})
+    for missing_doc in EXAMPLES:
+        without = {k: v for k, v in documents.items() if k != missing_doc}
+        controls.append({
+            "control": f"missing-document:{missing_doc}",
+            "detected": runner.rejects(lambda d=without: extract(d)),
+        })
     return controls
 
 
@@ -196,10 +204,14 @@ def build_and_run(generated, output, configuration, row):
     stem, profile = row["stem"], row["profile"]
     directory = output / re.sub(r"[^a-zA-Z0-9]+", "-", configuration) / profile / stem
     directory.mkdir(parents=True)
-    # 上書きした値が領域に残っていないことを、記憶域そのものから確かめる。
-    residue = "for (int i = 0; i < 4; i++) { if (cytlus_owned_storage_0[i] != 0) { return 79; } }"
-    after = AFTER.replace("EXPECTED", str(CODES[row["name"]])).replace(
-        "AFTER_RUN", residue if row["name"] == "wipe" else "")
+    # 上書きした値が領域に残っていないこと、上書きを省くと 1, 2, 3, 4 がそのまま残ることを記憶域から確かめる。
+    if row["stem"] == "wipe-unwiped":
+        residue = "for (int i = 0; i < 4; i++) { if (cytlus_owned_storage_0[i] != (uint8_t)(i + 1)) { return 80; } } return 79;"
+    elif row["name"] == "wipe":
+        residue = "for (int i = 0; i < 4; i++) { if (cytlus_owned_storage_0[i] != 0) { return 79; } }"
+    else:
+        residue = ""
+    after = AFTER.replace("EXPECTED", str(CODES[row["name"]])).replace("AFTER_RUN", residue)
     c = (generated / f"{stem}-{profile}.c").read_text(encoding="utf-8")
     source, executable = directory / "program.c", directory / "program.exe"
     source.write_text(BEFORE + c + row["attached"] + after, encoding="utf-8", newline="\n")
@@ -268,10 +280,11 @@ def main():
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True)
-    summary = {"passed": False, "examples": len(CODES)}
+    summary = {"passed": False, "examples": 0}
     try:
         documents = read_documents()
         examples = extract(documents)
+        summary["examples"] = len(examples)
         if args.extract:
             summary["inputs"] = prepare(output, documents, examples)
         else:
