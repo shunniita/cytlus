@@ -1,0 +1,37 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "190 14 106 70 -4 0 4 46 6 207 0 312 594 1 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "190 14 106 70 -4 0 4 46 6 207 0 312 594 1 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "2 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "2 ", "stderr": "freestanding-handler"}
+  },
+  "write": {
+    "hosted": {"exit": 98, "stdout": "3 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "3 ", "stderr": "freestanding-handler"}
+  },
+  "update": {
+    "hosted": {"exit": 98, "stdout": "-1 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "-1 ", "stderr": "freestanding-handler"}
+  },
+  "borrow": {
+    "hosted": {"exit": 98, "stdout": "4 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "4 ", "stderr": "freestanding-handler"}
+  },
+  "largest": {
+    "hosted": {"exit": 98, "stdout": "", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "", "stderr": "freestanding-handler"}
+  },
+  "cleared": {
+    "hosted": {"exit": 98, "stdout": "5 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "5 ", "stderr": "freestanding-handler"}
+  },
+  "inside": {
+    "hosted": {"exit": 0, "stdout": "1 91 91 2 99 0 92 99 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "1 91 91 2 99 0 92 99 ", "stderr": ""}
+  },
+  "heap": {
+    "hosted": {"exit": 0, "stdout": "190 14 106 70 -4 0 4 46 6 207 0 312 594 1 0 ", "stderr": ""}
+  }
+}

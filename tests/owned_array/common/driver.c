@@ -27,6 +27,12 @@ void note(int64_t value) {
     fflush(stdout);
 }
 
+/* 評価された順を記録し、値をそのまま返す。 */
+int64_t mark(int64_t value) {
+    note(value);
+    return value;
+}
+
 /* abort から同期して呼ばれる。C99 7.14.1.1 はこの呼び出しを許す。 */
 static void on_abort(int signum) {
     (void)signum;

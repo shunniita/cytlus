@@ -235,6 +235,7 @@ fn broken_declarations_stop_at_the_import_with_one_diagnostic() {
         ("import std;", "import std; fn free() {}"),
         ("pub fn reserve<T: Copy>", "fn reserve<T: Copy>"),
         ("pub fn push<T: Copy>", "pub fn push_back<T: Copy>"),
+        ("pub fn pop<T: Copy>", "fn pop<T: Copy>"),
         ("pub fn clear<T: Copy>", "pub fn clear<T: Copy + Eq>"),
         (
             "pub fn clear<T: Copy>(xs: &mut Array<T>)",
@@ -378,6 +379,7 @@ fn concrete_signatures_are_checked_against_the_declared_operation() {
             let mut xs = array.create(&mut a, 0)?;
             array.reserve(&mut a, &mut xs, 1)?;
             array.push(&mut a, &mut xs, 1)?;
+            array.pop(&mut xs);
             array.clear(&mut xs);
             array.free(&mut a, xs);
             array.finish(a);
@@ -416,8 +418,8 @@ fn concrete_signatures_are_checked_against_the_declared_operation() {
                 poisoned.return_type = ResolvedType::Unknown;
                 assert!(bindings.valid_instance(&key, &poisoned, globals));
             }
-            // この関数の7件と、`reserve`・`push`・`clear` の本体にある6件。
-            assert_eq!(checked, 13);
+            // この関数の8件と、`reserve`・`push`・`pop`・`clear` の本体にある7件。
+            assert_eq!(checked, 15);
         });
     }
 }

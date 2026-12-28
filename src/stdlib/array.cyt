@@ -51,4 +51,12 @@ pub fn push<T: Copy>(a: &mut Source<T>, xs: &mut Array<T>, value: T) -> std.Resu
     return std.Result::<Unit, alloc.Error>::Ok(());
 }
 
+pub fn pop<T: Copy>(xs: &mut Array<T>) -> std.Option<T> {
+    let len = xs.len;
+    if len == 0 { return std.Option::<T>::None(); }
+    let last = xs[len - 1];
+    truncate(&mut xs, len - 1);
+    return std.Option::<T>::Some(last);
+}
+
 pub fn clear<T: Copy>(xs: &mut Array<T>) { truncate(&mut xs, 0); }

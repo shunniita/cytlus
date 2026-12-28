@@ -84,3 +84,8 @@ fn fixed_regions_stop_through_the_real_trap_without_indexing_or_arithmetic() {
 fn one_body_grows_on_every_source_and_recovers_from_failures() {
     run_fixture("growth", [ARRAY, HEAP]);
 }
+
+#[test]
+fn elements_are_read_written_and_popped_within_the_length() {
+    run_fixture("index", [ARRAY, HEAP]);
+}

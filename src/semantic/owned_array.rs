@@ -18,11 +18,12 @@ enum Operation {
     Leaf(ArrayLeaf),
     Reserve,
     Push,
+    Pop,
     Clear,
 }
 
 /// 操作の名前と、モジュールの外へ公開するかどうかです。
-const OPERATIONS: [(Operation, &str, bool); 12] = [
+const OPERATIONS: [(Operation, &str, bool); 13] = [
     (Operation::Leaf(ArrayLeaf::Fixed), "fixed", true),
     (Operation::Leaf(ArrayLeaf::Heap), "heap", true),
     (Operation::Leaf(ArrayLeaf::Finish), "finish", true),
@@ -34,6 +35,7 @@ const OPERATIONS: [(Operation, &str, bool); 12] = [
     (Operation::Leaf(ArrayLeaf::Free), "free", true),
     (Operation::Reserve, "reserve", true),
     (Operation::Push, "push", true),
+    (Operation::Pop, "pop", true),
     (Operation::Clear, "clear", true),
 ];
 
@@ -301,6 +303,19 @@ impl ArrayBindings {
                     ],
                     result(unit)?,
                 )
+            }
+            Operation::Pop => {
+                let arguments = std::slice::from_ref(element);
+                let origins = globals.enum_origins.iter().enumerate();
+                let option = origins
+                    .filter(|(_, origin)| origin.arguments == arguments)
+                    .map(|(index, _)| ResolvedType::Enum(EnumId(index)))
+                    .find(|ty| {
+                        globals
+                            .standard_enum(ty, self.std)
+                            .is_some_and(|(_, name, _)| name == "Option")
+                    })?;
+                (vec![(array()?, Reference(Mutable))], option)
             }
             Operation::Clear => (vec![(array()?, Reference(Mutable))], unit),
         };

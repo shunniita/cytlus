@@ -1,55 +1,70 @@
 use super::*;
 use crate::types::{ArrayType, BufferAccess};
 
+/// 所有する連続領域なら、その要素の型を返します。
+fn element(
+    alloc: Option<&AllocBindings>,
+    array: Option<(ArrayType, &ResolvedType)>,
+    ty: &ResolvedType,
+) -> Option<ResolvedType> {
+    match array {
+        Some((ArrayType::Array, element)) => Some(element.clone()),
+        Some((ArrayType::Source, _)) => None,
+        None => (*ty == ResolvedType::Struct(alloc?.block))
+            .then(|| primitive_type("u8").expect("u8 is a primitive type")),
+    }
+}
+
+/// 所有する連続領域が公開する、読み取り専用の値の名前なら種別を返します。
+fn quantity(buffer: bool, array: bool, member: &str) -> Option<BufferAccess> {
+    match member {
+        "len" if buffer => Some(BufferAccess::Length),
+        "capacity" if buffer && array => Some(BufferAccess::Capacity),
+        _ => None,
+    }
+}
+
 impl ResolvedGlobals {
-    /// 所有する連続領域なら、その要素の型を返します。
-    pub(in crate::semantic) fn buffer_element(&self, ty: &ResolvedType) -> Option<ResolvedType> {
-        self.alloc.as_ref()?.buffer_element(ty)
+    fn array_type_of(&self, ty: &ResolvedType) -> Option<(ArrayType, &ResolvedType)> {
+        match ty {
+            ResolvedType::Struct(id) => self.array_type(*id),
+            _ => None,
+        }
     }
 
-    /// 所有する連続領域が公開する、読み取り専用の値の名前なら種別を返します。
+    pub(in crate::semantic) fn is_owned_array(&self, ty: &ResolvedType) -> bool {
+        matches!(self.array_type_of(ty), Some((ArrayType::Array, _)))
+    }
+
+    pub(in crate::semantic) fn buffer_element(&self, ty: &ResolvedType) -> Option<ResolvedType> {
+        element(self.alloc.as_ref(), self.array_type_of(ty), ty)
+    }
+
     pub(in crate::semantic) fn buffer_quantity(
         &self,
         ty: &ResolvedType,
         member: &str,
     ) -> Option<BufferAccess> {
-        quantity(
-            self.buffer_element(ty).is_some(),
-            self.is_owned_array(ty),
-            member,
-        )
-    }
-
-    fn is_owned_array(&self, ty: &ResolvedType) -> bool {
-        matches!(ty, ResolvedType::Struct(id)
-            if self.array_type(*id).is_some_and(|(kind, _)| kind == ArrayType::Array))
-    }
-}
-
-fn quantity(block: bool, array: bool, member: &str) -> Option<BufferAccess> {
-    match member {
-        "len" if block || array => Some(BufferAccess::Length),
-        "capacity" if array => Some(BufferAccess::Capacity),
-        _ => None,
+        let buffer = self.buffer_element(ty).is_some();
+        quantity(buffer, self.array_type_of(ty).is_some(), member)
     }
 }
 
 impl SemanticModel {
-    pub(crate) fn buffer_quantity(&self, ty: &ResolvedType, member: &str) -> Option<BufferAccess> {
-        let array = matches!(ty, ResolvedType::Struct(id)
-            if self.array_type(*id).is_some_and(|(kind, _)| kind == ArrayType::Array));
-        quantity(self.buffer_element(ty).is_some(), array, member)
+    fn array_type_of(&self, ty: &ResolvedType) -> Option<(ArrayType, &ResolvedType)> {
+        match ty {
+            ResolvedType::Struct(id) => self.array_type(*id),
+            _ => None,
+        }
     }
 
     pub(crate) fn buffer_element(&self, ty: &ResolvedType) -> Option<ResolvedType> {
-        self.alloc.as_ref()?.buffer_element(ty)
+        element(self.alloc.as_ref(), self.array_type_of(ty), ty)
     }
-}
 
-impl AllocBindings {
-    fn buffer_element(&self, ty: &ResolvedType) -> Option<ResolvedType> {
-        (*ty == ResolvedType::Struct(self.block))
-            .then(|| primitive_type("u8").expect("u8 is a primitive type"))
+    pub(crate) fn buffer_quantity(&self, ty: &ResolvedType, member: &str) -> Option<BufferAccess> {
+        let buffer = self.buffer_element(ty).is_some();
+        quantity(buffer, self.array_type_of(ty).is_some(), member)
     }
 }
 

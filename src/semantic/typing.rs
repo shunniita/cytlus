@@ -6273,7 +6273,11 @@ fn type_index_access(
             // 定数の添字も実行時の検査を持つと、後続の引数が解放する前に値を読む計画になる。
             let dynamic = match array_type {
                 ResolvedType::Slice { .. } => Some(("slice", BoundsLength::Slice(array.span()))),
-                _ if buffer.is_some() => Some(("block", BoundsLength::Buffer(array.span()))),
+                _ if buffer.is_some() => {
+                    let array_name = cx.globals.is_owned_array(array_type);
+                    let name = if array_name { "array" } else { "block" };
+                    Some((name, BoundsLength::Buffer(array.span())))
+                }
                 _ => None,
             };
             if let Some((name, length)) = dynamic

@@ -11,6 +11,9 @@ const PREFIX: &str = "import array; import alloc; import std;
     fn number_mut(n: &mut i64) {}
     fn same(xs: array.Array<i32>) -> array.Array<i32> { return xs; }
     fn same_holder(h: Holder) -> Holder { return h; }
+    fn item(n: &i32) {}
+    fn item_mut(n: &mut i32) {}
+    fn next() -> u8 { return 0; }
     fn drop(a: &mut array.Source<i32>, xs: array.Array<i32>) { array.free(&mut a, xs); }
     ";
 
@@ -226,5 +229,155 @@ fn reads_are_recorded_in_every_body_and_checked_before_generation() {
             );
             assert!(catch_unwind(AssertUnwindSafe(|| program.check_alloc_plans())).is_err());
         }
+    }
+}
+
+const WRITABLE: &[(&str, &str)] = &[
+    ("fn f(b: &mut array.Array<i32>) { $ }", "b"),
+    ("fn f(s: &mut Holder) { $ }", "s.xs"),
+    ("fn f(w: &mut W<Holder>) { $ }", "w.value.xs"),
+    (
+        "fn f(a: &mut array.Source<i32>, p: array.Array<i32>) { let mut b = p; $ array.free(&mut a, b); }",
+        "b",
+    ),
+];
+const READ_ONLY: &[(&str, &str, bool)] = &[
+    ("fn f(b: &array.Array<i32>) { $ }", "b", true),
+    ("fn f(s: &Holder) { $ }", "s.xs", true),
+    ("fn f(b: array.Array<i32>) { $ }", "b", true),
+    ("fn f(p: array.Array<i32>) { let b = p; $ }", "b", false),
+];
+
+#[test]
+fn elements_follow_the_rules_of_a_slice() {
+    let reads = [
+        "let x: i32 = B[0]; let y = B[B.len - 1] + B[next()];",
+        "item(&B[0]); item(&B[next()]);",
+        "match (B[0]) { 0 => {}, _ => {} }",
+    ];
+    let writes = [
+        "B[0] = 1;",
+        "B[next()] = B[1];",
+        "B[0] += 1;",
+        "B[next()] <<= 1;",
+    ];
+    let borrows = ["item_mut(&mut B[0]);", "item_mut(&mut B[next()]);"];
+    for base in WRITABLE {
+        for statement in reads.iter().chain(&writes).chain(&borrows) {
+            accepts(&with(base, statement));
+        }
+        rejects(
+            &with(base, "B[0] = [|true|];"),
+            "expected `i32`, found `bool`",
+        );
+    }
+    for (function, name, parameter) in READ_ONLY {
+        let base = (*function, *name);
+        let root = name.split('.').next().unwrap();
+        for statement in reads {
+            accepts(&with(&base, statement));
+        }
+        let assigned = if *parameter {
+            format!(
+                "cannot assign to a field or element of parameter `{root}`; parameters are immutable"
+            )
+        } else {
+            format!("cannot assign to a field or element of immutable variable `{root}`")
+        };
+        for statement in writes {
+            let (left, right) = statement.split_once(' ').unwrap();
+            rejects(&with(&base, &format!("[|{left}|] {right}")), &assigned);
+        }
+        for statement in borrows {
+            let place = statement
+                .strip_prefix("item_mut(&mut ")
+                .unwrap()
+                .strip_suffix(");")
+                .unwrap();
+            rejects(
+                &with(&base, &format!("item_mut(&mut [|{place}|]);")),
+                &format!("cannot create mutable reference to immutable place `{root}`"),
+            );
+        }
+    }
+}
+
+#[test]
+fn indices_are_integers_and_only_constant_negatives_are_rejected_early() {
+    let function = |ty: &str, body: &str| {
+        format!("{PREFIX} fn f(b: &mut array.Array<i32>, i: {ty}) {{ {body} }}")
+    };
+    for ty in ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64"] {
+        accepts(&function(
+            ty,
+            "let x = b[i]; b[i] = 1; b[i] += 1; item(&b[i]); item_mut(&mut b[i]);",
+        ));
+    }
+    for ty in ["bool", "f64", "char"] {
+        rejects(
+            &function(ty, "let x = b[[|i|]];"),
+            &format!("an array index does not accept `{ty}`"),
+        );
+    }
+    for body in ["let x = b[[|-1|]];", "b[[|-1|]] = 1;", "item(&b[[|-1|]]);"] {
+        rejects(
+            &function("i32", body),
+            "array index `-1` cannot be negative",
+        );
+    }
+    for index in ["9223372036854775807i64", "18446744073709551615u64"] {
+        accepts(&function("i32", &format!("b[{index}] = 1;")));
+    }
+}
+
+#[test]
+fn nested_places_and_element_rules_follow_the_element_type() {
+    accepts(&format!(
+        "{PREFIX} struct P {{ x: i32, row: [i32; 2] }}
+        fn f(b: &mut array.Array<P>, c: &mut array.Array<[i32; 2]>, i: u8) {{
+            b[i].x += b[0].row[1]; b[0].row[i] = 2; item(&b[i].x); item_mut(&mut b[i].row[0]);
+            c[i][1] = c[0][i]; item_mut(&mut c[i][i]); let p = b[0]; b[1] = p;
+        }}
+        fn g(b: &mut array.Array<Unit>, i: i64) {{ b[i]; b[i] = (); }}
+        fn h<T: Copy>(b: &mut array.Array<T>) {{ let x = b[0]; b[1] = x; }}
+        fn call(b: &mut array.Array<str>, c: &mut array.Array<Unit>) {{ h(&mut b); h(&mut c); }}"
+    ));
+    for (element, body) in [
+        ("bool", "b[0] += true;"),
+        ("str", "b[0] += \"x\";"),
+        ("Unit", "let g = fn(x: &Unit) -> Unit {}; g(&b[0]);"),
+    ] {
+        let main =
+            format!("{PREFIX} fn f(b: &mut array.Array<{element}>) {{ {body} }} fn main() {{}}");
+        for profile in PROFILES {
+            assert!(!errors(&main, profile).is_empty(), "{main}");
+        }
+    }
+}
+
+#[test]
+fn element_reads_keep_the_move_checks_and_temporaries_must_be_bound() {
+    let function = |body: &str| {
+        format!(
+            "{PREFIX} fn f(a: &mut array.Source<i32>, p: array.Array<i32>) {{ let mut xs = p; {body} }}"
+        )
+    };
+    accepts(&function("item(&xs[0]); xs[1] = xs[0]; drop(&mut a, xs);"));
+    for body in [
+        "let x = xs[0]; drop(&mut a, xs); drop(&mut a, [|xs|]);",
+        "xs[0] = 1; drop(&mut a, xs); drop(&mut a, [|xs|]);",
+        "item_mut(&mut xs[0]); array.free(&mut a, xs); array.free(&mut a, [|xs|]);",
+        "drop(&mut a, xs); let x = [|xs[0]|];",
+    ] {
+        rejects(&function(body), "use of moved value");
+    }
+    for (parameters, value) in [
+        ("p: array.Array<i32>", "same(p)"),
+        ("p: Holder", "same_holder(p).xs"),
+    ] {
+        rejects(
+            &format!("{PREFIX} fn f({parameters}) {{ let x = [|{value}|][0]; }}"),
+            "bind the `array.Array` to a variable before accessing its elements",
+        );
     }
 }

@@ -142,6 +142,7 @@ fn changes_need_a_mutable_place() {
         for call in [
             "array.reserve(&mut a, &mut @xs, 1);",
             "array.push(&mut a, &mut @xs, 1);",
+            "array.pop(&mut @xs);",
             "array.clear(&mut @xs);",
         ] {
             rejects(
