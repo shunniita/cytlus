@@ -104,3 +104,8 @@ fn loops_visit_the_length_and_leave_in_order() {
 fn one_generic_body_runs_every_operation_for_every_element_and_source() {
     run_fixture("generic", [ARRAY, HEAP]);
 }
+
+#[test]
+fn earlier_reads_finish_before_a_release_and_cleanup_runs_in_reverse() {
+    run_fixture("order", [ARRAY, HEAP]);
+}

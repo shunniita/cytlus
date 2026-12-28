@@ -6,6 +6,8 @@ use crate::validated::{ValidatedProgram, analyze_loaded};
 
 #[path = "access_tests.rs"]
 mod access;
+#[path = "conflict_tests.rs"]
+mod conflict;
 #[path = "element_tests.rs"]
 mod element;
 #[path = "fixed_tests.rs"]
