@@ -259,7 +259,6 @@ impl<'a> ValidatedProgram<'a> {
         self.semantic.array_type(id)
     }
 
-    #[cfg(test)]
     pub(crate) fn array_leaf(
         &self,
         id: FunctionId,

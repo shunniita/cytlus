@@ -8,6 +8,8 @@ use crate::validated::{ValidatedProgram, analyze_loaded};
 mod element;
 #[path = "fixed_tests.rs"]
 mod fixed;
+#[path = "needs_tests.rs"]
+mod needs;
 #[path = "ownership_tests.rs"]
 mod ownership;
 

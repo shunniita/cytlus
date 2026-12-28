@@ -19,7 +19,7 @@ impl CodeGenerator<'_> {
         );
         let block = self.names.c_name("block", NamePosition::Member);
         let len = self.names.c_name("len", NamePosition::Member);
-        let data = &self.block_members().data;
+        let data = &self.buffer_members().data;
         vec![format!(
             "static {} {}(const {ty} *{}) {{\n    return ({}){{ {}->{block}.{data}, {}->{len} }};\n}}",
             names.ty, view.helper, view.value, names.ty, view.value, view.value
@@ -55,7 +55,7 @@ impl CodeGenerator<'_> {
             StringAccess::Capacity => Cow::Owned(format!(
                 "{}.{}",
                 self.names.c_name("block", NamePosition::Member),
-                self.block_members().len
+                self.buffer_members().len
             )),
         })
     }

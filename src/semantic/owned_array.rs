@@ -126,7 +126,6 @@ impl SemanticModel {
     }
 
     /// 具体化した関数が差し替える操作なら、その操作と要素型を返します。
-    #[cfg(test)]
     pub(crate) fn array_leaf(&self, id: FunctionId) -> Option<(ArrayLeaf, &ResolvedType)> {
         let leaf = self.array_operation(id)?;
         let signature = &self.signatures[id.0];

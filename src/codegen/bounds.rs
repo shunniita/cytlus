@@ -57,7 +57,7 @@ impl CodeGenerator<'_> {
             Some(BoundsSite::Runtime {
                 length: BoundsLength::Buffer(_),
                 ..
-            }) => &self.block_members().data,
+            }) => &self.buffer_members().data,
             _ => self.names.array_items(),
         }
     }

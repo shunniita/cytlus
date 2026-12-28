@@ -50,7 +50,7 @@ fn alloc(runtime: &Runtime<'_>) -> String {
     let (owner, block, size) = (&locals.control, &locals.block, &locals.size);
     let (base, capacity, top) = (&control.base, &control.capacity, &control.top);
     let (positive, live) = (&control.positive, &control.live);
-    let (data, len) = (&member.data, &member.len);
+    let (data, len) = (&runtime.buffer().data, &runtime.buffer().len);
     let (block_owner, start) = (&member.owner, &member.start);
     let make_empty = names.make_empty.as_ref().expect("alloc uses empty blocks");
     let zero = names.zero.as_ref().expect("alloc clears bytes");
@@ -81,7 +81,8 @@ fn resize(runtime: &Runtime<'_>) -> String {
     let target = &locals.target;
     let (base, capacity, top) = (&control.base, &control.capacity, &control.top);
     let positive = &control.positive;
-    let (data, len, start) = (&member.data, &member.len, &member.start);
+    let buffer = runtime.buffer();
+    let (data, len, start) = (&buffer.data, &buffer.len, &member.start);
     let make_empty = names.make_empty.as_ref().expect("resize uses empty blocks");
     let zero = names.zero.as_ref().expect("resize clears bytes");
     let copy = names.copy.as_ref().expect("resize moves bytes");
@@ -122,7 +123,7 @@ fn free(runtime: &Runtime<'_>) -> String {
     let (locals, control, member) = (runtime.locals(), runtime.control(), runtime.block());
     let (owner, block) = (&locals.control, &locals.block);
     let (top, positive, live) = (&control.top, &control.positive, &control.live);
-    let (len, start) = (&member.len, &member.start);
+    let (len, start) = (&runtime.buffer().len, &member.start);
     format!(
         "if ({block}->{len} > 0) {{
     if ({block}->{start} + (uint64_t){block}->{len} == {owner}->{top}) {{ {owner}->{top} = {block}->{start}; }}

@@ -3,8 +3,8 @@ use crate::diagnostic::Span;
 use crate::io_format::spec::{Conversion, FormatKind, FormatPlan, Piece};
 use crate::semantic::FixedSite;
 use crate::types::{
-    AllocLeaf, AllocOperation, AllocType, BodyId, BodyOwner, CallTarget, FunctionId, ResolvedType,
-    TypeDefinition,
+    AllocLeaf, AllocOperation, AllocType, ArrayLeaf, ArrayType, BodyId, BodyOwner, CallTarget,
+    FunctionId, ResolvedType, TypeDefinition,
 };
 use crate::validated::{FunctionDeclaration, IoLeaf, ValidatedProgram};
 use std::collections::HashSet;
@@ -188,6 +188,104 @@ impl AllocNeeds {
     }
 }
 
+/// 要素型1つについて、残す型と操作です。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ArrayElementNeeds {
+    pub(crate) element: ResolvedType,
+    /// `Array<T>` を使うか。`Source<T>` だけに到達することもある。
+    pub(crate) array: bool,
+    pub(crate) leaves: Vec<ArrayLeaf>,
+}
+
+impl ArrayElementNeeds {
+    pub(crate) fn uses(&self, leaf: ArrayLeaf) -> bool {
+        self.leaves.contains(&leaf)
+    }
+
+    /// 確保元を作らない要素型では、固定領域の側の処理だけを出力します。
+    pub(crate) fn fixed_side(&self) -> bool {
+        self.uses(ArrayLeaf::Fixed) || !self.uses(ArrayLeaf::Heap)
+    }
+
+    fn trap(&self) -> bool {
+        self.leaves.iter().any(|leaf| match leaf {
+            ArrayLeaf::Fixed | ArrayLeaf::Create | ArrayLeaf::Check | ArrayLeaf::Free => true,
+            ArrayLeaf::Finish => self.fixed_side(),
+            ArrayLeaf::Heap | ArrayLeaf::Resize | ArrayLeaf::Append | ArrayLeaf::Truncate => false,
+        })
+    }
+}
+
+/// 残す本体と型が使う、同梱の `array` の要素型・操作・固定領域です。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct ArrayNeeds {
+    pub(crate) elements: Vec<ArrayElementNeeds>,
+    /// モジュールの読込順、ソース位置順、`Source<T>` の順に並ぶ。要素型は `owner` で決まる。
+    pub(crate) sites: Vec<FixedSite>,
+}
+
+impl ArrayNeeds {
+    fn collect(
+        validated: &ValidatedProgram<'_>,
+        functions: &[bool],
+        keeps_type: impl Fn(&ResolvedType) -> bool,
+        mut sites: Vec<FixedSite>,
+    ) -> Self {
+        sites.sort_by_key(|site| {
+            let owner = site.owner.map(|id| id.0);
+            (site.module.0, site.source.start, site.source.end, owner)
+        });
+        sites.dedup();
+        let mut elements: Vec<ArrayElementNeeds> = Vec::new();
+        for definition in validated.type_definitions() {
+            let TypeDefinition::Struct(id) = definition else {
+                continue;
+            };
+            let Some((kind, element)) = validated.array_type(*id) else {
+                continue;
+            };
+            if !keeps_type(&ResolvedType::Struct(*id)) {
+                continue;
+            }
+            let array = kind == ArrayType::Array;
+            match elements.iter_mut().find(|needs| needs.element == *element) {
+                Some(needs) => needs.array |= array,
+                None => elements.push(ArrayElementNeeds {
+                    element: element.clone(),
+                    array,
+                    leaves: Vec::new(),
+                }),
+            }
+        }
+        for index in (0..functions.len()).filter(|&index| functions[index]) {
+            if let Some((leaf, element)) = validated.array_leaf(FunctionId(index)) {
+                elements
+                    .iter_mut()
+                    .find(|needs| needs.element == *element)
+                    .expect("a kept operation keeps the types of its signature")
+                    .leaves
+                    .push(leaf);
+            }
+        }
+        Self { elements, sites }
+    }
+
+    pub(crate) fn trap(&self) -> bool {
+        self.elements.iter().any(ArrayElementNeeds::trap)
+    }
+
+    pub(crate) fn check_profile(&self, profile: crate::TargetProfile) {
+        assert!(
+            profile == crate::TargetProfile::Hosted
+                || !self
+                    .elements
+                    .iter()
+                    .any(|needs| needs.uses(ArrayLeaf::Heap)),
+            "internal error: the heap source of `array` remains in freestanding output"
+        );
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct OwnedStringNeeds {
     pub uses_owned_string: bool,
@@ -257,6 +355,7 @@ pub struct KeepSet {
     pub(crate) needs_substring: bool,
     io_needs: IoRuntimeNeeds,
     alloc_needs: AllocNeeds,
+    array_needs: ArrayNeeds,
     owned_string_needs: OwnedStringNeeds,
 }
 
@@ -309,6 +408,13 @@ impl KeepSet {
             let FunctionDeclaration::Defined(function) = validated.function(id) else {
                 unreachable!("only defined functions enter the worklist");
             };
+            if validated.array_leaf(id).is_some() {
+                // 仮の本体は出力しない。戻り値を捨てる呼び出しでも、署名の型は宣言に要る。
+                let signature = validated.function_signature(id);
+                type_worklist.push(signature.return_type.clone());
+                type_worklist.extend(signature.params.iter().map(|param| param.ty.clone()));
+                continue;
+            }
             kept_ranges.push(Span::new(
                 function.token.span.start,
                 function.body.close.end,
@@ -324,8 +430,7 @@ impl KeepSet {
                     .expect("validated body has an analysis");
                 io_needs.utf8_validate |= facts.validates_utf8;
                 needs_substring |= facts.takes_substring;
-                let sites = facts.fixed_sites.values().copied();
-                fixed_sites.extend(sites.filter(|site| site.owner.is_none()));
+                fixed_sites.extend(facts.fixed_sites.values().copied());
                 type_worklist.extend(facts.used_types.iter().cloned());
                 type_worklist.extend(facts.signature.iter().cloned());
                 type_worklist.extend(facts.captures.iter().map(|capture| capture.ty.clone()));
@@ -391,12 +496,12 @@ impl KeepSet {
                 io_needs.add_format(plan);
             }
         }
-        let alloc_needs = AllocNeeds::collect(
-            validated,
-            &functions,
-            |ty| keep_all_non_functions || types.contains(ty),
-            fixed_sites,
-        );
+        let keeps_type = |ty: &ResolvedType| keep_all_non_functions || types.contains(ty);
+        let (alloc_sites, array_sites) = fixed_sites
+            .into_iter()
+            .partition(|site| site.owner.is_none());
+        let alloc_needs = AllocNeeds::collect(validated, &functions, keeps_type, alloc_sites);
+        let array_needs = ArrayNeeds::collect(validated, &functions, keeps_type, array_sites);
         Self {
             keep_all_non_functions,
             functions,
@@ -408,6 +513,7 @@ impl KeepSet {
             needs_substring,
             io_needs,
             alloc_needs,
+            array_needs,
             owned_string_needs,
         }
     }
@@ -429,6 +535,7 @@ impl KeepSet {
             needs_substring: false,
             io_needs: Default::default(),
             alloc_needs: Default::default(),
+            array_needs: Default::default(),
             owned_string_needs: Default::default(),
         }
     }
@@ -507,6 +614,10 @@ impl KeepSet {
 
     pub(crate) fn alloc_needs(&self) -> &AllocNeeds {
         &self.alloc_needs
+    }
+
+    pub(crate) fn array_needs(&self) -> &ArrayNeeds {
+        &self.array_needs
     }
 }
 

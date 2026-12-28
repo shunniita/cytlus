@@ -8,7 +8,7 @@ use crate::types::AllocOperation;
 pub(super) fn body(runtime: &Runtime<'_>, operation: AllocOperation) -> Option<Vec<String>> {
     let (block, locals) = (runtime.block(), runtime.locals());
     let (target, size, data) = (&locals.block, &locals.size, &locals.data);
-    let (block_data, block_len) = (&block.data, &block.len);
+    let (block_data, block_len) = (&runtime.buffer().data, &runtime.buffer().len);
     if operation == AllocOperation::Free {
         return Some(vec![format!(
             "if ({target}->{block_len} != 0) {{ free({target}->{block_data}); }}"

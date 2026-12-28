@@ -20,23 +20,28 @@ pub(crate) struct AllocControlNames {
     pub live: String,
 }
 
-/// `Block` のメンバー名です。
+/// 所有する連続領域のうち、添字・範囲・借用が使うメンバー名です。
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct AllocBlockNames {
+pub(crate) struct BufferNames {
     pub data: String,
     pub len: String,
+}
+
+/// `Block` だけが持つメンバー名です。
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct AllocBlockNames {
     /// 確保元の制御構造体を指す。ヒープではヌル。
     pub owner: String,
     pub start: String,
 }
 
-/// `alloc.fixed` を書いた1箇所の静的な記憶域です。
+/// 固定領域1つの静的な記憶域です。
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct AllocSiteNames {
+pub(crate) struct FixedSiteNames {
     pub site: FixedSite,
-    /// 容量分のバイト配列。
+    /// 容量分の要素の配列。
     pub storage: String,
-    /// `AllocControlNames::ty` のオブジェクト。
+    /// 使用状況を持つオブジェクト。
     pub control: String,
 }
 
@@ -67,6 +72,8 @@ pub(crate) struct AllocLocalNames {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct AllocNames {
     pub control: Option<AllocControlNames>,
+    /// `Block` と `array.Array<T>` のどちらかを使うときに割り当てる。
+    pub buffer: Option<BufferNames>,
     pub block: Option<AllocBlockNames>,
     /// `Fixed` が制御構造体を指すメンバー。
     pub fixed_control: Option<String>,
@@ -92,12 +99,16 @@ pub(crate) struct AllocNames {
     pub heap_alloc: Option<String>,
     pub heap_resize: Option<String>,
     pub heap_free: Option<String>,
-    pub sites: Vec<AllocSiteNames>,
+    pub sites: Vec<FixedSiteNames>,
     pub locals: Option<AllocLocalNames>,
 }
 
 impl AllocNames {
-    pub(super) fn allocate(needs: &AllocNeeds, registry: &mut NameRegistry) -> Self {
+    pub(super) fn allocate(
+        needs: &AllocNeeds,
+        uses_array: bool,
+        registry: &mut NameRegistry,
+    ) -> Self {
         use AllocOperation::{Alloc, Free, Resize};
         use NamePosition::{BlockScope, FileScope, Member};
         let mut name =
@@ -134,9 +145,11 @@ impl AllocNames {
                 positive: name("positive", Member),
                 live: name("live", Member),
             }),
-            block: block.then(|| AllocBlockNames {
+            buffer: (block || uses_array).then(|| BufferNames {
                 data: name("block_data", Member),
                 len: name("block_len", Member),
+            }),
+            block: block.then(|| AllocBlockNames {
                 owner: name("block_owner", Member),
                 start: name("block_start", Member),
             }),
@@ -163,7 +176,7 @@ impl AllocNames {
                 .sites
                 .iter()
                 .enumerate()
-                .map(|(index, &site)| AllocSiteNames {
+                .map(|(index, &site)| FixedSiteNames {
                     site,
                     storage: name(&format!("storage_{index}"), FileScope),
                     control: name(&format!("state_{index}"), FileScope),

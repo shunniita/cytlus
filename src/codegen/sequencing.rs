@@ -689,7 +689,7 @@ impl CodeGenerator<'_> {
                 let (data, len) = self.names.slice_members();
                 let (source_data, source_len) = match reference.kind {
                     ReferenceArgumentKind::BufferSlice => (
-                        self.block_members().data.as_str(),
+                        self.buffer_members().data.as_str(),
                         self.block_length(&place),
                     ),
                     _ => (data, format!("{place}.{len}")),

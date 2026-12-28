@@ -13,7 +13,7 @@ mod tests;
 
 use super::{CExpr, CExprForm, CodeGenerator};
 use crate::ast::{Expression, Parameter};
-use crate::cnames::{AllocBlockNames, AllocControlNames, AllocLocalNames, AllocNames};
+use crate::cnames::{AllocBlockNames, AllocControlNames, AllocLocalNames, AllocNames, BufferNames};
 use crate::types::{AllocLeaf, AllocOperation, AllocType, FunctionId, TypeDefinition};
 
 /// 補助関数の本体が使う名前です。
@@ -25,6 +25,10 @@ struct Runtime<'a> {
 impl<'a> Runtime<'a> {
     fn control(&self) -> &'a AllocControlNames {
         self.names.control.as_ref().expect("a control structure")
+    }
+
+    fn buffer(&self) -> &'a BufferNames {
+        self.names.buffer.as_ref().expect("buffer members")
     }
 
     fn block(&self) -> &'a AllocBlockNames {
@@ -57,23 +61,23 @@ impl CodeGenerator<'_> {
             .expect("a used bundled type has a definition")
     }
 
-    pub(super) fn block_members(&self) -> &AllocBlockNames {
-        self.alloc_runtime().block()
+    pub(super) fn buffer_members(&self) -> &BufferNames {
+        self.alloc_runtime().buffer()
     }
 
     /// 添字の検査とスライスは長さを `uint64_t` で受けます。ブロックの長さは負になりません。
     pub(super) fn block_length(&self, place: &str) -> String {
-        format!("(uint64_t){place}.{}", self.block_members().len)
+        format!("(uint64_t){place}.{}", self.buffer_members().len)
     }
 
     pub(super) fn alloc_members(&self, ty: AllocType) -> Vec<String> {
         let runtime = self.alloc_runtime();
         match ty {
             AllocType::Block => {
-                let block = runtime.block();
+                let (buffer, block) = (runtime.buffer(), runtime.block());
                 vec![
-                    format!("uint8_t *{};", block.data),
-                    format!("int64_t {};", block.len),
+                    format!("uint8_t *{};", buffer.data),
+                    format!("int64_t {};", buffer.len),
                     format!("{} *{};", runtime.control().ty, block.owner),
                     format!("uint64_t {};", block.start),
                 ]
@@ -152,16 +156,13 @@ impl CodeGenerator<'_> {
             ));
         }
         if let (Some(empty), Some(make_empty)) = (&names.empty_byte, &names.make_empty) {
-            let (ty, block, target) = (
-                self.alloc_c_name(AllocType::Block),
-                runtime.block(),
-                &locals.block,
-            );
+            let (ty, target) = (self.alloc_c_name(AllocType::Block), &locals.block);
+            let (buffer, block) = (runtime.buffer(), runtime.block());
             let owner = &locals.control;
             support.push(format!("static uint8_t {empty};"));
             support.push(format!(
                 "static void {make_empty}({ty} *{target}, {} *{owner}) {{\n    {target}->{} = &{empty};\n    {target}->{} = 0;\n    {target}->{} = {owner};\n    {target}->{} = 0;\n}}",
-                control.ty, block.data, block.len, block.owner, block.start
+                control.ty, buffer.data, buffer.len, block.owner, block.start
             ));
         }
         if let Some(check) = &names.check_owner {

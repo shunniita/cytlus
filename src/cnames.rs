@@ -2,7 +2,10 @@ use crate::types::StringComparison;
 mod allocator;
 mod closures;
 mod io;
-pub(crate) use allocator::{AllocBlockNames, AllocControlNames, AllocLocalNames, AllocNames};
+mod owned_array;
+pub(crate) use allocator::{
+    AllocBlockNames, AllocControlNames, AllocLocalNames, AllocNames, BufferNames,
+};
 pub(crate) use io::io_header_conflict;
 
 use crate::ast::{BlockStatement, DeferBody, Expression, FunctionDef, ModuleId, Statement};
@@ -220,6 +223,7 @@ pub(crate) struct CallbackEntryNames {
 pub struct CNames {
     pub(crate) io: io::IoNames,
     pub(crate) alloc: allocator::AllocNames,
+    pub(crate) owned_array: owned_array::ArrayNames,
     pub(crate) closures: closures::ClosureNames,
     renamed: Vec<(String, NamePosition, String)>,
     functions: Vec<(FunctionId, String)>,
@@ -927,6 +931,7 @@ impl CNames {
         let mut names = Self {
             io: io::IoNames::allocate(keep_set.io_needs(), &mut registry),
             alloc: Default::default(),
+            owned_array: Default::default(),
             closures,
             renamed,
             functions,
@@ -1090,7 +1095,13 @@ impl CNames {
                 )
             })
             .collect();
-        names.alloc = allocator::AllocNames::allocate(keep_set.alloc_needs(), &mut registry);
+        let arrays = keep_set.array_needs();
+        names.alloc = allocator::AllocNames::allocate(
+            keep_set.alloc_needs(),
+            arrays.elements.iter().any(|needs| needs.array),
+            &mut registry,
+        );
+        names.owned_array = owned_array::ArrayNames::allocate(arrays, &mut registry);
         let owned = keep_set.owned_string_needs();
         if owned.needs_view_helper {
             names
@@ -4285,6 +4296,7 @@ mod tests {
         let names = CNames {
             io: Default::default(),
             alloc: Default::default(),
+            owned_array: Default::default(),
             closures: Default::default(),
             renamed: Vec::new(),
             functions: Vec::new(),

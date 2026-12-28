@@ -29,6 +29,7 @@ fn bindings(generator: &CodeGenerator<'_>) -> String {
     let names = &generator.names.alloc;
     let control = names.control.as_ref().unwrap();
     let block = names.block.as_ref().unwrap();
+    let buffer = names.buffer.as_ref().unwrap();
     let mut macros = vec![
         ("BASE", control.base.clone()),
         ("CAPACITY", control.capacity.clone()),
@@ -36,8 +37,8 @@ fn bindings(generator: &CodeGenerator<'_>) -> String {
         ("POSITIVE", control.positive.clone()),
         ("LIVE", control.live.clone()),
         ("ACTIVE", control.active.clone()),
-        ("DATA", block.data.clone()),
-        ("LEN", block.len.clone()),
+        ("DATA", buffer.data.clone()),
+        ("LEN", buffer.len.clone()),
         ("OWNER", block.owner.clone()),
         ("START", block.start.clone()),
         ("FIXED_CONTROL", names.fixed_control.clone().unwrap()),

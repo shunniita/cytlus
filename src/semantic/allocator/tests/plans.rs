@@ -257,6 +257,7 @@ fn names_are_allocated_only_for_needs() {
         assert!(names.fixed_init.is_some() && names.fixed_finish.is_some());
         assert!(names.control.is_some() && names.locals.is_some());
         assert_eq!(names.block, None);
+        assert_eq!(names.buffer, None);
         assert_eq!(names.empty_byte, None);
         assert_eq!(names.fixed_alloc, None);
 
@@ -267,6 +268,7 @@ fn names_are_allocated_only_for_needs() {
             assert_eq!(name.is_some(), hosted);
         }
         assert!(names.fixed_alloc.is_some() && names.block.is_some());
+        assert!(names.buffer.is_some());
     }
 }
 
