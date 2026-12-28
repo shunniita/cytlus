@@ -79,3 +79,8 @@ fn generated_c_runs_with_fixed_oracles_before_publication() {
 fn fixed_regions_stop_through_the_real_trap_without_indexing_or_arithmetic() {
     run_fixture("lifecycle", [ARRAY, HEAP]);
 }
+
+#[test]
+fn one_body_grows_on_every_source_and_recovers_from_failures() {
+    run_fixture("growth", [ARRAY, HEAP]);
+}

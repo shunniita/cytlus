@@ -34,6 +34,8 @@ pub(crate) struct ArrayNames {
     pub site: Option<String>,
     /// ヒープから得た領域を持つ局所変数。
     pub data: Option<String>,
+    /// 伸長で要素を移す繰り返しの局所変数。
+    pub index: Option<String>,
     pub elements: Vec<ArrayElementNames>,
     pub sites: Vec<FixedSiteNames>,
 }
@@ -43,6 +45,10 @@ impl ArrayNames {
         use NamePosition::{BlockScope, FileScope, Member};
         let mut name =
             |suffix: &str, position| registry.allocate(&format!("cytlus_owned_{suffix}"), position);
+        let on_heap = |leaf| {
+            let mut elements = needs.elements.iter();
+            elements.any(|needs| needs.uses(ArrayLeaf::Heap) && needs.uses(leaf))
+        };
         Self {
             members: (!needs.elements.is_empty()).then(|| ArrayMemberNames {
                 control: name("control", Member),
@@ -51,11 +57,9 @@ impl ArrayNames {
                 active: name("active", Member),
                 live: name("live", Member),
             }),
-            data: needs
-                .elements
-                .iter()
-                .any(|needs| needs.uses(ArrayLeaf::Heap) && needs.uses(ArrayLeaf::Create))
+            data: (on_heap(ArrayLeaf::Create) || on_heap(ArrayLeaf::Resize))
                 .then(|| name("data", BlockScope)),
+            index: on_heap(ArrayLeaf::Resize).then(|| name("index", BlockScope)),
             site: (!needs.sites.is_empty()).then(|| name("site", BlockScope)),
             elements: needs
                 .elements

@@ -233,6 +233,13 @@ fn broken_declarations_stop_at_the_import_with_one_diagnostic() {
             "pub fn fixed<T: Copy>(n: i32)",
         ),
         ("import std;", "import std; fn free() {}"),
+        ("pub fn reserve<T: Copy>", "fn reserve<T: Copy>"),
+        ("pub fn push<T: Copy>", "pub fn push_back<T: Copy>"),
+        ("pub fn clear<T: Copy>", "pub fn clear<T: Copy + Eq>"),
+        (
+            "pub fn clear<T: Copy>(xs: &mut Array<T>)",
+            "pub fn clear<T: Copy>(xs: &mut Array<T>, len: i64)",
+        ),
         ("import std;", "import std; trait Copy {}"),
     ];
     let broken = edits.map(|(from, to)| {
@@ -368,7 +375,10 @@ fn concrete_signatures_are_checked_against_the_declared_operation() {
     let main = "import array; import alloc; import std;
         fn f() -> std.Result<Unit, alloc.Error> {
             let mut a = array.fixed::<i32>(4);
-            let xs = array.create(&mut a, 0)?;
+            let mut xs = array.create(&mut a, 0)?;
+            array.reserve(&mut a, &mut xs, 1)?;
+            array.push(&mut a, &mut xs, 1)?;
+            array.clear(&mut xs);
             array.free(&mut a, xs);
             array.finish(a);
             return std.Result::<Unit, alloc.Error>::Ok(());
@@ -383,7 +393,7 @@ fn concrete_signatures_are_checked_against_the_declared_operation() {
                     declaration: call.target,
                     arguments: call.type_arguments.clone(),
                 };
-                if bindings.leaves.iter().all(|(_, id)| *id != call.target) {
+                if bindings.operations.iter().all(|(_, id)| *id != call.target) {
                     continue;
                 }
                 checked += 1;
@@ -406,13 +416,14 @@ fn concrete_signatures_are_checked_against_the_declared_operation() {
                 poisoned.return_type = ResolvedType::Unknown;
                 assert!(bindings.valid_instance(&key, &poisoned, globals));
             }
-            assert_eq!(checked, 4);
+            // この関数の7件と、`reserve`・`push`・`clear` の本体にある6件。
+            assert_eq!(checked, 13);
         });
     }
 }
 
 #[test]
-fn unfinished_operations_stop_before_the_placeholder_bodies_are_emitted() {
+fn placeholder_bodies_are_never_emitted() {
     let array = format!("{ARRAY}{TOUCH}");
     let compile = |main: &str, profile| {
         let (loaded, std) = load_from(main, [&array, HEAP], profile);
@@ -421,18 +432,16 @@ fn unfinished_operations_stop_before_the_placeholder_bodies_are_emitted() {
     let unused = "fn dead(xs: array.Array<i32>, a: array.Source<i32>) {} fn main() {}";
     let touch = "fn main() { let mut a = array.fixed::<i32>(4);
         match (array.create(&mut a, 1)) {
-            std.Result::Ok(xs) => { let mut ys = xs; array.touch(&mut a, &mut ys, 1); },
+            std.Result::Ok(xs) => { let mut ys = xs; array.touch(&mut a, &mut ys, 1); array.free(&mut a, ys); },
             std.Result::Err(_) => {}
-        } }";
+        } array.finish(a); }";
     for profile in PROFILES {
         assert_eq!(
             compile(&format!("import array; {unused}"), profile),
             compile("import array; fn main() {}", profile)
         );
-        let main = format!("import array; import std; {touch}");
-        let stopped = std::panic::catch_unwind(|| compile(&main, profile)).unwrap_err();
-        let message = stopped.downcast_ref::<String>().unwrap();
-        assert!(message.contains("of `array` is unsupported"), "{message}");
+        let c = compile(&format!("import array; import std; {touch}"), profile);
+        assert!(!c.contains("absent") && !c.contains("capacity == 0"), "{c}");
     }
 }
 

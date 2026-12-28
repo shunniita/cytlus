@@ -139,6 +139,19 @@ fn values_move_and_forgotten_ones_are_not_errors() {
 #[test]
 fn changes_need_a_mutable_place() {
     for parameter in ["xs: array.Array<i32>", "xs: &array.Array<i32>"] {
+        for call in [
+            "array.reserve(&mut a, &mut @xs, 1);",
+            "array.push(&mut a, &mut @xs, 1);",
+            "array.clear(&mut @xs);",
+        ] {
+            rejects(
+                &format!("fn f(a: &mut array.Source<i32>, {parameter}) {{ {call} }}"),
+                "xs",
+                "cannot create mutable reference to immutable place `xs`",
+            );
+        }
+    }
+    for parameter in ["xs: array.Array<i32>", "xs: &array.Array<i32>"] {
         rejects(
             &format!("fn f(a: &mut array.Source<i32>, {parameter}) {{ touch(&mut a, &mut @xs); }}"),
             "xs",

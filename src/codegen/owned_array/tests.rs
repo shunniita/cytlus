@@ -44,7 +44,26 @@ fn bindings(generator: &CodeGenerator<'_>) -> String {
     .iter()
     .map(|(name, value)| format!("#define {name} {value}"))
     .collect();
+    let array = |ty: &ResolvedType| {
+        matches!(ty, ResolvedType::Struct(id)
+            if generator.validated.array_type(*id) == Some((ArrayType::Array, &element)))
+    };
     for (id, function) in generator.validated.defined_functions() {
+        let mut parameters = generator.validated.function_signature(id).params.iter();
+        if generator.validated.is_instance(id)
+            && generator.keep_set.keeps_function(id)
+            && ["reserve", "push", "clear"].contains(&function.name.value.as_str())
+            && parameters.any(|parameter| array(&parameter.ty))
+        {
+            let name = generator.names.function_c_name(id);
+            lines.push(format!("#define ARRAY_{} {name}", function.name.value));
+            if function.name.value == "push" {
+                let signature = generator.format_signature(id, &function.params);
+                let (before, _) = signature.split_once(&format!(" {name}(")).unwrap();
+                let result = before.strip_prefix("static ").unwrap();
+                lines.push(format!("typedef {result} StepResult;"));
+            }
+        }
         let Some((leaf, of)) = generator.validated.array_leaf(id) else {
             continue;
         };
@@ -94,7 +113,7 @@ fn harnessed(source: &str, profile: TargetProfile, overrides: &str, harness: &st
 
 fn with_headers(profile: TargetProfile, overrides: &str, c: &str) -> String {
     format!(
-        "#include <setjmp.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n{overrides}\n#define HOSTED {}\n#define abort harness_abort\nvoid harness_abort(void);\n{c}",
+        "#include <setjmp.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n{overrides}\n#define HOSTED {}\n#define abort harness_abort\nvoid harness_abort(void);\n{c}",
         i32::from(profile == Hosted)
     )
 }
@@ -138,6 +157,40 @@ fn the_heap_is_called_only_for_positive_capacities_that_fit() {
             let c = harnessed(&source, Hosted, &overrides, include_str!("heap.c"));
             check_c(&format!("array-{label}-{width}"), &c, Hosted, true);
         }
+    }
+}
+
+#[test]
+fn growth_doubles_then_fits_and_failures_keep_every_element() {
+    let source = "import array; import alloc; import std;
+        fn cycle(a: &mut array.Source<i32>) -> std.Result<Unit, alloc.Error> {
+            let mut xs = array.create(&mut a, 0)?;
+            defer array.free(&mut a, xs);
+            array.reserve(&mut a, &mut xs, 1)?;
+            array.push(&mut a, &mut xs, 1)?;
+            array.clear(&mut xs);
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }";
+    let fixed = "#[export] fn f() {
+        let mut a = array.fixed::<i32>(10); cycle(&mut a); array.finish(a);
+        let mut b = array.fixed::<i32>(1023); cycle(&mut b); array.finish(b);
+        let mut c = array.fixed::<i32>(1024); cycle(&mut c); array.finish(c);
+    }";
+    let heap =
+        "#[export] fn g() { let mut h = array.heap::<i32>(); cycle(&mut h); array.finish(h); }";
+    for profile in PROFILES {
+        let source = format!("{source} {fixed}");
+        let c = harnessed(&source, profile, "", include_str!("growth.c"));
+        check_c("array-growth-fixed", &c, profile, true);
+    }
+    for (label, body) in [
+        ("heap", heap.to_owned()),
+        ("both", format!("{fixed} {heap}")),
+    ] {
+        let recorder = format!("#define HEAP 1\n{}", include_str!("recorder.c"));
+        let source = format!("{source} {body}");
+        let c = harnessed(&source, Hosted, &recorder, include_str!("growth.c"));
+        check_c(&format!("array-growth-{label}"), &c, Hosted, true);
     }
 }
 
@@ -338,6 +391,9 @@ fn every_element_type_and_every_operation_alone_compile_without_library_calls() 
                 .to_owned(),
         ),
         ("free", absent_array("array.free(&mut a, xs);")),
+        ("reserve", absent_array("let mut ys = xs; array.reserve(&mut a, &mut ys, 2);")),
+        ("push", absent_array("let mut ys = xs; array.push(&mut a, &mut ys, 2);")),
+        ("clear", absent_array("let mut ys = xs; array.clear(&mut ys); array.free(&mut a, ys);")),
     ];
     for profile in PROFILES {
         for (name, body) in &programs {

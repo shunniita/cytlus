@@ -11,17 +11,30 @@ pub(super) use elements::{Locator, violations};
 
 pub(super) const INCONSISTENT: &str = "internal error: inconsistent bundled array declarations";
 
-/// 生成時に本体を差し替える操作の名前と、モジュールの外へ公開するかどうかです。
-const LEAVES: [(ArrayLeaf, &str, bool); 9] = [
-    (ArrayLeaf::Fixed, "fixed", true),
-    (ArrayLeaf::Heap, "heap", true),
-    (ArrayLeaf::Finish, "finish", true),
-    (ArrayLeaf::Create, "create", true),
-    (ArrayLeaf::Check, "check", false),
-    (ArrayLeaf::Resize, "resize", false),
-    (ArrayLeaf::Append, "append", false),
-    (ArrayLeaf::Truncate, "truncate", false),
-    (ArrayLeaf::Free, "free", true),
+/// 宣言を照合する、同梱モジュールの操作です。
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Operation {
+    /// 生成時に本体を差し替える。
+    Leaf(ArrayLeaf),
+    Reserve,
+    Push,
+    Clear,
+}
+
+/// 操作の名前と、モジュールの外へ公開するかどうかです。
+const OPERATIONS: [(Operation, &str, bool); 12] = [
+    (Operation::Leaf(ArrayLeaf::Fixed), "fixed", true),
+    (Operation::Leaf(ArrayLeaf::Heap), "heap", true),
+    (Operation::Leaf(ArrayLeaf::Finish), "finish", true),
+    (Operation::Leaf(ArrayLeaf::Create), "create", true),
+    (Operation::Leaf(ArrayLeaf::Check), "check", false),
+    (Operation::Leaf(ArrayLeaf::Resize), "resize", false),
+    (Operation::Leaf(ArrayLeaf::Append), "append", false),
+    (Operation::Leaf(ArrayLeaf::Truncate), "truncate", false),
+    (Operation::Leaf(ArrayLeaf::Free), "free", true),
+    (Operation::Reserve, "reserve", true),
+    (Operation::Push, "push", true),
+    (Operation::Clear, "clear", true),
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -31,7 +44,7 @@ pub(super) struct ArrayBindings {
     source: NamedTypeDeclId,
     array: NamedTypeDeclId,
     /// freestanding では `heap` が宣言ごと読み込まれない。
-    leaves: Vec<(ArrayLeaf, FunctionId)>,
+    operations: Vec<(Operation, FunctionId)>,
 }
 
 pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
@@ -114,11 +127,11 @@ impl SemanticModel {
     fn array_operation(&self, id: FunctionId) -> Option<ArrayLeaf> {
         // 具体化は宣言と同じ名前の位置を持つので、位置で元の宣言へ対応づける。
         let name = self.signature_spans.get(id.0)?;
-        let leaves = &self.array.as_ref()?.leaves;
-        leaves
-            .iter()
-            .find(|(_, declaration)| self.signature_spans[declaration.0] == *name)
-            .map(|(leaf, _)| *leaf)
+        let mut operations = self.array.as_ref()?.operations.iter();
+        operations.find_map(|(operation, declaration)| match operation {
+            Operation::Leaf(leaf) if self.signature_spans[declaration.0] == *name => Some(*leaf),
+            _ => None,
+        })
     }
 
     pub(super) fn creates_array_region(&self, id: FunctionId) -> bool {
@@ -155,7 +168,8 @@ impl ArrayBindings {
     }
 
     pub(super) fn creates_fixed(&self, id: FunctionId) -> bool {
-        self.leaves.contains(&(ArrayLeaf::Fixed, id))
+        self.operations
+            .contains(&(Operation::Leaf(ArrayLeaf::Fixed), id))
     }
 
     /// 宣言上のフィールドは要素の大きさを持つので、生成する表現が必ず占めるバイト数を別に決めます。
@@ -182,13 +196,13 @@ impl ArrayBindings {
             std: import("std")?,
             source: resolve_type(program, module, "Source")?,
             array: resolve_type(program, module, "Array")?,
-            leaves: Vec::with_capacity(LEAVES.len()),
+            operations: Vec::with_capacity(OPERATIONS.len()),
         };
-        for (leaf, name, public) in LEAVES {
+        for (operation, name, public) in OPERATIONS {
             let declared = |f: &crate::ast::FunctionDef| {
                 f.module == module && f.owner == FunctionOwner::TopLevel && f.name.value == name
             };
-            if leaf == ArrayLeaf::Heap && !hosted {
+            if operation == Operation::Leaf(ArrayLeaf::Heap) && !hosted {
                 continue;
             }
             let (index, function) = unique(
@@ -204,16 +218,16 @@ impl ArrayBindings {
                 || function.callback.is_some()
                 || !globals.function_names.iter().any(|(_, known)| *known == id)
                 || !requires_only_copy(function, globals)
-                || !bindings.declares(leaf, id, globals)
+                || !bindings.declares(operation, id, globals)
             {
                 return None;
             }
-            bindings.leaves.push((leaf, id));
+            bindings.operations.push((operation, id));
         }
         Some(bindings)
     }
 
-    fn declares(&self, leaf: ArrayLeaf, id: FunctionId, globals: &ResolvedGlobals) -> bool {
+    fn declares(&self, operation: Operation, id: FunctionId, globals: &ResolvedGlobals) -> bool {
         // 具体化の作業表では汎用宣言の署名が Unknown になる。具体化した署名は `valid_instance` で照合する。
         if globals.source_types.concrete_check {
             return true;
@@ -222,13 +236,13 @@ impl ArrayBindings {
             declaration: id,
             index: 0,
         };
-        let expected = self.signature(leaf, &element, globals);
+        let expected = self.signature(operation, &element, globals);
         expected.is_some() && expected.as_ref() == globals.signatures.get(id.0)
     }
 
     fn signature(
         &self,
-        leaf: ArrayLeaf,
+        operation: Operation,
         element: &ResolvedType,
         globals: &ResolvedGlobals,
     ) -> Option<FunctionSignature> {
@@ -238,19 +252,20 @@ impl ArrayBindings {
         let array = || globals.array_struct(self.array, element);
         let size = primitive_type("i64")?;
         let unit = ResolvedType::Unit;
-        let (params, return_type) = match leaf {
-            ArrayLeaf::Fixed => (vec![(size, Value)], source()?),
-            ArrayLeaf::Heap => (Vec::new(), source()?),
-            ArrayLeaf::Finish => (vec![(source()?, Value)], unit),
-            ArrayLeaf::Create => {
-                let error = globals.alloc.as_ref()?.error;
-                let result = io::result_of(globals, self.std, array()?, error)?;
-                (
-                    vec![(source()?, Reference(Mutable)), (size, Value)],
-                    ResolvedType::Enum(result),
-                )
-            }
-            ArrayLeaf::Check => (
+        let result = |ok| {
+            let error = globals.alloc.as_ref()?.error;
+            let result = io::result_of(globals, self.std, ok, error)?;
+            Some(ResolvedType::Enum(result))
+        };
+        let (params, return_type) = match operation {
+            Operation::Leaf(ArrayLeaf::Fixed) => (vec![(size, Value)], source()?),
+            Operation::Leaf(ArrayLeaf::Heap) => (Vec::new(), source()?),
+            Operation::Leaf(ArrayLeaf::Finish) => (vec![(source()?, Value)], unit),
+            Operation::Leaf(ArrayLeaf::Create) => (
+                vec![(source()?, Reference(Mutable)), (size, Value)],
+                result(array()?)?,
+            ),
+            Operation::Leaf(ArrayLeaf::Check) => (
                 vec![
                     (source()?, Reference(Shared)),
                     (array()?, Reference(Shared)),
@@ -258,19 +273,36 @@ impl ArrayBindings {
                 ],
                 unit,
             ),
-            ArrayLeaf::Resize => (
+            Operation::Leaf(ArrayLeaf::Resize) => (
                 vec![(array()?, Reference(Mutable)), (size, Value)],
                 ResolvedType::Bool,
             ),
-            ArrayLeaf::Append => (
+            Operation::Leaf(ArrayLeaf::Append) => (
                 vec![(array()?, Reference(Mutable)), (element.clone(), Value)],
                 unit,
             ),
-            ArrayLeaf::Truncate => (vec![(array()?, Reference(Mutable)), (size, Value)], unit),
-            ArrayLeaf::Free => (
+            Operation::Leaf(ArrayLeaf::Truncate) => {
+                (vec![(array()?, Reference(Mutable)), (size, Value)], unit)
+            }
+            Operation::Leaf(ArrayLeaf::Free) => (
                 vec![(source()?, Reference(Mutable)), (array()?, Value)],
                 unit,
             ),
+            Operation::Reserve | Operation::Push => {
+                let last = match operation {
+                    Operation::Push => element.clone(),
+                    _ => size,
+                };
+                (
+                    vec![
+                        (source()?, Reference(Mutable)),
+                        (array()?, Reference(Mutable)),
+                        (last, Value),
+                    ],
+                    result(unit)?,
+                )
+            }
+            Operation::Clear => (vec![(array()?, Reference(Mutable))], unit),
         };
         Some(FunctionSignature {
             params: params
@@ -287,7 +319,8 @@ impl ArrayBindings {
         signature: &FunctionSignature,
         globals: &ResolvedGlobals,
     ) -> bool {
-        let Some(&(leaf, _)) = self.leaves.iter().find(|(_, id)| *id == key.declaration) else {
+        let mut operations = self.operations.iter();
+        let Some(&(operation, _)) = operations.find(|(_, id)| *id == key.declaration) else {
             return true;
         };
         // 要素型そのものの誤りは別に診断済みで、宣言の食い違いではない。
@@ -296,7 +329,7 @@ impl ArrayBindings {
         let [element] = key.arguments.as_slice() else {
             return false;
         };
-        poisoned || self.signature(leaf, element, globals).as_ref() == Some(signature)
+        poisoned || self.signature(operation, element, globals).as_ref() == Some(signature)
     }
 }
 

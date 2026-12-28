@@ -220,6 +220,43 @@ impl CodeGenerator<'_> {
         Some(lines)
     }
 
+    fn array_resize_body(
+        &self,
+        element: &ResolvedType,
+        [xs, count]: [&str; 2],
+    ) -> Option<Vec<String>> {
+        let (members, buffer) = (self.array_member_names(), self.buffer_members());
+        let (old, len, capacity) = (&buffer.data, &buffer.len, &members.capacity);
+        let needs = self.array_element_needs(element);
+        let region = format!("{xs}->{}", members.control);
+        let mut heap = Vec::new();
+        if needs.uses(ArrayLeaf::Heap) {
+            let names = &self.names.owned_array;
+            let (data, index) = (names.data.as_ref()?, names.index.as_ref()?);
+            heap.push(format!("{} *{data};", self.c_type(element)));
+            heap.extend(self.array_allocation(element, count, "return false;"));
+            heap.push(format!(
+                "for (int64_t {index} = 0; {index} < {xs}->{len}; {index}++) {{ {data}[{index}] = {xs}->{old}[{index}]; }}"
+            ));
+            // 容量0の配列は静的な1要素を指すので、`free` に渡せない。
+            heap.push(format!(
+                "if ({xs}->{capacity} != 0) {{ free({xs}->{old}); }}"
+            ));
+            heap.push(format!("{xs}->{old} = {data};"));
+            heap.push(format!("{xs}->{capacity} = {count};"));
+            heap.push("return true;".to_owned());
+        }
+        let mut fixed = Vec::new();
+        if needs.fixed_side() {
+            fixed = vec![
+                format!("if ({count} > {region}->{capacity}) {{ return false; }}"),
+                format!("{xs}->{capacity} = {count};"),
+                "return true;".to_owned(),
+            ];
+        }
+        Some(by_source(&region, heap, fixed))
+    }
+
     fn array_body(
         &self,
         id: FunctionId,
@@ -286,8 +323,23 @@ impl CodeGenerator<'_> {
                 ));
                 lines
             }
-            ArrayLeaf::Check | ArrayLeaf::Resize | ArrayLeaf::Append | ArrayLeaf::Truncate => {
-                panic!("internal error: code generation for {leaf:?} of `array` is unsupported")
+            ArrayLeaf::Check => {
+                let (a, xs, extra) = (parameter(0)?, parameter(1)?, parameter(2)?);
+                vec![format!(
+                    "if ({xs}->{control} != {a}->{control} || {extra} < 0) {{ {trap}(); }}"
+                )]
+            }
+            ArrayLeaf::Resize => self.array_resize_body(element, [parameter(0)?, parameter(1)?])?,
+            ArrayLeaf::Append => {
+                let (xs, value, buffer) = (parameter(0)?, parameter(1)?, self.buffer_members());
+                vec![
+                    format!("{xs}->{}[{xs}->{}] = {value};", buffer.data, buffer.len),
+                    format!("{xs}->{} += 1;", buffer.len),
+                ]
+            }
+            ArrayLeaf::Truncate => {
+                let len = &self.buffer_members().len;
+                vec![format!("{}->{len} = {};", parameter(0)?, parameter(1)?)]
             }
         })
     }

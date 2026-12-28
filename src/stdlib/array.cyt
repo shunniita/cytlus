@@ -27,3 +27,28 @@ fn append<T: Copy>(xs: &mut Array<T>, value: T) { value; }
 fn truncate<T: Copy>(xs: &mut Array<T>, len: i64) { len; }
 
 pub fn free<T: Copy>(a: &mut Source<T>, xs: Array<T>) {}
+
+// ここから下の本体は、そのまま C になる。
+pub fn reserve<T: Copy>(a: &mut Source<T>, xs: &mut Array<T>, extra: i64) -> std.Result<Unit, alloc.Error> {
+    // 空きが足りる場合も含め、ほかの判定より先に確保元と増分を照合する。
+    check(&a, &xs, extra);
+    let len = xs.len;
+    let cap = xs.capacity;
+    if extra <= 9223372036854775807 - len {
+        let need = len + extra;
+        if need <= cap { return std.Result::<Unit, alloc.Error>::Ok(()); }
+        if cap <= 4611686018427387903 && cap * 2 > need && resize(&mut xs, cap * 2) {
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        if resize(&mut xs, need) { return std.Result::<Unit, alloc.Error>::Ok(()); }
+    }
+    return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+}
+
+pub fn push<T: Copy>(a: &mut Source<T>, xs: &mut Array<T>, value: T) -> std.Result<Unit, alloc.Error> {
+    reserve(&mut a, &mut xs, 1)?;
+    append(&mut xs, value);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+pub fn clear<T: Copy>(xs: &mut Array<T>) { truncate(&mut xs, 0); }
