@@ -424,7 +424,7 @@ fn every_element_type_and_every_operation_alone_compile_without_library_calls() 
                 struct Pair {{ x: i32, y: f64 }} enum Slot {{ Empty, Full(Pair) }} {body}"
             );
             let c = generate(&source, profile);
-            let mut absent = vec!["malloc", "free(void", "realloc", "memcpy", "absent"];
+            let mut absent = vec!["malloc", " free(", "realloc", "memcpy", "absent"];
             if profile == Freestanding {
                 absent.extend(["stdlib.h", "abort"]);
             }
@@ -545,7 +545,7 @@ fn output_without_an_array_heap_neither_links_nor_mentions_one() {
         for absent in [
             "malloc",
             "realloc",
-            "free(void",
+            " free(",
             "control == 0",
             "control != 0",
         ] {
@@ -559,7 +559,9 @@ fn output_without_an_array_heap_neither_links_nor_mentions_one() {
     let heap = format!(
         "{EVERYTHING} #[export] fn on_heap() {{ let mut h = array.heap::<i32>(); use_all(&mut h); array.finish(h); }}"
     );
-    check_c("array-links-heap", &generate(&heap, Hosted), Hosted, false);
+    let c = generate(&heap, Hosted);
+    assert!(c.contains(" malloc(") && c.contains(" free("), "{c}");
+    check_c("array-links-heap", &c, Hosted, false);
     let symbols = undefined_symbols("array-links-heap", Hosted);
     let found = heap_functions(&symbols);
     assert!(std::env::var("CYTLUS_ALLOCATOR_CC").is_ok() || found.contains(&"malloc"));
