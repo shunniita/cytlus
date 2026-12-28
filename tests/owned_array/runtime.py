@@ -12,7 +12,7 @@ spec.loader.exec_module(runner)
 runner.FIXTURES = HERE / "runtime"
 runner.SUITE_PINS = {
     "foreach": "dad520734e53dad8c2d48458ca9be0392fcb81ef016441cbfdfdecb930c2f223",
-    "generic": "e0098667fa58ea48556c18ae1cb9d34ad4319da5d1894e365d9de38dd9482302",
+    "generic": "cc68ee0a0850036bf03e3139f9f48bac232278f64411753bf17216ce80c00b17",
     "growth": "c34a774c3e62aa09e43282bb4f100ddf7c8e93032ea2a4421549f851bb202c5c",
     "index": "89cfad0d5d0a2c6e4760506a7cdeccd6949bed70a69f7b42f4f37c9dc3add143",
     "lifecycle": "14110cf6235e25694b68b736dca6556f00064ec9c11d5d8dfc1a7ee013edcfd2",

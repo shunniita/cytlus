@@ -6,11 +6,12 @@ extern "C" fn note(value: i64);
 struct Pair { x: i32, y: i32 }
 
 // 確保元を渡すだけの関数を1段はさみ、作成から解放までの全操作を1つの本体で行う。
+// `which` が0なら取り出した値、1なら走査で最後に見た値を返す。どちらも正しければ `first` になる。
 fn forward<T: Copy>(a: &mut array.Source<T>, xs: &mut array.Array<T>, value: T) -> std.Result<Unit, alloc.Error> {
     return array.push(&mut a, &mut xs, value);
 }
 
-fn cycle<T: Copy>(a: &mut array.Source<T>, first: T, second: T) -> std.Result<T, alloc.Error> {
+fn cycle<T: Copy>(a: &mut array.Source<T>, first: T, second: T, which: i64) -> std.Result<T, alloc.Error> {
     let mut xs = array.create(&mut a, 1)?;
     defer array.free(&mut a, xs);
     forward(&mut a, &mut xs, first)?;
@@ -20,14 +21,14 @@ fn cycle<T: Copy>(a: &mut array.Source<T>, first: T, second: T) -> std.Result<T,
     let kept = xs[0];
     xs[0] = xs[1];
     xs[1] = kept;
-    let mut last = kept;
+    let mut last = second;
     for x in xs { last = x; }
     let popped = match (array.pop(&mut xs)) { std.Option::Some(x) => x, std.Option::None() => second };
     array.clear(&mut xs);
     match (array.pop(&mut xs)) { std.Option::Some(_) => { note(-1); }, std.Option::None() => { note(xs.len); } };
     forward(&mut a, &mut xs, popped)?;
     forward(&mut a, &mut xs, last)?;
-    return std.Result::<T, alloc.Error>::Ok(xs[1]);
+    return std.Result::<T, alloc.Error>::Ok(xs[which]);
 }
 
 // 挿入ソート。比較の境界があれば、要素型によらず並べ替えられる。
@@ -62,18 +63,22 @@ fn all(
     a: &mut array.Source<i32>, b: &mut array.Source<f64>, c: &mut array.Source<str>,
     d: &mut array.Source<Pair>, e: &mut array.Source<Unit>, f: &mut array.Source<[u8; 2]>
 ) {
-    note(or(cycle(&mut a, 5, 6), 0) as i64);
+    for i in 0i64..2 { note(or(cycle(&mut a, 5, 6, i), 0) as i64); }
     note(or(sorted(&mut a, 9, -4, 3), 0) as i64);
-    note(if (or(cycle(&mut b, 1.5, 2.5), 0.0) == 1.5) { 1 } else { 0 });
+    for i in 0i64..2 { note(if (or(cycle(&mut b, 1.5, 2.5, i), 0.0) == 1.5) { 1 } else { 0 }); }
     note(if (or(sorted(&mut b, 2.5, 0.5, 1.5), 0.0) == 1.5) { 1 } else { 0 });
-    note(or(cycle(&mut c, "abc", "z"), "").len);
-    let p = or(cycle(&mut d, Pair { x: 1, y: 2 }, Pair { x: 3, y: 4 }), Pair { x: 0, y: 0 });
-    note((p.x * 10 + p.y) as i64);
-    or(cycle(&mut e, (), ()), ());
+    for i in 0i64..2 { note(or(cycle(&mut c, "abc", "z", i), "").len); }
+    for i in 0i64..2 {
+        let p = or(cycle(&mut d, Pair { x: 1, y: 2 }, Pair { x: 3, y: 4 }, i), Pair { x: 0, y: 0 });
+        note((p.x * 10 + p.y) as i64);
+    }
+    or(cycle(&mut e, (), (), 0), ());
     let q: [u8; 2] = [7, 8];
     let r: [u8; 2] = [0, 0];
-    let s = or(cycle(&mut f, q, r), r);
-    note((s[0] as i64) * 10 + (s[1] as i64));
+    for i in 0i64..2 {
+        let s = or(cycle(&mut f, q, r, i), r);
+        note((s[0] as i64) * 10 + (s[1] as i64));
+    }
 }
 
 #[export] fn normal_case() {
