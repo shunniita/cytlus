@@ -21,20 +21,39 @@
 
 ## 既存の試験への影響
 
-試作でライブラリの単体試験2,241件を実行し、2,236件が成功、5件が失敗した。5件はすべて、今回の要件で受理に変わる入力を「拒否」と期待している。
+試作で単体試験2,241件と、影響が見込まれる統合試験3本を実行した。失敗したのは単体試験5件と統合試験3件である。どの試験も複数の入力を持つので、入力ごとに開始版と試作の結果を比べて分類した。
 
-- `builtin_bounds_tests::copy_guarantees_preserve_type_formation_and_concreteness_restrictions`
-- `generic_types::uses::tests::symbolic_slice_binding_and_substitution_preserve_both_access_permissions`
-- `mutable_array_slices::mutable_slice_eligibility_and_readonly_restrictions_are_not_weakened`
-- `iterator_for::tests::declaration_typing_classifies_visited_non_range_sources`
-- `iterator_for::tests::slice_value_diagnostic_is_preserved_alongside_iterator_diagnostics`
+| 試験 | 変わる入力 | 開始版 | 実装後 |
+|---|---|---|---|
+| `builtin_bounds_tests::copy_guarantees_preserve_type_formation_and_concreteness_restrictions` | 6入力のうち `&[T]` の1入力 | 宣言を拒否 | 受理 |
+| `generic_types::uses::tests::symbolic_slice_binding_and_substitution_preserve_both_access_permissions` | `&[U]` と `&mut [U]` の束縛 | 宣言を拒否 | 受理 |
+| `mutable_array_slices::mutable_slice_eligibility_and_readonly_restrictions_are_not_weakened` | `&mut [T]` と `&mut [Box<T>]` | 宣言を拒否 | 受理 |
+| `readonly_array_slices.rs` の `invalid_slice_declarations_report_at_the_declaration` | `&[T]` と `&[Box<T>]` | 宣言を拒否 | 受理 |
+| `unit_type_arguments.rs` の `unit_storage_keeps_reference_and_function_type_restrictions` | `&[T]` | 宣言を拒否 | 受理 |
+| `readonly_array_slices.rs` の `concrete_calls_cannot_erase_slice_element_parameter_dependencies` | `&[T]` に `[i32; 1]` を渡す呼び出し | 宣言を拒否 | 受理 |
+| 同上 | `&[Box<T>]` と `&[[T; 2]]` に `[i32; 1]` を渡す呼び出し | 宣言を拒否 | 実引数の型の不一致で拒否 |
+| `iterator_for::tests::declaration_typing_classifies_visited_non_range_sources` | スライスの走査を含む1入力 | 8件の診断 | スライスの診断だけが消え、残り7件で拒否 |
+| `iterator_for::tests::slice_value_diagnostic_is_preserved_alongside_iterator_diagnostics` | スライスの走査を含む1入力 | 2件の診断 | スライスの診断だけが消え、残り1件で拒否 |
 
-影響が見込まれる統合試験3本も実行した。`tests/iterator_for.rs` は全9件が成功した。次の3件は、依存する要素型の宣言を拒否と期待しているため失敗した。
+表にない入力の結果は変わらない。たとえば `fn f<T>(x: &[Unit]) {}` は、開始版と同じ位置と文面で拒否する。
 
-- `tests/readonly_array_slices.rs` の `invalid_slice_declarations_report_at_the_declaration` と `concrete_calls_cannot_erase_slice_element_parameter_dependencies`
-- `tests/unit_type_arguments.rs` の `unit_storage_keeps_reference_and_function_type_restrictions`
+## 固定した入力への影響
 
-`tests/` にある `.cyt` 1,273件を、開始版 `c4e7d64`（コンパイラは `1860f99` と同じ）と試作のhosted出力・freestanding出力で1件ずつ比べた。どちらの出力でも、終了値か出力が変わったのは、スライスの走査を拒否する入力 `tests/iterator_for/compat/slice_foreach.cyt` の1件だけだった。この入力の期待値は `tests/iterator_for/compat/inventory.json` にある。ヘッダーの比較、ほかの統合試験、WSLとMSVCは試作では実行していない。
+`tests/owned_array/compat.py --through 7.2` を試作に対して実行した。21,758観測のうち、変わったのは11入力×2出力の22観測だけだった。
+
+| 変化 | 入力 |
+|---|---|
+| 宣言の拒否から受理（8入力） | `&[T]`・`&mut [T]`・`&[Box<T>]`・`&mut [Box<T>]` の未使用の宣言7入力と、`.kiro/specs/owned-array/prototype/generic.cyt` |
+| 走査の拒否から受理（1入力） | `tests/iterator_for/compat/slice_foreach.cyt` |
+| 拒否のまま、スライスの走査の診断だけが消える（2入力） | 上の表の `iterator_for::tests` の2入力 |
+
+`tests/iterator_for/compat/inventory.json` が持つのは入力ファイルのハッシュで、期待する結果ではない。`tests/std_core_functions/compat/inventory.json` はこの目録自体のハッシュも固定している。入力は変わらないので、どちらも書き換えない。
+
+既存の比較の段階機能は、変更後の結果として「受理」だけを扱う。診断が変わる2入力には、変更後の診断の全バイトを固定する種類が要る。
+
+所有配列の比較を固定した後に加わった286入力を既存の収集処理で集め、同じように比べた。変化はなかった。`tests/` の `.cyt` 1,273件も、開始版 `c4e7d64`（コンパイラは `1860f99` と同じ）と試作で比べた。hosted出力とfreestanding出力のどちらでも、変わったのは `slice_foreach.cyt` だけだった。ほかの統合試験、WSL、MSVCは試作では実行していない。
+
+固定した入力に入るのは、試験や文書に書かれたままの入力である。スライスの既存の試験が実行時に組み立てる入力（宣言の前に別の型を足したものや、`&[Box<T>]` を呼び出すもの）は入っていない。これらは Rust 試験が期待値を持つので、上の分類の表で管理する。
 
 ## 検討した案
 
