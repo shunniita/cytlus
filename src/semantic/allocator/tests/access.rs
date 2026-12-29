@@ -1,6 +1,6 @@
 use super::*;
 use crate::types::{
-    BlockAccess, BodyId, BodyOwner, BoundsLength, BoundsSite, EvaluationPlan, EvaluationTempKind,
+    BodyId, BodyOwner, BoundsLength, BoundsSite, BufferAccess, EvaluationPlan, EvaluationTempKind,
 };
 
 mod conflicts;
@@ -405,19 +405,19 @@ fn accesses_and_runtime_checks_are_recorded_in_every_body() {
         let mut concrete = [0, 0];
         for (body, facts) in model.body_analyses.entries() {
             let literal = matches!(body, BodyId::Literal { .. });
-            if facts.block_accesses.is_empty() {
+            if facts.buffer_accesses.is_empty() {
                 continue;
             }
             let mut expected: HashMap<_, _> = elements
                 .iter()
                 .filter(|element| element.3 == literal)
-                .map(|element| (at(element.0), BlockAccess::Element))
+                .map(|element| (at(element.0), BufferAccess::Element))
                 .collect();
             expected.insert(
                 at(if literal { "b.len" } else { "s.block.len" }),
-                BlockAccess::Length,
+                BufferAccess::Length,
             );
-            assert_eq!(facts.block_accesses, expected, "{profile:?} {body:?}");
+            assert_eq!(facts.buffer_accesses, expected, "{profile:?} {body:?}");
             if !matches!(body.owner(), BodyOwner::Concrete(_)) {
                 continue;
             }
@@ -425,8 +425,11 @@ fn accesses_and_runtime_checks_are_recorded_in_every_body() {
             let model = program.body_semantics(body).unwrap();
             for &(text, base, signed, _) in elements.iter().filter(|e| e.3 == literal) {
                 let site = at(text);
-                assert_eq!(program.block_access(body, site), Some(BlockAccess::Element));
-                let length = BoundsLength::Block(Span::new(site.start, site.start + base.len()));
+                assert_eq!(
+                    program.buffer_access(body, site),
+                    Some(BufferAccess::Element)
+                );
+                let length = BoundsLength::Buffer(Span::new(site.start, site.start + base.len()));
                 assert_eq!(
                     model.bounds_site_at(site),
                     Some(&BoundsSite::Runtime { signed, length }),

@@ -48,6 +48,7 @@ Cytlus v0.3.0 では、UTF-8 の文字列を1文字ずつ読み、必要な範�
 | バイト列の初期化 | 実装・ローカル検証済み | `import bytes;` で [`bytes.fill`](docs/LANGUAGE_SPEC.md#バイト列の初期化) を使い、可変バイトスライス `&mut [u8]` を指定した `u8` 値で埋める（hosted・freestanding 両対応） |
 | メモリの確保 | 実装済み | `import alloc;` で、固定領域（hosted・freestanding）かヒープ（hosted）からバイト列を確保する。確保元は引数で渡し、解放は明示する。[使い方](docs/STD.md#メモリの確保) |
 | [所有文字列](docs/STD.md#所有文字列) | 実装済み | `string.String` の作成・容量確保・文字列追加・文字追加・消去・解放。通常の CLI・ライブラリで `import string;` から使える。解放は明示する。 |
+| [所有配列](docs/STD.md#所有配列) | 実装済み | `import array;` で使える `array.Array<T>`。コピーできる要素を後から追加でき、固定領域（hosted・freestanding）かヒープ（hosted）に置く。添字、スライス、`for` で読み書きし、解放は明示する。 |
 | `Option` / `Result` | 実装済み | [`std.Option<T>`と`std.Result<T, E>`](docs/LANGUAGE_SPEC.md#標準optionとresult)を`import std;`なしで使用 |
 | 飽和加減算 | ローカル検証済み | `saturating_add(250u8, 10)` の結果は `255u8`。固定幅整数8型の加減算に使え、定数式と実行時で同じ結果を返す。[上下限で止める飽和加減算](docs/LANGUAGE_SPEC.md#上下限で止める飽和加減算) |
 | `checked_add`、`checked_sub`、`checked_neg`、`checked_mul`、`checked_div`、`checked_rem` | 実装済み（正式承認は保留） | `import std;` なしで[加算](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う加算)、[減算と符号付き整数の符号反転](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う減算と符号反転)、[乗算](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う乗算)、[除算](docs/LANGUAGE_SPEC.md#検査付き除算)、[剰余](docs/LANGUAGE_SPEC.md#検査付き剰余)の結果を `Some(value)` または `None()` で受け取る |
@@ -232,3 +233,30 @@ fn main() -> i32 {
 ```json
 {"profiles": ["hosted", "freestanding"], "exit": 0, "stdout": "", "stderr": ""}
 ```
+
+## 所有配列
+
+`import array;` で使える `array.Array<T>` は、コピーできる要素を後から追加できる配列です。メモリの確保元は操作ごとに引数で渡すので、同じ関数を固定領域でもヒープでも使えます。次のプログラムの終了コードは30です。
+
+<!-- owned-array-example: readme-ja -->
+```cytlus
+import alloc;
+import array;
+
+fn sum_of_squares(a: &mut array.Source<i32>, n: i32) -> std.Result<i32, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    for i in 0..n { array.push(&mut a, &mut xs, i * i)?; }
+    let mut sum = 0;
+    for x in xs { sum += x; }
+    return std.Result::<i32, alloc.Error>::Ok(sum);
+}
+
+fn main() -> i32 {
+    let mut a = array.fixed::<i32>(8);
+    defer array.finish(a);
+    return std.unwrap_or(std.ok(sum_of_squares(&mut a, 5)), -1);
+}
+```
+
+hosted 出力なら、`array.fixed::<i32>(8)` を `array.heap::<i32>()` に替えるとヒープを使います。要素型は `Copy` を満たす必要があります。走査中の配列は変更できないので、書き換えるときは添字で繰り返します。解放しても内容は消えません。[操作と制限](docs/STD.md#所有配列)と[添字・スライス・走査](docs/LANGUAGE_SPEC.md#所有配列)を参照してください。

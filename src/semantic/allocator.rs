@@ -6,9 +6,9 @@ use io::{import_span, plain_enum, unique};
 use typing::{Expectation, TypeResult, TypingContext, TypingOwner};
 
 mod access;
-pub(super) use access::{is_block_length, record_block_access};
+pub(super) use access::{read_only_quantity, record_buffer_access};
 
-const INCONSISTENT: &str = "internal error: inconsistent bundled alloc declarations";
+pub(super) const INCONSISTENT: &str = "internal error: inconsistent bundled alloc declarations";
 
 /// 確保元の型と、その値を得る関数・`alloc`・`resize`・`free` の本体。
 #[derive(Debug, Clone, PartialEq)]
@@ -38,11 +38,13 @@ pub(super) struct AllocBindings {
     heap: Option<AllocSource>,
 }
 
-/// 1つの固定領域。汎用関数の具体化をまたいで、元の呼び出し位置ごとに1つです。
+/// 1つの固定領域。汎用関数の具体化をまたいで、元の呼び出し位置と要素型の組ごとに1つです。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct FixedSite {
     pub(crate) module: ModuleId,
     pub(crate) source: Span,
+    /// `array.fixed::<T>` が返す `Source<T>`。要素型と1対1に対応する。`alloc.fixed` では `None`。
+    pub(crate) owner: Option<StructId>,
     pub(crate) capacity: u64,
 }
 
@@ -66,10 +68,21 @@ pub(super) fn type_fixed_call(
     let Some(ty) = typing::resolve_value(argument, expectation, cx) else {
         return TypeResult::Poisoned;
     };
+    let owner = match &signature.return_type {
+        ResolvedType::Struct(id) if cx.globals.array_type(*id).is_some() => Some(*id),
+        _ => None,
+    };
+    if let Some(id) = owner
+        && owned_array::region_exceeds_limit(id, capacity, cx.globals)
+    {
+        cx.diagnostics.push(object_size_diagnostic(span));
+        return TypeResult::Poisoned;
+    }
     if let TypingOwner::Body(body) = cx.owner {
         let site = FixedSite {
             module: cx.current_module,
             source: call,
+            owner,
             capacity,
         };
         cx.body_analyses
@@ -83,14 +96,6 @@ pub(super) fn type_fixed_call(
 
 pub(super) fn invalid_bindings(program: &Program, module: ModuleId) -> Diagnostic {
     Diagnostic::new(INCONSISTENT, import_span(program, module))
-}
-
-/// 同梱の宣言が壊れていると利用側の参照も連鎖して失敗するため、原因の1件だけを残します。
-pub(super) fn keep_only_inconsistency(diagnostics: &mut Vec<Diagnostic>) {
-    if let Some(index) = diagnostics.iter().position(|d| d.message == INCONSISTENT) {
-        diagnostics.swap(0, index);
-        diagnostics.truncate(1);
-    }
 }
 
 /// 同梱モジュールの外から所有型の内部に触れる操作なら、診断して `true` を返します。
@@ -121,6 +126,10 @@ pub(super) fn report_internal_use(
 }
 
 impl AllocBindings {
+    pub(super) fn has_heap(&self) -> bool {
+        self.heap.is_some()
+    }
+
     pub(super) fn leaf(&self, id: FunctionId) -> Option<AllocLeaf> {
         if id == self.fixed.create {
             Some(AllocLeaf::FixedInit)

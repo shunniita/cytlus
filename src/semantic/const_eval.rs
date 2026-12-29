@@ -76,7 +76,7 @@ pub(super) fn array_length(
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct ConstFacts {
     pub(crate) array_lengths: Arc<ArrayLengths>,
-    /// `alloc.fixed` の引数の位置ごとの容量。診断済みの位置は `None`。
+    /// `alloc.fixed` と `array.fixed` の引数の位置ごとの容量。診断済みの位置は `None`。
     pub(crate) capacities: ArrayLengths,
     pub(crate) index: ConstIndex,
     pub(crate) bodies: Vec<TypedConstBody>,
@@ -90,10 +90,24 @@ pub(crate) struct ConstPreparation {
 
 #[cfg(test)]
 pub(crate) fn prepare(program: &Program) -> ConstPreparation {
-    prepare_with_alloc(program, None)
+    prepare_with_sources(program, None)
 }
 
-pub(crate) fn prepare_with_alloc(program: &Program, alloc: Option<ModuleId>) -> ConstPreparation {
+/// 固定領域を作る関数を持つ同梱モジュールです。
+#[derive(Debug, Clone, Copy, Default)]
+struct FixedModules {
+    alloc: Option<ModuleId>,
+    array: Option<ModuleId>,
+}
+
+pub(crate) fn prepare_with_sources(
+    program: &Program,
+    sources: Option<&crate::source_map::SourceMap>,
+) -> ConstPreparation {
+    let modules = sources.map_or_else(FixedModules::default, |sources| FixedModules {
+        alloc: sources.bundled_alloc_module,
+        array: sources.bundled_array_module,
+    });
     let mut result = ConstPreparation {
         facts: Arc::default(),
         diagnostics: Vec::new(),
@@ -101,7 +115,8 @@ pub(crate) fn prepare_with_alloc(program: &Program, alloc: Option<ModuleId>) -> 
     let no_syntax = ConstSyntax::default();
     let syntax = match &program.const_syntax {
         Some(syntax) => syntax,
-        None if alloc.is_some() => &no_syntax,
+        // 同梱の `array` は必ず `alloc` を読み込む。
+        None if modules.alloc.is_some() => &no_syntax,
         None => {
             let facts = Arc::make_mut(&mut result.facts);
             facts.index = ConstIndex::for_program(program);
@@ -146,7 +161,7 @@ pub(crate) fn prepare_with_alloc(program: &Program, alloc: Option<ModuleId>) -> 
         program,
         syntax,
         &index,
-        alloc,
+        modules,
         &mut budget,
         &mut result.diagnostics,
     );

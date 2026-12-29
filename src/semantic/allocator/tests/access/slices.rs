@@ -352,11 +352,11 @@ fn arguments_and_plans_keep_the_place_and_capture_it_once() {
                 let marked = call_at(&source, text, nth);
                 let site = Span::new(marked.start, marked.end - 1);
                 let base = Span::new(site.start + amp, site.start + amp + base.len());
-                if !facts.block_accesses.contains_key(&site) {
+                if !facts.buffer_accesses.contains_key(&site) {
                     continue;
                 }
                 found[index] += 1;
-                assert_eq!(program.block_access(body, site), Some(BlockAccess::Range));
+                assert_eq!(program.buffer_access(body, site), Some(BufferAccess::Range));
                 let reference = model.reference_argument_at(site).unwrap();
                 assert_eq!(reference.access, access);
                 let fields = usize::from(base.end - base.start > 1);
@@ -367,7 +367,7 @@ fn arguments_and_plans_keep_the_place_and_capture_it_once() {
                     assert_eq!(
                         reference.kind,
                         ReferenceArgumentKind::Subslice {
-                            source: SubsliceSource::Block
+                            source: SubsliceSource::Buffer
                         }
                     );
                     let [
@@ -381,7 +381,7 @@ fn arguments_and_plans_keep_the_place_and_capture_it_once() {
                     assert!(plan.start.operand.end < plan.end.operand.start);
                     TempRole::SubsliceBase
                 } else {
-                    assert_eq!(reference.kind, ReferenceArgumentKind::BlockSlice);
+                    assert_eq!(reference.kind, ReferenceArgumentKind::BufferSlice);
                     let [EvaluationPlan::ReferencePlace { anchors, .. }] = plans else {
                         panic!("{plans:?}");
                     };

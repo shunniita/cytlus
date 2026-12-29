@@ -55,7 +55,7 @@ pub(super) fn check_declarations(
     program: &Program,
     syntax: &ConstSyntax,
     index: &ConstIndex,
-    alloc: Option<ModuleId>,
+    modules: super::FixedModules,
     budget: &mut Budget,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> CheckedDeclarations {
@@ -65,7 +65,7 @@ pub(super) fn check_declarations(
     let super::uses::Sites {
         lengths: sites,
         capacities: capacity_sites,
-    } = super::uses::collect_sites(program, syntax, &index.type_impl_headers, alloc);
+    } = super::uses::collect_sites(program, syntax, &index.type_impl_headers, modules);
     let mut capacities = super::ArrayLengths::new();
     let no_shadows = HashSet::new();
     let mut roots: Vec<_> = index

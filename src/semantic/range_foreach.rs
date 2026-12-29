@@ -103,6 +103,9 @@ fn check_header(
         {
             ResolvedType::Char
         }
+        Some(ty) if globals.is_owned_array(ty) => {
+            globals.buffer_element(ty).expect("an array has an element")
+        }
         Some(ty) => ty.clone(),
         None => ResolvedType::Unknown,
     };
@@ -156,10 +159,15 @@ fn array_type(
     cx: &mut typing::TypingContext<'_>,
 ) -> Option<ResolvedType> {
     let ty = ty?;
-    if cx.globals.is_owned_string(&ty) {
+    let owned = if cx.globals.is_owned_string(&ty) {
+        Some("string.String")
+    } else {
+        cx.globals.is_owned_array(&ty).then_some("array.Array")
+    };
+    if let Some(name) = owned {
         if cx.references.place_path(expression).is_none() {
             cx.diagnostics.push(Diagnostic::new(
-                "bind the `string.String` to a variable before iterating over it",
+                format!("bind the `{name}` to a variable before iterating over it"),
                 expression.span(),
             ));
             return None;

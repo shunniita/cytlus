@@ -68,11 +68,13 @@ impl CodeGenerator<'_> {
             ref ty,
             snapshot,
             index,
+        }
+        | ForEachSourcePlan::Buffer {
+            ref ty,
+            snapshot,
+            index,
         } = plan.source
         {
-            let crate::types::ResolvedType::Array { length, .. } = ty else {
-                unreachable!("array for-each requires an array type");
-            };
             let ForEachSource::Array { expression } = source else {
                 unreachable!("array plan requires an array source");
             };
@@ -80,6 +82,15 @@ impl CodeGenerator<'_> {
             let snapshot = self.temp_for(snapshot).to_string();
             let index = self.temp_for(index).to_string();
             let binding = self.temp_for(plan.binding.key).to_string();
+            let (length, items) = match ty {
+                crate::types::ResolvedType::Array { length, .. } => {
+                    (length.to_string(), self.names.array_items().to_string())
+                }
+                _ => (
+                    self.block_length(&snapshot),
+                    self.buffer_members().data.clone(),
+                ),
+            };
             let value = in_context(
                 self.evaluate_expression(expression),
                 CExprContext::AssignmentValue,
@@ -91,10 +102,7 @@ impl CodeGenerator<'_> {
                 "for ({index} = 0; {index} < {length}; ++{index}) {{"
             ));
             self.indent_level += 1;
-            self.emit(&format!(
-                "{binding} = {snapshot}.{}[{index}];",
-                self.names.array_items()
-            ));
+            self.emit(&format!("{binding} = {snapshot}.{items}[{index}];"));
             self.emit(&format!("(void){binding};"));
             self.emit_block_body(body);
             let context = self.finish_loop_body();

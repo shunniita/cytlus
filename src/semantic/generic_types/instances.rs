@@ -2,6 +2,7 @@ use super::*;
 use crate::types::{ResolvedPayload, ResolvedVariant, VariantId};
 
 mod provenance;
+pub(in crate::semantic) use provenance::TypeError;
 pub(super) use provenance::{TypeOwner, TypeProvenance};
 mod validation;
 pub(super) use validation::freeze_for_function_check;
@@ -39,8 +40,13 @@ pub(in crate::semantic) struct SourceTypeUses {
     pub(in crate::semantic) bundled_io: Option<ModuleId>,
     pub(in crate::semantic) bundled_alloc: Option<ModuleId>,
     pub(in crate::semantic) bundled_string: Option<ModuleId>,
+    pub(in crate::semantic) bundled_array: Option<ModuleId>,
     pub(in crate::semantic) formats: Option<crate::io_format::SharedFormats>,
     pub(in crate::semantic) entries: Vec<(Span, ResolvedType)>,
+    /// 型宣言に書かれた、型仮引数によらない型。汎用宣言は具体化されなくても含む。
+    pub(in crate::semantic) declared: Vec<(Span, ResolvedType)>,
+    /// `Copy` がないまま `array` の要素になり、診断済みの型仮引数。
+    pub(in crate::semantic) reported_elements: HashSet<ResolvedType>,
     complete: bool,
     pub(in crate::semantic) parameters: Vec<Vec<Identifier>>,
     pub(in crate::semantic) body_ranges: Vec<(Span, FunctionId)>,
@@ -49,11 +55,15 @@ pub(in crate::semantic) struct SourceTypeUses {
     pub(in crate::semantic) invalid_match_guards: HashSet<Span>,
     pub(in crate::semantic) calls: HashMap<Span, GenericCall>,
     pub(in crate::semantic) active: Option<FunctionId>,
-    pub(super) instance_types: std::collections::BTreeMap<FunctionId, Vec<(Span, ResolvedType)>>,
+    pub(in crate::semantic) instance_types:
+        std::collections::BTreeMap<FunctionId, Vec<(Span, ResolvedType)>>,
     pub(super) instance_calls: std::collections::BTreeMap<FunctionId, HashMap<Span, GenericCall>>,
     pub(in crate::semantic) probing_calls: bool,
     pub(in crate::semantic) concrete_check: bool,
     pub(in crate::semantic) argument_sizes: Option<super::functions::FunctionSizeLimits>,
+    /// `array.fixed` の領域の大きさの検査に使う。`argument_sizes` は具体化では空でなければならず、
+    /// 値があると汎用呼び出しの検査経路が変わるので、共有しない。
+    pub(in crate::semantic) fixed_element_sizes: Option<super::functions::FunctionSizeLimits>,
 }
 
 impl SourceTypeUses {
@@ -148,6 +158,7 @@ impl SourceTypeUses {
     pub(super) fn types_mut(&mut self) -> impl Iterator<Item = &mut (Span, ResolvedType)> {
         self.entries
             .iter_mut()
+            .chain(&mut self.declared)
             .chain(self.instance_types.values_mut().flatten())
     }
 }
@@ -345,6 +356,8 @@ impl<'d, 'p> Builder<'d, 'p> {
         }
         for usage in &declarations.closed_uses {
             let ty = builder.resolve_symbolic(&usage.ty, &[], diagnostics);
+            let declared = &mut builder.output.source_uses.declared;
+            declared.push((usage.span, ty.clone()));
             builder.output.closed_uses.push(ClosedTypeUse {
                 ty,
                 span: usage.span,

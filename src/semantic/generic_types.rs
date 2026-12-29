@@ -24,7 +24,7 @@ pub(super) use globals::{
     GlobalInputs, check_globals, collect_function_declarations_with_constants, finish_globals,
 };
 use growth::ExpansionGrowth;
-pub(super) use instances::{ConcreteOrigin, SourceTypeUses, freeze, instantiate};
+pub(super) use instances::{ConcreteOrigin, SourceTypeUses, TypeError, freeze, instantiate};
 pub(super) use uses::requires_instantiation;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -130,7 +130,7 @@ pub enum ReferenceArgumentKind {
     ArraySlice { length: u64 },
     ForwardedSlice,
     SharedSliceReborrow,
-    BlockSlice,
+    BufferSlice,
     StrBytes,
     OwnedStringView,
     OwnedStringBytes,
@@ -143,7 +143,7 @@ pub enum SubsliceSource {
     Slice { access: ReferenceAccess },
     StrBytes,
     OwnedStringBytes,
-    Block,
+    Buffer,
 }
 
 /// 固定長配列型に書かれた要素数です。
@@ -653,6 +653,12 @@ pub enum ForEachSourcePlan {
         snapshot: TempKey,
         index: TempKey,
     },
+    /// 所有する連続領域。要素列ではなく、位置と長さを持つ所有値だけを写す。
+    Buffer {
+        ty: ResolvedType,
+        snapshot: TempKey,
+        index: TempKey,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -1094,7 +1100,7 @@ pub struct BodyAnalysis {
     pub(crate) takes_substring: bool,
     pub(crate) constants: std::collections::HashMap<Span, crate::semantic::const_eval::ConstantUse>,
     pub(crate) fixed_sites: std::collections::HashMap<Span, crate::semantic::FixedSite>,
-    pub(crate) block_accesses: std::collections::HashMap<Span, BlockAccess>,
+    pub(crate) buffer_accesses: std::collections::HashMap<Span, BufferAccess>,
     pub(crate) string_accesses: Vec<(Span, StringAccess)>,
     pub(crate) string_substrings: Vec<(Span, StringSubstring)>,
     pub(crate) string_comparisons: Vec<(Span, StringComparison)>,
@@ -1353,7 +1359,7 @@ pub enum BoundsSite {
 pub enum BoundsLength {
     Fixed(u64),
     Slice(Span),
-    Block(Span),
+    Buffer(Span),
 }
 
 /// 所有文字列の部分借用で順に評価する入力位置です。
@@ -1382,10 +1388,12 @@ impl StringAccess {
     }
 }
 
-/// 同梱の `alloc.Block` の内部に触れる式の種別です。
+/// 所有する連続領域（`alloc.Block` と `array.Array<T>`）の内部に触れる式の種別です。
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub(crate) enum BlockAccess {
+pub(crate) enum BufferAccess {
     Length,
+    /// `array.Array<T>` だけが公開する。
+    Capacity,
     Element,
     Range,
 }
@@ -1413,6 +1421,28 @@ pub(crate) enum AllocLeaf {
     HeapCreate,
     Fixed(AllocOperation),
     Heap(AllocOperation),
+}
+
+/// 生成時に専用の表現へ置き換える、同梱の `array` の型です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum ArrayType {
+    Source,
+    Array,
+}
+
+/// 生成時に本体を置き換える、同梱の `array` の関数です。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum ArrayLeaf {
+    Fixed,
+    Heap,
+    Finish,
+    Create,
+    /// 確保元と増分の照合。
+    Check,
+    Resize,
+    Append,
+    Truncate,
+    Free,
 }
 
 /// 解決済みの構造体フィールドです。

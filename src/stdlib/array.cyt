@@ -1,0 +1,62 @@
+import alloc;
+import std;
+
+// `element` は、要素型への依存を型の並び順と再帰の検査に伝えるためだけに置く。
+// 内部表現はコード生成が差し替える。
+#[move] pub struct Source<T> { element: T }
+#[move] pub struct Array<T> { element: T }
+
+// ここから `free` までの本体は仮のもので、コード生成が差し替える。
+fn absent<T: Copy>() -> Source<T> { return absent::<T>(); }
+
+pub fn fixed<T: Copy>(n: i64) -> Source<T> {
+    n;
+    return absent::<T>();
+}
+
+pub fn finish<T: Copy>(a: Source<T>) {}
+
+pub fn create<T: Copy>(a: &mut Source<T>, capacity: i64) -> std.Result<Array<T>, alloc.Error> {
+    capacity;
+    return std.Result::<Array<T>, alloc.Error>::Err(alloc.Error::OutOfMemory());
+}
+
+fn check<T: Copy>(a: &Source<T>, xs: &Array<T>, extra: i64) { extra; }
+fn resize<T: Copy>(xs: &mut Array<T>, capacity: i64) -> bool { return capacity == 0; }
+fn append<T: Copy>(xs: &mut Array<T>, value: T) { value; }
+fn truncate<T: Copy>(xs: &mut Array<T>, len: i64) { len; }
+
+pub fn free<T: Copy>(a: &mut Source<T>, xs: Array<T>) {}
+
+// ここから下の本体は、そのまま C になる。
+pub fn reserve<T: Copy>(a: &mut Source<T>, xs: &mut Array<T>, extra: i64) -> std.Result<Unit, alloc.Error> {
+    // 空きが足りる場合も含め、ほかの判定より先に確保元と増分を照合する。
+    check(&a, &xs, extra);
+    let len = xs.len;
+    let cap = xs.capacity;
+    if extra <= 9223372036854775807 - len {
+        let need = len + extra;
+        if need <= cap { return std.Result::<Unit, alloc.Error>::Ok(()); }
+        if cap <= 4611686018427387903 && cap * 2 > need && resize(&mut xs, cap * 2) {
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        if resize(&mut xs, need) { return std.Result::<Unit, alloc.Error>::Ok(()); }
+    }
+    return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+}
+
+pub fn push<T: Copy>(a: &mut Source<T>, xs: &mut Array<T>, value: T) -> std.Result<Unit, alloc.Error> {
+    reserve(&mut a, &mut xs, 1)?;
+    append(&mut xs, value);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+pub fn pop<T: Copy>(xs: &mut Array<T>) -> std.Option<T> {
+    let len = xs.len;
+    if len == 0 { return std.Option::<T>::None(); }
+    let last = xs[len - 1];
+    truncate(&mut xs, len - 1);
+    return std.Option::<T>::Some(last);
+}
+
+pub fn clear<T: Copy>(xs: &mut Array<T>) { truncate(&mut xs, 0); }

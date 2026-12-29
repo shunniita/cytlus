@@ -1,0 +1,25 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "0 0 1234 1 4 344 2455 0 210 4655 4 46559 0 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "0 0 1234 1 4 344 2455 0 210 4655 4 46559 0 ", "stderr": ""}
+  },
+  "inside": {
+    "hosted": {"exit": 0, "stdout": "0 2 90 102 2 2 90 90 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "0 2 90 102 2 2 90 90 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "0 3 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "0 3 ", "stderr": "freestanding-handler"}
+  },
+  "reversed": {
+    "hosted": {"exit": 98, "stdout": "2 1 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "2 1 ", "stderr": "freestanding-handler"}
+  },
+  "negative": {
+    "hosted": {"exit": 98, "stdout": "-1 1 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "-1 1 ", "stderr": "freestanding-handler"}
+  },
+  "heap": {
+    "hosted": {"exit": 0, "stdout": "0 0 1234 1 4 344 2455 0 210 4655 4 46559 0 4 4 ", "stderr": ""}
+  }
+}

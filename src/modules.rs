@@ -362,6 +362,18 @@ enum ModuleInput<'a> {
     BundledIo(&'a str),
     BundledAlloc,
     BundledString(&'a str),
+    BundledArray(ArraySource<'a>),
+}
+
+/// 両プロファイル共通の宣言と、hosted だけが続けて読む宣言です。
+type ArraySource<'a> = [&'a str; 2];
+
+/// 試験で差し替える同梱ソースです。
+#[derive(Clone, Copy, Default)]
+struct BundledOverrides<'a> {
+    io: Option<&'a str>,
+    string: Option<&'a str>,
+    array: Option<ArraySource<'a>>,
 }
 
 #[derive(Default)]
@@ -384,6 +396,7 @@ struct Loader<'a> {
     profile: TargetProfile,
     bundled_io_source: &'a str,
     bundled_string_source: &'a str,
+    bundled_array_source: ArraySource<'a>,
     bundled_io_module: Option<ModuleId>,
     bundled_alloc_module: Option<ModuleId>,
     source_map: SourceMap,
@@ -435,6 +448,10 @@ impl<'a> Loader<'a> {
             profile,
             bundled_io_source: include_str!("stdlib/io.cyt"),
             bundled_string_source: include_str!("stdlib/string.cyt"),
+            bundled_array_source: [
+                include_str!("stdlib/array.cyt"),
+                include_str!("stdlib/array_heap.cyt"),
+            ],
             bundled_io_module: None,
             bundled_alloc_module: None,
             source_map: SourceMap::new(),
@@ -476,6 +493,7 @@ impl<'a> Loader<'a> {
             }
             Ok(false) if name == "alloc" => ModuleInput::BundledAlloc,
             Ok(false) if name == "string" => ModuleInput::BundledString(self.bundled_string_source),
+            Ok(false) if name == "array" => ModuleInput::BundledArray(self.bundled_array_source),
             Ok(false) => {
                 let path = self.sources.module_display_path(self.root_dir, &file_name);
                 self.diagnostics.push(Diagnostic::new(
@@ -529,6 +547,7 @@ impl<'a> Loader<'a> {
             ModuleInput::BundledIo(_) => (BUNDLED_IO_PATH, BUNDLED_IO_PATH),
             ModuleInput::BundledAlloc => ("/stdlib/alloc.cyt", "/stdlib/alloc.cyt"),
             ModuleInput::BundledString(_) => ("/stdlib/string.cyt", "/stdlib/string.cyt"),
+            ModuleInput::BundledArray(_) => ("/stdlib/array.cyt", "/stdlib/array.cyt"),
         };
 
         // 循環 import: 現在探索中の経路に同一ファイルが存在する場合は循環として報告する
@@ -588,6 +607,8 @@ impl<'a> Loader<'a> {
             self.bundled_alloc_module = Some(mod_id);
         } else if matches!(input, ModuleInput::BundledString(_)) {
             self.source_map.bundled_string_module = Some(mod_id);
+        } else if matches!(input, ModuleInput::BundledArray(_)) {
+            self.source_map.bundled_array_module = Some(mod_id);
         }
         self.loaded_order.push(file_name.to_string());
         self.active_chain.push(ActiveModule {
@@ -612,6 +633,13 @@ impl<'a> Loader<'a> {
             ModuleInput::File(name) => name,
             ModuleInput::BundledString(source) => {
                 return Some((source.to_owned(), "<cytlus:string>".to_owned()));
+            }
+            ModuleInput::BundledArray([common, hosted]) => {
+                let source = match self.profile {
+                    TargetProfile::Hosted => format!("{common}{hosted}"),
+                    TargetProfile::Freestanding => common.to_owned(),
+                };
+                return Some((source, "<cytlus:array>".to_owned()));
             }
             ModuleInput::BundledIo(source) => {
                 return Some((source.to_owned(), BUNDLED_IO_PATH.to_owned()));
@@ -828,13 +856,19 @@ impl<'a> Loader<'a> {
                 .direct_imports
                 .contains_key(&(import.module, import.name.token.span))
         });
-        if self.profile == TargetProfile::Freestanding
-            && let Some(alloc) = self.bundled_alloc_module
-        {
-            let aliases = crate::io_format::io_aliases(&program, alloc);
+        if self.profile == TargetProfile::Freestanding {
+            let hosted_only: [(_, &[&str]); 2] = [
+                (self.bundled_alloc_module, &["heap", "Heap"]),
+                (self.source_map.bundled_array_module, &["heap"]),
+            ];
             self.diagnostics.extend(
-                references::heap_references(&program, &aliases)
+                hosted_only
                     .into_iter()
+                    .filter_map(|(module, members)| Some((module?, members)))
+                    .flat_map(|(module, members)| {
+                        let aliases = crate::io_format::io_aliases(&program, module);
+                        references::member_references(&program, &aliases, members)
+                    })
                     .map(|(span, name)| {
                         Diagnostic::new(
                             format!("`{name}` is not available in freestanding output"),
@@ -907,8 +941,32 @@ pub(crate) fn resolve_with_test_string(
             replay,
             true,
             profile,
-            None,
-            Some(string_source),
+            BundledOverrides {
+                string: Some(string_source),
+                ..Default::default()
+            },
+        )
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn resolve_with_test_array(
+    root_path: &str,
+    sources: &dyn ModuleSource,
+    profile: TargetProfile,
+    array_source: ArraySource<'_>,
+) -> Result<(LoadedProgram, Option<BundledStd>), ProgramFailure> {
+    crate::iterator_syntax::resolve_syntax(|replay| {
+        load_provisional_iterators_with_check(
+            root_path,
+            sources,
+            replay,
+            true,
+            profile,
+            BundledOverrides {
+                array: Some(array_source),
+                ..Default::default()
+            },
         )
     })
 }
@@ -926,8 +984,10 @@ pub(crate) fn resolve_with_test_io(
             replay,
             true,
             profile,
-            Some(io_source),
-            None,
+            BundledOverrides {
+                io: Some(io_source),
+                ..Default::default()
+            },
         )
     })
 }
@@ -959,7 +1019,14 @@ pub(crate) fn load_provisional_iterators(
     replay: &Replays,
     profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, true, profile, None, None)
+    load_provisional_iterators_with_check(
+        root_path,
+        sources,
+        replay,
+        true,
+        profile,
+        BundledOverrides::default(),
+    )
 }
 
 pub(crate) fn load_provisional_iterators_without_local_std_check(
@@ -968,7 +1035,14 @@ pub(crate) fn load_provisional_iterators_without_local_std_check(
     replay: &Replays,
     profile: TargetProfile,
 ) -> ProvisionalSyntax {
-    load_provisional_iterators_with_check(root_path, sources, replay, false, profile, None, None)
+    load_provisional_iterators_with_check(
+        root_path,
+        sources,
+        replay,
+        false,
+        profile,
+        BundledOverrides::default(),
+    )
 }
 
 fn load_provisional_iterators_with_check(
@@ -977,8 +1051,7 @@ fn load_provisional_iterators_with_check(
     replay: &Replays,
     check_local_std: bool,
     profile: TargetProfile,
-    bundled_io_source: Option<&str>,
-    bundled_string_source: Option<&str>,
+    bundled: BundledOverrides<'_>,
 ) -> ProvisionalSyntax {
     let (root_dir, root_file_name) = sources.split_root_path(root_path);
     let mut loader = Loader::with_local_std_check(
@@ -989,11 +1062,14 @@ fn load_provisional_iterators_with_check(
         check_local_std,
         profile,
     );
-    if let Some(source) = bundled_string_source {
+    if let Some(source) = bundled.string {
         loader.bundled_string_source = source;
     }
-    if let Some(source) = bundled_io_source {
+    if let Some(source) = bundled.io {
         loader.bundled_io_source = source;
+    }
+    if let Some(source) = bundled.array {
+        loader.bundled_array_source = source;
     }
     let (mut loaded, bundled_std, matches) = loader.load_syntax(root_file_name);
     if loader.diagnostics.is_empty() || !loader.iterator_candidates.is_empty() {
@@ -1854,3 +1930,6 @@ mod substr_error_tests;
 
 #[cfg(test)]
 mod owned_string_tests;
+
+#[cfg(test)]
+mod owned_array_tests;

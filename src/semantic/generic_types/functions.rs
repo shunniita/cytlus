@@ -222,6 +222,7 @@ pub(in crate::semantic) fn type_declaration_bodies(
     builder.output.source_uses.bundled_io = iterator_check.bundled_io();
     builder.output.source_uses.bundled_alloc = iterator_check.bundled_alloc();
     builder.output.source_uses.bundled_string = iterator_check.bundled_string();
+    builder.output.source_uses.bundled_array = iterator_check.bundled_array();
     builder.output.source_uses.formats = iterator_check.formats.cloned();
     builder.output.standard_module = checked.map(|checked| checked.standard_module);
     builder.output.provenance.active = Some(instances::TypeOwner::Declaration);
@@ -251,10 +252,19 @@ pub(in crate::semantic) fn type_declaration_bodies(
         inputs.globals.source_types.argument_sizes =
             Some(FunctionSizeLimits::new(&inputs, sizes.clone()));
     }
+    if inputs.globals.array.is_some() {
+        inputs.globals.source_types.fixed_element_sizes =
+            Some(FunctionSizeLimits::new(&inputs, sizes.clone()));
+    }
     let mut signature_errors = SignatureErrors::new();
-    std::mem::take(&mut inputs.provenance).report(|owner, mut error| match owner {
-        instances::TypeOwner::DeferredSignature => {}
-        instances::TypeOwner::CallSignatureAggregate(site) => {
+    let mut elements = Vec::new();
+    std::mem::take(&mut inputs.provenance).report(|owner, error| match (owner, error) {
+        (instances::TypeOwner::DeferredSignature, _) => {}
+        (_, instances::TypeError::Element(element)) => elements.push((owner.clone(), element)),
+        (
+            instances::TypeOwner::CallSignatureAggregate(site),
+            instances::TypeError::Located(mut error),
+        ) => {
             signature_errors
                 .entry(*site)
                 .or_default()
@@ -262,14 +272,59 @@ pub(in crate::semantic) fn type_declaration_bodies(
             error.diagnostic.span = *site;
             diagnostics.push(error);
         }
-        _ => diagnostics.push(error),
+        (_, instances::TypeError::Located(error)) => diagnostics.push(error),
     });
+    report_elements(
+        program,
+        &mut inputs,
+        elements,
+        &mut signature_errors,
+        &mut diagnostics,
+    );
     let bodies = check_bodies(program, &mut inputs, &checking, &mut diagnostics);
     let aggregates = std::mem::take(&mut inputs.declarations.aggregate_uses);
     diagnostics.extend(aggregates.into_iter().filter_map(|(span, ty)| {
         aggregate_size_exceeds_limit(&ty, &sizes).then(|| object_size_diagnostic(span))
     }));
     (bodies, inputs, diagnostics, signature_errors)
+}
+
+/// 要素型の違反を報告します。型仮引数の境界不足は、型仮引数ごとに1件だけです。
+fn report_elements(
+    program: &Program,
+    inputs: &mut GlobalInputs,
+    elements: Vec<(instances::TypeOwner, ResolvedType)>,
+    signature_errors: &mut SignatureErrors,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let globals = &inputs.globals;
+    let locator = owned_array::Locator { program, globals };
+    let mut parameters = HashSet::new();
+    let mut reported = HashSet::new();
+    for (owner, element) in elements {
+        let site = match owner {
+            instances::TypeOwner::Call(site) => Some(site),
+            _ => None,
+        };
+        let mut calls = globals.source_types.calls.values();
+        let call = calls.find(|call| Some(call.explicit_span) == site);
+        // 同じ呼び出しを具体化したときに、同じ違反をもう一度報告しない。
+        if let Some(call) = call {
+            let repeated = locator.in_function(call.target, &call.signature, &[], &element);
+            let site = call.explicit_span;
+            signature_errors.entry(site).or_default().push(repeated);
+        }
+        let error = match (&element, call) {
+            (ResolvedType::OpaqueParameter { .. }, _) => {
+                let error = locator.in_declarations(&element, site);
+                parameters.insert(element).then_some(error)
+            }
+            (_, Some(call)) => locator.in_call(call, &element),
+            (_, None) => Some(locator.in_declarations(&element, site)),
+        };
+        diagnostics.extend(error.filter(|error| reported.insert(error.key())));
+    }
+    inputs.globals.source_types.reported_elements = parameters;
 }
 
 fn has_builtin_bounds(program: &Program, globals: &ResolvedGlobals) -> bool {

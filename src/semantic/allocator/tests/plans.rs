@@ -2,7 +2,7 @@ use super::*;
 use crate::cnames::CNames;
 use crate::codegen::CodeGenerator;
 use crate::reachability::{AllocNeeds, KeepSet};
-use crate::types::{BlockAccess, BodyId, BoundsLength, BoundsSite};
+use crate::types::{BodyId, BoundsLength, BoundsSite, BufferAccess};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 fn needs(loaded: &LoadedProgram) -> AllocNeeds {
@@ -257,6 +257,7 @@ fn names_are_allocated_only_for_needs() {
         assert!(names.fixed_init.is_some() && names.fixed_finish.is_some());
         assert!(names.control.is_some() && names.locals.is_some());
         assert_eq!(names.block, None);
+        assert_eq!(names.buffer, None);
         assert_eq!(names.empty_byte, None);
         assert_eq!(names.fixed_alloc, None);
 
@@ -267,6 +268,7 @@ fn names_are_allocated_only_for_needs() {
             assert_eq!(name.is_some(), hosted);
         }
         assert!(names.fixed_alloc.is_some() && names.block.is_some());
+        assert!(names.buffer.is_some());
     }
 }
 
@@ -359,36 +361,36 @@ fn damaged_plans_stop_before_generation() {
             facts(m, b).calls.extend(calls);
         }),
         ("missing length", |m, b, at| {
-            facts(m, b).block_accesses.remove(&at("b.len"));
+            facts(m, b).buffer_accesses.remove(&at("b.len"));
         }),
         ("missing element", |m, b, at| {
-            facts(m, b).block_accesses.remove(&at("b[0]"));
+            facts(m, b).buffer_accesses.remove(&at("b[0]"));
         }),
         ("missing whole range", |m, b, at| {
-            facts(m, b).block_accesses.remove(&at("&b"));
+            facts(m, b).buffer_accesses.remove(&at("&b"));
         }),
         ("missing partial range", |m, b, at| {
-            facts(m, b).block_accesses.remove(&at("&b[0..1]"));
+            facts(m, b).buffer_accesses.remove(&at("&b[0..1]"));
         }),
         ("length recorded as an element", |m, b, at| {
             facts(m, b)
-                .block_accesses
-                .insert(at("b.len"), BlockAccess::Element);
+                .buffer_accesses
+                .insert(at("b.len"), BufferAccess::Element);
         }),
         ("element recorded as a length", |m, b, at| {
             facts(m, b)
-                .block_accesses
-                .insert(at("b[0]"), BlockAccess::Length);
+                .buffer_accesses
+                .insert(at("b[0]"), BufferAccess::Length);
         }),
         ("range recorded as an element", |m, b, at| {
             facts(m, b)
-                .block_accesses
-                .insert(at("&b[0..1]"), BlockAccess::Element);
+                .buffer_accesses
+                .insert(at("&b[0..1]"), BufferAccess::Element);
         }),
         ("access without an expression", |m, b, at| {
             facts(m, b)
-                .block_accesses
-                .insert(at("read"), BlockAccess::Length);
+                .buffer_accesses
+                .insert(at("read"), BufferAccess::Length);
         }),
         ("missing bounds check", |m, b, at| {
             let site = at("b[0]");

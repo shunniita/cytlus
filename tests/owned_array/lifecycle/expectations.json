@@ -1,0 +1,28 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "1 0 1 1 1 1 0 1 1 1 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "1 0 1 1 1 1 0 1 1 1 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "1 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "1 ", "stderr": "freestanding-handler"}
+  },
+  "reopen": {
+    "hosted": {"exit": 98, "stdout": "1 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "1 ", "stderr": "freestanding-handler"}
+  },
+  "unfinished": {
+    "hosted": {"exit": 98, "stdout": "1 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "1 ", "stderr": "freestanding-handler"}
+  },
+  "foreign": {
+    "hosted": {"exit": 98, "stdout": "1 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "1 ", "stderr": "freestanding-handler"}
+  },
+  "heap": {
+    "hosted": {"exit": 0, "stdout": "0 1 1 0 3 2 1 ", "stderr": ""}
+  },
+  "mixed": {
+    "hosted": {"exit": 98, "stdout": "1 ", "stderr": "hosted-abort"}
+  }
+}

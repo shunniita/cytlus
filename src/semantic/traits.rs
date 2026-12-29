@@ -617,6 +617,12 @@ impl ResolvedGlobals {
                 diagnostics.push(owned_string::invalid_bindings(program, module));
             }
         }
+        if let Some(module) = self.source_types.bundled_array {
+            self.array = owned_array::ArrayBindings::resolve(program, self, module);
+            if self.array.is_none() {
+                diagnostics.push(owned_array::invalid_bindings(program, module));
+            }
+        }
         self.traits.impls = resolve_impls(program, self, move_kinds, diagnostics);
     }
 
@@ -749,7 +755,7 @@ impl ResolvedGlobals {
         }
     }
 
-    fn unshadowed_builtin_bound(
+    pub(super) fn unshadowed_builtin_bound(
         &self,
         module: ModuleId,
         reference: &TraitRef,

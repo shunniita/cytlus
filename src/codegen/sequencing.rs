@@ -677,7 +677,7 @@ impl CodeGenerator<'_> {
             }
             ReferenceArgumentKind::Address => access.address(),
             ReferenceArgumentKind::ForwardedSlice => access.into_expression(),
-            ReferenceArgumentKind::SharedSliceReborrow | ReferenceArgumentKind::BlockSlice => {
+            ReferenceArgumentKind::SharedSliceReborrow | ReferenceArgumentKind::BufferSlice => {
                 let place = in_context(
                     access.rooted_tail,
                     CExprContext::Operand {
@@ -688,8 +688,8 @@ impl CodeGenerator<'_> {
                 let descriptor = self.names.slice_type(&reference.ty);
                 let (data, len) = self.names.slice_members();
                 let (source_data, source_len) = match reference.kind {
-                    ReferenceArgumentKind::BlockSlice => (
-                        self.block_members().data.as_str(),
+                    ReferenceArgumentKind::BufferSlice => (
+                        self.buffer_members().data.as_str(),
                         self.block_length(&place),
                     ),
                     _ => (data, format!("{place}.{len}")),

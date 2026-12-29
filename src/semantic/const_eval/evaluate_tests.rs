@@ -36,7 +36,7 @@ fn checked(source: &str) -> (Program, ConstIndex, Vec<TypedConstBody>) {
         &program,
         program.const_syntax.as_ref().unwrap(),
         &index,
-        None,
+        Default::default(),
         &mut Budget::default(),
         &mut errors,
     )
@@ -98,7 +98,7 @@ fn saturating_operations_charge_both_children_and_the_binary_step() {
                 &program,
                 program.const_syntax.as_ref().unwrap(),
                 &index,
-                None,
+                Default::default(),
                 &mut budget,
                 &mut errors,
             );
@@ -184,7 +184,7 @@ fn array_length_api_keeps_known_invalid_origins_without_secondary_diagnostics() 
             &program,
             program.const_syntax.as_ref().unwrap(),
             &index,
-            None,
+            Default::default(),
             &mut budget,
             &mut errors,
         );
@@ -546,7 +546,7 @@ fn declarations_and_array_roots_share_static_and_dynamic_compilation_budgets() {
         &program,
         program.const_syntax.as_ref().unwrap(),
         &index,
-        None,
+        Default::default(),
         &mut budget,
         &mut errors,
     )
@@ -691,7 +691,7 @@ fn static_node_budget_visits_roots_in_original_source_order() {
         &program,
         program.const_syntax.as_ref().unwrap(),
         &index,
-        None,
+        Default::default(),
         &mut budget,
         &mut errors,
     )

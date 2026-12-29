@@ -38,6 +38,10 @@ impl<'a> Checking<'a> {
         self.sources?.bundled_string_module
     }
 
+    pub(super) fn bundled_array(self) -> Option<ModuleId> {
+        self.sources?.bundled_array_module
+    }
+
     pub(super) fn has_errors(self, module: ModuleId, diagnostics: &[Diagnostic]) -> bool {
         self.sources
             .and_then(|sources| sources.files().get(module.0))
@@ -321,7 +325,7 @@ pub(crate) fn classify_provisional_sources(
     step_sites: &HashSet<usize>,
     formats: Option<&crate::io_format::SharedFormats>,
 ) -> HashMap<usize, SourceClassification> {
-    let preparation = const_eval::prepare_with_alloc(program, sources.bundled_alloc_module);
+    let preparation = const_eval::prepare_with_sources(program, Some(sources));
     let (bodies, _, _, _) = generic_types::type_declaration_bodies(
         program,
         checked,

@@ -1,0 +1,120 @@
+import array;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+extern "C" fn mark(value: i64) -> i64;
+
+struct Pair { x: i32, row: [i32; 2] }
+enum Slot { Empty, Full(str, i64) }
+
+fn read(x: &i32) -> i64 { return x as i64; }
+fn twice(x: &mut i32) { x *= 2; }
+
+fn numbers(a: &mut array.Source<i32>) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 4)?;
+    defer array.free(&mut a, xs);
+    for i in 0i32..3 { array.push(&mut a, &mut xs, i + 5)?; }
+    xs[0] = xs[2u8] * 10;
+    xs[1] += 100;
+    twice(&mut xs[2]);
+    note(read(&xs[0]) + read(&xs[1]) + read(&xs[2]));
+    // 末尾を取り出しても容量は残り、空なら None になる。
+    for i in 0i64..4 {
+        match (array.pop(&mut xs)) {
+            std.Option::Some(x) => { note(x as i64); },
+            std.Option::None() => { note(-1 - i); },
+        };
+    }
+    note(xs.len);
+    note(xs.capacity);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+fn last<T: Copy>(xs: &mut array.Array<T>, fallback: T) -> T {
+    return match (array.pop(&mut xs)) { std.Option::Some(x) => x, std.Option::None() => fallback };
+}
+
+fn texts(a: &mut array.Source<str>, b: &mut array.Source<Slot>) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    array.push(&mut a, &mut xs, "four")?;
+    array.push(&mut a, &mut xs, "")?;
+    xs[1] = "sixsix";
+    note(xs[0].len * 10 + xs[1].len);
+    note(last(&mut xs, "").len);
+    let mut ys = array.create(&mut b, 0)?;
+    defer array.free(&mut b, ys);
+    array.push(&mut b, &mut ys, Slot::Empty())?;
+    array.push(&mut b, &mut ys, Slot::Full("ab", 7))?;
+    match (last(&mut ys, Slot::Empty())) {
+        Slot::Full(s, n) => { note(s.len * 100 + n); },
+        Slot::Empty() => { note(-1); },
+    };
+    match (last(&mut ys, Slot::Full("", 0))) {
+        Slot::Full(_, _) => { note(-1); },
+        Slot::Empty() => { note(ys.len); },
+    };
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+fn nested(a: &mut array.Source<Pair>, b: &mut array.Source<Unit>) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    let row: [i32; 2] = [1, 2];
+    array.push(&mut a, &mut xs, Pair { x: 3, row: row })?;
+    let copy = xs[0];
+    array.push(&mut a, &mut xs, copy)?;
+    xs[1].x += xs[0].row[1];
+    xs[1].row[0] = 9;
+    twice(&mut xs[1].row[1]);
+    note((xs[0].x * 100 + xs[0].row[0] * 10 + xs[0].row[1]) as i64);
+    note((xs[1].x * 100 + xs[1].row[0] * 10 + xs[1].row[1]) as i64);
+    let mut us = array.create(&mut b, 0)?;
+    defer array.free(&mut b, us);
+    array.push(&mut b, &mut us, ())?;
+    array.push(&mut b, &mut us, ())?;
+    us[1] = us[0];
+    last(&mut us, ());
+    note(us.len);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+#[export] fn normal_case() {
+    let mut a = array.fixed::<i32>(4);
+    numbers(&mut a);
+    array.finish(a);
+    let mut b = array.fixed::<str>(2);
+    let mut c = array.fixed::<Slot>(2);
+    texts(&mut b, &mut c);
+    array.finish(b);
+    array.finish(c);
+    let mut d = array.fixed::<Pair>(2);
+    let mut e = array.fixed::<Unit>(2);
+    nested(&mut d, &mut e);
+    array.finish(d);
+    array.finish(e);
+}
+
+fn sink(x: i32, n: i64) { note(n); note(x as i64); }
+
+// 停止した後は、右辺も後続の引数も評価しない。
+fn stop(a: &mut array.Source<i32>, kind: i32, index: i64) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 4)?;
+    defer array.free(&mut a, xs);
+    array.push(&mut a, &mut xs, 1)?;
+    array.push(&mut a, &mut xs, 2)?;
+    if (kind == 0) { sink(xs[mark(index)], mark(91)); }
+    if (kind == 1) { xs[mark(index)] = mark(92) as i32; }
+    if (kind == 2) { xs[mark(index)] += mark(93) as i32; }
+    if (kind == 3) { twice(&mut xs[mark(index)]); }
+    if (kind == 4) { sink(xs[18446744073709551615u64], mark(94)); }
+    if (kind == 5) { array.clear(&mut xs); note(5); sink(xs[0], mark(95)); }
+    note(99);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+#[export] fn stop_case(kind: i32, index: i64) {
+    let mut a = array.fixed::<i32>(4);
+    stop(&mut a, kind, index);
+    array.finish(a);
+}

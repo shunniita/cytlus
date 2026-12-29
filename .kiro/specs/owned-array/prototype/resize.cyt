@@ -1,0 +1,13 @@
+import alloc;
+import std;
+fn check(xs: &[u8], changed: bool) { xs.len; changed; }
+fn resize_now(a: &mut alloc.Fixed, b: &mut alloc.Block) -> bool {
+    return match (a.resize(&mut b, 2)) {
+        std.Result::Ok(_) => true,
+        std.Result::Err(_) => false,
+    };
+}
+fn test(a: &mut alloc.Fixed, b: &mut alloc.Block) {
+    check(&b[0..0], resize_now(&mut a, &mut b));
+}
+#[export] fn root() { }

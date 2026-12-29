@@ -48,6 +48,7 @@ The compiler has a working lexer, parser, semantic analyzer, validated-program b
 | Byte fill | Implemented and locally verified | `import bytes;` provides [`bytes.fill`](docs/LANGUAGE_SPEC.md#バイト列の初期化), which fills a mutable byte slice (`&mut [u8]`) with a `u8` value in hosted and freestanding profiles. |
 | Memory allocation | Implemented | `import alloc;` provides byte buffers from a fixed region (both profiles) or the heap (hosted). Functions take the allocator as an argument, and callers free buffers explicitly. [Allocators](docs/STD.md#メモリの確保) |
 | [Owned strings](docs/STD.md#所有文字列) | Implemented | `string.String` provides create, reserve, push, push_char, clear and free through `import string;` in the CLI and library. Cleanup is explicit. |
+| [Owned arrays](docs/STD.md#所有配列) | Implemented | `import array;` provides `array.Array<T>`, a growable array of copyable elements, on a fixed region (both profiles) or the heap (hosted). Indexing, slices and `for` loops work as with other sequences. Callers free arrays explicitly. |
 | `Option`/`Result` | Implemented | [`std.Option<T>` and `std.Result<T, E>`](docs/LANGUAGE_SPEC.md#標準optionとresult) are available in every file without `import std;` |
 | Saturating addition and subtraction | Locally validated | `saturating_add(250u8, 10)` returns `255u8`. Both operations work in constants and at runtime for all eight fixed-width integer types. [Integer limits and examples](docs/LANGUAGE_SPEC.md#上下限で止める飽和加減算) |
 | `checked_add`, `checked_sub`, `checked_neg`, `checked_mul`, `checked_div`, `checked_rem` | Implemented. Formal approval is pending. | Use without `import std;` for [checked addition](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う加算), [subtraction and signed negation](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う減算と符号反転), [multiplication](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う乗算), [division](docs/LANGUAGE_SPEC.md#検査付き除算), and [remainder](docs/LANGUAGE_SPEC.md#検査付き剰余). A failed check returns `None()`. |
@@ -234,3 +235,30 @@ fn main() -> i32 {
 ```json
 {"profiles": ["hosted", "freestanding"], "exit": 0, "stdout": "", "stderr": ""}
 ```
+
+## Owned arrays
+
+`import array;` provides `array.Array<T>`, a growable array of copyable elements. The caller passes the source of memory to each operation, so the same function runs on a fixed region or on the heap. This program exits with 30.
+
+<!-- owned-array-example: readme -->
+```cytlus
+import alloc;
+import array;
+
+fn sum_of_squares(a: &mut array.Source<i32>, n: i32) -> std.Result<i32, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    for i in 0..n { array.push(&mut a, &mut xs, i * i)?; }
+    let mut sum = 0;
+    for x in xs { sum += x; }
+    return std.Result::<i32, alloc.Error>::Ok(sum);
+}
+
+fn main() -> i32 {
+    let mut a = array.fixed::<i32>(8);
+    defer array.finish(a);
+    return std.unwrap_or(std.ok(sum_of_squares(&mut a, 5)), -1);
+}
+```
+
+In hosted output, replace `array.fixed::<i32>(8)` with `array.heap::<i32>()` to use the heap. Elements must satisfy `Copy`. A loop over an array cannot change that array; use an index loop instead. Freeing does not erase the contents. See the [operations and limits](docs/STD.md#所有配列) and [indexing, slices and loops](docs/LANGUAGE_SPEC.md#所有配列).

@@ -1,0 +1,10 @@
+import alloc;
+fn check(xs: &[u8], code: i32) { xs.len; code; }
+fn release_now(a: &mut alloc.Fixed, b: alloc.Block) -> i32 {
+    a.free(b);
+    return 0;
+}
+fn test(a: &mut alloc.Fixed, b: alloc.Block) {
+    check(&b, release_now(&mut a, b));
+}
+#[export] fn root() { }

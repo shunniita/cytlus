@@ -15,6 +15,7 @@ mod extern_calls;
 mod floats;
 mod io;
 mod iterator_foreach;
+mod owned_array;
 mod owned_string;
 mod propagation;
 mod range_foreach;
@@ -206,7 +207,7 @@ use crate::reachability::KeepSet;
 use crate::semantic::SemanticModel;
 use crate::token::Token;
 use crate::types::{
-    AllocLeaf, ArrayAssignPlan, BitwiseOp, BlockAccess, CallResultPlan, CheckedOp, EvaluationPlan,
+    AllocLeaf, ArrayAssignPlan, BitwiseOp, BufferAccess, CallResultPlan, CheckedOp, EvaluationPlan,
     EvaluationPlanKind, FloatOp, FloatWidth, FunctionId, IntegerEmission, ParameterPassing,
     ResolvedType, StructId, TypeDefinition, WrappingOp,
 };
@@ -568,6 +569,7 @@ impl<'a> CodeGenerator<'a> {
             || self.keep_set.needs_substring != keep_set.needs_substring
             || self.keep_set.io_needs() != keep_set.io_needs()
             || self.keep_set.alloc_needs() != keep_set.alloc_needs()
+            || self.keep_set.array_needs() != keep_set.array_needs()
             || self.validated.has_callables()
             || !self.validated.callback_arguments().is_empty()
             || self.validated.uses_c_int(&keep_set) != self.names.size_fits_uintmax_name().is_some()
@@ -592,6 +594,7 @@ impl<'a> CodeGenerator<'a> {
     /// 生成されたCコードの文字列
     pub fn generate(&mut self) -> String {
         self.keep_set.alloc_needs().check_profile(self.profile);
+        self.keep_set.array_needs().check_profile(self.profile);
         // 取り込むヘッダをプログラムの内容で変えると、拒否する名前の集合が内容依存になる
         for header in creserved::HEADERS {
             if self.profile == TargetProfile::Hosted || header.freestanding {
@@ -727,7 +730,8 @@ impl<'a> CodeGenerator<'a> {
             || string_needs.c_string
             || self.keep_set.owned_string_needs().needs_checked_next_char
             || !self.names.extern_length_checks().is_empty()
-            || self.keep_set.alloc_needs().trap();
+            || self.keep_set.alloc_needs().trap()
+            || self.keep_set.array_needs().trap();
         let trap_name = needs_trap.then(|| self.names.trap().to_string());
 
         let bounds_helpers: Vec<_> = bounds_plans
@@ -885,6 +889,9 @@ impl<'a> CodeGenerator<'a> {
         if let Some(control) = self.alloc_forward_declaration() {
             self.emit(&control);
         }
+        for control in self.array_forward_declarations() {
+            self.emit(&control);
+        }
         if !definitions.is_empty() {
             self.emit("// Struct Definitions");
             for definition in definitions {
@@ -904,6 +911,7 @@ impl<'a> CodeGenerator<'a> {
         self.generate_type_definitions();
         self.emit_helper_section("// Owned String Support", &self.owned_string_view_helper());
         self.emit_helper_section("// Allocator Support", &self.alloc_support());
+        self.emit_helper_section("// Owned Array Support", &self.array_support());
 
         if let Some(slice) = self
             .validated
@@ -1078,6 +1086,11 @@ impl<'a> CodeGenerator<'a> {
     ) -> Vec<String> {
         let name = self.names.struct_c_name(id).to_string();
         let mut lines = vec![format!("typedef struct {name} {{")];
+        if let Some(members) = self.array_members(id, c_type) {
+            lines.extend(members.iter().map(|member| format!("    {member}")));
+            lines.push(format!("}} {name};"));
+            return lines;
+        }
         if self.validated.struct_fields(id).is_empty() {
             // 標準Cには空structが無い。Cytlusのfield集合には加えず、値コピーに使える
             // 完全型として1byteのstorageを持たせる（C互換layoutの保証はしない）。
@@ -1182,6 +1195,8 @@ impl<'a> CodeGenerator<'a> {
         let signature = self.validated.function_signature(func_id);
         let params: Vec<_> = if self.validated.lowers_extern_call(func_id) {
             self.extern_parameter_declarations(func_id, parameters)
+        } else if let Some(site) = self.array_fixed_parameter(func_id) {
+            vec![site]
         } else {
             parameters
                 .iter()
@@ -1291,6 +1306,11 @@ impl<'a> CodeGenerator<'a> {
         }
         if let Some(leaf) = self.validated.alloc_leaf(func_id) {
             self.generate_alloc_body(func_id, &func.params, leaf);
+            return;
+        }
+        if let Some((leaf, element)) = self.validated.array_leaf(func_id) {
+            let element = element.clone();
+            self.generate_array_body(func_id, &func.params, leaf, &element);
             return;
         }
         self.current_body = Some(crate::types::BodyId::Function(
@@ -3216,12 +3236,8 @@ impl<'a> CodeGenerator<'a> {
             member
         } else if self.is_slice_parameter(object) {
             Borrowed(self.names.slice_members().1)
-        } else if self
-            .current_body
-            .and_then(|body| self.validated.block_access(body, access))
-            == Some(BlockAccess::Length)
-        {
-            Borrowed(&self.block_members().len)
+        } else if let Some(member) = self.buffer_quantity_member(access) {
+            Borrowed(member)
         } else if self.body().strings().is_length(access) {
             Borrowed(&self.names.string_names().len)
         } else if member.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -3231,6 +3247,14 @@ impl<'a> CodeGenerator<'a> {
             )
         } else {
             Borrowed(self.names.c_name(member, NamePosition::Member))
+        }
+    }
+
+    fn buffer_quantity_member(&self, access: Span) -> Option<&str> {
+        match self.validated.buffer_access(self.current_body?, access)? {
+            BufferAccess::Length => Some(&self.buffer_members().len),
+            BufferAccess::Capacity => Some(self.array_capacity_member()),
+            BufferAccess::Element | BufferAccess::Range => None,
         }
     }
 

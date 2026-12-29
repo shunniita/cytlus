@@ -25,7 +25,7 @@ impl ValidatedProgram<'_> {
         self.check_string_bytes();
         self.check_string_substrings();
         self.check_string_comparisons();
-        self.check_string_foreach();
+        self.check_owned_foreach();
         if self.owned_string_type().is_none() {
             assert!(
                 self.semantic

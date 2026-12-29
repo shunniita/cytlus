@@ -391,6 +391,7 @@ fn capacities_are_recorded_without_other_constants() {
             let site = FixedSite {
                 module: ModuleId(0),
                 source: at,
+                owner: None,
                 capacity,
             };
             let sites: Vec<_> = fixed_sites(&loaded)
@@ -420,6 +421,7 @@ fn instances_share_the_site_of_their_source_position() {
                     let expected = FixedSite {
                         module: ModuleId(0),
                         source: at,
+                        owner: None,
                         capacity: 8,
                     };
                     assert_eq!(*site, expected);

@@ -67,7 +67,10 @@ fn declaration_inputs(program: &Program) -> GlobalInputs {
         .set_function_scopes(program, &raw);
     let mut inputs = function_check_inputs(program, &declarations, raw, builder, &mut diagnostics);
     function_size_limits(&mut inputs, &mut diagnostics);
-    std::mem::take(&mut inputs.provenance).report(|_, error| diagnostics.push(error));
+    std::mem::take(&mut inputs.provenance).report(|_, error| match error {
+        instances::TypeError::Located(error) => diagnostics.push(error),
+        instances::TypeError::Element(element) => panic!("unexpected element {element:?}"),
+    });
     assert_eq!(diagnostics, []);
     inputs
 }

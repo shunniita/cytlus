@@ -1,0 +1,61 @@
+import alloc;
+import std;
+
+// 設計の公開APIと成長方針を現行コンパイラで動かすための模擬版。
+// 本実装では次の2つの型と「葉」の本体を生成Cへ差し替える。ここでは10要素の固定長配列で代用する。
+#[move] pub struct Source<T> { seed: T, limit: i64, live: bool }
+#[move] pub struct Array<T> { items: [T; 10], len: i64, capacity: i64, moves: i64 }
+
+pub fn mock<T: Copy>(seed: T, limit: i64) -> Source<T> {
+    return Source::<T> { seed: seed, limit: limit, live: false };
+}
+
+// 葉
+pub fn create<T: Copy>(a: &mut Source<T>, capacity: i64) -> std.Result<Array<T>, alloc.Error> {
+    if a.live || capacity > a.limit {
+        return std.Result::<Array<T>, alloc.Error>::Err(alloc.Error::OutOfMemory());
+    }
+    a.live = true;
+    let s = a.seed;
+    let items: [T; 10] = [s, s, s, s, s, s, s, s, s, s];
+    return std.Result::<Array<T>, alloc.Error>::Ok(Array::<T> { items: items, len: 0, capacity: capacity, moves: 0 });
+}
+fn check<T: Copy>(a: &Source<T>, xs: &Array<T>, extra: i64) { a.live; xs.len; extra; }
+fn resize<T: Copy>(a: &mut Source<T>, xs: &mut Array<T>, capacity: i64) -> bool {
+    if capacity > a.limit { return false; }
+    xs.capacity = capacity;
+    xs.moves += 1;
+    return true;
+}
+fn append<T: Copy>(xs: &mut Array<T>, value: T) { xs.items[xs.len] = value; xs.len += 1; }
+fn truncate<T: Copy>(xs: &mut Array<T>, len: i64) { xs.len = len; }
+pub fn free<T: Copy>(a: &mut Source<T>, xs: Array<T>) { xs.len; a.live = false; }
+
+// ここから下は本実装でもCytlusで書く部分
+pub fn reserve<T: Copy>(a: &mut Source<T>, xs: &mut Array<T>, extra: i64) -> std.Result<Unit, alloc.Error> {
+    check(&a, &xs, extra);
+    let len = xs.len;
+    let cap = xs.capacity;
+    if extra <= 9223372036854775807 - len {
+        let need = len + extra;
+        if need <= cap { return std.Result::<Unit, alloc.Error>::Ok(()); }
+        if cap <= 4611686018427387903 && cap * 2 > need && resize(&mut a, &mut xs, cap * 2) {
+            return std.Result::<Unit, alloc.Error>::Ok(());
+        }
+        if resize(&mut a, &mut xs, need) { return std.Result::<Unit, alloc.Error>::Ok(()); }
+    }
+    return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory());
+}
+pub fn push<T: Copy>(a: &mut Source<T>, xs: &mut Array<T>, value: T) -> std.Result<Unit, alloc.Error> {
+    reserve(&mut a, &mut xs, 1)?;
+    append(&mut xs, value);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+pub fn pop<T: Copy>(xs: &mut Array<T>) -> std.Option<T> {
+    let len = xs.len;
+    if len == 0 { return std.Option::<T>::None(); }
+    let last = xs.items[len - 1];
+    truncate(&mut xs, len - 1);
+    return std.Option::<T>::Some(last);
+}
+pub fn clear<T: Copy>(xs: &mut Array<T>) { truncate(&mut xs, 0); }

@@ -1,0 +1,6 @@
+
+#[export] fn heap_case() {
+    let mut h = array.heap::<str>();
+    defer array.finish(h);
+    session(&mut h);
+}

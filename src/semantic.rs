@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 
 // 型の規則は走査から切り出して置きます。走査そのものは本ファイルが持ちます。
 mod allocator;
+mod owned_array;
 mod owned_string;
 pub(crate) use allocator::FixedSite;
 pub(crate) mod associated_paths;
@@ -666,6 +667,7 @@ pub(crate) struct SemanticModel {
     io: Option<io::IoBindings>,
     alloc: Option<allocator::AllocBindings>,
     string: Option<owned_string::StringBindings>,
+    array: Option<owned_array::ArrayBindings>,
     pub(crate) extern_layouts: HashMap<FunctionId, ExternCLayout>,
     extern_arguments: extern_buffers::ExternArgumentTable,
     nullable_opaque_returns: HashMap<FunctionId, NullableOpaqueReturn>,
@@ -816,8 +818,8 @@ impl SemanticModel {
             .filter(|(id, _)| matches!(id.owner(), crate::types::BodyOwner::Concrete(_)))
     }
 
-    /// `alloc.Block` のバイト列をスライスとして貸す引数の位置です。
-    pub(crate) fn block_borrow_sites(&self) -> impl Iterator<Item = Span> {
+    /// 所有する連続領域の要素列をスライスとして貸す引数の位置です。
+    pub(crate) fn buffer_borrow_sites(&self) -> impl Iterator<Item = Span> {
         use crate::types::{ReferenceArgumentKind, SubsliceSource};
         self.references
             .arguments
@@ -825,9 +827,9 @@ impl SemanticModel {
             .filter_map(|(site, _, argument)| {
                 matches!(
                     argument.kind,
-                    ReferenceArgumentKind::BlockSlice
+                    ReferenceArgumentKind::BufferSlice
                         | ReferenceArgumentKind::Subslice {
-                            source: SubsliceSource::Block
+                            source: SubsliceSource::Buffer
                         }
                 )
                 .then_some(*site)
@@ -841,12 +843,13 @@ impl SemanticModel {
         let mut calls = HashSet::new();
         let mut regions = HashMap::new();
         for (body, call, target) in self.body_analyses.direct_calls() {
-            if alloc.creates_fixed(target) {
+            if alloc.creates_fixed(target) || self.creates_array_region(target) {
                 assert!(calls.insert((body, call)), "{INCONSISTENT}");
                 let site = self.fixed_site(body, call).expect(INCONSISTENT);
                 assert_eq!(site.source, call, "{INCONSISTENT}");
-                // 具体化した本体は同じ位置の領域を共有するので、容量も一致する。
-                assert_eq!(*regions.entry(call).or_insert(site), site, "{INCONSISTENT}");
+                // 具体化した本体は同じ位置と要素型の領域を共有するので、容量も一致する。
+                let region = regions.entry((call, site.owner)).or_insert(site);
+                assert_eq!(*region, site, "{INCONSISTENT}");
             }
         }
         let recorded: usize = self
@@ -1238,12 +1241,25 @@ pub(crate) fn analyze_semantics(
     analyze_for_compilation(program, None)
 }
 
+/// 同梱の宣言が壊れていると利用側の参照も連鎖して失敗するため、原因の1件だけを残します。
+fn keep_only_inconsistency(message: &str, diagnostics: &mut Vec<Diagnostic>) {
+    if let Some(index) = diagnostics.iter().position(|d| d.message == message) {
+        diagnostics.swap(0, index);
+        diagnostics.truncate(1);
+    }
+}
+
 fn compilation_errors(
     program: &Program,
     mut diagnostics: Vec<Diagnostic>,
 ) -> Vec<crate::diagnostic::Diagnostic> {
-    allocator::keep_only_inconsistency(&mut diagnostics);
-    owned_string::keep_only_inconsistency(&mut diagnostics);
+    for message in [
+        allocator::INCONSISTENT,
+        owned_string::INCONSISTENT,
+        owned_array::INCONSISTENT,
+    ] {
+        keep_only_inconsistency(message, &mut diagnostics);
+    }
     diagnostics.sort_by_key(|d| (d.span.start, d.span.end));
     traits::suppress_self_copy_errors(program, &mut diagnostics);
     if program.const_syntax.is_some() {
@@ -1290,8 +1306,7 @@ pub(crate) fn analyze_for_compilation_with_sources(
     sources: Option<&crate::source_map::SourceMap>,
     formats: Option<&crate::io_format::SharedFormats>,
 ) -> Result<SemanticModel, Vec<crate::diagnostic::Diagnostic>> {
-    let preparation =
-        const_eval::prepare_with_alloc(program, sources.and_then(|s| s.bundled_alloc_module));
+    let preparation = const_eval::prepare_with_sources(program, sources);
     analyze_prepared_pipeline(
         program,
         checked,
@@ -1325,6 +1340,12 @@ fn analyze_prepared_pipeline(
     mut diagnostics: Vec<Diagnostic>,
     iterator_check: iterator_for::Checking<'_>,
 ) -> Result<SemanticModel, Vec<crate::diagnostic::Diagnostic>> {
+    // 正しい同梱の `array` は汎用関数を持つので、必ず関数の具体化の経路で検査する。
+    if let Some(module) = iterator_check.bundled_array() {
+        return Err(vec![
+            owned_array::invalid_bindings(program, module).diagnostic,
+        ]);
+    }
     if generic_types::requires_instantiation(program) {
         return analyze_generic_semantics(program, checked, facts, diagnostics, iterator_check);
     }
@@ -1493,8 +1514,7 @@ pub(crate) fn analyze_function_instances_with_sources(
     formats: Option<&crate::io_format::SharedFormats>,
     switched_by_bundled_std: bool,
 ) -> Result<FunctionInstances, Vec<crate::diagnostic::Diagnostic>> {
-    let preparation =
-        const_eval::prepare_with_alloc(program, sources.and_then(|s| s.bundled_alloc_module));
+    let preparation = const_eval::prepare_with_sources(program, sources);
     analyze_prepared_function_instances(
         program,
         checked,
@@ -1795,6 +1815,7 @@ fn build_body_model(
         io: globals.io,
         alloc: globals.alloc,
         string: globals.string,
+        array: globals.array,
         extern_layouts: globals.extern_layouts,
         extern_arguments: Default::default(),
         nullable_opaque_returns: globals.nullable_opaque_returns,
@@ -1933,9 +1954,13 @@ fn measure_named_sizes(
                     .alloc
                     .as_ref()
                     .map_or(1, |alloc| alloc.size_lower_bound(id));
-                let size =
-                    object_field_sum(schema.fields.iter().map(|field| &field.ty), &named_sizes)
-                        .map(|sum| sum.max(minimum));
+                let size = match globals.array_type(id) {
+                    Some((kind, _)) => Some(owned_array::ArrayBindings::size_lower_bound(kind)),
+                    None => {
+                        object_field_sum(schema.fields.iter().map(|field| &field.ty), &named_sizes)
+                            .map(|sum| sum.max(minimum))
+                    }
+                };
                 (schema.name_span, size)
             }
             NamedTypeId::Enum(id) => {
@@ -2467,6 +2492,7 @@ struct TypeDeclarationInfo {
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) struct ResolvedGlobals {
     string: Option<owned_string::StringBindings>,
+    array: Option<owned_array::ArrayBindings>,
     io: Option<io::IoBindings>,
     alloc: Option<allocator::AllocBindings>,
     callback_functions: HashSet<FunctionId>,
@@ -3206,6 +3232,7 @@ fn resolve_globals(
 
     let mut globals = ResolvedGlobals {
         string: None,
+        array: None,
         io: None,
         alloc: None,
         callback_functions: c_callbacks::definition_ids(&raw.raw_signatures),
@@ -4754,6 +4781,7 @@ fn record_used_type(used_types: &mut Vec<ResolvedType>, ty: &ResolvedType) {
 fn constant_typing_globals(program: &Program, index: &const_eval::ConstIndex) -> ResolvedGlobals {
     ResolvedGlobals {
         string: None,
+        array: None,
         io: None,
         alloc: None,
         callback_functions: HashSet::new(),

@@ -121,9 +121,14 @@ def read_examples(document, settings):
     owned_bytes = re.findall(r'^<!-- owned-string-example: bytes -->\n```cytlus$', text, re.M)
     require(len(owned_bytes) == text.count('<!-- owned-string-example:') == int(settings is std_examples),
             'expected the owned string bytes example only in STD.md')
+    # owned-array-example blocks need release checks and C callers, so tests/owned_array/docs.py owns them.
+    owned_arrays = re.findall(r'^<!-- owned-array-example: [a-z-]+ -->\n```cytlus$', text, re.M)
+    require(len(owned_arrays) == text.count('<!-- owned-array-example:')
+            and bool(owned_arrays) == (settings is std_examples),
+            'expected marked owned array examples only in STD.md')
     require(examples and len(examples) == len(blocks) == text.count('<!-- traits-example:')
             == len(re.findall(r'^```cytlus\b', text, re.M)) - text.count('<!-- io-example:')
-            - text.count('<!-- allocator-example:') - len(owned_bytes),
+            - text.count('<!-- allocator-example:') - len(owned_bytes) - len(owned_arrays),
             'expected one unique traits-example marker for each Cytlus block')
     require(all(name.startswith(settings.marker_prefix) for name in blocks),
             f'{document.name}: each example ID must begin with {settings.marker_prefix}')

@@ -1,0 +1,79 @@
+import alloc;
+import std;
+
+struct Row { key: i32, value: f64 }
+
+fn inc(x: &mut i32) { x += 3; }
+fn correct_all(samples: &mut [i32]) {
+    for i in 0..samples.len { inc(&mut samples[i]); }
+}
+fn sum_i(xs: &[i32]) -> i32 {
+    let mut s: i32 = 0;
+    for i in 0..xs.len { s += xs[i]; }
+    return s;
+}
+fn add_f(xs: &mut [f64]) { for i in 0..xs.len { xs[i] += 0.5; } }
+fn sum_f(xs: &[f64]) -> f64 {
+    let mut s: f64 = 0.0;
+    for i in 0..xs.len { s += xs[i]; }
+    return s;
+}
+fn add_r(xs: &mut [Row]) {
+    for i in 0..xs.len { inc(&mut xs[i].key); xs[i].value += 0.5; }
+}
+fn sum_r(xs: &[Row]) -> f64 {
+    let mut s: f64 = 0.0;
+    for i in 0..xs.len { s += xs[i].value; }
+    return s;
+}
+
+#[move] struct Recorder { inner: alloc.Fixed, calls: i64 }
+impl alloc.Allocator for Recorder {
+    fn alloc(self: &mut Self, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+        self.calls += 1;
+        return self.inner.alloc(n);
+    }
+    fn resize(self: &mut Self, b: &mut alloc.Block, n: i64) -> std.Result<Unit, alloc.Error> {
+        self.calls += 1;
+        return self.inner.resize(&mut b, n);
+    }
+    fn free(self: &mut Self, b: alloc.Block) {
+        self.calls += 1;
+        self.inner.free(b);
+    }
+}
+fn open_pool() -> Recorder { return Recorder { inner: alloc.fixed(256), calls: 0 }; }
+fn close_pool(a: Recorder) { let Recorder { inner: inner, calls: _ } = a; alloc.finish(inner); }
+fn take_block(a: &mut Recorder, n: i64) -> std.Result<alloc.Block, alloc.Error> {
+    return a.alloc(n);
+}
+fn grow_block(a: &mut Recorder, b: &mut alloc.Block, n: i64) -> bool {
+    return match (a.resize(&mut b, n)) {
+        std.Result::Ok(_) => true,
+        std.Result::Err(_) => false,
+    };
+}
+fn drop_block(a: &mut Recorder, b: alloc.Block) { a.free(b); }
+
+#[export] fn smoke() -> i32 {
+    let mut ints: [i32; 1] = [1];
+    let mut fs: [f64; 1] = [1.0];
+    let mut rows: [Row; 1] = [Row { key: 1, value: 1.0 }];
+    correct_all(&mut ints);
+    add_f(&mut fs);
+    add_r(&mut rows);
+    let mut a = open_pool();
+    let mut code = 0;
+    match (take_block(&mut a, 1)) {
+        std.Result::Ok(b) => {
+            let mut block = b;
+            if !grow_block(&mut a, &mut block, 2) { code = 1; }
+            drop_block(&mut a, block);
+        },
+        std.Result::Err(_) => { code = 2; },
+    };
+    if a.calls != 3 { code = 3; }
+    close_pool(a);
+    if sum_i(&ints) != 4 || sum_f(&fs) != 1.5 || sum_r(&rows) != 1.5 { code = 4; }
+    return code;
+}

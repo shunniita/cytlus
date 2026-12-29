@@ -1,0 +1,60 @@
+import array;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+
+fn show<T: Copy>(xs: &array.Array<T>) { note(xs.len); note(xs.capacity); }
+
+// 同じ本体を、固定領域とヒープの両方で使う。3個目で足りなくなれば Err で戻り、そこまでの内容は残る。
+fn grow(a: &mut array.Source<str>, xs: &mut array.Array<str>) -> std.Result<Unit, alloc.Error> {
+    array.push(&mut a, &mut xs, "a")?;
+    show(&xs);
+    array.push(&mut a, &mut xs, "b")?;
+    show(&xs);
+    array.push(&mut a, &mut xs, "c")?;
+    show(&xs);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+fn session(a: &mut array.Source<str>) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 0)?;
+    defer array.free(&mut a, xs);
+    match (grow(&mut a, &mut xs)) {
+        std.Result::Ok(_) => { note(1); },
+        std.Result::Err(_) => { note(0); show(&xs); },
+    };
+    array.clear(&mut xs);
+    array.reserve(&mut a, &mut xs, 2)?;
+    show(&xs);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+#[export] fn fixed_case(large: bool) {
+    if (large) {
+        let mut a = array.fixed::<str>(3);
+        defer array.finish(a);
+        session(&mut a);
+    } else {
+        let mut b = array.fixed::<str>(2);
+        defer array.finish(b);
+        session(&mut b);
+    }
+}
+
+fn stop(a: &mut array.Source<str>, b: &mut array.Source<str>, foreign: bool) -> std.Result<Unit, alloc.Error> {
+    let mut xs = array.create(&mut a, 2)?;
+    defer array.free(&mut a, xs);
+    note(1);
+    // 空きがあっても、増分が負なら、また別の確保元なら停止する。
+    if (foreign) { array.push(&mut b, &mut xs, "x")?; } else { array.reserve(&mut a, &mut xs, -1)?; }
+    note(2);
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+#[export] fn stop_case(foreign: bool) {
+    let mut a = array.fixed::<str>(2);
+    let mut b = array.fixed::<str>(2);
+    stop(&mut a, &mut b, foreign);
+    array.finish(a);
+    array.finish(b);
+}

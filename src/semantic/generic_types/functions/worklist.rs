@@ -536,6 +536,7 @@ pub(in crate::semantic) fn check_instances_with_context(
     builder.output.source_uses.bundled_io = checking.iterator_check.bundled_io();
     builder.output.source_uses.bundled_alloc = checking.iterator_check.bundled_alloc();
     builder.output.source_uses.bundled_string = checking.iterator_check.bundled_string();
+    builder.output.source_uses.bundled_array = checking.iterator_check.bundled_array();
     builder.output.source_uses.formats = checking.iterator_check.formats.cloned();
     builder.output.standard_module = checking
         .checked_operations
@@ -677,22 +678,53 @@ pub(in crate::semantic) fn check_instances_with_context(
     builder.output.provenance.active = None;
     let mut inputs = function_check_inputs(program, &declarations, raw, builder, diagnostics);
     register_signatures(&mut inputs, program, &worklist);
-    if let Some(bindings) = &inputs.globals.string {
-        for (offset, instance) in worklist.instances.iter().enumerate() {
-            let signature = &inputs.globals.signatures[worklist.first_instance + offset];
-            if !bindings.valid_instance(&instance.key, signature, &inputs.globals) {
-                diagnostics.push(owned_string::invalid_bindings(program, bindings.module));
-                return result;
-            }
+    let globals = &inputs.globals;
+    for (offset, instance) in worklist.instances.iter().enumerate() {
+        let signature = &globals.signatures[worklist.first_instance + offset];
+        if let Some(bindings) = &globals.string
+            && !bindings.valid_instance(&instance.key, signature, globals)
+        {
+            diagnostics.push(owned_string::invalid_bindings(program, bindings.module));
+            return result;
+        }
+        if let Some(bindings) = &globals.array
+            && !bindings.valid_instance(&instance.key, signature, globals)
+        {
+            diagnostics.push(owned_array::invalid_bindings(program, bindings.module));
+            return result;
         }
     }
     let reentries = worklist.reentries();
     let oversized = check_sizes(&mut inputs, diagnostics);
+    if inputs.globals.array.is_some() {
+        inputs.globals.source_types.fixed_element_sizes = Some(oversized.clone());
+    }
+    let locator = owned_array::Locator {
+        program,
+        globals: &inputs.globals,
+    };
     std::mem::take(&mut inputs.provenance).report(|owner, error| {
         let id = match owner {
             TypeOwner::Function(id) => Some(*id),
             TypeOwner::Signature(key) => worklist.keys.get(key).copied(),
             _ => None,
+        };
+        let error = match error {
+            instances::TypeError::Located(error) => error,
+            instances::TypeError::Element(element) => {
+                match id.and_then(|id| Some((id, worklist.instance(id)?))) {
+                    Some((id, instance)) => {
+                        let body = locator.globals.source_types.instance_types.get(&id);
+                        locator.in_function(
+                            instance.key.declaration,
+                            &instance.signature,
+                            body.map_or(&[], Vec::as_slice),
+                            &element,
+                        )
+                    }
+                    None => locator.in_declarations(&element, None),
+                }
+            }
         };
         if let Some(id) = id {
             concrete_errors.push((id, error));

@@ -1,0 +1,209 @@
+import array;
+import alloc;
+import std;
+extern "C" fn note(value: i64);
+extern "C" fn mark(value: i64) -> i64;
+
+struct Pair { first: i32, n: i64 }
+enum Item { Full(i32, i64), Empty }
+
+// 要素を238で潰してから解放する。先に読むはずの値を後で読めば、結果が変わる。
+fn wipe(b: &mut array.Array<i32>) { for i in 0..b.len { b[i] = 238; } }
+fn rel(a: &mut array.Source<i32>, b: array.Array<i32>) -> i64 {
+    let mut c = b;
+    mark(90);
+    wipe(&mut c);
+    array.free(&mut a, c);
+    return 1;
+}
+fn grown(a: &mut array.Source<i32>, b: &mut array.Array<i32>) -> i64 {
+    mark(91);
+    wipe(&mut b);
+    array.reserve(&mut a, &mut b, 8);
+    return b.capacity;
+}
+fn put(x: i32, n: i64) -> i64 {
+    mark(n);
+    return (x as i64) * 10 + n;
+}
+fn tagged(xs: &[i32], n: i64) -> i64 { return xs.len * 10 + n; }
+
+// 1 から 8 までを持つ、容量8の配列。
+fn make(a: &mut array.Source<i32>) -> std.Result<array.Array<i32>, alloc.Error> {
+    let mut b = array.create(&mut a, 8)?;
+    errdefer array.free(&mut a, b);
+    for i in 1i32..=8 { array.push(&mut a, &mut b, i)?; }
+    return std.Result::<array.Array<i32>, alloc.Error>::Ok(b);
+}
+
+fn case_0(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    return put(b[0], rel(&mut a, b));
+}
+
+fn case_1(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    return put(b[mark(3)], rel(&mut a, b));
+}
+
+fn case_2(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    let x = (b[0], rel(&mut a, b)); return (x.0 as i64) * 10 + x.1;
+}
+
+fn case_3(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    let x = Pair { first: b[0], n: rel(&mut a, b) }; return (x.first as i64) * 10 + x.n;
+}
+
+fn case_4(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    match (Item::Full(b[0], rel(&mut a, b))) { Item::Full(x, n) => { return (x as i64) * 10 + n; }, Item::Empty() => { return 0; } }
+}
+
+fn case_5(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    let x: [i64; 2] = [b[0] as i64, rel(&mut a, b)]; return x[0] * 10 + x[1];
+}
+
+fn case_6(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    return (b[1] as i64) + rel(&mut a, b);
+}
+
+fn case_7(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    if (b[1] as i64) < rel(&mut a, b) * 5 { return 1; } return 0;
+}
+
+fn case_8(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    return b.len + rel(&mut a, b);
+}
+
+fn case_9(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    return b.capacity * 10 + rel(&mut a, b);
+}
+
+fn case_10(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    match (b[0]) { 1 => { return rel(&mut a, b) * 5; }, _ => { array.free(&mut a, b); return 0; } }
+}
+
+fn case_11(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    return (b[b[b[0]]] as i64) * 10 + rel(&mut a, b);
+}
+
+fn case_12(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    return put(if (b[0] == 1) { b[1] } else { b[2] }, rel(&mut a, b));
+}
+
+fn case_13(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    let x = (b[0], grown(&mut a, &mut b)); array.free(&mut a, b); return (x.0 as i64) * 100 + x.1;
+}
+
+fn case_14(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    array.push(&mut a, &mut b, b[2]); let n = b[8] as i64; array.free(&mut a, b); return n;
+}
+
+fn case_15(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    b[b[0]] = b[b[2]]; let n = b[1] as i64; array.free(&mut a, b); return n;
+}
+
+fn case_16(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    b[mark(1)] = mark(9) as i32; b[mark(2)] += mark(4) as i32; let n = (b[1] as i64) * 10 + (b[2] as i64); array.free(&mut a, b); return n;
+}
+
+fn case_17(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    let n = tagged(&b[mark(1)..mark(4)], mark(5)); array.free(&mut a, b); return n;
+}
+
+fn case_18(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    defer rel(&mut a, b); return (b[mark(4)] as i64) * 10 + b.len;
+}
+
+fn case_19(a: &mut array.Source<i32>, p: array.Array<i32>) -> i64 {
+    let mut b = p;
+    defer mark(61); defer rel(&mut a, b); defer mark(62); for x in b { defer mark(x as i64); if x == 2 { return 7; } } return 0;
+}
+
+fn run(a: &mut array.Source<i32>, b: array.Array<i32>, index: i32) -> i64 {
+    match (index) {
+        0 => { return case_0(&mut a, b); },
+        1 => { return case_1(&mut a, b); },
+        2 => { return case_2(&mut a, b); },
+        3 => { return case_3(&mut a, b); },
+        4 => { return case_4(&mut a, b); },
+        5 => { return case_5(&mut a, b); },
+        6 => { return case_6(&mut a, b); },
+        7 => { return case_7(&mut a, b); },
+        8 => { return case_8(&mut a, b); },
+        9 => { return case_9(&mut a, b); },
+        10 => { return case_10(&mut a, b); },
+        11 => { return case_11(&mut a, b); },
+        12 => { return case_12(&mut a, b); },
+        13 => { return case_13(&mut a, b); },
+        14 => { return case_14(&mut a, b); },
+        15 => { return case_15(&mut a, b); },
+        16 => { return case_16(&mut a, b); },
+        17 => { return case_17(&mut a, b); },
+        18 => { return case_18(&mut a, b); },
+        19 => { return case_19(&mut a, b); },
+        _ => { array.free(&mut a, b); return -1; }
+    }
+}
+
+fn fail(now: bool) -> std.Result<Unit, alloc.Error> {
+    if now { return std.Result::<Unit, alloc.Error>::Err(alloc.Error::OutOfMemory()); }
+    return std.Result::<Unit, alloc.Error>::Ok(());
+}
+
+// errdefer は失敗で抜けるときだけ、defer と合わせて登録の逆順に働く。
+fn build(a: &mut array.Source<i32>, now: bool) -> std.Result<array.Array<i32>, alloc.Error> {
+    let b = make(&mut a)?;
+    defer mark(61);
+    errdefer rel(&mut a, b);
+    defer mark(62);
+    errdefer mark(63);
+    fail(now)?;
+    return std.Result::<array.Array<i32>, alloc.Error>::Ok(b);
+}
+
+fn all(a: &mut array.Source<i32>) {
+    for index in 0i32..20 {
+        match (make(&mut a)) {
+            std.Result::Ok(b) => { note(run(&mut a, b, index)); },
+            std.Result::Err(_) => { note(-9); },
+        };
+    }
+    for step in 0i32..2 {
+        match (build(&mut a, step == 1)) {
+            std.Result::Ok(b) => { note(rel(&mut a, b)); },
+            std.Result::Err(_) => { note(-2); },
+        };
+    }
+}
+
+#[export] fn normal_case() {
+    let mut a = array.fixed::<i32>(16);
+    all(&mut a);
+    array.finish(a);
+}
+
+#[export] fn stop_case() {
+    let mut a = array.fixed::<i32>(16);
+    match (make(&mut a)) {
+        std.Result::Ok(b) => { note(put(b[mark(8)], rel(&mut a, b))); },
+        std.Result::Err(_) => {},
+    };
+    array.finish(a);
+}
