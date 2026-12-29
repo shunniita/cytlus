@@ -1,16 +1,23 @@
 {
   "feature_name": "generic-slices",
   "created_at": "2026-12-29T01:04:56Z",
-  "updated_at": "2026-12-29T03:14:25Z",
+  "updated_at": "2026-12-29T03:48:51Z",
   "language": "ja",
-  "phase": "requirements-generated",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "利用者の「うん、mergeして設計に進んで」に基づく。AstraとNeonの独立レビューの指摘3件を反映した版を仮承認。反映後の再レビューは受けていない。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "8425992c12bd39054690da9759b518174a6a05668d8ce7daf13defd158e71fda",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-29T03:48:51Z"
     },
     "design": {
-      "generated": false,
+      "generated": true,
       "approved": false
     },
     "tasks": {

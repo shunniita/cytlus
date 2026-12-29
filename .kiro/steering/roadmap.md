@@ -30,7 +30,7 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 | 順 | 仕様 | 範囲 |
 |---|---|---|
 | 1 | `owned-array` | コピー可能で型引数に使える要素型を持つ可変長の所有配列の作成・追加・取り出し・容量拡張・読み書き・スライス借用・`for` 走査・解放。2026-12-29に全25タスクの実装とローカル検証を終えた。[要件](../specs/owned-array/requirements.md)・[設計](../specs/owned-array/design.md)・[検証記録](../specs/owned-array/verification.md) |
-| 2 | `generic-slices` | 型仮引数に依存する `&[T]`・`&mut [T]` とスライスの `for` 直接走査。要件を作成済み、承認待ち。[要件](../specs/generic-slices/requirements.md) |
+| 2 | `generic-slices` | 型仮引数に依存する `&[T]`・`&mut [T]` とスライスの `for` 直接走査。要件は仮承認済み、設計はレビュー待ち。[要件](../specs/generic-slices/requirements.md)・[設計](../specs/generic-slices/design.md) |
 
 2026-12-29にshunniitaが、v0.4はジェネリックなスライス引数まで入れてから公開すると決めた。所有配列だけを先に出すと、利用者が所有配列専用の関数を書き、後で書き直すことになりやすいためである。
 
