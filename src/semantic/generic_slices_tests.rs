@@ -707,4 +707,156 @@ mod infer {
             accepts(&source("::<T>", "::<i32>", "::<u8>"))
         );
     }
+
+    /// 呼び出し先を最後に置き、呼び出し側の位置をそろえて診断を比べます。
+    #[test]
+    fn calls_are_checked_like_calls_with_the_element_written_out() {
+        let callee = |parameters: &str, element: &str| {
+            format!(
+                " fn len{parameters}(xs: &[{element}]) -> i64 {{ return xs.len; }}
+                fn pair{parameters}(xs: &mut [{element}], ys: &[{element}]) {{}}
+                fn part{parameters}(xs: &mut [{element}], y: &{element}) {{}}
+                fn twice{parameters}(xs: &mut [{element}], ys: &mut [{element}]) {{}}
+                fn main() {{}}"
+            )
+        };
+        let mut rejected = 0;
+        let calls = [
+            ("a: [i32; 3]", "len(&a);"),
+            ("a: [i32; 3]", "len(&a[true..1]);"),
+            ("a: [i32; 3]", "len(&a[0..true]);"),
+            ("a: [i32; 3]", "len(&a[-1..1]);"),
+            ("a: [i32; 3]", "len(&a[2..1]);"),
+            ("a: [i32; 3]", "len(&a[0..4]);"),
+            ("a: [i32; 3]", "len(&a[0..missing]);"),
+            ("a: [i32; 3]", "len(&mut a);"),
+            ("a: [i32; 3]", "len(a);"),
+            ("a: [i32; 3]", "len(&[1, 2]);"),
+            ("a: [i32; 3]", "len(&missing);"),
+            ("a: i32", "len(&a);"),
+            ("a: i32", "len(&a[0..1]);"),
+            ("s: str", "len(&s);"),
+            ("r: &mut [i32]", "pair(&mut r, &r);"),
+            ("r: &mut [i32]", "pair(&mut r[0..1], &r[1..2]);"),
+            ("r: &mut [i32]", "part(&mut r, &r[0]);"),
+            ("r: &mut [i32]", "twice(&mut r, &mut r);"),
+            (
+                "r: &mut [i32], q: &mut [i32]",
+                "twice(&mut r, &mut q); pair(&mut r, &q); part(&mut q, &r[0]);",
+            ),
+            ("r: &mut [i32]", "part(&mut r, &r[len(&r) - 1]);"),
+            ("r: &[i32]", "pair(&mut r, &r);"),
+            ("b: array.Array<i32>", "let c = b; len(&b);"),
+            ("b: &mut array.Array<i32>", "pair(&mut b, &b);"),
+            (
+                "b: &mut array.Array<i32>",
+                "array.clear(&mut b); pair(&mut b, &b[0..0]);",
+            ),
+            (
+                "b: &mut array.Array<i32>, c: &array.Array<i32>",
+                "pair(&mut b, &c);",
+            ),
+            (
+                "b: &mut array.Array<i32>",
+                "for x in b { twice(&mut b, &mut b); }",
+            ),
+        ];
+        for (parameters, call) in calls {
+            let source = |type_parameters: &str, element: &str| {
+                format!(
+                    "import array; fn caller({parameters}) {{ {call} }}{}",
+                    callee(type_parameters, element)
+                )
+            };
+            for profile in PROFILES {
+                let concrete = compiled(&source("", "i32"), profile).err();
+                let generic = compiled(&source("<T>", "T"), profile).err();
+                assert_eq!(generic, concrete, "{parameters}: {call}");
+                rejected += usize::from(generic.is_some());
+            }
+        }
+        let accepted = 3;
+        assert_eq!(rejected, (calls.len() - accepted) * PROFILES.len());
+    }
+
+    #[test]
+    fn failed_inference_reports_each_mistake_once() {
+        for (body, messages) in [
+            (
+                "let a: [i32; 1] = [1]; put([|&a|], 2);",
+                &["reference argument access does not match the parameter"][..],
+            ),
+            (
+                "let mut a: [i32; 1] = [1]; put(&mut a, [|2u8|]);",
+                &[
+                    "conflicting types for type parameter `T` of `put`: `i32` from argument 1, `u8` from argument 2",
+                ],
+            ),
+            (
+                "let mut a: [i32; 1] = [1]; put(&mut a, [|()|]);",
+                &[
+                    "conflicting types for type parameter `T` of `put`: `i32` from argument 1, `Unit` from argument 2",
+                ],
+            ),
+            (
+                "let a: [i32; 1] = [1]; rows([|&a|]);",
+                &["expected `&[[T; 2]]`, found `&[i32]`"],
+            ),
+            (
+                "let a: [[i32; 3]; 1] = [[1, 2, 3]]; rows([|&a|]);",
+                &["expected `&[[i32; 2]]`, found `&[[i32; 3]]`"],
+            ),
+            (
+                "let a: [i32; 1] = [1]; options([|&a[0..1]|]);",
+                &["expected `&[std.Option<T>]`, found `&[i32]`"],
+            ),
+            (
+                "let a: [i32; 1] = [1]; len::<u8>([|&a|]);",
+                &["expected `&[u8]`, found `&[i32]`"],
+            ),
+            (
+                "let a: [(i32, i32); 1] = [(1, 2)]; [|len|](&a);",
+                &["tuple types are only supported in ordinary value declarations"],
+            ),
+            (
+                "let a: [c_char; 1] = [b'A' as c_char]; [|len|](&a);",
+                &[
+                    "C integer type `c_char` can only be used at the C boundary and in local variables; convert with `as`",
+                ],
+            ),
+            (
+                "let mut s = \"abc\"; put([|&mut s.bytes|], 1);",
+                &["the bytes of a `str` cannot be modified"],
+            ),
+        ] {
+            rejects(&format!("{PREFIX}fn main() {{ {body} }}"), messages);
+        }
+        rejects(
+            &format!("{PREFIX}fn f(xs: &array.Array<Unit>) {{ [|len|](&xs); }} fn main() {{}}"),
+            &["`Unit` is not allowed in this type position"],
+        );
+    }
+
+    #[test]
+    fn generic_callers_pass_the_element_type_and_its_bounds_on() {
+        accepts(&format!(
+            "{PREFIX}
+            fn copied<T: Copy>(xs: &mut [T], v: T) -> i64 {{ put(&mut xs[0..1], v); return len(&xs) + with(&xs, v); }}
+            fn nested<T: Copy>(xs: &[[T; 2]]) -> i64 {{ return rows(&xs) + len(&xs) + len(&xs[0]); }}
+            fn count<T>(xs: &[T], n: i32) -> i64 {{ if n == 0 {{ return 0; }} return count(&xs, n - 1); }}
+            fn main() {{ let mut a: [i32; 1] = [1]; let m: [[u8; 2]; 1] = [[1, 2]]; copied(&mut a, 2); nested(&m); count(&a, 2); }}"
+        ));
+        rejects(
+            &format!("{PREFIX}fn f<T>(xs: &mut [T], v: T) {{ [|put|](&mut xs, v); }}"),
+            &["type parameter `T` is missing built-in bound `Copy`"],
+        );
+        rejects(
+            "fn g(xs: &[i32]) {} fn f<T: Copy>(xs: &[T]) { g([|&xs|]); } fn main() { let a: [i32; 1] = [1]; f(&a); }",
+            &["expected `&[i32]`, found `&[T]`"],
+        );
+        rejects(
+            "fn f<T: Ord>(xs: &[T]) {} fn main() { let a: [bool; 1] = [true]; [|f|](&a); }",
+            &["`bool` does not satisfy built-in bound `Ord`"],
+        );
+    }
 }
