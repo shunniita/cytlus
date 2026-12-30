@@ -1,9 +1,9 @@
 {
   "feature_name": "array-repeat-literals",
   "created_at": "2026-12-30T15:14:58Z",
-  "updated_at": "2026-12-30T15:31:15Z",
+  "updated_at": "2026-12-30T15:33:58Z",
   "language": "ja",
-  "phase": "requirements-approved",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -17,7 +17,7 @@
       "approved_at": "2026-12-30T15:31:15Z"
     },
     "design": {
-      "generated": false,
+      "generated": true,
       "approved": false
     },
     "tasks": {
