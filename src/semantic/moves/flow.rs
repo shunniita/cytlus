@@ -539,13 +539,16 @@ impl FlowInputs<'_> {
         })
     }
 
-    /// 走査する間、所有したまま貸し出す値かを返します。
+    /// 走査する間、写さずに元の場所を貸し出す値かを返します。
     fn is_lent_source(&self, expression: &Expression) -> bool {
         self.is_owned_string_source(expression)
             || self.body_facts.is_some_and(|facts| {
                 let mut types = facts.expression_types.iter();
-                types
-                    .any(|(site, ty)| *site == expression.span() && self.globals.is_owned_array(ty))
+                types.any(|(site, ty)| {
+                    *site == expression.span()
+                        && (self.globals.is_owned_array(ty)
+                            || matches!(ty, ResolvedType::Slice { .. }))
+                })
             })
     }
 
@@ -1605,6 +1608,11 @@ impl<'a> MoveFlow<'a> {
                     else {
                         unreachable!()
                     };
+                    // 反復元は場所として読むので、要素を値で受け取れるかはここで確かめる。
+                    let element = self.inputs.declaration_type(binding)?;
+                    if self.inputs.kinds.contains_move(element) {
+                        self.report("cannot move an element out of an array", expression.span());
+                    }
                     let path = self.inputs.references.place_path(expression)?;
                     let depth = self.frames.len();
                     self.frames.push(Frame {

@@ -2041,8 +2041,29 @@ pub(super) fn text_operand(
     expression: &Expression,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
+    borrowed_operand(expression, |ty| *ty == ResolvedType::StrView, cx)
+}
+
+/// 反復元の型を返します。スライス引数は値として使えませんが、名前で書けば走査できます。
+pub(super) fn foreach_operand(
+    expression: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let borrowed =
+        |ty: &ResolvedType| matches!(ty, ResolvedType::StrView | ResolvedType::Slice { .. });
+    borrowed_operand(expression, borrowed, cx)
+}
+
+fn borrowed_operand(
+    expression: &Expression,
+    borrowed: impl FnOnce(&ResolvedType) -> bool,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
     if let Expression::Identifier(name) = expression
-        && cx.scopes.resolved_binding_type(&name.value) == Some(&ResolvedType::StrView)
+        && cx
+            .scopes
+            .resolved_binding_type(&name.value)
+            .is_some_and(borrowed)
     {
         cx.references.record_use(name, cx.scopes);
         cx.defer_names.record_local(name, cx.scopes);

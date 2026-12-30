@@ -391,7 +391,6 @@ fn declaration_typing_classifies_visited_non_range_sources() {
             "exclusive",
             "boxed",
             "generic",
-            "slice",
             "missing"
         ],
         "{diagnostics:?}"
@@ -866,20 +865,14 @@ fn step_candidates_only_type_the_source_before_syntax_is_final() {
 }
 
 #[test]
-fn slice_value_diagnostic_is_preserved_alongside_iterator_diagnostics() {
+fn slice_iteration_does_not_hide_iterator_diagnostics() {
     let source = "struct Cursor {} fn check(s: &[i32], c: Cursor) { for x in s {} for y in c {} }";
     let result = analyze_for_compilation(&parse(source), None).unwrap_err();
     let messages: Vec<_> = result
         .iter()
         .map(|d| (d.message.as_str(), &source[d.span.start..d.span.end]))
         .collect();
-    assert_eq!(
-        messages,
-        [
-            ("a slice parameter cannot be used as a value", "s"),
-            ("`Cursor` has no type function `next`", "c"),
-        ]
-    );
+    assert_eq!(messages, [("`Cursor` has no type function `next`", "c")]);
 }
 
 const MOVE_CURSOR: &str = "

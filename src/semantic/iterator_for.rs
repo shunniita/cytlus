@@ -78,7 +78,7 @@ impl<'a> Checking<'a> {
             }
             return bodies.iterator_selections.get(&(body, header)).cloned();
         }
-        let source = classify_source(expression, ty, cx);
+        let source = classify_source(ty, cx);
         let next = match &source {
             SourceClassification::Eligible(receiver) if !deferred_step => {
                 lookup_next(receiver, expression.span(), cx)
@@ -152,20 +152,8 @@ impl Headers {
     }
 }
 
-fn classify_source(
-    expression: &Expression,
-    ty: Option<&ResolvedType>,
-    cx: &TypingContext<'_>,
-) -> SourceClassification {
+fn classify_source(ty: Option<&ResolvedType>, cx: &TypingContext<'_>) -> SourceClassification {
     let Some(ty) = ty.filter(|ty| !ty.contains_unknown()) else {
-        // A slice parameter has a resolved type even though value typing rejected its use.
-        if let Expression::Identifier(name) = expression
-            && let Some(ty @ ResolvedType::Slice { .. }) =
-                cx.scopes.resolved_binding_type(&name.value)
-            && !ty.contains_unknown()
-        {
-            return SourceClassification::Ineligible(ty.clone());
-        }
         return SourceClassification::Unresolved;
     };
     let origin = match ty {

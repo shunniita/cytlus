@@ -653,6 +653,11 @@ pub enum ForEachSourcePlan {
         snapshot: TempKey,
         index: TempKey,
     },
+    /// スライスの仮引数。再代入できないので控えを取らず、仮引数から直接読む。
+    Slice {
+        element: ResolvedType,
+        index: TempKey,
+    },
     /// 所有する連続領域。要素列ではなく、位置と長さを持つ所有値だけを写す。
     Buffer {
         ty: ResolvedType,
