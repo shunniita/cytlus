@@ -3248,6 +3248,19 @@ pub(super) fn expected_or_failed(supply: Option<&ResolvedType>) -> Expectation<'
     supply.map_or(Expectation::Failed, Expectation::Value)
 }
 
+/// 値の型を照合しない位置で、リテラルなどの手掛かりとしてだけ渡す期待型です。
+///
+/// 省略した構築子は期待型との不一致を自分で示すので、別の型は渡しません。
+pub(super) fn hint_or_failed<'t>(
+    value: &Expression,
+    hint: Option<&'t ResolvedType>,
+    globals: &ResolvedGlobals,
+) -> Expectation<'t> {
+    expected_or_failed(
+        hint.filter(|ty| !super::tagged_unions::names_another_enum(value, ty, globals)),
+    )
+}
+
 pub(super) fn check_without_array_context(expression: &Expression, cx: &mut TypingContext<'_>) {
     if let Expression::ArrayLiteral { elements, .. } = expression {
         for element in elements {
@@ -7341,7 +7354,7 @@ fn type_assign(
         // 左辺の型は右辺のリテラルへの手掛かりとしてだけ渡す。渡さないと`g() = 3000000000`
         // （`g`は`i64`を返す）のリテラルが既定の`i32`に収まらないという派生診断が出る。
         let hint = operand_type(left, None, cx).filter(|ty| *ty != ResolvedType::Unit);
-        resolve_value(value, expected_or_failed(hint.as_ref()), cx);
+        resolve_value(value, hint_or_failed(value, hint.as_ref(), cx.globals), cx);
         return TypeResult::Known(ResolvedType::Unit);
     };
 
@@ -7350,7 +7363,7 @@ fn type_assign(
         return TypeResult::Poisoned;
     };
     if report_unassignable_projection(left, cx) {
-        operand_type(value, Some(&target), cx);
+        resolve_value(value, hint_or_failed(value, Some(&target), cx.globals), cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
     let place_is_mutable = check_place_update(root, part, left.span(), PlaceUpdate::Assignment, cx);
@@ -7365,7 +7378,7 @@ fn type_assign(
 
     if place_is_mutable && is_slice_length(left, cx) {
         report_slice_assignment(left, cx);
-        operand_type(value, Some(&target), cx);
+        resolve_value(value, hint_or_failed(value, Some(&target), cx.globals), cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
 
@@ -7441,7 +7454,7 @@ fn type_compound_assign(
             left.span(),
         );
         let hint = operand_type(left, None, cx).filter(|ty| *ty != ResolvedType::Unit);
-        resolve_value(right, expected_or_failed(hint.as_ref()), cx);
+        resolve_value(right, hint_or_failed(right, hint.as_ref(), cx.globals), cx);
         return TypeResult::Known(ResolvedType::Unit);
     };
 
@@ -7459,7 +7472,7 @@ fn type_compound_assign(
     };
 
     if report_unassignable_projection(left, cx) {
-        operand_type(right, Some(&left_ty), cx);
+        resolve_value(right, hint_or_failed(right, Some(&left_ty), cx.globals), cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
 

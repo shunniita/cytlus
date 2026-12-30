@@ -5334,8 +5334,10 @@ fn analyze_statements<'a>(
                 if let Some(value) = return_value {
                     let mut cx = context(scopes, globals, names, out);
                     if deferred {
-                        let expectation = typing::expected_or_failed(
+                        let expectation = typing::hint_or_failed(
+                            value,
                             (!return_type.contains_unknown()).then_some(return_type),
+                            globals,
                         );
                         typing::resolve_value(value, expectation, &mut cx);
                     } else {

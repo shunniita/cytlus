@@ -195,6 +195,81 @@ fn a_failed_declaration_does_not_ask_for_type_arguments() {
 }
 
 #[test]
+fn a_rejected_destination_is_the_only_error() {
+    let place = "invalid left-hand side of assignment";
+    let slice = "the body and length of a slice cannot be assigned";
+    let text = "the bytes and length of a `strview` cannot be assigned";
+    let nested = "`return` is not allowed inside `defer`";
+    let option = "fn o() -> std.Option<u8> { return std.Option::None(); }";
+    for (start, end, at, message) in [
+        (
+            "fn f() -> i32 { return 0; } fn main() { f() = ",
+            "; }",
+            "f()",
+            place,
+        ),
+        (
+            "fn f() -> i32 { return 0; } fn main() { f() += ",
+            "; }",
+            "f()",
+            place,
+        ),
+        ("fn main() { o() = ", "; }", "o()", place),
+        (
+            "fn g(xs: &mut [i32]) { xs.len = ",
+            "; } fn main() {}",
+            "xs.len",
+            slice,
+        ),
+        (
+            "fn g(xs: &mut [i32]) { xs.len += ",
+            "; } fn main() {}",
+            "xs.len",
+            slice,
+        ),
+        (
+            "fn g(s: strview) { s.len = ",
+            "; } fn main() {}",
+            "s.len",
+            text,
+        ),
+        (
+            "fn g(s: strview) { s[0] += ",
+            "; } fn main() {}",
+            "s[0]",
+            text,
+        ),
+        (
+            "fn g() { defer { return ",
+            "; } } fn main() {}",
+            "return",
+            nested,
+        ),
+        (
+            "fn g() -> i32 { defer { return ",
+            "; } return 1; } fn main() {}",
+            "return",
+            nested,
+        ),
+    ] {
+        for value in [
+            "std.Option::None()",
+            "std.Result::Ok(1)",
+            "std.Option::<u8>::None()",
+        ] {
+            expect(&format!("{option} {start}{value}{end}"), &[(message, at)]);
+        }
+        let source = format!("{option} {start}std.Option::Some(zz){end}");
+        expect(&source, &[(message, at), ("undefined variable `zz`", "zz")]);
+    }
+    // 列挙型が同じなら、明示した場合と同じく値域を調べる。
+    expect(
+        &format!("{option} fn main() {{ o() = std.Option::Some(300); }}"),
+        &[(place, "o()"), ("`300` does not fit in `u8`", "300")],
+    );
+}
+
+#[test]
 fn an_undetermined_constructor_reports_one_cause() {
     let some = (OPTION, "std.Option");
     for value in [
