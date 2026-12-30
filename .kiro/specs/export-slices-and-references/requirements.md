@@ -73,7 +73,7 @@ bool summarize(const int32_t *samples, size_t n, Summary *out);
 4. When Cが長さ0を渡したとき, the program shall ポインターがNULLかどうかによらず、空のスライスとして本体を実行する。`(NULL, 0)` を受け取った場合も、`len` の読み取り、`for` による走査、`&xs[0..0]` の再借用、別のCytlus関数と外部C関数への受け渡しを、未定義動作なしで行う。外部C関数へは、NULLでないポインターを渡す既存の規則を守る。
 5. If ポインターがNULLで長さが0以外、長さが負、または長さが `i64` の範囲を超えるとき, then the program shall 本体のどの処理よりも前に、範囲外の添字と同じ経路で停止する。
 6. When 本体でスライスを使うとき, the compiler shall 通常の関数のスライス引数と同じ操作を受理し、同じ操作を拒否する。
-7. When 本体で長さの仮引数を読むとき, the program shall 対応するスライスの `len` と等しい値を、宣言した整数型の値として返す。
+7. When 本体で長さの仮引数を読むとき, the program shall 対応するスライスの `len` と等しい値を、宣言した整数型の値として読み取る。
 8. If スライスに長さの仮引数がないか、`#[length_of]` の指定が誤っているとき, then the compiler shall 外部C関数の宣言と同じ規則で拒否する。
 
 ### 要件2 参照を受け取る

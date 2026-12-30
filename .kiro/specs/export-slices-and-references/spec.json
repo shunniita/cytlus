@@ -1,7 +1,7 @@
 {
   "feature_name": "export-slices-and-references",
   "created_at": "2026-12-30T15:14:58Z",
-  "updated_at": "2026-12-30T15:31:15Z",
+  "updated_at": "2026-12-30T15:52:20Z",
   "language": "ja",
   "phase": "requirements-approved",
   "approvals": {
@@ -10,11 +10,11 @@
       "approved": true,
       "approval_kind": "provisional",
       "human_reviewed": false,
-      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2026-12-31の「仕様を作りましょう」に基づく。AstraとNeonがともに条件付き合格とし、指摘を反映すれば設計へ進めると判定した。指摘を反映した後の再レビューは受けていない。",
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2026-12-31の「仕様を作りましょう」に基づく。AstraとNeonの初回の指摘を反映した版を両者が再確認し、前回の指摘の解消を認めた。再確認で挙がった表現の指摘も反映した。最後の表現の修正の再レビューは受けていない。",
       "artifact_path": "requirements.md",
-      "artifact_sha256": "243b29ef3d00bcd32194340604bf0041f3bd1b861f1f58d9ceebcba2db27c92f",
+      "artifact_sha256": "af1b3942101c6f9f484d2e39d795a95ab270e515e93f608227de8b0ee455467c",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
-      "approved_at": "2026-12-30T15:31:15Z"
+      "approved_at": "2026-12-30T15:52:20Z"
     },
     "design": {
       "generated": false,
