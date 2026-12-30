@@ -449,7 +449,7 @@ const GENERICS: &str = "fn id<T>(x: T) -> T { return x; } fn same<T: Copy>(x: st
 #[test]
 fn inference_uses_the_other_arguments_only() {
     type Diagnostics<'a> = &'a [(&'a str, &'a str)];
-    let cases: [(&str, &str, Diagnostics); 17] = [
+    let cases: [(&str, &str, Diagnostics); 19] = [
         ("same(std.Option$::None(), 1u8)", "::<u8>", &[]),
         ("same(std.Option$::Some(3), 1u8)", "::<u8>", &[]),
         ("same::<u8>(std.Option$::Some(3), 1)", "::<u8>", &[]),
@@ -457,6 +457,16 @@ fn inference_uses_the_other_arguments_only() {
         // 一方の枝だけが省略していても、実引数の全体を推論に使わない。
         (
             "same(if true { std.Option$::None() } else { std.Option::<u8>::Some(1) }, 1u8)",
+            "::<u8>",
+            &[],
+        ),
+        (
+            "same(if true { std.Option::<u8>::Some(1) } else { std.Option$::Some(2) }, 1u8)",
+            "::<u8>",
+            &[],
+        ),
+        (
+            "same(if true { let k = 3u8 in std.Option$::Some(k) } else { std.Option::<u8>::None() }, 1u8)",
             "::<u8>",
             &[],
         ),
