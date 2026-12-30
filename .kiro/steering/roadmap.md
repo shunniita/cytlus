@@ -18,7 +18,7 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 
 | 順 | 仕様 | 範囲 |
 |---|---|---|
-| 1 | `array-repeat-literals` | `[値; 長さ]` で同じ値の配列を作る。配列リテラルの末尾のカンマも受理する。[要件](../specs/array-repeat-literals/requirements.md) |
+| 1 | `array-repeat-literals` | `[値; 長さ]` で同じ値の配列を作る。配列リテラルの末尾のカンマも受理する。[要件](../specs/array-repeat-literals/requirements.md)・[設計](../specs/array-repeat-literals/design.md)・[タスク](../specs/array-repeat-literals/tasks.md)・[検証記録](../specs/array-repeat-literals/verification.md) |
 | 2 | `enum-constructor-inference` | 期待型が決まっている位置で、型引数付き列挙型の構築子の型引数を省略できるようにする。[要件](../specs/enum-constructor-inference/requirements.md) |
 | 3 | `export-slices-and-references` | `#[export]` 関数がCからスライスと参照を受け取れるようにする。[要件](../specs/export-slices-and-references/requirements.md) |
 
