@@ -1,9 +1,9 @@
 {
   "feature_name": "array-repeat-literals",
   "created_at": "2026-12-30T15:14:58Z",
-  "updated_at": "2026-12-30T16:42:15Z",
+  "updated_at": "2026-12-30T17:03:42Z",
   "language": "ja",
-  "phase": "tasks-generated",
+  "phase": "tasks-approved",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -29,8 +29,15 @@
     },
     "tasks": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。AstraとNeonがともに条件付き合格と判定し、指摘を反映した。反映後の再レビューは受けていない。3群12タスクを仮承認し、実装を開始する。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "390a231d6c62fbf28f4de8db18c18e10fa81adee7dab6be8bb7bbe809d4de567",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2026-12-30T17:03:42Z"
     }
   },
-  "ready_for_implementation": false
+  "ready_for_implementation": true
 }
