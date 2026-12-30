@@ -16,6 +16,8 @@ mod patterns;
 mod tagged_unions;
 mod traits;
 
+#[cfg(test)]
+mod array_literal_tests;
 pub(crate) mod associated_paths;
 mod borrow_text;
 #[cfg(test)]
@@ -2636,7 +2638,7 @@ impl Parser {
         })
     }
 
-    /// 配列リテラル `[expr, expr, ...]` を解析します。
+    /// 配列リテラル `[expr, expr, ...]` を解析します。最後の要素の後にカンマを1つ書けます。
     fn parse_array_literal(&mut self) -> PResult<Expression> {
         let token = self.cur_token.clone(); // '['
 
@@ -2657,8 +2659,11 @@ impl Parser {
         elements.push(self.parse_enclosed_expression()?);
 
         while self.peek_token_is(&TokenType::Comma) {
-            self.next_token(); // ','
-            self.next_token(); // 次の要素
+            self.next_token();
+            if self.peek_token_is(&TokenType::RBracket) {
+                break;
+            }
+            self.next_token();
             elements.push(self.parse_enclosed_expression()?);
         }
 
