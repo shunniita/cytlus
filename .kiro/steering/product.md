@@ -81,5 +81,6 @@
 *   保証する環境は Windows x64（gcc、clang、MSVC）と Linux x64（gcc、clang）。各仕様の承認記録は `.kiro/specs/*/spec.json`
 
 ### 🔧 Next / 次のステップ
-*   **v0.2**: 同梱モジュール `io` による標準入出力（`print` 系・`printf`・`sprintf`・入力）。範囲と順序は[v0.2 計画](roadmap.md#v02-標準入出力)を参照
-*   その後の候補（所有メモリと文字列、C連携の拡張、macOS、パッケージ管理）は[Deferred Decisions](roadmap.md#deferred-decisions)を参照
+*   v0.2〜v0.4（標準入出力、文字と所有文字列、所有配列と汎用関数のスライス）は公開済み。範囲は[ロードマップ](roadmap.md)を参照
+*   **v0.5**: 配列の繰り返しリテラル、列挙型の構築子での型引数の省略、`#[export]` 関数のスライスと参照。範囲と順序は[v0.5 計画](roadmap.md#v05-試作で見つかった不便の解消)を参照
+*   その後の候補（静的な変数と `volatile`、C連携の拡張、macOS、パッケージ管理）は[Deferred Decisions](roadmap.md#deferred-decisions)を参照
