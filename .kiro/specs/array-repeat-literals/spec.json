@@ -21,9 +21,9 @@
       "approved": true,
       "approval_kind": "provisional",
       "human_reviewed": false,
-      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。AstraとNeonが3回目の確認で、どちらも合格と判定した。",
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。AstraとNeonが3回目の確認で、どちらも合格と判定した。その後、見出し1つの表記だけを直した。",
       "artifact_path": "design.md",
-      "artifact_sha256": "4d10c527453cd82f8b10afedae88d068f1179c8d930da78f6f135fdd14784edd",
+      "artifact_sha256": "2fe577c0a7aab82472b6c5bc9073ce5bd2fdf8c41f2ba5df945906f639c6b4fb",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
       "approved_at": "2026-12-30T16:26:16Z"
     },

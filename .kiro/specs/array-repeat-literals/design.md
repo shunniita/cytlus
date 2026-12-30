@@ -85,7 +85,7 @@
 | `src/codegen/array_repeat.rs` | 計画から生成Cを作る処理と、補助関数の定義 |
 | `tests/array_repeat.rs`、`tests/array_repeat/` | 実行試験、固定比較、文書検査 |
 
-### Modified Files
+### 変更するファイル
 
 | ファイル | 変更 |
 |---|---|
