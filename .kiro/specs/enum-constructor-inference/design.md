@@ -76,6 +76,7 @@
 | `src/semantic/generic_types/uses.rs` | 省略した構築子の型を具体化しない |
 | `src/semantic/tagged_unions.rs` | `type_constructor` が期待型を受け取り、省略した場合は `omitted.rs` から列挙型を得る。残りの検査は共通にする。`branch_expectation` で `Failed` を使う |
 | `src/semantic/typing.rs` | `Expectation::Failed` を加え、`type_argument`、`type_struct_literal`、`type_assign`、`check_without_array_context` で使う。構築子の検査に期待型を渡す。参照の対象に省略した構築子が来た場合の検査を加える。`check_independent_calls_in` で列挙子の名前と個数を調べる |
+| `src/semantic/closure_typing.rs` | 配列の要素に関数型の値がある場合の検査（`check_untyped_storage`）に、`Failed` を渡す |
 | `src/semantic/typing/call_inference.rs` | `needs_array_context` を `needs_expected_type` に改める。省略した構築子を借りる実引数の分類を加える |
 | `docs/GENERIC_TYPES.md`、`docs/GENERIC_FUNCTIONS.md`、`docs/LANGUAGE_SPEC.md`、`docs/STD.md` | 省略の規則と例を加え、必須とする記述を改める |
 | `tests/generic_types/examples.json` | `omitted` の例の診断を新しい文言にする |
@@ -128,7 +129,7 @@ error: cannot determine the type argument of `std.Option`; add a type annotation
 `Failed` は、期待型が `Unknown` を含むために `AnyValue` へ切り替えている箇所で使う。規則は次の3つとする。
 
 - **切り替える箇所**: `resolve_let_type`、`check_returned_value`、`defer` の中の `return`、`type_argument`（借りる対象の式の検査を含む）、`type_struct_literal`、`type_assign`、`type_tuple_assignment`、`type_constructor`、`branch_expectation`、`check_without_array_context`。受け先の型を求められず、期待型なしで値を検査している箇所も含む。未定義のフィールドへの値や、列挙型を解決できなかった構築子の実引数がこれに当たる。
-- **引き継ぐ箇所**: タプルリテラルと配列リテラルの要素、`if` と `match` の枝、`let ... in` の本体。親が `Failed` を受け取ったら、同じ `Failed` で検査する。配列リテラル自身の診断は、`AnyValue` の場合と変えない。枝の型をそろえる `unify_branch_types` は、`Failed` を、`Unknown` を含む期待型と同じに扱う。
+- **引き継ぐ箇所**: タプルリテラルと配列リテラルの要素、`if` と `match` の枝、`let ... in` の本体。親が `Failed` を受け取ったら、同じ `Failed` で検査する。要素に関数型の値がある配列リテラルは、先に `check_untyped_storage` で要素を検査するので、そこにも渡す。配列リテラル自身の診断は、`AnyValue` の場合と変えない。枝の型をそろえる `unify_branch_types` でも、`Failed` は `AnyValue` と同じに扱い、決まった型を外側へ返す。`let x: Missing = if true { if true { 1 } else { 2 } } else { false };` では、いまと同じく `i32` と `bool` の不一致を示す。`unify_branch_types` が `Unknown` を含む `Value` を直接受け取った場合に、型を返さない規則も変えない。
 - **漏れの検出**: T1で、期待型のあるすべての位置について、注釈の型だけを未定義の型に変え、明示した場合と省略した場合の診断が一致することを確かめる。
 
 列挙型が決まらなかったときは、実引数を次のように検査する。
@@ -200,7 +201,7 @@ fn needs_expected_type(arg: &Expression, cx: &TypingContext<'_>) -> bool
 - 入れ子は、`std.Option::Some(std.Result::Ok(1))` の受理と、注釈がない場合に診断が外側の1件だけになることを試す。`std.Option::Some(zz)` では、未定義の `zz` の診断も出ることを確かめる。`let x = std.Option::Some(1);` の後で `x` を使っても診断が増えないことと、`let x: Missing = std.Option::Unknown();` で列挙子の誤りが出ることも確かめる。
 - 入れ子は、外側を明示して内側だけを省略した `std.Option::<std.Result<u8, i32>>::Some(std.Result::Ok(9))` と、`array-repeat-literals` と組み合わせた `[std.Option::None(); 4]` も試す。
 - 推論は、ほかの実引数で決まる場合、明示した型引数で決まる場合、`if` の片方の枝だけが省略している場合、`match` の枝と `let ... in` の本体にある場合、`if` の条件にだけ現れる場合、推論の途中でまだ具体化されていない型が期待型になる場合を試す。実引数の中に別の汎用関数の呼び出しを置き、その具体化が漏れないことも確かめる。
-- 期待型が診断済みの誤りである場合は、期待型のあるすべての位置で、注釈の型を未定義の `Missing` に変えて試す。`defer` の中の `return`、タプルの分割代入、`(Missing, i32)` のタプルの要素、`[Missing; 1]` の配列の要素、`if` と `match` の枝を含む。どの位置でも、明示した場合と診断が一致することを確かめる。
+- 期待型が診断済みの誤りである場合は、期待型のあるすべての位置で、注釈の型を未定義の `Missing` に変えて試す。`defer` の中の `return`、タプルの分割代入、`(Missing, i32)` のタプルの要素、`[Missing; 1]` の配列の要素、`[std.Option::Some(g(1))]` のように関数型の値を呼ぶ配列の要素、`if` と `match` の枝を含む。どの位置でも、明示した場合と診断が一致することを確かめる。
 - 同じ試験を、明示した型引数 `id::<Missing>(...)` と、`std.Option<Missing>` のように一部だけが誤っている型でも行う。
 - 非公開の列挙型は、期待型なし、別の期待型、推論に使う実引数、存在しない列挙子、普通の関数と汎用関数の参照の仮引数で、明示した場合と診断が一致することを確かめる。
 - 参照の対象は、`&std.Option::None()` の1件と、`&std.Option::Some(300)` の2件を、明示した場合と比べる。`&mut` を付けた場合、`&` を付けない場合（型引数が決まらない汎用関数を含む）、汎用関数の `&T` と `&std.Option<T>` へ渡す場合、`f(&std.Option::Some(300), 1u8)` のようにほかの実引数で型引数が決まる場合、`if` の枝に構築子がある場合、参照先が `&i32`・別の列挙型・スライス・未定義の型である場合も試す。
