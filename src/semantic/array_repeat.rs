@@ -57,13 +57,17 @@ pub(super) fn type_repeat_literal(
     if !complete {
         return TypeResult::Poisoned;
     }
-    if !is_zero(value, cx) {
+    let fill = if is_zero(value, cx) {
+        RepeatFill::Zero
+    } else if let Some(name) = cx.array_literal_values.declared_name(literal) {
+        RepeatFill::Declared(name.to_owned())
+    } else {
         cx.report(
-            "a repeated array element other than zero is unsupported".into(),
+            "a repeated array element other than zero is unsupported here".into(),
             value.span(),
         );
         return TypeResult::Poisoned;
-    }
+    };
 
     let ty = ResolvedType::Array {
         element: Box::new(element.clone()),
@@ -73,7 +77,7 @@ pub(super) fn type_repeat_literal(
         literal,
         RepeatPlan {
             ty: ty.clone(),
-            fill: RepeatFill::Zero,
+            fill,
         },
     );
     cx.evaluation.aggregates.push((

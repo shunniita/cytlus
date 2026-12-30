@@ -1584,6 +1584,8 @@ impl ArrayAssignmentTable {
 pub(crate) struct ArrayLiteralValueTable {
     entries: Vec<(Span, ArrayLiteralValuePlan)>,
     repeats: Vec<(Span, RepeatPlan)>,
+    /// 検査中の `let` の、初期値の位置と変数名
+    declaration: Option<(Span, String)>,
 }
 
 impl ArrayLiteralValueTable {
@@ -1607,6 +1609,22 @@ impl ArrayLiteralValueTable {
         );
         debug_assert!(matches!(plan.ty, ResolvedType::Array { .. }));
         self.repeats.push((literal, plan));
+    }
+
+    /// `let` の初期値そのものが繰り返しリテラルなら、宣言した変数を直接埋められるようにします。
+    pub(crate) fn declare(&mut self, value: &Expression, name: &str) {
+        self.declaration = Some((value.span(), name.to_owned()));
+    }
+
+    pub(crate) fn declared_name(&self, literal: Span) -> Option<&str> {
+        self.declaration
+            .as_ref()
+            .filter(|(site, _)| *site == literal)
+            .map(|(_, name)| name.as_str())
+    }
+
+    pub(crate) fn repeats(&self) -> &[(Span, RepeatPlan)] {
+        &self.repeats
     }
 
     pub(crate) fn repeat_at(&self, literal: Span) -> Option<&RepeatPlan> {

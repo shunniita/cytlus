@@ -581,6 +581,8 @@ pub struct ArrayLiteralValuePlan {
 pub enum RepeatFill {
     /// 最初の要素だけを書いた初期化子。C が残りの要素をゼロにします。
     Zero,
+    /// この名前の `let` で宣言した変数を、宣言の後で埋めます。
+    Declared(String),
 }
 
 /// 型付けできた繰り返しリテラルの計画です。
@@ -589,6 +591,23 @@ pub struct RepeatPlan {
     /// リテラルの型です。常に`ResolvedType::Array`になります。
     pub ty: ResolvedType,
     pub fill: RepeatFill,
+}
+
+impl RepeatPlan {
+    fn parts(&self) -> (&ResolvedType, u64) {
+        match &self.ty {
+            ResolvedType::Array { element, length } => (element, *length),
+            _ => unreachable!("a repeat literal has an array type"),
+        }
+    }
+
+    pub fn element(&self) -> &ResolvedType {
+        self.parts().0
+    }
+
+    pub fn length(&self) -> u64 {
+        self.parts().1
+    }
 }
 
 /// 一時領域を所有する式・用途・用途内の出現順を合わせた識別子です。

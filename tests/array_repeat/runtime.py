@@ -12,6 +12,7 @@ array.SUITES = HERE
 runner = array.runner
 runner.FIXTURES = HERE / "listed"
 runner.SUITE_PINS = {
+    "declared": "450b9ce8fd8583b86ef2864a45e627ab755dc41f2a3c5764dd64c3d963cb57b5",
     "listed": "32e04236ae9abd4023531114a983685821074850e9ba4f2c33e65ec661151030",
     "zero": "919c8e3a2aa4eefd60651a7f4bb8f166aa6b8a431ef2c071f63095bc4b3d9311",
 }

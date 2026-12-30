@@ -913,6 +913,7 @@ impl<'a> CodeGenerator<'a> {
         self.emit_helper_section("// Owned String Support", &self.owned_string_view_helper());
         self.emit_helper_section("// Allocator Support", &self.alloc_support());
         self.emit_helper_section("// Owned Array Support", &self.array_support());
+        self.emit_helper_section("// Repeated Array Elements", &self.repeat_helpers());
 
         if let Some(slice) = self
             .validated
@@ -1707,16 +1708,26 @@ impl<'a> CodeGenerator<'a> {
                 mutability,
                 ..
             } => {
-                let expr_code = self.generate_initializer(value);
+                let fills_declaration = self.repeat_literal(value).is_some_and(|(_, plan)| {
+                    matches!(plan.fill, crate::types::RepeatFill::Declared(_))
+                });
                 // 型注釈の有無で分けない。注釈が無い宣言の型を決めるのは意味解析の責務で、
                 // ここで規則を持ち直すと二重になる。
                 let ty = self.body().resolved_type_at(name.token.span);
                 let name = self.names.c_name(&name.value, NamePosition::BlockScope);
                 let declaration = match mutability {
-                    Mutability::Immutable => self.c_const_decl(ty, name),
-                    Mutability::Mutable => self.c_decl(ty, name),
+                    Mutability::Immutable if !fills_declaration => self.c_const_decl(ty, name),
+                    _ => self.c_decl(ty, name),
                 };
-                self.emit(&format!("{declaration} = {expr_code};"));
+                if fills_declaration {
+                    // 値の途中で関数から戻ることがあるので、値を評価する前に宣言する。
+                    self.emit(&format!("{declaration};"));
+                    let fill = self.generate_initializer(value);
+                    self.emit(&format!("{fill};"));
+                } else {
+                    let expr_code = self.generate_initializer(value);
+                    self.emit(&format!("{declaration} = {expr_code};"));
+                }
             }
             Statement::While {
                 condition, body, ..
@@ -2493,7 +2504,7 @@ impl<'a> CodeGenerator<'a> {
                 return self.render_compound_assignment(expr.span(), left, right, replacements);
             }
             Expression::ArrayLiteral { .. } => {
-                if let Some(repeat) = self.render_repeat_literal(expr) {
+                if let Some(repeat) = self.render_repeat_literal(expr, replacements) {
                     return repeat;
                 }
                 // 初期化子と代入の右辺は別の経路で組み立てる。ここへ来るのは計画を持つ値位置だけ。

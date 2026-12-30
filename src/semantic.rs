@@ -1132,6 +1132,13 @@ impl SemanticModel {
         self.array_literal_values.sites()
     }
 
+    pub(crate) fn repeat_literal_sites(
+        &self,
+    ) -> impl ExactSizeIterator<Item = (Span, &RepeatPlan)> {
+        let repeats = self.array_literal_values.repeats();
+        repeats.iter().map(|(site, plan)| (*site, plan))
+    }
+
     pub(crate) fn repeat_literal_at(&self, literal: Span) -> Option<&RepeatPlan> {
         self.array_literal_values.repeat_at(literal)
     }
@@ -5244,6 +5251,7 @@ fn analyze_statements<'a>(
                 {
                     closure_typing::type_literal(value, &mut context(scopes, globals, names, out))
                 } else {
+                    out.array_literal_values.declare(value, &name.value);
                     resolve_let_type(value, annotation, &mut context(scopes, globals, names, out))
                 };
                 finish_local_binding(name, id, declared, scopes, out);
