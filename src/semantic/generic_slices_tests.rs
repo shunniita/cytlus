@@ -914,6 +914,30 @@ mod infer {
                 );
             }
         }
+        // 文字列のバイト列は別の経路で検査するので、2つ目の仮引数と個数の違いも含めて確かめる。
+        let bytes = "fn see<T: Float>(xs: &[T], ys: &[u8]) {} fn len<T>(xs: &[T], ys: &[u8]) {}";
+        const FLOAT: &str = "`u8` does not satisfy built-in bound `Float`";
+        const COUNT: &str = "expected 1 type argument(s), found 2";
+        for place in ["s.bytes", "s.bytes[0..1]", "o.bytes", "o.bytes[0..1]"] {
+            for (call, message) in [
+                (format!("len::[|<Unit>|](&{place}, &{place})"), UNIT),
+                (format!("[|see::<u8>(&{place}, &{place})|]"), FLOAT),
+                (format!("len::[|<u8, u8>|](&{place}, &{place})"), COUNT),
+            ] {
+                rejects(
+                    &format!(
+                        "import string; {bytes} fn f(s: str, o: &string.String) {{ defer {{ {call}; }} }} fn main() {{}}"
+                    ),
+                    &[message],
+                );
+            }
+        }
+        rejects(
+            &format!(
+                "{bytes} fn f(s: str) {{ len::[|<Unit>|](&s.bytes[[|true|]..1], &s.bytes); }} fn main() {{}}"
+            ),
+            &[UNIT, "a subslice endpoint does not accept `bool`"],
+        );
         // 型引数と関係のない誤りは残す。
         for (argument, message) in [
             ("&[|missing|]", "undefined variable `missing`"),

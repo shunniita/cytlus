@@ -3341,7 +3341,13 @@ pub(super) fn type_argument(
     }
     let typed_bytes_member = match type_bytes_argument(argument, declared, cx) {
         Some(BytesArgument::Str(bytes)) => {
-            return type_str_bytes_argument(bytes, declared, display_type, cx);
+            let lent = type_str_bytes_argument(bytes, declared, display_type, cx);
+            // 拒否された呼び出しに残した仮のスライス型は、実引数の型と比べるためのものではない。
+            let position_only = declared.is_some_and(|parameter| {
+                matches!(parameter.ty, ResolvedType::Slice { .. })
+                    && parameter.ty.contains_unknown()
+            });
+            return lent.filter(|_| !position_only);
         }
         Some(BytesArgument::Member(typed)) => Some(typed),
         None => None,
