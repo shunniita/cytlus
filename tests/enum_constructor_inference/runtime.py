@@ -13,6 +13,7 @@ runner = array.runner
 runner.FIXTURES = HERE / "explicit"
 runner.SUITE_PINS = {
     "explicit": "984b625d7db4556c1168e8b87bf8444973b0c38a8fd390e1f47d4a6f0f25ecfa",
+    "omitted": "9f32c096021db15eaf935a449ae82d6b02f64f0c6a9c46ee59888412e765f9b2",
 }
 
 if __name__ == "__main__":

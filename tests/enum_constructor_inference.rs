@@ -41,7 +41,7 @@ fn omitting_the_type_arguments_does_not_change_the_generated_c() {
     let (entry, library) = (read("entry.cyt"), read("lib.cyt"));
     let ((short_entry, removed), (short_library, more)) = (omit(&entry), omit(&library));
     assert_eq!((removed, more), (46, 2));
-    let run = FIXTURES.run_directory("omitted");
+    let run = FIXTURES.run_directory("without-arguments");
     for (profile, name) in PROFILES {
         let c = |label: &str, entry: &str, library: &str| {
             let files = [("main.cyt", entry), ("lib.cyt", library)];
@@ -57,4 +57,5 @@ fn omitting_the_type_arguments_does_not_change_the_generated_c() {
 
 suites! {
     explicit_constructors_fix_the_results_that_omission_must_keep: "explicit",
+    omitted_constructors_run_with_the_expected_types: "omitted",
 }

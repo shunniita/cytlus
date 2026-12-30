@@ -2,8 +2,10 @@ use super::array_repeat_tests::POSITIONS;
 use crate::modules::InMemoryModuleSource;
 use crate::{TargetProfile, compile_program};
 
-/// 生成 C か、診断を「文言」と「`main.cyt` での位置のソース」の組で返します。
-fn compile(source: &str) -> Result<String, Vec<(String, String)>> {
+/// 生成 C か、診断の「文言」と「`main.cyt` での位置のソース」の組です。
+type Compiled = Result<String, Vec<(String, String)>>;
+
+fn compile(source: &str) -> Compiled {
     let mut sources = InMemoryModuleSource::new();
     sources.add_file("main.cyt", source);
     sources.add_file(
@@ -82,7 +84,7 @@ fn an_unresolved_annotation_keeps_the_independent_errors_of_the_value() {
 }
 
 /// `@` に省略した構築子、`$` に同じ構築子の型引数を置いて、明示した場合と結果を比べます。
-fn same_as_explicit(template: &str, type_arguments: &str) -> Result<String, Vec<(String, String)>> {
+fn same_as_explicit(template: &str, type_arguments: &str) -> Compiled {
     let explicit = compile(&template.replace('$', type_arguments));
     let omitted = compile(&template.replace('$', ""));
     let without = |found: &(String, String)| (found.0.clone(), found.1.replace(type_arguments, ""));
@@ -446,7 +448,8 @@ const GENERICS: &str = "fn id<T>(x: T) -> T { return x; } fn same<T: Copy>(x: st
 
 #[test]
 fn inference_uses_the_other_arguments_only() {
-    let cases: [(&str, &str, &[(&str, &str)]); 17] = [
+    type Diagnostics<'a> = &'a [(&'a str, &'a str)];
+    let cases: [(&str, &str, Diagnostics); 17] = [
         ("same(std.Option$::None(), 1u8)", "::<u8>", &[]),
         ("same(std.Option$::Some(3), 1u8)", "::<u8>", &[]),
         ("same::<u8>(std.Option$::Some(3), 1)", "::<u8>", &[]),
