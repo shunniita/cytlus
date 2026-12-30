@@ -6,7 +6,6 @@ use crate::semantic::SemanticModel;
 use crate::types::{RepeatFill, RepeatPlan, ResolvedType};
 
 impl CodeGenerator<'_> {
-    /// 繰り返しリテラルなら、値の式と計画を返します。
     pub(super) fn repeat_literal<'e>(
         &self,
         expr: &'e Expression,

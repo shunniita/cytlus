@@ -34,7 +34,7 @@ fn one(source: &str) -> (String, String) {
 }
 
 /// 期待型のある位置とない位置。`@` に配列リテラルを置きます。
-const POSITIONS: [(&str, bool); 27] = [
+const POSITIONS: [(&str, bool); 28] = [
     ("fn main() { let a: [i32; 2] = @; }", true),
     ("fn main() { let a: [i32; 2] = (@); }", true),
     ("fn main() { let mut a: [i32; 2] = [1, 2]; a = @; }", true),
@@ -89,6 +89,10 @@ const POSITIONS: [(&str, bool); 27] = [
     ),
     (
         "struct Z { x: i32 } impl Z { fn m(self: Self, a: [i32; 2]) {} fn s(a: [i32; 2]) {} } fn main() { let z = Z { x: 1 }; z.m(@); Z::s(@); }",
+        true,
+    ),
+    (
+        "trait Q { fn q(self: Self, a: [i32; 2]); } struct Z { x: i32 } impl Q for Z { fn q(self: Self, a: [i32; 2]) {} } fn main() { let z = Z { x: 1 }; z.q(@); Q::<Z>::q(z, @); }",
         true,
     ),
     ("fn main() { let a = @; }", false),
@@ -181,6 +185,12 @@ fn wrong_counts_values_and_uncopyable_elements_are_reported_separately() {
             ("expected `u8`, found `bool`".into(), "true".into()),
         ]
     );
+    // 接尾辞のないリテラルは、式の中でも期待される要素型になる。
+    assert_eq!(diagnostics(&main("[u8; 2]", "[200 + 55; 2]"), HOSTED), []);
+    assert_eq!(
+        one(&main("[u8; 2]", "[256; 2]")),
+        ("`256` does not fit in `u8`".into(), "256".into())
+    );
     let copyable =
         |ty: &str| format!("a repeated array element must be copyable, but `{ty}` is not");
     for (parameter, element) in [("T", "T"), ("std.Option<T>", "std.Option<T>")] {
@@ -210,6 +220,7 @@ fn a_repeat_does_not_decide_type_arguments() {
         "pair(1u8, [0; 4])",
         "id::<[u8; 4]>([0; 4])",
         "id(if check([0; 4]) { 1 } else { 2 })",
+        "id(match (check([0; 4])) { true => 1, false => 2 })",
     ] {
         assert_eq!(diagnostics(&source(accepted), HOSTED), [], "{accepted}");
     }
@@ -217,6 +228,7 @@ fn a_repeat_does_not_decide_type_arguments() {
         "id([0; 4])",
         "id(if true { [0; 4] } else { [1, 2, 3, 4] })",
         "id(match (1) { 1 => [0; 4], _ => [0; 4] })",
+        "id(if true { let k = 1 in [k; 4] } else { [0; 4] })",
     ] {
         let expected =
             "cannot infer type argument `T` of `id`; write them explicitly as `id::<...>`";
@@ -257,7 +269,7 @@ fn the_size_of_the_generated_c_does_not_follow_the_length() {
             .replace(&format!("items, {length}, "), "items, N, ")
     };
     assert_eq!(shape(16), shape(4096));
-    assert_eq!(shape(1).lines().count(), shape(4096).lines().count());
+    assert_eq!(shape(1), shape(4096));
 }
 
 #[test]

@@ -6,7 +6,6 @@ use crate::validated::ValidatedProgram;
 /// 配列の要素を1つの値で埋める補助関数の名前です。使うプログラムでだけ割り当てます。
 #[derive(Debug)]
 pub(crate) struct RepeatNames {
-    /// 要素型ごとの関数名
     functions: Vec<(ResolvedType, String)>,
     pub(crate) items: String,
     pub(crate) count: String,

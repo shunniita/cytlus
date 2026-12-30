@@ -1719,13 +1719,11 @@ impl<'a> CodeGenerator<'a> {
                     Mutability::Immutable if !fills_declaration => self.c_const_decl(ty, name),
                     _ => self.c_decl(ty, name),
                 };
+                let expr_code = self.generate_initializer(value);
                 if fills_declaration {
-                    // 値の途中で関数から戻ることがあるので、値を評価する前に宣言する。
                     self.emit(&format!("{declaration};"));
-                    let fill = self.generate_initializer(value);
-                    self.emit(&format!("{fill};"));
+                    self.emit(&format!("{expr_code};"));
                 } else {
-                    let expr_code = self.generate_initializer(value);
                     self.emit(&format!("{declaration} = {expr_code};"));
                 }
             }

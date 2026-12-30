@@ -1,16 +1,21 @@
 extern "C" fn note(value: i64);
 extern "C" fn negative(value: f64) -> i64;
+extern "C" fn negative_f32(value: f32) -> i64;
 extern "C" fn letters(data: &[c_char], #[length_of(data)] size: i64) -> i64;
 
 // 補助関数の仮引数やループ変数と似た名前の型。
 struct count { x: i32, y: i32 }
 struct items { value: u8 }
+struct cytlus_fill_items { n: i32 }
+fn cytlus_fill_0() -> i32 { return 8; }
 struct Tag<T> { n: i32 }
 #[move] struct Token { id: i32 }
 enum Kind { Some(i32), Empty }
 
 fn seen(value: i32) -> i32 { note(value as i64); return value; }
 fn nothing() { note(3); }
+fn next(counter: &mut i32) -> i32 { counter += 1; return counter; }
+fn negative_zeros() -> [f64; 2] { return [-0.0; 2]; }
 fn may_fail(value: i32) -> std.Result<i32, i32> {
     note(value as i64);
     if value < 0 { return std.Result::<i32, i32>::Err(value); }
@@ -94,6 +99,21 @@ fn note_result(result: std.Result<i64, i32>) {
     note(apply(fn(n: i32) -> i64 { let a: [i32; 3] = [n; 3]; return same(&a, n); }));
     note_result(early(4));
     note_result(early(-3));
+
+    let mut calls = 0;
+    let once: [i32; 1] = [next(&mut calls); 1];
+    let several: [i32; 16] = [next(&mut calls); 16];
+    let many: [i32; 4096] = [next(&mut calls); 4096];
+    note(same(&once, 1));
+    note(same(&several, 2));
+    note(same(&many, 3));
+    note(calls as i64);
+    let cytlus_fill_count: [cytlus_fill_items; 2] = [cytlus_fill_items { n: cytlus_fill_0() }; 2];
+    note(cytlus_fill_count[1].n as i64);
+    let small: [f32; 3] = [-0.0; 3];
+    note(negative_f32(small[0]) + negative_f32(small[2]) * 10);
+    let returned = negative_zeros();
+    note(negative(returned[0]) + negative(returned[1]) * 10);
 }
 
 // 値を計算できなければ、配列を埋めずに停止する。
