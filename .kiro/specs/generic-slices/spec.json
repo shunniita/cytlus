@@ -1,7 +1,7 @@
 {
   "feature_name": "generic-slices",
   "created_at": "2026-12-29T01:04:56Z",
-  "updated_at": "2026-12-30T09:53:10Z",
+  "updated_at": "2026-12-30T10:20:07Z",
   "language": "ja",
   "phase": "implementation-in-progress",
   "approvals": {
@@ -51,7 +51,8 @@
       "3.1",
       "3.2",
       "3.3",
-      "3.4"
+      "3.4",
+      "4.1"
     ],
     "verification_record": "verification.md",
     "approval_kind": "pending",
