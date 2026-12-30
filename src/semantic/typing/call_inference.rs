@@ -15,6 +15,11 @@ use crate::types::{
 #[cfg(test)]
 mod tests;
 
+const BYTE: ResolvedType = ResolvedType::Int {
+    width: IntWidth::W8,
+    signed: false,
+};
+
 #[derive(Debug, PartialEq, Eq)]
 enum Outcome {
     Bound,
@@ -357,7 +362,14 @@ impl Argument<'_> {
                 Some(Outcome::Function)
             }
             Self::StrBytes(bytes, outcome) => {
-                let (ty, _) = substitute(&param.ty, decisions, cx.globals);
+                // 結び付いた後の矛盾は別に診断するので、ここでは借用元と範囲だけを検査する。
+                let ty = match (&outcome, &param.ty) {
+                    (Outcome::Bound, ResolvedType::Slice { access, .. }) => ResolvedType::Slice {
+                        element: Box::new(BYTE),
+                        access: *access,
+                    },
+                    _ => substitute(&param.ty, decisions, cx.globals).0,
+                };
                 let declared = ParameterType {
                     ty,
                     passing: param.passing,
@@ -668,11 +680,7 @@ impl<'a> Inference<'a> {
         let ResolvedType::Slice { element, .. } = parameter else {
             return Outcome::ShapeMismatch;
         };
-        let byte = ResolvedType::Int {
-            width: IntWidth::W8,
-            signed: false,
-        };
-        self.unify(element, &byte, position)
+        self.unify(element, &BYTE, position)
     }
 
     fn match_types<'b>(

@@ -328,10 +328,12 @@ mod declare {
         ] {
             rejects(source, messages);
         }
-        let [c, _] = PROFILES.map(|p| compiled("const fn f<T>(xs: &[T]) -> i32 { return 1; }", p));
-        assert_eq!(
-            c.unwrap_err()[0].message,
-            "const functions cannot have type parameters"
+        rejects(
+            "const fn f<[|T|]>(xs: [|&[T]|]) -> i32 { return 1; }",
+            &[
+                "const functions cannot have type parameters",
+                "const function parameter type must be a concrete integer or bool",
+            ],
         );
     }
 
@@ -403,25 +405,18 @@ mod declare {
 
     #[test]
     fn move_elements_are_reported_at_the_declaration_with_the_request() {
-        let source =
-            "#[move] struct M { n: i32 } fn f<T>(xs: &[T]) {} fn g<T>(xs: &[T]) { f::<T>(&xs); }
-            fn main() { let a: [i32; 1] = [1]; g::<M>(&a); }";
-        for profile in PROFILES {
-            let errors = compiled(source, profile).unwrap_err();
-            let at = source.find("[T]").unwrap();
-            assert!(
-                errors.iter().any(|error| {
-                    error.message.starts_with(
-                        "array element types cannot contain move types (in g::<M>, requested at ",
-                    ) && error.span.start == source.rfind("[T]").unwrap()
-                }),
-                "{errors:?}"
-            );
-            assert!(
-                errors.iter().all(|error| error.span.start >= at),
-                "{errors:?}"
-            );
-        }
+        let source = "#[move] struct M { n: i32 } fn f<T>(xs: &[|[T]|]) {} fn g<T>(xs: &[|[T]|]) { f::<T>(&xs); } fn main() { let a: [i32; 1] = [1]; g::<M>(&a); }";
+        let plain = source.replace("[|", "").replace("|]", "");
+        let message = |name: &str, call: &str| {
+            let column = plain.find(call).unwrap() + 1;
+            format!(
+                "array element types cannot contain move types (in {name}::<M>, requested at main.cyt:1:{column})"
+            )
+        };
+        rejects(
+            source,
+            &[&message("f", "f::<T>(&xs)"), &message("g", "g::<M>(&a)")],
+        );
     }
 }
 
@@ -635,6 +630,18 @@ mod infer {
                 "bool",
             ),
             (
+                "xs: &array.Array<bool>",
+                "let mut s = array.fixed::<bool>(2); let std.Result::Ok(p) = array.create(&mut s, 2) else { return; }; caller(&p); array.free(&mut s, p); array.finish(s);",
+                "len@(&xs)",
+                "bool",
+            ),
+            (
+                "xs: &array.Array<bool>",
+                "let mut s = array.fixed::<bool>(2); let std.Result::Ok(p) = array.create(&mut s, 2) else { return; }; caller(&p); array.free(&mut s, p); array.finish(s);",
+                "len@(&xs[0..0])",
+                "bool",
+            ),
+            (
                 "xs: &mut array.Array<bool>",
                 "let mut s = array.fixed::<bool>(2); let std.Result::Ok(q) = array.create(&mut s, 2) else { return; }; let mut p = q; array.push(&mut s, &mut p, true); caller(&mut p); array.free(&mut s, p); array.finish(s);",
                 "put@(&mut xs[0..xs.len], true)",
@@ -831,10 +838,81 @@ mod infer {
         ] {
             rejects(&format!("{PREFIX}fn main() {{ {body} }}"), messages);
         }
+        for (call, message) in [
+            (
+                "same(&s.bytes, [|1i32|])",
+                "`u8` from argument 1, `i32` from argument 2",
+            ),
+            (
+                "same(&s.bytes[0..1], [|1i32|])",
+                "`u8` from argument 1, `i32` from argument 2",
+            ),
+            (
+                "after(1i32, [|&s.bytes|])",
+                "`i32` from argument 1, `u8` from argument 2",
+            ),
+            (
+                "after(1i32, [|&s.bytes[0..1]|])",
+                "`i32` from argument 1, `u8` from argument 2",
+            ),
+        ] {
+            let name = call.split_once('(').unwrap().0;
+            rejects(
+                &format!(
+                    "fn same<T>(xs: &[T], v: T) {{}} fn after<T>(v: T, xs: &[T]) {{}}
+                    fn main() {{ let s = \"abc\"; {call}; }}"
+                ),
+                &[&format!(
+                    "conflicting types for type parameter `T` of `{name}`: {message}"
+                )],
+            );
+        }
         rejects(
             &format!("{PREFIX}fn f(xs: &array.Array<Unit>) {{ [|len|](&xs); }} fn main() {{}}"),
             &["`Unit` is not allowed in this type position"],
         );
+    }
+
+    /// 型引数が不適格でも、スライスとして正しい実引数には診断を重ねません。
+    #[test]
+    fn rejected_type_arguments_leave_valid_slice_arguments_alone() {
+        const UNIT: &str = "`Unit` is not allowed in this type position";
+        const ORD: &str = "`bool` does not satisfy built-in bound `Ord`";
+        let callees = "import array; fn len<T>(xs: &[T], ys: &[i32]) {} fn top<T: Ord>(xs: &[T], ys: &[i32]) {}
+            fn put<T>(xs: &mut [T], ys: &[i32]) {}";
+        for place in ["a", "a[0..1]", "xs", "xs[0..1]", "o", "o[0..0]"] {
+            for (call, message) in [
+                (format!("len::[|<Unit>|](&{place}, &b[0..1])"), UNIT),
+                (format!("put::[|<Unit>|](&mut {place}, &b)"), UNIT),
+                (format!("[|top::<bool>(&{place}, &b)|]"), ORD),
+            ] {
+                rejects(
+                    &format!(
+                        "{callees} fn f(b: &[i32], xs: &mut [i32], o: &mut array.Array<i32>) {{ let mut a: [i32; 2] = [1, 2]; {call}; }} fn main() {{}}"
+                    ),
+                    &[message],
+                );
+            }
+        }
+        // 型引数と関係のない誤りは残す。
+        for (argument, message) in [
+            ("&[|missing|]", "undefined variable `missing`"),
+            (
+                "&a[0..[|true|]]",
+                "a subslice endpoint does not accept `bool`",
+            ),
+            (
+                "[|&n|]",
+                "slice argument requires an array place or slice parameter",
+            ),
+        ] {
+            rejects(
+                &format!(
+                    "{callees} fn f(a: [i32; 2], n: i32) {{ len::[|<Unit>|]({argument}, &a); }} fn main() {{}}"
+                ),
+                &[UNIT, message],
+            );
+        }
     }
 
     #[test]

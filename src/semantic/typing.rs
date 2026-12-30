@@ -3353,6 +3353,18 @@ pub(super) fn type_argument(
     }
     if declared.is_some_and(|parameter| parameter.ty.contains_unknown()) {
         match argument {
+            Expression::ReferenceArgument {
+                token,
+                access,
+                place,
+            } if declared.is_some_and(|p| matches!(p.ty, ResolvedType::Slice { .. })) => {
+                let typed = typed_bytes_member
+                    .map(|typed| typed.type_member(slice_parts(place).0.span(), cx));
+                let typed = typed.map(|result| known_type(&result));
+                if typed != Some(None) {
+                    lent_slice_type(token.span, *access, place, typed.flatten(), cx);
+                }
+            }
             Expression::ReferenceArgument { place, .. } => {
                 if matches!(place.as_ref(), Expression::Identifier(name)
                     if matches!(cx.scopes.resolved_binding_type(&name.value), Some(ResolvedType::Slice { .. })))
@@ -4498,7 +4510,7 @@ fn type_call(
             check_independent_calls(arguments, cx);
             return TypeResult::Poisoned;
         }
-        CallSignature::Rejected => None,
+        CallSignature::Rejected => rejected_slice_signature(id, cx.globals),
     };
     let globals = cx.globals;
     if let (Some(signature), [capacity]) = (&signature, arguments)
@@ -4516,6 +4528,41 @@ fn type_call(
         generic_call,
         cx,
     )
+}
+
+/// 型引数が不適格な呼び出しでも、依存するスライスを取る関数なら、どの仮引数がスライスかを残します。
+/// 失うと、スライスとして正しい実引数まで通常の参照として診断してしまいます。
+fn rejected_slice_signature(
+    id: FunctionId,
+    globals: &ResolvedGlobals,
+) -> Option<FunctionSignature> {
+    let declared = &globals.signatures[id.0];
+    // 具体化した本体の検査では、要素型はすでに不明になっている。
+    let dependent = |ty: &ResolvedType| {
+        matches!(ty, ResolvedType::Slice { .. })
+            && (globals.depends_on_type_parameter(ty) || ty.contains_unknown())
+    };
+    declared
+        .params
+        .iter()
+        .any(|parameter| dependent(&parameter.ty))
+        .then(|| FunctionSignature {
+            params: declared
+                .params
+                .iter()
+                .map(|parameter| ParameterType {
+                    ty: match parameter.ty {
+                        ResolvedType::Slice { access, .. } => ResolvedType::Slice {
+                            element: Box::new(ResolvedType::Unknown),
+                            access,
+                        },
+                        _ => ResolvedType::Unknown,
+                    },
+                    passing: parameter.passing,
+                })
+                .collect(),
+            return_type: ResolvedType::Unknown,
+        })
 }
 
 fn check_independent_calls(arguments: &[Expression], cx: &mut TypingContext<'_>) {
