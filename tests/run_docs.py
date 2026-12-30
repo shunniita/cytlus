@@ -12,9 +12,14 @@ import json
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(command):
+    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def main():
@@ -61,12 +66,12 @@ def main():
         [py, "tests/generic_slices/docs.py", "--compiler", str(compiler), "--output", str(logs / "generic-slices")],
         [py, "tests/array_repeat/docs.py", "--compiler", str(compiler), "--output", str(logs / "array-repeat")],
     ]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(run, checkers))
     failed = []
-    for command in checkers:
+    for command, result in zip(checkers, results):
         label = " ".join(Path(part).as_posix() if part.endswith(".py") else part
                          for part in command[1:3] if not part.startswith(str(ROOT)))
-        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
-                                encoding="utf-8", errors="replace")
         status = "PASS" if result.returncode == 0 else f"FAIL (exit {result.returncode})"
         print(f"{status} {label}")
         if result.returncode != 0:
