@@ -520,3 +520,191 @@ mod elements {
         assert_eq!(accepted + rejected, 10 * 2 * 11 * PROFILES.len());
     }
 }
+
+mod infer {
+    use super::*;
+
+    const PREFIX: &str = "import std; import array; import alloc;
+        struct Row { cells: [i32; 3], n: i32 }
+        #[move] struct Owned { n: i32 }
+        fn len<T>(xs: &[T]) -> i64 { return xs.len; }
+        fn put<T: Copy>(xs: &mut [T], v: T) { xs[0] = v; }
+        fn rows<T>(xs: &[[T; 2]]) -> i64 { return xs.len; }
+        fn options<T>(xs: &[std.Option<T>]) -> i64 { return xs.len; }
+        fn both<T, U>(xs: &[T], ys: &mut [U]) -> i64 { return xs.len + ys.len; }
+        fn with<T, U>(xs: &[T], u: U) -> i64 { let kept = u; return xs.len; }
+        ";
+
+    #[test]
+    fn inferred_calls_generate_the_same_c_as_explicit_calls() {
+        for (parameters, values, call, arguments) in [
+            (
+                "a: [i32; 3]",
+                "let a: [i32; 3] = [1, 2, 3]; caller(a);",
+                "len@(&a)",
+                "i32",
+            ),
+            (
+                "a: [i32; 3]",
+                "let a: [i32; 3] = [1, 2, 3]; caller(a);",
+                "len@(&a[0..2])",
+                "i32",
+            ),
+            (
+                "a: [i32; 3]",
+                "let a: [i32; 3] = [1, 2, 3]; caller(a);",
+                "len@(&a[1..1])",
+                "i32",
+            ),
+            (
+                "r: &Row",
+                "let mut r = Row { cells: [1, 2, 3], n: 4 }; caller(&r);",
+                "len@(&r.cells)",
+                "i32",
+            ),
+            (
+                "r: &mut Row",
+                "let mut r = Row { cells: [1, 2, 3], n: 4 }; caller(&mut r);",
+                "put@(&mut r.cells[1..3], r.n)",
+                "i32",
+            ),
+            (
+                "rs: &[Row]",
+                "let q: [Row; 1] = [Row { cells: [1, 2, 3], n: 4 }]; caller(&q);",
+                "len@(&rs[0].cells)",
+                "i32",
+            ),
+            (
+                "m: [[u8; 2]; 3]",
+                "caller([[1, 2], [3, 4], [5, 6]]);",
+                "len@(&m)",
+                "[u8; 2]",
+            ),
+            (
+                "m: [[u8; 2]; 3]",
+                "caller([[1, 2], [3, 4], [5, 6]]);",
+                "len@(&m[1])",
+                "u8",
+            ),
+            (
+                "m: [[u8; 2]; 3]",
+                "caller([[1, 2], [3, 4], [5, 6]]);",
+                "rows@(&m)",
+                "u8",
+            ),
+            (
+                "o: [std.Option<str>; 1]",
+                "caller([std.Option::<str>::Some(\"a\")]);",
+                "options@(&o)",
+                "str",
+            ),
+            (
+                "o: [std.Option<Unit>; 1]",
+                "caller([std.Option::<Unit>::None()]);",
+                "options@(&o)",
+                "Unit",
+            ),
+            (
+                "xs: &[f64]",
+                "let mut x: [f64; 2] = [0.5, 1.5]; caller(&x);",
+                "len@(&xs)",
+                "f64",
+            ),
+            (
+                "xs: &mut [f64]",
+                "let mut x: [f64; 2] = [0.5, 1.5]; caller(&mut x);",
+                "len@(&xs)",
+                "f64",
+            ),
+            (
+                "xs: &mut [f64]",
+                "let mut x: [f64; 2] = [0.5, 1.5]; caller(&mut x);",
+                "put@(&mut xs, 1.5)",
+                "f64",
+            ),
+            (
+                "xs: &mut [f64]",
+                "let mut x: [f64; 2] = [0.5, 1.5]; caller(&mut x);",
+                "put@(&mut xs[0..1], 1.5)",
+                "f64",
+            ),
+            (
+                "xs: &array.Array<bool>",
+                "let mut s = array.fixed::<bool>(2); let std.Result::Ok(q) = array.create(&mut s, 2) else { return; }; let mut p = q; array.push(&mut s, &mut p, true); caller(&p); array.free(&mut s, p); array.finish(s);",
+                "len@(&xs)",
+                "bool",
+            ),
+            (
+                "xs: &mut array.Array<bool>",
+                "let mut s = array.fixed::<bool>(2); let std.Result::Ok(q) = array.create(&mut s, 2) else { return; }; let mut p = q; array.push(&mut s, &mut p, true); caller(&mut p); array.free(&mut s, p); array.finish(s);",
+                "put@(&mut xs[0..xs.len], true)",
+                "bool",
+            ),
+            (
+                "b: &mut alloc.Block",
+                "let mut s = alloc.fixed(4); let std.Result::Ok(q) = s.alloc(2) else { return; }; let mut p = q; caller(&mut p); s.free(p); alloc.finish(s);",
+                "len@(&b)",
+                "u8",
+            ),
+            (
+                "b: &mut alloc.Block",
+                "let mut s = alloc.fixed(4); let std.Result::Ok(q) = s.alloc(2) else { return; }; let mut p = q; caller(&mut p); s.free(p); alloc.finish(s);",
+                "put@(&mut b[0..1], 7)",
+                "u8",
+            ),
+            ("s: str", "caller(\"abc\");", "len@(&s.bytes)", "u8"),
+            ("s: str", "caller(\"abc\");", "len@(&s.bytes[0..1])", "u8"),
+            (
+                "xs: &[i32], ys: &mut [str]",
+                "let mut y: [str; 1] = [\"a\"]; let x: [i32; 2] = [1, 2]; caller(&x, &mut y);",
+                "both@(&xs, &mut ys)",
+                "i32, str",
+            ),
+            (
+                "xs: &[i32]",
+                "let x: [i32; 2] = [1, 2]; caller(&x);",
+                "with@(&xs, ())",
+                "i32, Unit",
+            ),
+            (
+                "xs: &[i32], o: Owned",
+                "let x: [i32; 2] = [1, 2]; caller(&x, Owned { n: 1 });",
+                "with@(&xs, o)",
+                "i32, Owned",
+            ),
+        ] {
+            let source = |arguments: &str| {
+                let call = call.replace('@', arguments);
+                format!(
+                    "{PREFIX}fn caller({parameters}) {{ {call}; }} #[export] fn root() {{ {values} }}"
+                )
+            };
+            let (inferred, explicit) = (source(""), source(&format!("::<{arguments}>")));
+            let c = accepts(&inferred);
+            assert!(
+                c[0].contains("cytlus_generic_fn_"),
+                "the call must be reachable: {call}"
+            );
+            assert_eq!(c, accepts(&explicit), "{call}");
+        }
+    }
+
+    #[test]
+    fn exported_callers_generate_the_same_c_as_explicit_calls() {
+        let source = |a: &str, b: &str, c: &str| {
+            format!(
+                "fn last<T: Copy>(xs: &[T]) -> T {{ return xs[xs.len - 1]; }}
+                fn fill<T: Copy>(xs: &mut [T], v: T) {{ for i in 0..xs.len {{ xs[i] = v; }} }}
+                fn tail<T: Copy>(xs: &mut [T], v: T) -> T {{ fill{a}(&mut xs[1..xs.len], v); return last{a}(&xs); }}
+                #[export] fn root(v: i32) -> i32 {{
+                    let mut a: [i32; 3] = [1, 2, 3]; let s = \"abc\";
+                    return tail{b}(&mut a, v) + (last{c}(&s.bytes[0..2]) as i32);
+                }}"
+            )
+        };
+        assert_eq!(
+            accepts(&source("", "", "")),
+            accepts(&source("::<T>", "::<i32>", "::<u8>"))
+        );
+    }
+}

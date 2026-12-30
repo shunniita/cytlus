@@ -3605,6 +3605,46 @@ fn type_str_bytes_argument(
     Some(ty)
 }
 
+/// 貸し出すスライスの型を、要素型の決まっていない仮引数のために求めます。
+/// 型引数が決まった後は `type_slice_argument` が範囲と競合を検査します。
+fn lent_slice_type(
+    amp: Span,
+    access: ReferenceAccess,
+    place: &Expression,
+    typed: Option<ResolvedType>,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let (base, range) = slice_parts(place);
+    let source = reference_place(amp, access, base, true, typed, cx);
+    let ends =
+        range.map(|(start, end, _)| (type_subslice_end(start, cx), type_subslice_end(end, cx)));
+    let (source, _) = source?;
+    if let Some((start, end)) = ends {
+        start.and(end)?;
+    }
+    let argument = Span::new(amp.start, place.span().end);
+    let element = lent_element(&source, argument, cx)?;
+    Some(ResolvedType::Slice { element, access })
+}
+
+fn lent_element(
+    source: &ResolvedType,
+    argument: Span,
+    cx: &mut TypingContext<'_>,
+) -> Option<Box<ResolvedType>> {
+    if let ResolvedType::Array { element, .. } | ResolvedType::Slice { element, .. } = source {
+        return Some(element.clone());
+    }
+    let element = cx.globals.buffer_element(source).map(Box::new);
+    if element.is_none() {
+        cx.report(
+            "slice argument requires an array place or slice parameter".to_string(),
+            argument,
+        );
+    }
+    element
+}
+
 fn type_slice_argument(
     argument: Span,
     amp: Span,
@@ -3624,13 +3664,10 @@ fn type_slice_argument(
     assert_eq!(access, *expected_access);
     let (base, range) = slice_parts(place);
     let source = reference_place(amp, access, base, true, typed, cx);
-    let buffer = source
+    let lent_buffer = source
         .as_ref()
-        .and_then(|(ty, _)| cx.globals.buffer_element(ty));
-    let lent_buffer = buffer
-        .as_ref()
-        .and(source.as_ref())
-        .map(|(ty, _)| ty.clone());
+        .map(|(ty, _)| ty.clone())
+        .filter(|ty| cx.globals.buffer_element(ty).is_some());
     let ends =
         range.map(|(start, end, _)| (type_subslice_end(start, cx), type_subslice_end(end, cx)));
     let (source, mut reference) = source?;
@@ -3645,33 +3682,22 @@ fn type_slice_argument(
         _ if lent_buffer.is_some() => Some(crate::types::SubsliceSource::Buffer),
         _ => None,
     };
-    let (element, kind) = match source {
-        ResolvedType::Array { element, length } => {
-            (element, ReferenceArgumentKind::ArraySlice { length })
-        }
+    let element = lent_element(&source, argument, cx)?;
+    let kind = match source {
+        ResolvedType::Array { length, .. } => ReferenceArgumentKind::ArraySlice { length },
         ResolvedType::Slice {
-            element,
             access: source_access,
-        } => (
-            element,
-            if source_access == access {
-                ReferenceArgumentKind::ForwardedSlice
-            } else {
-                assert_eq!(source_access, ReferenceAccess::Mutable);
-                assert_eq!(access, ReferenceAccess::Shared);
-                ReferenceArgumentKind::SharedSliceReborrow
-            },
-        ),
-        _ => {
-            let Some(element) = buffer else {
-                cx.report(
-                    "slice argument requires an array place or slice parameter".to_string(),
-                    argument,
-                );
-                return None;
-            };
-            (Box::new(element), ReferenceArgumentKind::BufferSlice)
+            ..
+        } if source_access == access => ReferenceArgumentKind::ForwardedSlice,
+        ResolvedType::Slice {
+            access: source_access,
+            ..
+        } => {
+            assert_eq!(source_access, ReferenceAccess::Mutable);
+            assert_eq!(access, ReferenceAccess::Shared);
+            ReferenceArgumentKind::SharedSliceReborrow
         }
+        _ => ReferenceArgumentKind::BufferSlice,
     };
     if *element != **expected_element {
         cx.report(
@@ -3807,6 +3833,16 @@ fn type_reference_argument(
         .arguments
         .push((argument, argument, reference));
     Some(ty)
+}
+
+fn borrowed_place_type(
+    amp: Span,
+    access: ReferenceAccess,
+    place: &Expression,
+    typed: Option<ResolvedType>,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    argument_place(amp, access, place, typed, cx).map(|(ty, _)| ty)
 }
 
 fn argument_place(
