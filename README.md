@@ -6,7 +6,7 @@
 
 Cytlus is an experimental, statically typed language that transpiles to readable standard C. Cytlus defines its own language semantics first; the C backend must preserve them without relying on C undefined behavior.
 
-Cytlus v0.4.0 adds [growable arrays](#owned-arrays) and [generic functions over slices](docs/LANGUAGE_SPEC.md#要素型によらない関数にスライスを渡す), so one function can process sequences of any length and element type. See the [release notes](docs/RELEASE-v0.4.0.md). Try [summing lines](examples/sum.cyt) or [echoing UTF-8 text](examples/echo.cyt).
+Cytlus v0.4.0 adds [growable arrays](#owned-arrays) and [generic functions over slices](docs/LANGUAGE_SPEC.md#要素型によらない関数にスライスを渡す), so one function can process sequences of different lengths and element types. See the [release notes](docs/RELEASE-v0.4.0.md). Try [summing lines](examples/sum.cyt) or [echoing UTF-8 text](examples/echo.cyt).
 
 Tuple values, destructuring declarations and assignments, and inclusive integer ranges have passed local validation. Formal approval for these features is pending. [Verification records](.kiro/steering/roadmap.md#phase-5-タプルと閉区間)
 
@@ -73,7 +73,7 @@ This is the profile implemented now, not the final portability promise.
 - **Language level:** Standard C99 or later. The generator intentionally avoids compiler-specific extensions.
 - **Environment:** Hosted C by default. Hosted output includes `<stdint.h>`, `<stdio.h>`, `<stdbool.h>`, and `<stdlib.h>`. A hosted `main` returning `i32` also includes `<limits.h>`.
 - **Runtime:** No VM, GC, or separately linked Cytlus runtime. Safety checks can emit helper functions and call `abort()`, so "zero runtime overhead" is not a current guarantee.
-- **Validation configuration:** CI selects GCC 14 and Clang 18 on Ubuntu 24.04. It runs the full E2E corpus and the evaluation-order harness under C99, C11, C17, and C23 at `-O0` and `-O2` (16 configurations each), and the arithmetic harness under C11 and C23 at `-O0` and `-O2` (eight configurations). Unsupported C23 mode fails CI; test logs are uploaded even on failure. This describes the configured checks, not a successful CI run for this revision. Floating-point qualification has a separate [candidate and release acceptance process](tests/float/README.md). The v0.3.0 release includes the qualification summary for the distributed binaries.
+- **Validation configuration:** CI selects GCC 14 and Clang 18 on Ubuntu 24.04. It runs the full E2E corpus and the evaluation-order harness under C99, C11, C17, and C23 at `-O0` and `-O2` (16 configurations each), and the arithmetic harness under C11 and C23 at `-O0` and `-O2` (eight configurations). Unsupported C23 mode fails CI; test logs are uploaded even on failure. This describes the configured checks, not a successful CI run for this revision. Floating-point qualification has a separate [candidate and release acceptance process](tests/float/README.md). The v0.4.0 release includes the qualification summary for the distributed binaries.
 - `cytlusc --freestanding` always includes `<stdint.h>` and `<stdbool.h>`. The generated C may also include `<stddef.h>`, `<limits.h>`, and `<float.h>`, depending on the features used. Your target supplies the trap handler, startup code, and compiler support routines such as `memcpy`. [Freestanding output](docs/LANGUAGE_SPEC.md#freestanding向けの出力)
 - **Not yet guaranteed:** Proprietary embedded C compilers. These belong to the Phase 3 portable-profile work.
 
