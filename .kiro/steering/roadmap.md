@@ -786,6 +786,7 @@ backendと数値意味論の作業は、次の順に進める。可変性と配�
 | Linuxでの浮動小数検証（`float`・`float-release`の2段） | 対応済み（2026-12-06）: `linux-float-qualification`（旧PR #129）で、Linux x86_64・glibcの記録を認定とRelease受入に通せるようにした。WSL2のUbuntuで標準検証が全段成功し、Ubuntu CIの `float-linux` ジョブも成功した（[v0.1 リリース計画](#並行する作業)）。2026-11-04のLinux標準検証で14段中2段が失敗した原因は、浮動小数の結果ではなく、認定のCランタイム識別がWindows PEだけに対応していることだった。[再現記録](../../docs/parentheses-portability-20261104.md) |
 | 文字型と文字リテラル（`'a'`） | 決定済み（2026-12-19）: [v0.3](#v03-文字と所有する文字列)で、Unicodeスカラー値を表す `char` を導入する。Cの `char` は1バイトの整数として `c_char`・`c_int`・`&[u8]` で扱い、v0.1 ではバイトリテラル `b'A'` だけを入れる |
 | 浮動小数点のソフトウェア実装（`double` が32ビットの環境での `f64`） | v0.1 の後。`FLOAT-MODEL` の「満たせないtarget向けの専用runtime」に当たる |
+| 静的な変数と `volatile` | v0.6 の候補。割り込みや再入からの読み書き、初期化の時点、所有の規則との関係を先に決める。[v0.5](#v05-試作で見つかった不便の解消)の試作では、状態の保存とレジスターの読み取りをC側に置いた |
 | 外部パッケージ管理（`cytlus-pkg`） | 2026-12-02、shunniitaが構想のみ残して本体の機能を優先すると決定。[要件](../specs/offline-package-resolution/requirements.md)と[設計](../specs/offline-package-resolution/design.md)を構想として保持し、試作実装はブランチ `feat/offline-package-resolution` に置いたままmainへ統合しない。モジュール・import・同梱モジュール・名前解決を変える仕様は、この構想（モジュール名の一意性、絶対パスに依存しない識別、同梱名との衝突検査）と矛盾しないか設計時に照合する |
 | 言語名と拡張子の最終決定 | 決定済み: 言語名Cytlus、拡張子 `.cyt`、コンパイラ `cytlusc`。`.cytl` と `cytlus` コマンドは予約のみで未実装 |
 

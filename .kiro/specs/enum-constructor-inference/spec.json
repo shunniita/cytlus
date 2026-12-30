@@ -1,13 +1,20 @@
 {
   "feature_name": "enum-constructor-inference",
   "created_at": "2026-12-30T15:14:58Z",
-  "updated_at": "2026-12-30T15:14:58Z",
+  "updated_at": "2026-12-30T15:31:15Z",
   "language": "ja",
-  "phase": "requirements-generated",
+  "phase": "requirements-approved",
   "approvals": {
     "requirements": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2026-12-31の「仕様を作りましょう」に基づく。AstraとNeonがともに条件付き合格とし、指摘を反映すれば設計へ進めると判定した。指摘を反映した後の再レビューは受けていない。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "2aaea8b722d278bd7a8d84afe239eed9271d77798273b57f88076870a6cd2a57",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-30T15:31:15Z"
     },
     "design": {
       "generated": false,
