@@ -1,3 +1,7 @@
+mod omitted;
+
+pub(super) use omitted::{check_omitted_variant, is_omitted};
+
 use super::evaluation::{AggregateCandidate, TypedOperand};
 use super::patterns::{check_arm_pattern, check_coverage};
 use super::type_names::{NameStatus, TypeName};
@@ -165,23 +169,27 @@ pub(super) fn type_constructor(
     type_name: &TypeSyntax,
     variant: &Identifier,
     arguments: &[Expression],
+    expectation: Expectation<'_>,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
-    let enum_id = resolve_constructor_enum(type_name, cx);
+    let enum_id = if let Some(declaration) = omitted::omitted_enum(type_name, cx.globals) {
+        let supplied = arguments.len();
+        let resolved =
+            omitted::resolve_omitted(declaration, type_name, variant, supplied, expectation, cx);
+        if resolved.is_none() {
+            super::typing::check_undetermined_arguments(arguments, cx);
+            return TypeResult::Poisoned;
+        }
+        resolved
+    } else {
+        resolve_constructor_enum(type_name, cx)
+    };
     let resolved_variant = enum_id.and_then(|id| {
         let resolved = resolve_enum_variant(id, variant, cx)?;
         let schema = &cx.globals.enums[id.0];
         if resolved.payload.len() != arguments.len() {
-            cx.report(
-                format!(
-                    "`{}::{}` takes {} argument(s) but {} were supplied",
-                    schema.name,
-                    variant.value,
-                    resolved.payload.len(),
-                    arguments.len()
-                ),
-                variant.token.span,
-            );
+            let expected = resolved.payload.len();
+            report_payload_count(&schema.name, variant, expected, arguments.len(), cx);
             return None;
         }
         Some(resolved)
@@ -262,11 +270,31 @@ pub(super) fn resolve_enum_variant(
     if let Some(resolved) = schema.variant(&variant.value) {
         return Some(resolved.clone());
     }
+    report_unknown_variant(&schema.name, variant, cx);
+    None
+}
+
+fn report_unknown_variant(enum_name: &str, variant: &Identifier, cx: &mut TypingContext<'_>) {
     cx.report(
-        format!("enum `{}` has no variant `{}`", schema.name, variant.value),
+        format!("enum `{enum_name}` has no variant `{}`", variant.value),
         variant.token.span,
     );
-    None
+}
+
+fn report_payload_count(
+    enum_name: &str,
+    variant: &Identifier,
+    expected: usize,
+    supplied: usize,
+    cx: &mut TypingContext<'_>,
+) {
+    cx.report(
+        format!(
+            "`{enum_name}::{}` takes {expected} argument(s) but {supplied} were supplied",
+            variant.value
+        ),
+        variant.token.span,
+    );
 }
 
 fn resolve_constructor_enum(type_name: &TypeSyntax, cx: &mut TypingContext<'_>) -> Option<EnumId> {
@@ -390,20 +418,38 @@ pub(super) fn resolve_pattern_enum(
         );
         return None;
     }
-    if let Some(expected) = expected {
-        if cx.globals.enum_origins[expected.0].declaration == declaration.id {
-            return Some(expected);
-        }
-        let expected_name = cx.show(&ResolvedType::Enum(expected));
-        let actual_name = module
-            .as_ref()
-            .map_or_else(|| name.clone(), |module| format!("{module}.{name}"));
-        cx.report(
-            format!("expected enum `{expected_name}`, found `{actual_name}`"),
-            type_name.span(),
-        );
+    resolve_expected_enum(type_name, declaration.id, expected?, cx)
+}
+
+/// 型引数を書かない名前が、期待型の列挙型と同じ宣言を指すか照合します。
+fn resolve_expected_enum(
+    type_name: &TypeSyntax,
+    declaration: super::generic_types::NamedTypeDeclId,
+    expected: EnumId,
+    cx: &mut TypingContext<'_>,
+) -> Option<EnumId> {
+    if cx.globals.enum_origins[expected.0].declaration == declaration {
+        return Some(expected);
     }
+    let expected_name = cx.show(&ResolvedType::Enum(expected));
+    let actual_name = written_name(type_name);
+    cx.report(
+        format!("expected enum `{expected_name}`, found `{actual_name}`"),
+        type_name.span(),
+    );
     None
+}
+
+fn written_name(type_name: &TypeSyntax) -> String {
+    match type_name {
+        TypeSyntax::Named {
+            name,
+            module: Some(module),
+            ..
+        } => format!("{module}.{name}"),
+        TypeSyntax::Named { name, .. } => name.clone(),
+        _ => unreachable!("an enum without type arguments is written as a name"),
+    }
 }
 
 pub(super) fn resolve_pattern_struct(

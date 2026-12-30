@@ -7,6 +7,7 @@ use crate::ast::Expression;
 use crate::diagnostic::Span;
 use crate::semantic::ResolvedGlobals;
 use crate::semantic::generic_types::{ConcreteOrigin, GenericCallTarget, InferredTypeArguments};
+use crate::semantic::tagged_unions::is_omitted;
 use crate::types::{
     EnumId, FloatWidth, FunctionId, IntWidth, ParameterPassing, ParameterType, ResolvedType,
     StructId,
@@ -202,17 +203,28 @@ fn contains_parameter(ty: &ResolvedType, index: usize, globals: &ResolvedGlobals
         .any(|ty| contains_parameter(ty, index, globals))
 }
 
-fn needs_array_context(arg: &Expression) -> bool {
-    match arg {
-        Expression::ArrayLiteral { .. } => true,
+pub(super) fn needs_array_context(arg: &Expression) -> bool {
+    any_result(arg, &|result| {
+        matches!(result, Expression::ArrayLiteral { .. })
+    })
+}
+
+/// 省略した構築子の値になりうる式か。
+pub(in crate::semantic) fn yields_omitted(arg: &Expression, globals: &ResolvedGlobals) -> bool {
+    any_result(arg, &|result| is_omitted(result, globals))
+}
+
+/// 式の値になりうる式のどれかが、条件を満たすか調べます。
+fn any_result(expression: &Expression, matches: &impl Fn(&Expression) -> bool) -> bool {
+    match expression {
         Expression::ValueIf {
             consequence,
             alternative,
             ..
-        } => needs_array_context(consequence) || needs_array_context(alternative),
-        Expression::Match { arms, .. } => arms.iter().any(|arm| needs_array_context(&arm.body)),
-        Expression::LetIn { body, .. } => needs_array_context(body),
-        _ => false,
+        } => any_result(consequence, matches) || any_result(alternative, matches),
+        Expression::Match { arms, .. } => arms.iter().any(|arm| any_result(&arm.body, matches)),
+        Expression::LetIn { body, .. } => any_result(body, matches),
+        _ => matches(expression),
     }
 }
 

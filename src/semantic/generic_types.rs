@@ -799,6 +799,32 @@ impl TypeDeclarations<'_> {
         })
     }
 
+    /// 型引数付きの列挙型を、型引数なしで書いた名前が指す宣言です。
+    ///
+    /// 解決できない名前と公開されていない名前は含めず、`bind` の診断に任せます。
+    fn omitted_enum(&self, syntax: &TypeSyntax, module: ModuleId) -> Option<NamedTypeDeclId> {
+        let TypeSyntax::Named {
+            name,
+            module: qualifier,
+            arguments,
+            ..
+        } = syntax
+        else {
+            return None;
+        };
+        let target = match qualifier {
+            Some(qualifier) => crate::ast::Import::resolve(self.imports, module, qualifier)?,
+            None => module,
+        };
+        let id = *self.names.get(&(target, name.clone()))?;
+        let declaration = self.declaration(id);
+        (arguments.is_empty()
+            && matches!(id, NamedTypeDeclId::Enum(_))
+            && !declaration.parameters.is_empty()
+            && (qualifier.is_none() || declaration.public))
+            .then_some(id)
+    }
+
     pub(super) fn check_invariants(&self) {
         for declaration in &self.declarations {
             if let Some(types) = &declaration.types {

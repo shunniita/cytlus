@@ -5,7 +5,7 @@
   {"id":"ownership","files":{"main.cyt":"ownership"},"mode":"accepted","exit":10,"stdout":"1\n2\n8\n","c_support":true},
   {"id":"finite","files":{"main.cyt":"finite"},"mode":"accepted","exit":14,"stdout":""},
   {"id":"identifiers","files":{"main.cyt":"identifiers"},"mode":"accepted","exit":4,"stdout":""},
-  {"id":"omitted","files":{"main.cyt":"omitted"},"mode":"rejected","diagnostics":[["main.cyt",2,25,"expected 1 type argument for `Maybe`, found 0"]]},
+  {"id":"omitted","files":{"main.cyt":"omitted"},"mode":"rejected","diagnostics":[["main.cyt",2,25,"cannot determine the type argument of `Maybe`; add a type annotation or write `Maybe::<...>::Some`"]]},
   {"id":"mismatch","files":{"main.cyt":"mismatch"},"mode":"rejected","diagnostics":[["main.cyt",3,18,"expected `Box<bool>`, found `Box<i32>`"]]},
   {"id":"pattern_arguments","files":{"main.cyt":"pattern_arguments"},"mode":"rejected","diagnostics":[["main.cyt",3,50,"expected a variant name after `::`, found `<`"]]},
   {"id":"reused_move","files":{"main.cyt":"reused_move"},"mode":"rejected","diagnostics":[["main.cyt",6,12,"use of moved value"]]},

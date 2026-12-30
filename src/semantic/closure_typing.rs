@@ -337,6 +337,7 @@ pub(super) fn type_literal(expression: &Expression, cx: &mut TypingContext<'_>) 
 
 pub(super) fn type_callable_argument(
     argument: &Expression,
+    declared: &ResolvedType,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
     match argument {
@@ -351,7 +352,10 @@ pub(super) fn type_callable_argument(
                 .resolve(name, cx.diagnostics)
                 .filter(|ty| !ty.contains_unknown())
         }
-        _ => typing::operand_type(argument, None, cx),
+        _ => {
+            let supply = typing::yields_omitted(argument, cx.globals).then_some(declared);
+            typing::operand_type(argument, supply, cx)
+        }
     }
 }
 

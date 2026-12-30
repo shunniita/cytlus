@@ -737,7 +737,15 @@ pub(in crate::semantic) fn finish_globals(
                 module: declaration.module,
                 name: declaration.name.value.clone(),
                 public: declaration.public,
-                generic: !declaration.parameters.is_empty(),
+                type_parameters: declaration.parameters.len(),
+                variants: match declaration.id {
+                    NamedTypeDeclId::Struct(_) => Vec::new(),
+                    NamedTypeDeclId::Enum(index) => program.enums[index]
+                        .variants
+                        .iter()
+                        .map(|variant| (variant.name.value.clone(), variant.payload.len()))
+                        .collect(),
+                },
             })
             .collect(),
         struct_origins: frozen.struct_origins,

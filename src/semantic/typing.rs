@@ -5,6 +5,7 @@
 //!
 mod call_inference;
 use crate::types::StringComparison;
+pub(super) use call_inference::yields_omitted;
 use std::collections::{HashMap, HashSet};
 
 use super::evaluation::{
@@ -2282,6 +2283,7 @@ fn type_expression_inner(
                     type_name,
                     variant,
                     arguments,
+                    expectation,
                     cx,
                 )
             }
@@ -3249,6 +3251,18 @@ pub(super) fn check_without_array_context(expression: &Expression, cx: &mut Typi
     }
 }
 
+/// 型の決まらない構築子に渡した実引数から、独立した誤りだけを示します。
+pub(super) fn check_undetermined_arguments(arguments: &[Expression], cx: &mut TypingContext<'_>) {
+    for argument in arguments {
+        if call_inference::needs_array_context(argument) {
+            check_independent_calls(std::slice::from_ref(argument), cx);
+        } else {
+            // 既定の `i32` へ確定させると、決まらない型に由来する値域の診断が重なる。
+            type_expression(argument, Expectation::Failed, cx);
+        }
+    }
+}
+
 struct StrBytesArgument<'a> {
     argument: Span,
     amp: Span,
@@ -3367,7 +3381,12 @@ fn type_strview_argument(
         );
         return None;
     }
-    let mut actual = text_operand(argument, cx)?;
+    // 省略した構築子は、期待型がなければ型を決められない。ほかの式は、借用できる文字列かどうかを先に見る。
+    let mut actual = if yields_omitted(argument, cx.globals) {
+        operand_type(argument, Some(&ResolvedType::StrView), cx)?
+    } else {
+        text_operand(argument, cx)?
+    };
     if cx.globals.is_owned_string(&actual) {
         cx.report(
             "borrow a `string.String` with `&` for a `strview` parameter".into(),
@@ -3409,7 +3428,7 @@ pub(super) fn type_argument(
     if let Some(parameter) = declared
         && matches!(parameter.ty, ResolvedType::Function { .. })
     {
-        return super::closure_typing::type_callable_argument(argument, cx);
+        return super::closure_typing::type_callable_argument(argument, &parameter.ty, cx);
     }
     if declared.is_some_and(|parameter| parameter.ty.contains_unknown()) {
         match argument {
@@ -4687,6 +4706,16 @@ fn check_independent_calls_in(argument: &Expression, cx: &mut TypingContext<'_>)
             }
             BodyNode::Expression(literal @ Expression::FunctionLiteral { .. }) => {
                 super::closure_typing::type_literal(literal, cx);
+            }
+            BodyNode::Expression(Expression::Constructor {
+                type_name,
+                variant,
+                arguments,
+                ..
+            }) => {
+                let supplied = arguments.len();
+                super::tagged_unions::check_omitted_variant(type_name, variant, supplied, cx);
+                return true;
             }
             BodyNode::Expression(Expression::LetIn {
                 name, value, body, ..

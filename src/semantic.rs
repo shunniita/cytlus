@@ -2503,7 +2503,9 @@ struct TypeDeclarationInfo {
     module: ModuleId,
     name: String,
     public: bool,
-    generic: bool,
+    type_parameters: usize,
+    /// 列挙子の名前と実引数の個数。構造体では空。
+    variants: Vec<(String, usize)>,
 }
 
 /// 型を解決したあとのglobal表です。
