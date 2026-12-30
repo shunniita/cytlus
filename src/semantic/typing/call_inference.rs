@@ -15,11 +15,6 @@ use crate::types::{
 #[cfg(test)]
 mod tests;
 
-const BYTE: ResolvedType = ResolvedType::Int {
-    width: IntWidth::W8,
-    signed: false,
-};
-
 #[derive(Debug, PartialEq, Eq)]
 enum Outcome {
     Bound,
@@ -249,12 +244,7 @@ impl Inference<'_> {
         let before = Checkpoint::at(cx);
         let member = match type_bytes_argument(arg, Some(param), cx) {
             Some(BytesArgument::Str(bytes)) => {
-                let outcome = if before == Checkpoint::at(cx) {
-                    self.unify_bytes(&param.ty, position)
-                } else {
-                    Outcome::Uncertain
-                };
-                return Argument::StrBytes(bytes, outcome);
+                return self.classify_bytes(param, bytes, &before, position, cx);
             }
             Some(BytesArgument::Member(typed)) => Some(typed),
             None => None,
@@ -317,6 +307,46 @@ impl Inference<'_> {
     }
 }
 
+impl Inference<'_> {
+    /// 文字列のバイト列は、スライスの仮引数にだけ `u8` の列として渡せます。
+    /// 借用できない式から型引数を決めないよう、照合より先に検査します。
+    fn classify_bytes<'a>(
+        &mut self,
+        param: &ParameterType,
+        bytes: StrBytesArgument<'a>,
+        before: &Checkpoint,
+        position: usize,
+        cx: &mut TypingContext<'_>,
+    ) -> Argument<'a> {
+        let ResolvedType::Slice { access, .. } = param.ty else {
+            let outcome = if *before == Checkpoint::at(cx) {
+                Outcome::ShapeMismatch
+            } else {
+                Outcome::Uncertain
+            };
+            return Argument::StrBytes(bytes, outcome);
+        };
+        let declared = ParameterType {
+            ty: ResolvedType::Slice {
+                element: Box::new(ResolvedType::Int {
+                    width: IntWidth::W8,
+                    signed: false,
+                }),
+                access,
+            },
+            passing: param.passing,
+        };
+        let lent = type_str_bytes_argument(bytes, Some(&declared), super::display_type, cx);
+        let Some(ty) = lent else {
+            return Argument::Typed(Outcome::Uncertain);
+        };
+        match self.unify(&param.ty, &ty, position) {
+            Outcome::ShapeMismatch => Argument::Mismatch(TypeResult::Known(ty)),
+            outcome => Argument::Typed(outcome),
+        }
+    }
+}
+
 impl Argument<'_> {
     fn finish(
         self,
@@ -362,14 +392,7 @@ impl Argument<'_> {
                 Some(Outcome::Function)
             }
             Self::StrBytes(bytes, outcome) => {
-                // 結び付いた後の矛盾は別に診断するので、ここでは借用元と範囲だけを検査する。
-                let ty = match (&outcome, &param.ty) {
-                    (Outcome::Bound, ResolvedType::Slice { access, .. }) => ResolvedType::Slice {
-                        element: Box::new(BYTE),
-                        access: *access,
-                    },
-                    _ => substitute(&param.ty, decisions, cx.globals).0,
-                };
+                let (ty, _) = substitute(&param.ty, decisions, cx.globals);
                 let declared = ParameterType {
                     ty,
                     passing: param.passing,
@@ -675,14 +698,6 @@ impl<'a> Inference<'a> {
         Outcome::Bound
     }
 
-    /// 文字列のバイト列は、スライスの仮引数にだけ `u8` の列として渡せます。
-    fn unify_bytes(&mut self, parameter: &ResolvedType, position: usize) -> Outcome {
-        let ResolvedType::Slice { element, .. } = parameter else {
-            return Outcome::ShapeMismatch;
-        };
-        self.unify(element, &BYTE, position)
-    }
-
     fn match_types<'b>(
         &self,
         parameter: &ResolvedType,
@@ -704,11 +719,15 @@ impl<'a> Inference<'a> {
             return self.match_types(p, a, pending)
                 && (pending.len() > before || parameter == argument);
         }
-        if let (ResolvedType::Slice { element: p, .. }, ResolvedType::Slice { element: a, .. }) =
-            (parameter, argument)
+        if let (
+            ResolvedType::Slice { element: p, access },
+            ResolvedType::Slice {
+                element: a,
+                access: lent,
+            },
+        ) = (parameter, argument)
         {
-            // 可変性の違いは、実引数の分類で先に診断している。
-            return self.match_types(p, a, pending);
+            return access == lent && self.match_types(p, a, pending);
         }
         let (Some(p), Some(a)) = (self.origin(parameter), self.origin(argument)) else {
             return parameter == argument;

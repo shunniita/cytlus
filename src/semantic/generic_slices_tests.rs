@@ -742,6 +742,7 @@ mod infer {
             ("a: [i32; 3]", "len(&missing);"),
             ("a: i32", "len(&a);"),
             ("a: i32", "len(&a[0..1]);"),
+            ("a: i32", "len(&a[true..1]);"),
             ("s: str", "len(&s);"),
             ("r: &mut [i32]", "pair(&mut r, &r);"),
             ("r: &mut [i32]", "pair(&mut r[0..1], &r[1..2]);"),
@@ -767,6 +768,16 @@ mod infer {
                 "b: &mut array.Array<i32>",
                 "for x in b { twice(&mut b, &mut b); }",
             ),
+            ("s: str", "len(&s.bytes);"),
+            ("s: str", "len(&s.bytes[true..1]);"),
+            ("s: str", "len(&s.bytes[2..1]);"),
+            ("s: str", "len(&s.bytes[-1..1]);"),
+            ("s: str", "len(&mut s.bytes);"),
+            ("s: str", "len(&\"abc\".bytes);"),
+            ("s: str", "len(&\"abc\".bytes[true..1]);"),
+            ("s: str", "twice(&mut s.bytes, &s.bytes);"),
+            ("s: str, r: &mut [u8]", "pair(&s.bytes, &r);"),
+            ("s: str, r: &mut [u8]", "pair(&mut r, &s.bytes[0..1]);"),
         ];
         for (parameters, call) in calls {
             let source = |type_parameters: &str, element: &str| {
@@ -775,14 +786,19 @@ mod infer {
                     callee(type_parameters, element)
                 )
             };
+            let element = if parameters.starts_with("s: str") {
+                "u8"
+            } else {
+                "i32"
+            };
             for profile in PROFILES {
-                let concrete = compiled(&source("", "i32"), profile).err();
+                let concrete = compiled(&source("", element), profile).err();
                 let generic = compiled(&source("<T>", "T"), profile).err();
                 assert_eq!(generic, concrete, "{parameters}: {call}");
                 rejected += usize::from(generic.is_some());
             }
         }
-        let accepted = 3;
+        let accepted = 5;
         assert_eq!(rejected, (calls.len() - accepted) * PROFILES.len());
     }
 
@@ -838,6 +854,10 @@ mod infer {
         ] {
             rejects(&format!("{PREFIX}fn main() {{ {body} }}"), messages);
         }
+        rejects(
+            &format!("{PREFIX}fn main() {{ let s = \"abc\"; rows([|&s.bytes|]); }}"),
+            &["expected `&[[T; 2]]`, found `&[u8]`"],
+        );
         for (call, message) in [
             (
                 "same(&s.bytes, [|1i32|])",
@@ -911,6 +931,84 @@ mod infer {
                     "{callees} fn f(a: [i32; 2], n: i32) {{ len::[|<Unit>|]({argument}, &a); }} fn main() {{}}"
                 ),
                 &[UNIT, message],
+            );
+        }
+    }
+
+    /// 借用できないバイト列からは型引数を決めないので、境界違反や矛盾を重ねません。
+    #[test]
+    fn invalid_byte_borrows_report_only_their_own_mistake() {
+        const ACCESS: &str = "reference argument access does not match the parameter";
+        const FIXED: &str = "the bytes of a `str` cannot be modified";
+        const TEMPORARY: &str = "bind the `str` to a variable before borrowing its bytes";
+        for (callee, argument, message) in [
+            ("put", "[|&s.bytes|]", ACCESS),
+            ("put", "[|&mut s.bytes|]", FIXED),
+            ("see", "[|&mut s.bytes|]", FIXED),
+            ("see", "[|&\"abc\".bytes|]", TEMPORARY),
+            (
+                "see",
+                "&s.bytes[[|true|]..1]",
+                "a subslice endpoint does not accept `bool`",
+            ),
+            (
+                "see",
+                "&s.bytes[[|-1|]..1]",
+                "subslice endpoint `-1` cannot be negative",
+            ),
+        ] {
+            for (bound, value) in [("Float", "1.5"), ("Copy", "1i32")] {
+                rejects(
+                    &format!(
+                        "fn see<T: {bound}>(xs: &[T], v: T) {{}} fn put<T: {bound}>(xs: &mut [T], v: T) {{}}
+                        fn main() {{ let mut s = \"abc\"; {callee}({argument}, {value}); }}"
+                    ),
+                    &[message],
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn modules_traits_and_owned_strings_use_dependent_slices() {
+        let library = "pub trait Score { fn score(x: Self) -> i32; }
+            impl Score for i32 { fn score(x: i32) -> i32 { return x * 2; } }
+            pub struct Pair<T> { n: i32, value: T }
+            struct Secret { n: i32 }
+            pub fn total<T: Copy + Score>(xs: &[T], f: fn(i32) -> i32) -> i32 {
+                let mut t = 0; for x in xs { t += f(Score::<T>::score(x)); } return t;
+            }
+            pub fn len<T>(xs: &[Pair<T>]) -> i64 { return xs.len; }
+            pub fn set<T: Copy>(xs: &mut [T], v: T) { for i in 0..xs.len { xs[i] = v; } }";
+        let main = "import lib; import string;
+            fn bytes(s: &string.String) -> i64 { return count(&s.bytes) + count(&s.bytes[0..1]); }
+            fn count<T>(xs: &[T]) -> i64 { return xs.len; }
+            #[export] fn root() -> i32 {
+                let mut a: [i32; 2] = [1, 2]; let p: [lib.Pair<str>; 1] = [lib.Pair::<str> { n: 1, value: \"a\" }];
+                lib.set(&mut a[0..1], 5);
+                return lib.total(&a, fn(x: i32) -> i32 { return x + 1; }) + (lib.len(&p) as i32);
+            }";
+        let compile = |library: &str, profile| {
+            let mut sources = InMemoryModuleSource::new();
+            sources.add_file("main.cyt", main);
+            sources.add_file("lib.cyt", library);
+            crate::compile_program("main.cyt", &sources, profile).map_err(|e| e.diagnostics)
+        };
+        let leaks = format!(
+            "{library} pub fn leak<T>(xs: &[Secret], v: T) {{}} pub fn nested<T>(xs: &[Pair<[Secret; 1]>], v: T) {{}}"
+        );
+        for profile in PROFILES {
+            let c = compile(library, profile).unwrap();
+            assert!(c.contains("cytlus_generic_fn_"), "{c}");
+            let messages: Vec<_> = compile(&leaks, profile)
+                .unwrap_err()
+                .into_iter()
+                .map(|e| e.message)
+                .collect();
+            assert_eq!(messages.len(), 2, "{messages:?}");
+            assert!(
+                messages.iter().all(|m| m.contains("Secret")),
+                "{messages:?}"
             );
         }
     }

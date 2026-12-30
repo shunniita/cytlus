@@ -3631,11 +3631,11 @@ fn lent_slice_type(
     let ends =
         range.map(|(start, end, _)| (type_subslice_end(start, cx), type_subslice_end(end, cx)));
     let (source, _) = source?;
+    let argument = Span::new(amp.start, place.span().end);
+    let element = lent_element(&source, argument, cx)?;
     if let Some((start, end)) = ends {
         start.and(end)?;
     }
-    let argument = Span::new(amp.start, place.span().end);
-    let element = lent_element(&source, argument, cx)?;
     Some(ResolvedType::Slice { element, access })
 }
 
