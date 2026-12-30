@@ -90,11 +90,12 @@ def check(compiler, output, name, source, diagnostics, profile):
         return 0
     require(result.returncode == 0, f"{name} {profile}: {result.stderr.decode('utf-8')}")
     generated = directory / "program.c"
-    generated.write_bytes(result.stdout + b"\nvoid cytlus_trap_handler(void);\nvoid cytlus_trap_handler(void) {}\n")
+    generated.write_bytes(result.stdout + b"\nvoid cytlus_trap_handler(void);\nvoid cytlus_trap_handler(void) { for (;;) {} }\n")
     configurations = runner.compiler_configurations(None)
     for number, configuration in enumerate(configurations):
         executable = directory / f"program{number}.exe"
-        command = [*configuration.split(), "-pedantic-errors", "-Wall", "-Wextra", "-Werror", str(generated), "-o", str(executable)]
+        freestanding = ["-ffreestanding"] if profile == "freestanding" else []
+        command = [*configuration.split(), *freestanding, "-pedantic-errors", "-Wall", "-Wextra", "-Werror", str(generated), "-o", str(executable)]
         build = runner.execute(command, directory / f"build{number}", 120)
         require(build["exit"] == 0, f"{name} {profile}: C build failed\n{bytes.fromhex(build['stderr']).decode()}")
         run = runner.execute([str(executable)], directory / f"run{number}", 20)
