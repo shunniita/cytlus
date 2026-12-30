@@ -1,0 +1,6 @@
+
+#[export] fn heap_case() {
+    let mut s = array.heap::<i32>();
+    result(owned(&mut s));
+    array.finish(s);
+}
