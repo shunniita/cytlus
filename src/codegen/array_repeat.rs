@@ -63,6 +63,16 @@ impl CodeGenerator<'_> {
                     form: CExprForm::Postfix,
                 }
             }
+            RepeatFill::Temporary => {
+                let target = self.temp_at(expr.span());
+                CExpr {
+                    text: format!(
+                        "{}, {target}",
+                        self.fill_call(target, value, plan, replacements)
+                    ),
+                    form: CExprForm::Comma,
+                }
+            }
         })
     }
 

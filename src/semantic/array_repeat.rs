@@ -62,17 +62,16 @@ pub(super) fn type_repeat_literal(
     } else if let Some(name) = cx.array_literal_values.declared_name(literal) {
         RepeatFill::Declared(name.to_owned())
     } else {
-        cx.report(
-            "a repeated array element other than zero is unsupported here".into(),
-            value.span(),
-        );
-        return TypeResult::Poisoned;
+        RepeatFill::Temporary
     };
 
     let ty = ResolvedType::Array {
         element: Box::new(element.clone()),
         length: expected_length,
     };
+    if fill == RepeatFill::Temporary {
+        cx.array_literal_values.record(literal, ty.clone());
+    }
     cx.array_literal_values.record_repeat(
         literal,
         RepeatPlan {

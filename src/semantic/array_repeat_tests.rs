@@ -104,12 +104,18 @@ const POSITIONS: [(&str, bool); 27] = [
 fn repeats_and_listed_elements_are_typed_at_the_same_positions() {
     for (template, accepted) in POSITIONS {
         let listed = diagnostics(&template.replace('@', "[1, 2]"), HOSTED);
-        let repeated = diagnostics(&template.replace('@', "[0; 2]"), HOSTED);
         assert_eq!(listed.is_empty(), accepted, "{template}: {listed:?}");
         let messages = |found: &[(String, String)]| -> Vec<String> {
             found.iter().map(|(message, _)| message.clone()).collect()
         };
-        assert_eq!(messages(&listed), messages(&repeated), "{template}");
+        for repeat in ["[0; 2]", "[7; 2]"] {
+            let repeated = diagnostics(&template.replace('@', repeat), HOSTED);
+            assert_eq!(
+                messages(&listed),
+                messages(&repeated),
+                "{template}: {repeat}"
+            );
+        }
     }
 }
 
@@ -216,4 +222,59 @@ fn a_repeat_does_not_decide_type_arguments() {
             "cannot infer type argument `T` of `id`; write them explicitly as `id::<...>`";
         assert_eq!(one(&source(rejected)).0, expected, "{rejected}");
     }
+}
+
+#[test]
+fn storage_that_never_holds_the_type_parameter_can_be_repeated() {
+    for source in [
+        "struct P<T> { n: i32 } fn f<T>(p: P<T>) -> [P<T>; 2] { return [p; 2]; }",
+        "struct P<T> { n: i32 } fn f<T>(p: P<T>) { let a: [P<T>; 2] = [p; 2]; }",
+        "fn f<T: Copy>(x: T) -> [std.Option<T>; 1] { return [std.Option::<T>::Some(x); 1]; }",
+    ] {
+        assert_eq!(diagnostics(&format!("{source} fn main() {{}}"), HOSTED), []);
+    }
+}
+
+fn generated(source: &str) -> String {
+    let mut sources = InMemoryModuleSource::new();
+    sources.add_file("main.cyt", source);
+    compile_program("main.cyt", &sources, HOSTED).unwrap()
+}
+
+#[test]
+fn the_size_of_the_generated_c_does_not_follow_the_length() {
+    let source = |length: u32| {
+        format!(
+            "fn f() -> i32 {{ return 7; }} fn r() -> [i32; {length}] {{ return [f(); {length}]; }} \
+             fn main() -> i32 {{ let z: [i32; {length}] = [0; {length}]; let a: [i32; {length}] = [f(); {length}]; \
+             let b: [i32; {length}] = r(); return a[0] - b[0] + z[0]; }}"
+        )
+    };
+    let shape = |length: u32| {
+        generated(&source(length))
+            .replace(&format!("_i32_{length}"), "_i32_N")
+            .replace(&format!("[{length}]"), "[N]")
+            .replace(&format!("items, {length}, "), "items, N, ")
+    };
+    assert_eq!(shape(16), shape(4096));
+    assert_eq!(shape(1).lines().count(), shape(4096).lines().count());
+}
+
+#[test]
+fn each_element_type_gets_one_helper_only_when_reachable_code_fills() {
+    let helpers = |source: &str| {
+        generated(source)
+            .matches("static void cytlus_fill_")
+            .count()
+    };
+    let zero = "fn main() { let a: [i32; 4] = [0; 4]; let b: [bool; 4] = [false; 4]; }";
+    assert_eq!(helpers(zero), 0);
+    let shared = "fn r() -> [i32; 3] { return [2; 3]; } fn main() { let a: [i32; 4] = [1; 4]; let b = r(); let c: [u8; 2] = [1; 2]; }";
+    assert_eq!(helpers(shared), 2);
+    let unreachable =
+        "fn unused() { let a: [i64; 4] = [1; 4]; } fn main() { let c: [u8; 2] = [1; 2]; }";
+    assert_eq!(helpers(unreachable), 1);
+    // 宣言した変数を直接埋めるときは、配列の一時変数を作らない。
+    let declared = generated("fn main() -> i32 { let a: [i32; 9] = [1; 9]; return a[0]; }");
+    assert_eq!(declared.matches("cytlus_array_i32_9 ").count(), 2);
 }

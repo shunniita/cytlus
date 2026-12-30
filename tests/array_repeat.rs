@@ -36,4 +36,5 @@ suites! {
     listed_literals_fix_the_order_that_repeats_must_match: "listed",
     zero_repeats_clear_every_element_at_every_position: "zero",
     a_declared_array_is_filled_with_one_evaluated_value: "declared",
+    every_other_position_uses_one_filled_temporary: "temporary",
 }
