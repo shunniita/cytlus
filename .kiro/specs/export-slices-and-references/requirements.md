@@ -97,7 +97,7 @@ bool summarize(const int32_t *samples, size_t n, Summary *out);
 #### 受け入れ条件
 
 1. When スライスまたは参照を受け取る `#[export]` 関数をCytlusから呼ぶとき, the compiler shall 外部C関数の呼び出しと同じ作り方の借用と評価順序で、長さの仮引数を除いた実引数を受け付け、スライスの要素数を長さとして渡す。長さの仮引数がスライスより前にあっても、実引数は書いた順に評価する。
-2. If 要素数が長さの仮引数の型に収まらないとき, then the program shall 外部C関数を呼ぶ場合と同じ時点で停止する。
+2. If 要素数が長さの仮引数の型に収まらないとき, then the program shall 本体に書かれたどの処理よりも前に停止する。
 3. If 長さを実引数として書くか、重なる可変の借用を渡したとき, then the compiler shall 外部C関数の呼び出しと同じ規則で拒否する。
 
 ### 要件4 生成ヘッダー
@@ -116,7 +116,7 @@ bool summarize(const int32_t *samples, size_t n, Summary *out);
 
 #### 受け入れ条件
 
-1. When スライスと参照を受け取る `#[export]` 関数を含まないプログラムをコンパイルしたとき, the compiler shall 変更前と同じ生成C、同じヘッダー、または同じ診断を出力する。
+1. When スライスと参照を受け取る `#[export]` 関数を含まないプログラムをコンパイルしたとき, the compiler shall 変更前と同じ生成C、同じヘッダー、または同じ診断を出力する。仮引数の属性を書ける場所を示す診断の文言は、公開関数を加えて改める。
 2. The compiler shall Windows x64のGCC・Clang・MSVCとLinux x64のGCC・Clangの対応C規格で、C側の責任が守られていれば、hostedとfreestandingの両方について、未定義動作に依存せず要件1から4の結果を保つCを出力する。NULLと長さの検査も、未定義動作に依存しない。
 3. The documentation shall 「実行時の検査とC側の責任」の区別を示し、Cから受信バッファを渡す例、結果を構造体に書き込む例、`(NULL, 0)` を渡す例、初期化していない出力先を渡し、失敗したときは読まない例、および停止する例を載せて、各例の結果を実際の出力と照合する。
 4. The documentation shall `#[export]` 関数でスライスと参照を使えないとする記述と、`#[length_of]` を外部C宣言だけに書けるとする記述を、現行の仕様に改める。
