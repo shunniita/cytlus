@@ -6,7 +6,7 @@
 
 Cytlus is an experimental, statically typed language that transpiles to readable standard C. Cytlus defines its own language semantics first; the C backend must preserve them without relying on C undefined behavior.
 
-Cytlus v0.3.0 adds Unicode characters, borrowed UTF-8 views, and [owned strings](#owned-strings). See the [release notes](docs/RELEASE-v0.3.0.md) for changes to C linkage and string indexing. Try [summing lines](examples/sum.cyt) or [echoing UTF-8 text](examples/echo.cyt).
+Cytlus v0.4.0 adds [growable arrays](#owned-arrays) and [generic functions over slices](docs/LANGUAGE_SPEC.md#要素型によらない関数にスライスを渡す), so one function can process sequences of any length and element type. See the [release notes](docs/RELEASE-v0.4.0.md). Try [summing lines](examples/sum.cyt) or [echoing UTF-8 text](examples/echo.cyt).
 
 Tuple values, destructuring declarations and assignments, and inclusive integer ranges have passed local validation. Formal approval for these features is pending. [Verification records](.kiro/steering/roadmap.md#phase-5-タプルと閉区間)
 
@@ -81,7 +81,7 @@ This is the profile implemented now, not the final portability promise.
 
 For `.cyt` syntax highlighting, see the [Cytlus extension for Visual Studio Code](editors/vscode/README.md).
 
-Download the Windows x64 ZIP or Linux x64 tar.gz from the [v0.3.0 release](https://github.com/shunniita/cytlus/releases/tag/v0.3.0). Both archives include a quickstart and C interoperability examples.
+Download the Windows x64 ZIP or Linux x64 tar.gz from the [v0.4.0 release](https://github.com/shunniita/cytlus/releases/tag/v0.4.0). Both archives include a quickstart and C interoperability examples.
 
 ### Run the Windows x64 ZIP
 

@@ -6,7 +6,7 @@
 
 Cytlusは、読みやすい標準Cへ変換する実験的な静的型付け言語です。Cの挙動をそのまま言語仕様にせず、先にCytlusの意味を定め、Cバックエンドが未定義動作へ依存せずに再現します。
 
-Cytlus v0.3.0 では、UTF-8 の文字列を1文字ずつ読み、必要な範囲を借りて、[所有文字列](#所有文字列)に追加できます。C とのリンクや文字列の添字に関する変更は[リリースノート](docs/RELEASE-v0.3.0.md)を参照してください。[整数の合計](examples/sum.cyt)と[UTF-8 のエコー](examples/echo.cyt)も試せます。
+Cytlus v0.4.0 では、実行時に長さを変えられる[所有配列](#所有配列)と、長さや要素型の違う列を1つの関数で扱う[汎用関数のスライス](docs/LANGUAGE_SPEC.md#要素型によらない関数にスライスを渡す)を使えます。変更点は[リリースノート](docs/RELEASE-v0.4.0.md)を参照してください。[整数の合計](examples/sum.cyt)と[UTF-8 のエコー](examples/echo.cyt)も試せます。
 
 タプル値、分割宣言、分割代入、整数の閉区間をローカルで実装・検証しました。これらの仕様の正式承認は保留中です。[検証記録](.kiro/steering/roadmap.md#phase-5-タプルと閉区間)
 
@@ -81,7 +81,7 @@ Cytlusは、必要な部分式を左から右へ各1回評価します。実引�
 
 Visual Studio Codeで `.cyt` ファイルを色分けするには、[Cytlus拡張](editors/vscode/README.md)をインストールしてください。
 
-[v0.3.0のリリースページ](https://github.com/shunniita/cytlus/releases/tag/v0.3.0)からWindows x64のZIPまたはLinux x64のtar.gzを取得できます。両方にクイックスタートとC連携の実行例を同梱しています。
+[v0.4.0のリリースページ](https://github.com/shunniita/cytlus/releases/tag/v0.4.0)からWindows x64のZIPまたはLinux x64のtar.gzを取得できます。両方にクイックスタートとC連携の実行例を同梱しています。
 
 ### Windows x64 版 ZIP で試す
 
