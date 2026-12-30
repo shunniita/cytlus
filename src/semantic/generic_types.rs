@@ -177,9 +177,7 @@ impl SymbolicType {
 
     fn is_well_formed(&self, declarations: &TypeDeclarations<'_>, arity: usize) -> bool {
         match self {
-            Self::Slice { element, .. } => {
-                !element.depends_on_parameter() && element.is_well_formed(declarations, arity)
-            }
+            Self::Slice { element, .. } => element.is_well_formed(declarations, arity),
             Self::Tuple { elements, span } => {
                 elements.len() >= 2
                     && span.start <= span.end
@@ -570,13 +568,6 @@ impl TypeDeclarations<'_> {
                     check_public,
                     diagnostics,
                 )?;
-                if element.depends_on_parameter() {
-                    diagnostics.push(Diagnostic::new(
-                        "slice element types cannot depend on type parameters",
-                        *span,
-                    ));
-                    return None;
-                }
                 Some(SymbolicType::Slice {
                     element: Box::new(element),
                     access,

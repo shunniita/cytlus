@@ -237,3 +237,286 @@ mod walk {
         }
     }
 }
+
+mod declare {
+    use super::*;
+
+    const TYPES: &str = "import std;
+        struct Tag<T> { n: i32 }
+        struct Pair<T> { n: i32, value: T }
+        enum Choice<T> { One(T), None }
+        #[move] struct Owned { n: i32 }
+        ";
+
+    #[test]
+    fn dependent_elements_are_declared_and_called_with_explicit_arguments() {
+        for reference in ["&", "&mut "] {
+            for element in [
+                "T",
+                "[T; 2]",
+                "std.Option<T>",
+                "Tag<T>",
+                "Pair<T>",
+                "Choice<[T; 2]>",
+            ] {
+                accepts(&format!(
+                    "{TYPES}fn f<T>(xs: {reference}[{element}]) -> i64 {{ return xs.len; }}"
+                ));
+            }
+        }
+        accepts(&format!(
+            "{TYPES}
+            fn len<T>(xs: &[T]) -> i64 {{ return xs.len; }}
+            fn put<T: Copy>(xs: &mut [T], v: T) {{ xs[0] = v; }}
+            fn rows<T>(xs: &[[T; 2]]) -> i64 {{ return xs.len; }}
+            fn tags<T>(xs: &[Tag<T>]) -> i32 {{ return xs[0].n; }}
+            fn options<T>(xs: &[std.Option<T>]) -> i64 {{ return xs.len; }}
+            fn with<T, U>(xs: &[T], u: U) -> i64 {{ let kept = u; return xs.len; }}
+            fn forward<T>(xs: &mut [T]) -> i64 {{ return len::<T>(&xs) + len::<T>(&xs[0..1]); }}
+            fn main() {{
+                let mut a: [i32; 2] = [1, 2];
+                let m: [[u8; 2]; 1] = [[1, 2]];
+                let t: [Tag<Owned>; 1] = [Tag::<Owned> {{ n: 3 }}];
+                let o: [std.Option<Unit>; 1] = [std.Option::<Unit>::None()];
+                len::<i32>(&a); len::<i32>(&a[1..1]); len::<[u8; 2]>(&m); rows::<u8>(&m); tags::<Owned>(&t);
+                put::<i32>(&mut a, 3); forward::<i32>(&mut a); options::<Unit>(&o);
+                with::<i32, Unit>(&a, ()); with::<i32, Owned>(&a, Owned {{ n: 1 }}); put(&mut a, 4i32);
+            }}"
+        ));
+        accepts(
+            "extern \"C\" fn write(xs: &[u8], #[length_of(xs)] n: i32) -> i32;
+            fn f<T: Copy>(xs: &[T], b: &[u8]) -> i32 { let x = xs[0]; return write(&b); }
+            fn main() { let b: [u8; 1] = [1]; f::<u8>(&b, &b); }",
+        );
+    }
+
+    #[test]
+    fn tuples_and_other_positions_keep_their_diagnostics() {
+        const PARAMETER: &str = "reference types are only allowed as function parameter types";
+        for (source, messages) in [
+            (
+                "fn f<T>(xs: &[[|(T, i32)|]]) {}",
+                &["tuple types with generic parameters are not supported"][..],
+            ),
+            (
+                "fn f<T>(xs: &[[|Unit|]]) {}",
+                &["`Unit` is not allowed in this type position"],
+            ),
+            ("struct S<T> { xs: [|&|][T] }", &[PARAMETER]),
+            ("fn f<T>() -> [|&|][T] {}", &[PARAMETER]),
+            ("fn f<T>(g: fn([|&|][T]) -> Unit) {}", &[PARAMETER]),
+            (
+                "fn f<T>() { let g = fn(xs: [|&|][T]) -> Unit {}; }",
+                &[PARAMETER],
+            ),
+            (
+                "fn f<T>(xs: &[T]) { let y = [|xs|]; }",
+                &["a slice parameter cannot be used as a value"],
+            ),
+            (
+                "fn f<T>(xs: [T[|]|]) {}",
+                &["expected `;` after the array element type, found `]`"],
+            ),
+            (
+                "#[export] fn [|f|]<T>(xs: &[T]) {}",
+                &["generic functions cannot be exported"],
+            ),
+            (
+                "extern \"C\" fn f[|<|]T>(xs: &[T]);",
+                &["external functions cannot declare type parameters"],
+            ),
+        ] {
+            rejects(source, messages);
+        }
+        let [c, _] = PROFILES.map(|p| compiled("const fn f<T>(xs: &[T]) -> i32 { return 1; }", p));
+        assert_eq!(
+            c.unwrap_err()[0].message,
+            "const functions cannot have type parameters"
+        );
+    }
+
+    #[test]
+    fn elements_that_may_move_cannot_be_read_replaced_or_walked() {
+        const READ: &str = "cannot move an element out of an array";
+        for element in ["T", "[T; 2]", "std.Option<T>", "Pair<T>"] {
+            for (body, message) in [
+                ("let x = [|xs[0]|];", READ),
+                ("[|xs[0]|] = v;", "cannot replace a move array element"),
+                ("for x in [|xs|] {}", READ),
+            ] {
+                rejects(
+                    &format!("{TYPES}fn f<T>(xs: &mut [{element}], v: {element}) {{ {body} }}"),
+                    &[message],
+                );
+                let copied = body.replace("[|", "").replace("|]", "");
+                accepts(&format!(
+                    "{TYPES}fn f<T: Copy>(xs: &mut [{element}], v: {element}) {{ {copied} }}"
+                ));
+            }
+        }
+        accepts(&format!(
+            "{TYPES}fn f<T>(xs: &mut [Tag<T>], v: Tag<T>) {{ let x = xs[0]; xs[0] = v; for y in xs {{ let n = y.n; }} }}"
+        ));
+    }
+
+    #[test]
+    fn substituted_elements_and_arguments_are_checked_separately() {
+        const UNIT: &str = "`Unit` is not allowed in this type position";
+        for reference in ["&", "&mut "] {
+            rejects(
+                &format!(
+                    "fn f<T: Copy>(xs: {reference}[T]) {{}} fn main() {{ let mut a: [i32; 1] = [1]; f::[|<Unit>|]({reference}a); }}"
+                ),
+                &[UNIT],
+            );
+        }
+        for (argument, message) in [
+            (
+                "[|(i32, i32)|]",
+                "tuple types are only supported in ordinary value declarations",
+            ),
+            (
+                "[|c_char|]",
+                "C integer type `c_char` can only be used at the C boundary and in local variables; convert with `as`",
+            ),
+        ] {
+            rejects(
+                &format!(
+                    "fn f<T>(xs: &[T]) {{}} fn main() {{ let a: [i32; 1] = [1]; f::<{argument}>(&a); }}"
+                ),
+                &[message],
+            );
+        }
+        rejects(
+            "fn f<T: Ord>(xs: &[T]) {} fn main() { let a: [bool; 1] = [true]; [|f::<bool>(&a)|]; }",
+            &["`bool` does not satisfy built-in bound `Ord`"],
+        );
+        rejects(
+            "fn f<T: Copy>(xs: &[T]) {} fn main() { let a: [i32; 1] = [1]; f::<u8>([|&a|]); }",
+            &["expected `&[u8]`, found `&[i32]`"],
+        );
+        rejects(
+            "fn g(xs: &[i32]) {} fn f<T: Copy>(xs: &[T]) { g([|&xs|]); } fn main() { let a: [i32; 1] = [1]; f::<i32>(&a); }",
+            &["expected `&[i32]`, found `&[T]`"],
+        );
+    }
+
+    #[test]
+    fn move_elements_are_reported_at_the_declaration_with_the_request() {
+        let source =
+            "#[move] struct M { n: i32 } fn f<T>(xs: &[T]) {} fn g<T>(xs: &[T]) { f::<T>(&xs); }
+            fn main() { let a: [i32; 1] = [1]; g::<M>(&a); }";
+        for profile in PROFILES {
+            let errors = compiled(source, profile).unwrap_err();
+            let at = source.find("[T]").unwrap();
+            assert!(
+                errors.iter().any(|error| {
+                    error.message.starts_with(
+                        "array element types cannot contain move types (in g::<M>, requested at ",
+                    ) && error.span.start == source.rfind("[T]").unwrap()
+                }),
+                "{errors:?}"
+            );
+            assert!(
+                errors.iter().all(|error| error.span.start >= at),
+                "{errors:?}"
+            );
+        }
+    }
+}
+
+mod elements {
+    use super::*;
+
+    const TYPES: &str = "import std;
+        struct Tag<T> { n: i32 }
+        struct Pair<T> { n: i32, value: T }
+        fn item<T>(x: &T) {}
+        fn item_mut<T>(x: &mut T) {}
+        fn number(x: &i32) {}
+        ";
+
+    #[test]
+    fn elements_that_may_move_can_still_be_measured_lent_and_partly_read() {
+        for (element, body) in [
+            ("T", "item::<T>(&xs[0]); item_mut::<T>(&mut xs[1]);"),
+            ("[T; 2]", "item::<T>(&xs[0][1]);"),
+            ("std.Option<T>", "item::<std.Option<T>>(&xs[0]);"),
+            (
+                "Pair<T>",
+                "let n: i32 = xs[0].n; xs[0].n += 1; number(&xs[0].n); item::<T>(&xs[0].value);",
+            ),
+        ] {
+            accepts(&format!(
+                "{TYPES}fn len<T>(xs: &[{element}]) -> i64 {{ return xs.len; }}
+                fn f<T>(xs: &mut [{element}]) -> i64 {{ {body} return len::<T>(&xs) + len::<T>(&xs[0..1]); }}"
+            ));
+        }
+        rejects(
+            &format!("{TYPES}fn f<T>(xs: &[Pair<T>]) -> T {{ return [|xs[0].value|]; }}"),
+            &["cannot move a field out of a struct"],
+        );
+    }
+
+    /// `&[E; 2]` と `&[E]` で同じ本体を書き、位置をそろえた診断まで比べます。
+    #[test]
+    fn every_bound_allows_the_same_operations_as_a_fixed_array_reference() {
+        let bounds = [
+            "",
+            "Copy",
+            "Eq",
+            "Ord",
+            "Add",
+            "Copy + Eq",
+            "Copy + Ord",
+            "Copy + Add",
+            "Copy + Neg",
+            "Copy + Float",
+        ];
+        let bodies = [
+            "let x = xs[0];",
+            "xs[0] = v;",
+            "xs[0] = xs[1];",
+            "xs[0] += v;",
+            "let x = xs[0] + v;",
+            "let x = -xs[0];",
+            "let x = xs[0] == v;",
+            "let x = xs[0] < xs[1];",
+            "item::<T>(&xs[0]);",
+            "item_mut::<T>(&mut xs[0]);",
+            "let x = xs[true];",
+        ];
+        let (mut accepted, mut rejected) = (0, 0);
+        for bound in bounds {
+            let bound = if bound.is_empty() {
+                String::new()
+            } else {
+                format!(": {bound}")
+            };
+            for reference in ["&", "&mut "] {
+                for body in bodies {
+                    let source = |ty: &str| {
+                        format!("{TYPES}fn f<T{bound}>(v: T, xs: {reference}{ty}) {{ {body} }}")
+                    };
+                    let (array, slice) = (source("[T; 2]"), source("[T   ]"));
+                    assert_eq!(array.len(), slice.len());
+                    for profile in PROFILES {
+                        let [array_result, slice_result] =
+                            [&array, &slice].map(|source| compiled(source, profile).err());
+                        assert_eq!(slice_result, array_result, "{slice}");
+                        if slice_result.is_some() {
+                            rejected += 1
+                        } else {
+                            accepted += 1
+                        }
+                    }
+                }
+            }
+        }
+        // `Copy` なしの4境界は要素の参照だけ（共有1・可変2）を許す。`Copy` は7通りで、
+        // `Eq` が2、`Ord` が4、`Add` が3、`Neg` が2通りを加える。
+        let combinations = 4 * 3 + 7 + 9 + 11 + 10 + 9 + 7;
+        assert_eq!(accepted, combinations * PROFILES.len());
+        assert_eq!(accepted + rejected, 10 * 2 * 11 * PROFILES.len());
+    }
+}
