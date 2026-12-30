@@ -4508,7 +4508,7 @@ fn type_call(
             }
             Some(signature)
         }
-        CallSignature::Prepared(signature) => Some(signature),
+        CallSignature::Prepared(signature) => Some(with_slice_positions(id, signature, cx.globals)),
         CallSignature::Infer => {
             return call_inference::infer_call(call, function, id, arguments, cx);
         }
@@ -4534,6 +4534,21 @@ fn type_call(
         generic_call,
         cx,
     )
+}
+
+/// 要素型を置き換えられずに型が不明になった仮引数へ、スライスの位置だけを戻します。
+fn with_slice_positions(
+    id: FunctionId,
+    mut signature: FunctionSignature,
+    globals: &ResolvedGlobals,
+) -> FunctionSignature {
+    let positions = rejected_slice_signature(id, globals).map_or_else(Vec::new, |s| s.params);
+    for (parameter, position) in signature.params.iter_mut().zip(positions) {
+        if parameter.ty == ResolvedType::Unknown {
+            *parameter = position;
+        }
+    }
+    signature
 }
 
 /// 型引数が不適格な呼び出しでも、依存するスライスを取る関数なら、どの仮引数がスライスかを残します。

@@ -854,10 +854,12 @@ mod infer {
         ] {
             rejects(&format!("{PREFIX}fn main() {{ {body} }}"), messages);
         }
-        rejects(
-            &format!("{PREFIX}fn main() {{ let s = \"abc\"; rows([|&s.bytes|]); }}"),
-            &["expected `&[[T; 2]]`, found `&[u8]`"],
-        );
+        for range in ["", "[0..1]", "[2..1]", "[true..1]"] {
+            rejects(
+                &format!("{PREFIX}fn main() {{ let s = \"abc\"; rows([|&s.bytes{range}|]); }}"),
+                &["expected `&[[T; 2]]`, found `&[u8]`"],
+            );
+        }
         for (call, message) in [
             (
                 "same(&s.bytes, [|1i32|])",
@@ -913,6 +915,48 @@ mod infer {
                     &[message],
                 );
             }
+        }
+        // 型引数や置き換えた要素型そのものが使えない場合も同じである。
+        for (argument, message) in [
+            (
+                "(i32, i32)",
+                "tuple types are only supported in ordinary value declarations",
+            ),
+            (
+                "c_char",
+                "C integer type `c_char` can only be used at the C boundary and in local variables; convert with `as`",
+            ),
+        ] {
+            for place in [
+                "a",
+                "a[0..1]",
+                "xs",
+                "xs[0..1]",
+                "o[0..0]",
+                "s.bytes",
+                "s.bytes[0..1]",
+            ] {
+                rejects(
+                    &format!(
+                        "{callees} fn f(xs: &[i32], o: &array.Array<i32>, s: str) {{ let a: [i32; 2] = [1, 2]; len::<[|{argument}|]>(&{place}, &xs[0..1]); }} fn main() {{}}"
+                    ),
+                    &[message],
+                );
+            }
+        }
+        for place in ["a[0..1]", "xs[0..1]", "s.bytes"] {
+            let source = format!(
+                "#[move] struct M {{ n: i32 }} fn len<T>(xs: &[|[T]|]) {{}}
+                fn f(xs: &[i32], s: str) {{ let a: [i32; 2] = [1, 2]; len::<M>(&{place}); }} fn main() {{}}"
+            );
+            let line = source.lines().nth(1).unwrap();
+            let column = line.find("len::<M>").unwrap() + 1;
+            rejects(
+                &source,
+                &[&format!(
+                    "array element types cannot contain move types (in len::<M>, requested at main.cyt:2:{column})"
+                )],
+            );
         }
         // 文字列のバイト列は別の経路で検査するので、2つ目の仮引数と個数の違いも含めて確かめる。
         let bytes = "fn see<T: Float>(xs: &[T], ys: &[u8]) {} fn len<T>(xs: &[T], ys: &[u8]) {}";

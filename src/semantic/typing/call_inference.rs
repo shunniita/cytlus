@@ -318,7 +318,18 @@ impl Inference<'_> {
         position: usize,
         cx: &mut TypingContext<'_>,
     ) -> Argument<'a> {
-        let ResolvedType::Slice { access, .. } = param.ty else {
+        let lent = match param.ty {
+            ResolvedType::Slice { access, .. } => Some(ResolvedType::Slice {
+                element: Box::new(ResolvedType::Int {
+                    width: IntWidth::W8,
+                    signed: false,
+                }),
+                access,
+            }),
+            _ => None,
+        };
+        let matching = lent.filter(|lent| self.match_types(&param.ty, lent, &mut Vec::new()));
+        let Some(lent) = matching else {
             let outcome = if *before == Checkpoint::at(cx) {
                 Outcome::ShapeMismatch
             } else {
@@ -327,23 +338,14 @@ impl Inference<'_> {
             return Argument::StrBytes(bytes, outcome);
         };
         let declared = ParameterType {
-            ty: ResolvedType::Slice {
-                element: Box::new(ResolvedType::Int {
-                    width: IntWidth::W8,
-                    signed: false,
-                }),
-                access,
-            },
+            ty: lent.clone(),
             passing: param.passing,
         };
-        let lent = type_str_bytes_argument(bytes, Some(&declared), super::display_type, cx);
-        let Some(ty) = lent else {
-            return Argument::Typed(Outcome::Uncertain);
-        };
-        match self.unify(&param.ty, &ty, position) {
-            Outcome::ShapeMismatch => Argument::Mismatch(TypeResult::Known(ty)),
-            outcome => Argument::Typed(outcome),
-        }
+        let checked = type_str_bytes_argument(bytes, Some(&declared), super::display_type, cx);
+        Argument::Typed(match checked {
+            Some(_) => self.unify(&param.ty, &lent, position),
+            None => Outcome::Uncertain,
+        })
     }
 }
 
