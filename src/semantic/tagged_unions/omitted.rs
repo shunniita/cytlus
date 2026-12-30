@@ -23,6 +23,21 @@ pub(in crate::semantic) fn is_omitted(expression: &Expression, globals: &Resolve
         if omitted_enum(type_name, globals).is_some())
 }
 
+/// 省略した構築子が、`ty` とは別の宣言を指すか。
+pub(in crate::semantic) fn names_another_enum(
+    expression: &Expression,
+    ty: &ResolvedType,
+    globals: &ResolvedGlobals,
+) -> bool {
+    let Expression::Constructor { type_name, .. } = expression else {
+        return false;
+    };
+    omitted_enum(type_name, globals).is_some_and(|declaration| {
+        !matches!(ty, ResolvedType::Enum(id)
+            if globals.enum_origins[id.0].declaration == declaration.id)
+    })
+}
+
 /// 省略した構築子の列挙型を、期待型から決めます。
 ///
 /// 決まらない場合は、`Expectation::Failed` のように原因が別に診断されるときを除いて、理由を示します。

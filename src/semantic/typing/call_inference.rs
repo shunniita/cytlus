@@ -1,13 +1,13 @@
 use super::{
     BytesArgument, Expectation, StrBytesArgument, TypeResult, TypingContext, borrowed_type,
-    check_independent_calls, known_type, operand_type, report_missing_reference, slice_parts,
+    check_independent_calls, known_type, report_missing_reference, slice_parts,
     type_bytes_argument, type_expression, type_str_bytes_argument,
 };
 use crate::ast::Expression;
 use crate::diagnostic::Span;
 use crate::semantic::ResolvedGlobals;
 use crate::semantic::generic_types::{ConcreteOrigin, GenericCallTarget, InferredTypeArguments};
-use crate::semantic::tagged_unions::is_omitted;
+use crate::semantic::tagged_unions::{is_omitted, names_another_enum};
 use crate::types::{
     EnumId, FloatWidth, FunctionId, IntWidth, ParameterPassing, ParameterType, ResolvedType,
     StructId,
@@ -35,6 +35,8 @@ enum Argument<'a> {
     MissingReference,
     /// 期待型がなければ型が決まらない式。ほかの実引数から型引数が決まった後で検査します。
     NeedsExpected,
+    /// 省略した構築子を借りる実引数。`&` の位置を持ちます。
+    BorrowsOmitted(Span),
     Typed(Outcome),
     Mismatch(TypeResult),
     UncertainBranches(ResolvedType),
@@ -84,18 +86,22 @@ pub(super) fn infer_call(
             Argument::Typed(Outcome::Uncertain) | Argument::UncertainBranches(_)
         )
     });
+    let inferred = !uncertain && decisions.iter().all(|d| matches!(d, Decision::Inferred(_)));
     let mut outcomes = Vec::with_capacity(arguments.len());
     let mut references = Vec::new();
     for ((param, arg), class) in params.iter().zip(arguments).zip(classified) {
         if matches!(class, Argument::Concrete) && !cx.globals.source_types.probing_calls {
             super::check_call_argument(call, arg, Some(param), true, &mut references, cx);
             outcomes.push(None);
+        } else if inferred && matches!(class, Argument::BorrowsOmitted(_)) {
+            // 具体化した署名で呼び出しを検査し直すときに診断する。
+            outcomes.push(None);
         } else {
             outcomes.push(class.finish(param, arg, &decisions, cx));
         }
     }
 
-    if !uncertain && decisions.iter().all(|d| matches!(d, Decision::Inferred(_))) {
+    if inferred {
         let types: Vec<_> = decisions
             .into_iter()
             .filter_map(Decision::into_type)
@@ -221,6 +227,16 @@ pub(in crate::semantic) fn yields_omitted(arg: &Expression, globals: &ResolvedGl
     any_result(arg, &|result| is_omitted(result, globals))
 }
 
+/// 値になりうる省略した構築子があり、そのすべてが `ty` の列挙型を指すか。
+pub(super) fn yields_omitted_of(
+    arg: &Expression,
+    ty: &ResolvedType,
+    globals: &ResolvedGlobals,
+) -> bool {
+    yields_omitted(arg, globals)
+        && !any_result(arg, &|result| names_another_enum(result, ty, globals))
+}
+
 /// 式の値になりうる式のどれかが、条件を満たすか調べます。
 fn any_result(expression: &Expression, matches: &impl Fn(&Expression) -> bool) -> bool {
     match expression {
@@ -281,6 +297,9 @@ impl Inference<'_> {
                     return Argument::PassingMismatch {
                         typed_bytes_member: member.is_some(),
                     };
+                }
+                if yields_omitted(place, cx.globals) {
+                    return Argument::BorrowsOmitted(token.span);
                 }
                 let typed = if let Some(member) = member {
                     let ty = member.type_member(slice_parts(place).0.span(), cx);
@@ -435,6 +454,11 @@ impl Argument<'_> {
                 independent(arg, cx);
                 (before != Checkpoint::at(cx)).then_some(Outcome::Uncertain)
             }
+            Self::BorrowsOmitted(amp) => {
+                independent(arg, cx);
+                super::report_not_a_place(amp, cx);
+                Some(Outcome::Uncertain)
+            }
             Self::PassingMismatch { typed_bytes_member } => {
                 if !typed_bytes_member {
                     independent(arg, cx);
@@ -521,7 +545,7 @@ fn check_missing_reference(
         report_missing_reference(arg, cx);
         return Outcome::ShapeMismatch;
     }
-    if operand_type(arg, supply, cx).is_none() {
+    if !super::check_unborrowed_argument(arg, supply, cx) {
         return Outcome::Uncertain;
     }
     let outcome = if before != Checkpoint::at(cx) {

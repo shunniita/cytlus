@@ -1,6 +1,6 @@
 mod omitted;
 
-pub(super) use omitted::{check_omitted_variant, is_omitted};
+pub(super) use omitted::{check_omitted_variant, is_omitted, names_another_enum};
 
 use super::evaluation::{AggregateCandidate, TypedOperand};
 use super::patterns::{check_arm_pattern, check_coverage};

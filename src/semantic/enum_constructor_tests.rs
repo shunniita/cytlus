@@ -573,3 +573,111 @@ fn inference_uses_the_other_arguments_only() {
         &[],
     );
 }
+
+const REFERENCES: &str = "struct Pt { x: i32 } fn take(x: &std.Option<u8>) {} fn takem(x: &mut std.Option<u8>) {} fn f<T>(x: &std.Option<T>, y: T) {} fn g<T>(x: &T) {} fn gm<T>(x: &mut T) {} fn num(x: &i32) {} fn sl(x: &[u8]) {} fn other(x: &std.Result<u8, u8>) {} fn gs<T: Copy>(x: &[T], y: T) {} fn gsl<T: Copy>(x: &[T]) {} fn two(x: &std.Option<u8>, y: i32) {} fn val(x: std.Option<u8>) {} ";
+
+#[test]
+fn borrowed_constructors_report_what_explicit_ones_do() {
+    let place = ("reference argument requires a place", "&");
+    let range = ("`300` does not fit in `u8`", "300");
+    let missing = |at| {
+        (
+            "reference parameter requires an explicit reference argument with matching access",
+            at,
+        )
+    };
+    let none = "std.Option::None()";
+    for (body, expected) in [
+        ("take(&std.Option::None())", vec![place]),
+        ("take(&std.Option::Some(300))", vec![place, range]),
+        ("take(std.Option::Some(300))", vec![range]),
+        ("take(std.Option::None())", vec![missing(none)]),
+        ("num(std.Option::None())", vec![missing(none)]),
+        ("other(std.Option::None())", vec![missing(none)]),
+        ("num(&std.Option::None())", vec![place]),
+        ("f(&std.Option::Some(300), 1u8)", vec![place, range]),
+        ("g(&std.Option::None())", vec![place]),
+        ("g(std.Option::None())", vec![missing(none)]),
+    ] {
+        expect(&format!("{REFERENCES}fn main() {{ {body}; }}"), &expected);
+    }
+    let found = diagnostics(&format!(
+        "{REFERENCES}fn main() {{ take(&mut std.Option::None()); }}"
+    ));
+    let access = "reference argument access does not match the parameter";
+    assert_eq!((found.len(), found[0].0.as_str()), (1, access));
+
+    let mismatch = ("expected `i32`, found enum `std.Option`", "std.Option");
+    let branches = "num(if true { std.Option::None() } else { std.Option::None() })";
+    expect(
+        &format!("{REFERENCES}fn main() {{ {branches}; }}"),
+        &[mismatch, mismatch],
+    );
+
+    for (type_arguments, bodies) in [
+        (
+            "::<u8>",
+            &[
+                "take(&std.Option$::None());",
+                "two(&std.Option$::None(), 1);",
+                "take((std.Option$::None()));",
+                "takem(&mut std.Option$::None());",
+                "take(&std.Option$::Some(300));",
+                "take(&std.Option$::Unknown());",
+                "take(&std.Option$::Some(1, 2));",
+                "take(&std.Option$::Some(zz));",
+                "take(&mut std.Option$::None());",
+                "takem(&std.Option$::None());",
+                "take(std.Option$::None());",
+                "take(std.Option$::Some(300));",
+                "take(std.Option$::Unknown());",
+                "take(&if true { std.Option$::None() } else { std.Option$::Some(300) });",
+                "take(if true { std.Option$::None() } else { std.Option$::Some(3) });",
+                "num(std.Option$::None());",
+                "num(std.Option$::Some(zz));",
+                "num(std.Option$::Unknown());",
+                "num(&std.Option$::None());",
+                "num(&std.Option$::Some(zz));",
+                "num(&if true { std.Option$::None() } else { std.Option$::None() });",
+                "sl(std.Option$::None());",
+                "sl(&std.Option$::None());",
+                "other(std.Option$::None());",
+                "other(&std.Option$::None());",
+                "f(&std.Option$::None(), 1u8);",
+                "f(&std.Option$::Some(300), 1u8);",
+                "f(&std.Option$::Unknown(), 1u8);",
+                "f(std.Option$::None(), 1u8);",
+                "f(std.Option$::Some(300), 1u8);",
+                "f(&std.Option$::None(), zz);",
+                "f(&if true { std.Option$::None() } else { std.Option$::Some(3) }, 1u8);",
+                "g(&std.Option$::None());",
+                "g(&std.Option$::Unknown());",
+                "g(std.Option$::None());",
+                "g(std.Option$::Unknown());",
+                "gm(&mut std.Option$::None());",
+                "gm(&std.Option$::None());",
+                "g::<std.Option<u8>>(&std.Option$::Some(300));",
+                "g::<Missing>(&std.Option$::None());",
+                "gs(&std.Option$::None(), 1u8);",
+                "gs(std.Option$::None(), 1u8);",
+                "gsl(&std.Option$::None());",
+                "gsl(std.Option$::None());",
+                "val(&std.Option$::None());",
+                "zz(&std.Option$::None());",
+                "let x = &std.Option$::None();",
+            ][..],
+        ),
+        (
+            "::<u8, u8>",
+            &[
+                "f(&std.Result$::Ok(1), 1u8);",
+                "f(std.Result$::Ok(1), 1u8);",
+            ][..],
+        ),
+    ] {
+        for body in bodies {
+            let template = format!("{REFERENCES}fn main() {{ {body} }}");
+            same_as_explicit(&template, type_arguments).unwrap_err();
+        }
+    }
+}

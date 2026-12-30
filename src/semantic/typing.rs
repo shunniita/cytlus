@@ -3479,8 +3479,17 @@ pub(super) fn type_argument(
             if !matches!(expression, Expression::ReferenceArgument { .. }) =>
         {
             let supply = declared.map(|parameter| &parameter.ty);
-            operand_type(argument, supply, cx)?;
-            report_missing_reference(argument, cx);
+            if check_unborrowed_argument(argument, supply, cx) {
+                report_missing_reference(argument, cx);
+            }
+            None
+        }
+        (_, Expression::ReferenceArgument { token, place, .. })
+            if declared
+                .is_some_and(|p| call_inference::yields_omitted_of(place, &p.ty, cx.globals)) =>
+        {
+            operand_type(place, declared.map(|parameter| &parameter.ty), cx);
+            report_not_a_place(token.span, cx);
             None
         }
         (
@@ -3530,6 +3539,27 @@ fn report_passing_mismatch(passing: ParameterPassing, span: Span, cx: &mut Typin
         ParameterPassing::Reference(_) => "reference argument access does not match the parameter",
     };
     cx.report(message.to_string(), span);
+}
+
+/// 参照の仮引数へ `&` なしで渡した実引数を検査し、`&` の不足を示すべきなら真を返します。
+fn check_unborrowed_argument(
+    argument: &Expression,
+    supply: Option<&ResolvedType>,
+    cx: &mut TypingContext<'_>,
+) -> bool {
+    let unrelated =
+        supply.is_some_and(|ty| super::tagged_unions::names_another_enum(argument, ty, cx.globals));
+    if !unrelated {
+        return operand_type(argument, supply, cx).is_some();
+    }
+    // 省略した構築子は別の型からは型を決められないが、`&` の不足はその型によらない。
+    let errors_before = cx.diagnostics.len();
+    resolve_value(argument, Expectation::Failed, cx);
+    cx.diagnostics.len() == errors_before
+}
+
+fn report_not_a_place(amp: Span, cx: &mut TypingContext<'_>) {
+    cx.report("reference argument requires a place".to_string(), amp);
 }
 
 fn report_missing_reference(argument: &Expression, cx: &mut TypingContext<'_>) {
@@ -4003,7 +4033,8 @@ fn reference_place(
                 check_without_array_context(place, cx);
                 None
             }
-            None => operand_type(place, None, cx),
+            // 場所でないことを必ず診断するので、省略した構築子に型を求めない。
+            None => resolve_value(place, Expectation::Failed, cx),
             typed => typed,
         };
         if allow_slice
@@ -4014,7 +4045,7 @@ fn reference_place(
             super::allocator::record_buffer_access(place.span(), place, ty, access, cx);
             return None;
         }
-        cx.report("reference argument requires a place".to_string(), amp);
+        report_not_a_place(amp, cx);
         return None;
     };
     let ty = typed.or_else(|| {
