@@ -33,9 +33,7 @@ pub(super) fn type_if(
     match ty {
         Some(ty) => {
             for branch in [consequence, alternative] {
-                if matches!(branch.as_ref(), Expression::ArrayLiteral { .. }) {
-                    cx.array_literal_values.record(branch.span(), ty.clone());
-                }
+                cx.array_literal_values.record_listed(branch, &ty);
             }
             TypeResult::Known(ty)
         }
@@ -68,8 +66,6 @@ pub(super) fn type_binding(
     let Some(ty) = result else {
         return TypeResult::Poisoned;
     };
-    if matches!(body, Expression::ArrayLiteral { .. }) {
-        cx.array_literal_values.record(body.span(), ty.clone());
-    }
+    cx.array_literal_values.record_listed(body, &ty);
     TypeResult::Known(ty)
 }

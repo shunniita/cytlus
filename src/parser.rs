@@ -2651,6 +2651,7 @@ impl Parser {
             return Ok(Expression::ArrayLiteral {
                 token,
                 elements,
+                repeat: None,
                 close,
             });
         }
@@ -2672,6 +2673,7 @@ impl Parser {
         Ok(Expression::ArrayLiteral {
             token,
             elements,
+            repeat: None,
             close: self.cur_token.span,
         })
     }

@@ -225,7 +225,7 @@ impl CodeGenerator<'_> {
         replacements: &[(Span, CExpr)],
         parts: &mut Vec<String>,
     ) {
-        if matches!(value, Expression::ArrayLiteral { .. })
+        if value.listed_elements().is_some()
             && self.ordered_aggregate_key(value).is_none()
             && !replacements.iter().any(|(site, _)| *site == value.span())
         {

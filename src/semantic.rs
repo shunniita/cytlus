@@ -4985,10 +4985,8 @@ fn check_returned_value(
                 value.span(),
             ));
         }
-        Some(actual) if matches!(value, Expression::ArrayLiteral { .. }) => {
-            cx.array_literal_values.record(value.span(), actual);
-        }
-        _ => {}
+        Some(actual) => cx.array_literal_values.record_listed(value, &actual),
+        None => {}
     }
 }
 

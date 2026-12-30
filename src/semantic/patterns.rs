@@ -976,9 +976,8 @@ pub(crate) fn begin_let_pattern<'p>(
             });
             let declared_ty = super::resolve_let_type(value, annotation, cx);
             // The subject temp is assigned, not initialized, so an array literal needs a planned value slot.
-            if matches!(value, Expression::ArrayLiteral { .. }) && !declared_ty.contains_unknown() {
-                cx.array_literal_values
-                    .record(value.span(), declared_ty.clone());
+            if !declared_ty.contains_unknown() {
+                cx.array_literal_values.record_listed(value, &declared_ty);
             }
             cx.declarations.register(token.span, declared_ty.clone());
             declared_ty

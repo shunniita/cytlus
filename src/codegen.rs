@@ -2013,7 +2013,7 @@ impl<'a> CodeGenerator<'a> {
         expr: &Expression,
         replacements: &[(Span, CExpr)],
     ) -> String {
-        if let Expression::ArrayLiteral { elements, .. } = expr
+        if let Some(elements) = expr.listed_elements()
             && self.ordered_aggregate_key(expr).is_none()
             && !replacements.iter().any(|(site, _)| *site == expr.span())
         {
@@ -3339,9 +3339,9 @@ impl<'a> CodeGenerator<'a> {
         replacements: &[(Span, CExpr)],
         parts: &mut Vec<String>,
     ) {
-        let Expression::ArrayLiteral { elements, .. } = literal else {
-            unreachable!("an array-assignment literal plan must refer to an array literal")
-        };
+        let elements = literal
+            .listed_elements()
+            .expect("an array-assignment literal plan must refer to listed elements");
         let items = self.names.array_items();
 
         for (index, element) in elements.iter().enumerate() {

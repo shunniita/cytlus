@@ -1597,6 +1597,15 @@ impl ArrayLiteralValueTable {
         self.entries.push((literal, ArrayLiteralValuePlan { ty }));
     }
 
+    /// 値の位置に書かれた式が、要素を並べた配列リテラルなら記録します。
+    ///
+    /// 繰り返しリテラルの一時領域は、型付けのときに埋め方と合わせて決めます。
+    pub(crate) fn record_listed(&mut self, value: &Expression, ty: &ResolvedType) {
+        if value.listed_elements().is_some() {
+            self.record(value.span(), ty.clone());
+        }
+    }
+
     pub(crate) fn plan_at(&self, literal: Span) -> Option<&ArrayLiteralValuePlan> {
         self.entries
             .iter()
@@ -3444,9 +3453,7 @@ pub(super) fn type_argument(
         }
         _ => {
             let ty = operand_type(argument, declared.map(|parameter| &parameter.ty), cx)?;
-            if matches!(argument, Expression::ArrayLiteral { .. }) {
-                cx.array_literal_values.record(argument.span(), ty.clone());
-            }
+            cx.array_literal_values.record_listed(argument, &ty);
             Some(ty)
         }
     }
@@ -7274,7 +7281,7 @@ fn type_assign(
 
     if place_is_mutable && matches!(target, ResolvedType::Array { .. }) {
         let anchors = place_anchors(left, root, cx, false);
-        let literal = matches!(value, Expression::ArrayLiteral { .. }).then(|| value.span());
+        let literal = value.listed_elements().map(|_| value.span());
         cx.array_assignments.record(
             assignment,
             ArrayAssignPlan {
