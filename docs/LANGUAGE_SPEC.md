@@ -2595,7 +2595,7 @@ C形式ではヘッダの括弧と2つのセミコロン、本体の波括弧は
 本体の波括弧は必須で、空の本体も書けます。
 どちらも一つの識別子で値を受け取ります。`_` もこの場合は変数名です。
 `str` と [`strview`](#借用文字列) も `for c in text { ... }` で走査できます。`str` の式または借用名を1回だけ評価し、各 Unicode スカラー値を不変の `char` として順に渡します。空なら本体を実行せず、NUL の後も続きます。結合文字と4バイト文字もそれぞれ1文字です。`continue`・`break` は本体の `defer` を実行してから次の文字へ進むか終了します。
-[所有配列](#所有配列)も `for x in xs { ... }` で走査できます。固定長配列と違い、[走査中は元の配列を変更できません](#走査中の書き換え)。
+[スライス引数](#スライスを走査する)と[所有配列](#所有配列)も `for x in xs { ... }` で走査できます。固定長配列と違い、[走査中は元の要素を変更できません](#走査中の書き換え)。
 
 <!-- str-iteration-example -->
 ```cyt
@@ -2706,7 +2706,7 @@ fn main() -> i32 {
 1回ずつ渡すため、本体で元の配列を書き換えても、後の反復で渡す値は変化しません。
 配列を返す関数や多次元配列も使えます。多次元配列では内側の配列値が一要素になります。
 保存には配列値一つ分の領域を使い、既存の配列サイズ・要素のcopy制約に従います。
-配列には `step` を指定できません。スライスの直接走査と、`c_char`を含む配列の反復はコンパイルエラーになります。
+配列には `step` を指定できません。`c_char`を含む配列の反復はコンパイルエラーになります。
 
 次の独立したプログラムの終了コードは0です。元の配列の2番目の要素を99に変更しても、
 反復変数には開始時の4、5、6が渡るため、合計は15になります。
@@ -4044,7 +4044,7 @@ fn main() -> i32 {
 
 動的な負の添字や、長さ以上の添字も要素へ触れる前に停止します。大きな`u64`の添字を小さい値へ切り詰めません。hostedでは`abort()`を呼び、`--freestanding`では既存の`cytlus_trap_handler`契約を使います。借用元の場所と添字は左から順に一度だけ評価し、境界検査で停止した後の添字や実引数は評価しません。
 
-要素には`i32`や`str`などの具体型を使えます。固定長配列、タプル、具体化済みの名前付き型、`c_char`も含みます。可変スライスは[次の節](#可変スライス引数)、外部C関数への受け渡しは[バッファと文字列を渡す](#バッファと文字列を渡す)を参照してください。型仮引数に依存する要素型、値型`[T]`、`#[export]`のスライス引数は提供しません。長さ0の固定長配列と、スライスを直接走査するfor-eachも対象外です。[所有配列](#所有配列)は、全体か一部をスライスとして渡せます。
+要素には`i32`や`str`などの具体型を使えます。固定長配列、タプル、具体化済みの名前付き型、`c_char`も含みます。可変スライスは[次の節](#可変スライス引数)、外部C関数への受け渡しは[バッファと文字列を渡す](#バッファと文字列を渡す)を参照してください。汎用関数では[型仮引数を含む要素型](#要素型によらない関数にスライスを渡す)も使え、`for`で[走査](#スライスを走査する)できます。値型`[T]`、`#[export]`のスライス引数、長さ0の固定長配列は提供しません。[所有配列](#所有配列)は、全体か一部をスライスとして渡せます。
 
 この節の例は、repository rootで次を実行すると文書から抽出して検証できます。Cargo、Python 3、gcc、clangをPATHに置いてください。受理例と停止例は両Cコンパイラで実行し、拒否例の診断は両プロファイルで照合します。
 
@@ -4105,7 +4105,7 @@ fn main() -> i32 {
 }
 ```
 
-`xs.len`は`i64`です。要素への代入・複合代入、`&mut xs[i]`による要素の貸し直しができます。`&mut xs`で別の可変スライス引数へ、`&xs`で読み取り専用スライス引数へ同じ範囲を渡せます。呼び出しが終われば再び更新できます。要素型には、固定長配列・タプル・具体化済みの名前付き型を含む具体型を使います。
+`xs.len`は`i64`です。要素への代入・複合代入、`&mut xs[i]`による要素の貸し直しができます。`&mut xs`で別の可変スライス引数へ、`&xs`で読み取り専用スライス引数へ同じ範囲を渡せます。呼び出しが終われば再び更新できます。要素型には、固定長配列・タプル・具体化済みの名前付き型を含む具体型か、[型仮引数を含む型](#要素型によらない関数にスライスを渡す)を使います。
 
 #### 競合と保存の拒否
 
@@ -4195,7 +4195,7 @@ fn main() -> i32 {
 
 範囲の長さと評価順は読み取り専用の部分スライスと同じです。受け取った範囲からさらに貸すときの添字は、その範囲の先頭から数えます。末尾の空範囲も渡せます。排他性は範囲を外した基底で判定するため、同じ配列の離れた2範囲も同じ呼び出しで同時に可変借用することはできません。
 
-`c_char`を可変スライスの要素に使えます。外部C関数の可変スライスには[長さの仮引数](#バッファと文字列を渡す)が必要です。`#[export]`・`const fn`・無名関数の署名には可変スライス引数を使えません。スライスを保存する値型`[T]`、長さ0の配列、スライスの直接for-eachは対象外です。
+`c_char`を可変スライスの要素に使えます。外部C関数の可変スライスには[長さの仮引数](#バッファと文字列を渡す)が必要です。`#[export]`・`const fn`・無名関数の署名には可変スライス引数を使えません。スライスを保存する値型`[T]`と長さ0の配列は対象外です。
 
 掲載例の抽出・診断位置・全要素の照合と境界の検証は、repository rootで次を実行します。GCC・ClangのC99/C11/C17/C23、`-O0`/`-O2`と両プロファイルで境界を検証します。Windows以外ではコンパイラ名の`.exe`を外してください。
 
@@ -4204,6 +4204,129 @@ cargo build --bin cytlusc
 python -B tests/mutable_array_slices/docs.py target/debug/cytlusc.exe target/test-logs/mutable-slice-docs
 python -B tests/mutable_array_slices/boundary.py target/debug/cytlusc.exe target/test-logs/mutable-slice-bounds
 ```
+
+### 要素型によらない関数にスライスを渡す
+
+[汎用関数](GENERIC_FUNCTIONS.md)の仮引数を`&[T]`や`&mut [T]`と宣言すると、長さも要素型も違う列を一つの関数で扱えます。固定長配列、[所有配列](#所有配列)、[`alloc.Block`](#確保したバイト列)、文字列のバイト列`&s.bytes`と、それぞれの範囲を渡せます。`T`は実引数の要素型から決まります。
+
+<!-- owned-array-example: shared-slices -->
+```cytlus
+import alloc;
+import array;
+
+fn total<T: Copy + Add>(xs: &[T], zero: T) -> T {
+    let mut sum = zero;
+    for x in xs { sum += x; }
+    return sum;
+}
+
+fn owned(a: &mut array.Source<i32>) -> std.Result<i32, alloc.Error> {
+    let mut xs = array.create(&mut a, 4)?;
+    defer array.free(&mut a, xs);
+    for i in 1..5 { array.push(&mut a, &mut xs, i)?; }
+    return std.Result::<i32, alloc.Error>::Ok(total(&xs, 0) + total(&xs[1..3], 0));
+}
+
+fn main() -> i32 {
+    let fixed: [i32; 3] = [1, 2, 3];
+    let mut a = array.fixed::<i32>(4);
+    defer array.finish(a);
+    return total(&fixed, 0) + std.unwrap_or(std.ok(owned(&mut a)), 0);
+}
+```
+
+終了コードは21です。固定長配列の合計6、所有配列の全体の合計10、2番目と3番目の合計5を足しています。
+
+`&mut [T]`で受け取ると、呼び出し元の要素を更新します。次の例は、数値の配列の先頭2要素と、文字列の配列の全体を、同じ関数で逆順にします。
+
+<!-- generic-slice-example: reverse -->
+```cytlus
+fn reverse<T: Copy>(xs: &mut [T]) {
+    for i in 0..xs.len / 2 {
+        let other = xs.len - 1 - i;
+        let kept = xs[i];
+        xs[i] = xs[other];
+        xs[other] = kept;
+    }
+}
+
+fn main() -> i32 {
+    let mut numbers: [i32; 3] = [4, 5, 7];
+    let mut names: [str; 2] = ["b", "a"];
+    reverse(&mut numbers[0..2]);
+    reverse(&mut names);
+    if names[0] != "a" { return 1; }
+    return numbers[0] * 10 + numbers[1];
+}
+```
+
+終了コードは54です。
+
+要素型には、`T`のほかに`[T; 2]`や`std.Option<T>`のような`T`を含む型も使えます。要素を値として読む、置き換える、`for`で走査するには、要素型がコピーできると境界から分かる必要があります。`T: Copy`がなくても、長さの読み取り、ほかの関数への受け渡し、`&xs[i]`による要素の参照はできます。比較や計算に要る境界は[組み込み境界](GENERIC_FUNCTIONS.md#組み込み境界)を参照してください。
+
+`T`が`Unit`やmove型になる呼び出しと、タプルやCの整数型の列を`&[T]`に渡す呼び出しは拒否します。`&[T]`を`&[i32]`のような具体的なスライス引数へ渡すこともできません。
+
+### スライスを走査する
+
+スライス引数は`for x in xs`で先頭から順に走査できます。要素列はコピーしません。`x`は要素の値で、変更できません。長さ0なら本体を実行しません。
+
+<!-- generic-slice-example: walk -->
+```cytlus
+fn longest(words: &[str]) -> i64 {
+    let mut best = 0i64;
+    for word in words {
+        if word.len > best { best = word.len; }
+    }
+    return best;
+}
+
+fn main() -> i32 {
+    let words: [str; 3] = ["to", "tree", "sun"];
+    return longest(&words) as i32;
+}
+```
+
+終了コードは4です。`for x in xs[1..3]`や`for x in &xs`とは書けません。一部だけを走査するときは、`&xs[1..3]`を別の関数へ渡して走査します。`c_char`の要素は走査できません。
+
+走査している間は、[所有配列の走査](#走査中の書き換え)と同じように、そのスライスの要素を書き換えられません。`&mut`で貸すこともできません。
+
+<!-- generic-slice-example: held -->
+```cytlus
+fn double_all(xs: &mut [i32]) {
+    for x in xs {
+        xs[0] = x * 2;
+    }
+}
+
+fn main() {}
+```
+
+```text
+error: cannot change, mutably borrow or move this place while `x` borrows it
+ --> main.cyt:3:9
+  |
+3 |         xs[0] = x * 2;
+  |         ^^^^^
+```
+
+書き換えながら進むときは、区間の`for`と添字を使います。
+
+<!-- generic-slice-example: update -->
+```cytlus
+fn double_all(xs: &mut [i32]) {
+    for i in 0..xs.len { xs[i] *= 2; }
+}
+
+fn main() -> i32 {
+    let mut a: [i32; 3] = [1, 2, 3];
+    double_all(&mut a);
+    return a[0] + a[1] + a[2];
+}
+```
+
+終了コードは12です。
+
+これらの例は、所有配列を使うものを`tests/owned_array/docs.py`、ほかを`tests/generic_slices/docs.py`が文書から抽出して確かめます。
 
 ### 配列値のコピーと代入
 

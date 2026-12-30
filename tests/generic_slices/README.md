@@ -31,6 +31,10 @@ python3 tests/generic_slices/compat.py --self-test --scratch <別の新しい作
 
 2.1 までは `--through 1.2`、2.2 と 2.3 は `--through 2.2`、3.1 以降は `--through 3.1` を使う。一覧にない入力の差は失敗とする。測定結果から期待値や段階を書き換えない。
 
+## 文書の例
+
+`docs.py` は、言語仕様の `<!-- generic-slice-example: 名前 -->` を付けた例を実行する。期待する終了コードは検査側の表に持ち、拒否例は診断の全文を比べる。この仕様より前の制限を書いた文が残っていないことも確かめる。所有配列も使う例は `tests/owned_array/docs.py` が実行する。
+
 ## 生成 C の実行試験
 
 `tests/generic_slices.rs` は、組ごとの入力を CLI とライブラリの両方で C にし、1バイトまで同じことを確かめてから、固定した期待値で実行する。入口は `tests/owned_array/harness.rs`、実行器は `tests/owned_array/runtime.py`、共通の C は `tests/owned_array/common/` を使う。

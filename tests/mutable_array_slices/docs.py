@@ -32,7 +32,7 @@ MUTATIONS = {
 
 def extract():
     text = DOCUMENT.read_text(encoding="utf-8")
-    section = text.split("### 可変スライス引数\n", 1)[1].split("### 配列値のコピーと代入", 1)[0]
+    section = text.split("### 可変スライス引数\n", 1)[1].split("\n### ", 1)[0]
     matches = list(re.finditer(r"<!-- mutable-slice-example: ([a-z]+) -->\n```cytlus\n(.*?)```", section, re.S))
     assert len(matches) == len(re.findall(r"```cytlus\n", section)) == 7, "unmarked or missing example"
     assert {match[1] for match in matches} == set(REJECTED) | {"sensor", "payload"}, "duplicate or unknown example"

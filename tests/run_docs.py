@@ -58,6 +58,7 @@ def main():
         [py, "tests/extern_repr_c_references/run_guide.py", str(compiler)],
         [py, "tests/extern_scalar_references/run_guide.py", str(compiler)],
         [py, "tests/io_print/docs.py"],
+        [py, "tests/generic_slices/docs.py", "--compiler", str(compiler), "--output", str(logs / "generic-slices")],
     ]
     failed = []
     for command in checkers:
