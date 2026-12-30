@@ -1,6 +1,12 @@
 [
   {"id":"unit_box","files":{"main.cyt":"unit_box"},"mode":"accepted","exit":1,"stdout":""},
   {"id":"values","files":{"main.cyt":"values"},"mode":"accepted","exit":42,"stdout":""},
+  {"id":"omitted_return","files":{"main.cyt":"omitted_return"},"mode":"accepted","exit":9,"stdout":""},
+  {"id":"omitted_match","files":{"main.cyt":"omitted_match"},"mode":"accepted","exit":6,"stdout":""},
+  {"id":"omitted_let","files":{"main.cyt":"omitted_let"},"mode":"accepted","exit":202,"stdout":""},
+  {"id":"omitted_nested","files":{"main.cyt":"omitted_nested"},"mode":"accepted","exit":39,"stdout":""},
+  {"id":"omitted_user","files":{"main.cyt":"omitted_user"},"mode":"accepted","exit":43,"stdout":""},
+  {"id":"omitted_inference","files":{"main.cyt":"omitted_inference"},"mode":"accepted","exit":7,"stdout":""},
   {"id":"modules","files":{"main.cyt":"modules","support.cyt":"module_support"},"mode":"accepted","exit":19,"stdout":""},
   {"id":"ownership","files":{"main.cyt":"ownership"},"mode":"accepted","exit":10,"stdout":"1\n2\n8\n","c_support":true},
   {"id":"finite","files":{"main.cyt":"finite"},"mode":"accepted","exit":14,"stdout":""},

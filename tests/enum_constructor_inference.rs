@@ -55,6 +55,27 @@ fn omitting_the_type_arguments_does_not_change_the_generated_c() {
     }
 }
 
+#[test]
+fn the_guides_do_not_require_type_arguments_in_constructors() {
+    let docs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs");
+    for (document, outdated) in [
+        ("GENERIC_TYPES.md", "型引数はすべて明示し"),
+        ("GENERIC_TYPES.md", "型引数を省略した構築は"),
+        (
+            "GENERIC_FUNCTIONS.md",
+            "struct・enumの構築には引き続き全型引数",
+        ),
+        ("STD.md", "`std.Option::<T>::None()` では引き続き"),
+        ("LANGUAGE_SPEC.md", "型引数の省略や推論はありません"),
+        ("LANGUAGE_SPEC.md", "struct・enumの構築とトレイト関数"),
+        ("LANGUAGE_SPEC.md", "構築は型引数付きの`std.Option::<T>"),
+    ] {
+        let text = std::fs::read_to_string(docs.join(document)).unwrap();
+        assert!(!text.contains(outdated), "{document}: {outdated}");
+        assert!(text.contains("#構築での型引数の省略"), "{document}");
+    }
+}
+
 suites! {
     explicit_constructors_fix_the_results_that_omission_must_keep: "explicit",
     omitted_constructors_run_with_the_expected_types: "omitted",
