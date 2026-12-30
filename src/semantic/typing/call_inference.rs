@@ -29,9 +29,12 @@ enum Argument<'a> {
     Concrete,
     StrBytes(StrBytesArgument<'a>, Outcome),
     Function,
-    PassingMismatch { typed_bytes_member: bool },
+    PassingMismatch {
+        typed_bytes_member: bool,
+    },
     MissingReference,
-    ArrayLiteral,
+    /// 期待型がなければ型が決まらない式。ほかの実引数から型引数が決まった後で検査します。
+    NeedsExpected,
     Typed(Outcome),
     Mismatch(TypeResult),
     UncertainBranches(ResolvedType),
@@ -209,6 +212,10 @@ pub(super) fn needs_array_context(arg: &Expression) -> bool {
     })
 }
 
+fn needs_expected_type(arg: &Expression, globals: &ResolvedGlobals) -> bool {
+    needs_array_context(arg) || yields_omitted(arg, globals)
+}
+
 /// 省略した構築子の値になりうる式か。
 pub(in crate::semantic) fn yields_omitted(arg: &Expression, globals: &ResolvedGlobals) -> bool {
     any_result(arg, &|result| is_omitted(result, globals))
@@ -288,7 +295,7 @@ impl Inference<'_> {
                     .map_or(TypeResult::Poisoned, TypeResult::Known)
             }
             _ if param.passing != ParameterPassing::Value => return Argument::MissingReference,
-            _ if needs_array_context(arg) => return Argument::ArrayLiteral,
+            _ if needs_expected_type(arg, cx.globals) => return Argument::NeedsExpected,
             _ => type_expression(arg, Expectation::AnyValue, cx),
         };
         let after = Checkpoint::at(cx);
@@ -423,7 +430,7 @@ impl Argument<'_> {
                 let (ty, complete) = substitute(&param.ty, decisions, cx.globals);
                 Some(check_missing_reference(arg, complete.then_some(&ty), cx))
             }
-            Self::ArrayLiteral => {
+            Self::NeedsExpected => {
                 let before = Checkpoint::at(cx);
                 independent(arg, cx);
                 (before != Checkpoint::at(cx)).then_some(Outcome::Uncertain)
@@ -506,7 +513,7 @@ fn check_missing_reference(
     cx: &mut TypingContext<'_>,
 ) -> Outcome {
     let before = Checkpoint::at(cx);
-    if supply.is_none() && needs_array_context(arg) {
+    if supply.is_none() && needs_expected_type(arg, cx.globals) {
         check_independent_calls(std::slice::from_ref(arg), cx);
         if before != Checkpoint::at(cx) {
             return Outcome::Uncertain;

@@ -110,15 +110,15 @@ fn positions() -> Vec<(String, bool)> {
                 .replace("[1, 2]", some);
             (template, *accepted)
         })
-        // 推論に使う実引数と、参照の対象は、別の試験で確かめる。
-        .filter(|(template, _)| !template.contains("<T") && !template.contains("&@"))
+        // 参照の対象は、別の試験で確かめる。
+        .filter(|(template, _)| !template.contains("&@"))
         .collect()
 }
 
 #[test]
 fn constructors_omit_their_arguments_where_array_literals_are_typed() {
     let positions = positions();
-    assert_eq!(positions.len(), 25);
+    assert_eq!(positions.len(), 27);
     for (template, accepted) in positions {
         for constructor in ["std.Option$::Some(7)", "std.Option$::None()"] {
             let template = template.replace('@', constructor);
@@ -128,7 +128,8 @@ fn constructors_omit_their_arguments_where_array_literals_are_typed() {
             } else {
                 let found = diagnostics(&template.replace('$', ""));
                 assert_eq!(found.len(), 1, "{template}: {found:?}");
-                assert_eq!(found[0].1, "std.Option", "{template}");
+                let inferred = template.contains("<T>");
+                assert_eq!(found[0].1, if inferred { "id" } else { "std.Option" });
             }
         }
     }
@@ -137,7 +138,7 @@ fn constructors_omit_their_arguments_where_array_literals_are_typed() {
 #[test]
 fn a_failed_declaration_does_not_ask_for_type_arguments() {
     for (template, accepted) in positions() {
-        if !accepted {
+        if !accepted || !template.contains("std.Option<i32>") {
             continue;
         }
         for constructor in [
@@ -439,4 +440,136 @@ fn generic_bodies_use_the_expected_arguments_as_written() {
             .map(|found| found[0].0.clone());
         assert_eq!(found.as_deref(), rejected, "{template}");
     }
+}
+
+const GENERICS: &str = "fn id<T>(x: T) -> T { return x; } fn same<T: Copy>(x: std.Option<T>, y: T) -> T { return std.unwrap_or(x, y); } fn keep<T: Copy>(x: T) -> T { return x; } fn pair<T: Copy>(x: std.Option<std.Result<T, T>>, y: T) -> T { return y; } ";
+
+#[test]
+fn inference_uses_the_other_arguments_only() {
+    let cases: [(&str, &str, &[(&str, &str)]); 17] = [
+        ("same(std.Option$::None(), 1u8)", "::<u8>", &[]),
+        ("same(std.Option$::Some(3), 1u8)", "::<u8>", &[]),
+        ("same::<u8>(std.Option$::Some(3), 1)", "::<u8>", &[]),
+        ("id::<std.Option<u8>>(std.Option$::Some(3))", "::<u8>", &[]),
+        // 一方の枝だけが省略していても、実引数の全体を推論に使わない。
+        (
+            "same(if true { std.Option$::None() } else { std.Option::<u8>::Some(1) }, 1u8)",
+            "::<u8>",
+            &[],
+        ),
+        (
+            "same(match (1) { 1 => std.Option$::None(), _ => std.Option$::Some(2) }, 1u8)",
+            "::<u8>",
+            &[],
+        ),
+        (
+            "same(if true { let k = 3u8 in std.Option$::Some(k) } else { std.Option$::None() }, 1u8)",
+            "::<u8>",
+            &[],
+        ),
+        // 期待型になる `std.Result<u8, u8>` は、この呼び出しで初めて具体化される。
+        (
+            "pair(std.Option$::None(), 1u8)",
+            "::<std.Result<u8, u8>>",
+            &[],
+        ),
+        (
+            "same(std.Option$::Some(keep(keep(3u8))), keep(1u8))",
+            "::<u8>",
+            &[],
+        ),
+        (
+            "same(std.Option$::Some(same(std.Option$::None(), 3u8)), 1u8)",
+            "::<u8>",
+            &[],
+        ),
+        (
+            "id::<std.Option<u8>>(std.Option$::Some(300))",
+            "::<u8>",
+            &[("`300` does not fit in `u8`", "300")],
+        ),
+        (
+            "same(std.Option$::Some(true), 1u8)",
+            "::<u8>",
+            &[("expected `u8`, found `bool`", "true")],
+        ),
+        (
+            "same(std.Option$::Unknown(), 1u8)",
+            "::<u8>",
+            &[("enum `Option` has no variant `Unknown`", "Unknown")],
+        ),
+        (
+            "same(std.Option$::Some(zz), 1u8)",
+            "::<u8>",
+            &[("undefined variable `zz`", "zz")],
+        ),
+        (
+            "id(std.Option$::Unknown())",
+            "::<u8>",
+            &[("enum `Option` has no variant `Unknown`", "Unknown")],
+        ),
+        ("id::<Missing>(std.Option$::None())", "::<u8>", &[MISSING]),
+        (
+            "id::<Missing>(std.Option$::Some(1, 2))",
+            "::<u8>",
+            &[
+                MISSING,
+                (
+                    "`Option::Some` takes 1 argument(s) but 2 were supplied",
+                    "Some",
+                ),
+            ],
+        ),
+    ];
+    for (body, type_arguments, rejected) in cases {
+        let template = format!("{GENERICS}fn main() {{ let r = {body}; }}");
+        let found = same_as_explicit(&template, type_arguments)
+            .err()
+            .unwrap_or_default();
+        let found: Vec<_> = found
+            .iter()
+            .map(|(m, at)| (m.as_str(), at.as_str()))
+            .collect();
+        assert_eq!(found, rejected, "{body}");
+    }
+    let inner = "fn g<T: Copy>(y: T) -> T { return same(std.Option$::Some(y), y); } fn main() { let r = g(1u8); let s = g(2i64); }";
+    same_as_explicit(&format!("{GENERICS}{inner}"), "::<T>").unwrap();
+
+    let id = (
+        "cannot infer type argument `T` of `id`; write them explicitly as `id::<...>`",
+        "id",
+    );
+    for (body, expected) in [
+        ("id(std.Option::None())", id),
+        (
+            "id(if true { std.Option::None() } else { std.Option::<u8>::Some(1) })",
+            id,
+        ),
+        ("id(id(std.Option::None()))", id),
+        ("id(std.Option::Some(id([1])))", id),
+        ("same(id(std.Option::None()), 1u8)", id),
+        (
+            "same(std.Result::Ok(1u8), 1u8)",
+            (
+                "expected enum `std.Option<u8>`, found `std.Result`",
+                "std.Result",
+            ),
+        ),
+        (
+            "id(match (std.Option::Some(1)) { _ => 1 })",
+            (OPTION, "std.Option"),
+        ),
+    ] {
+        expect(
+            &format!("{GENERICS}fn main() {{ let r = {body}; }}"),
+            &[expected],
+        );
+    }
+    // 条件にだけ現れる構築子は、結果の型からの推論を妨げない。
+    expect(
+        &format!(
+            "{GENERICS}fn main() {{ let r: i32 = id(if same(std.Option::None(), 4) == 4 {{ 1 }} else {{ 2 }}); }}"
+        ),
+        &[],
+    );
 }
