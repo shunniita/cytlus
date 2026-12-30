@@ -86,22 +86,18 @@ pub(super) fn infer_call(
             Argument::Typed(Outcome::Uncertain) | Argument::UncertainBranches(_)
         )
     });
-    let inferred = !uncertain && decisions.iter().all(|d| matches!(d, Decision::Inferred(_)));
     let mut outcomes = Vec::with_capacity(arguments.len());
     let mut references = Vec::new();
     for ((param, arg), class) in params.iter().zip(arguments).zip(classified) {
         if matches!(class, Argument::Concrete) && !cx.globals.source_types.probing_calls {
             super::check_call_argument(call, arg, Some(param), true, &mut references, cx);
             outcomes.push(None);
-        } else if inferred && matches!(class, Argument::BorrowsOmitted(_)) {
-            // 具体化した署名で呼び出しを検査し直すときに診断する。
-            outcomes.push(None);
         } else {
             outcomes.push(class.finish(param, arg, &decisions, cx));
         }
     }
 
-    if inferred {
+    if !uncertain && decisions.iter().all(|d| matches!(d, Decision::Inferred(_))) {
         let types: Vec<_> = decisions
             .into_iter()
             .filter_map(Decision::into_type)

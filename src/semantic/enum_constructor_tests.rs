@@ -189,6 +189,9 @@ fn a_failed_declaration_does_not_ask_for_type_arguments() {
             same_as_explicit(&template, "::<i32>").unwrap_err();
         }
     }
+    // 関数型の値を含む要素は、ほかの要素と別の経路で検査される。
+    let called = "fn f(g: fn(i32) -> i32) { zz([std.Option$::Some(g(1))]); } fn main() {}";
+    same_as_explicit(called, "::<i32>").unwrap_err();
 }
 
 #[test]
