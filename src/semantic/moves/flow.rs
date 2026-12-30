@@ -539,13 +539,16 @@ impl FlowInputs<'_> {
         })
     }
 
-    /// 走査する間、所有したまま貸し出す値かを返します。
+    /// 走査する間、写さずに元の場所を貸し出す値かを返します。
     fn is_lent_source(&self, expression: &Expression) -> bool {
         self.is_owned_string_source(expression)
             || self.body_facts.is_some_and(|facts| {
                 let mut types = facts.expression_types.iter();
-                types
-                    .any(|(site, ty)| *site == expression.span() && self.globals.is_owned_array(ty))
+                types.any(|(site, ty)| {
+                    *site == expression.span()
+                        && (self.globals.is_owned_array(ty)
+                            || matches!(ty, ResolvedType::Slice { .. }))
+                })
             })
     }
 
@@ -1079,7 +1082,9 @@ impl FlowInputs<'_> {
                     .clone()
             }
             Expression::IndexAccess { array, .. } => {
-                let Some(ResolvedType::Array { element, .. }) = self.aggregate_type(array)? else {
+                let Some(ResolvedType::Array { element, .. } | ResolvedType::Slice { element, .. }) =
+                    self.aggregate_type(array)?
+                else {
                     return Some(None);
                 };
                 *element
@@ -1603,6 +1608,11 @@ impl<'a> MoveFlow<'a> {
                     else {
                         unreachable!()
                     };
+                    // 反復元は場所として読むので、要素を値で受け取れるかはここで確かめる。
+                    let element = self.inputs.declaration_type(binding)?;
+                    if self.inputs.kinds.contains_move(element) {
+                        self.report("cannot move an element out of an array", expression.span());
+                    }
                     let path = self.inputs.references.place_path(expression)?;
                     let depth = self.frames.len();
                     self.frames.push(Frame {
@@ -2549,6 +2559,29 @@ mod tests {
                 &mut diagnostics,
             );
             assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        });
+    }
+
+    #[test]
+    fn slice_elements_have_the_types_of_fixed_array_reference_elements() {
+        let source = "struct P { n: i32, cells: [i64; 2] }
+            fn array(xs: &mut [P; 1]) { xs[0]; xs[0].n; xs[0].cells; xs[0].cells[1]; }
+            fn slice(xs: &mut [P]) { xs[0]; xs[0].n; xs[0].cells; xs[0].cells[1]; }";
+        with_typed(source, |program, inputs| {
+            let types = |index: usize| -> Vec<_> {
+                let statements = &program.functions[index].body.statements;
+                let types = statements.iter().map(|statement| {
+                    let Statement::Expression { expression, .. } = statement else {
+                        panic!("expected an element read")
+                    };
+                    inputs.aggregate_type(expression).unwrap()
+                });
+                types.collect()
+            };
+            let [array, slice] = [types(0), types(1)];
+            assert_eq!(array.len(), 4);
+            assert!(array.iter().all(Option::is_some), "{array:?}");
+            assert_eq!(slice, array);
         });
     }
 

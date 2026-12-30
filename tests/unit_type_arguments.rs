@@ -1446,11 +1446,8 @@ fn unit_storage_keeps_reference_and_function_type_restrictions() {
         )],
     );
     rejects(
-        "fn f<T>(x: &[T]) {}",
-        &[(
-            "[T]",
-            "slice element types cannot depend on type parameters",
-        )],
+        "fn f<T>(x: &[T]) {} fn g() { let x: [i32; 1] = [1]; f::<Unit>(&x); }",
+        &[("<Unit>", POSITION)],
     );
     for source in [
         "fn f(a: &(Unit, i32)) {}",

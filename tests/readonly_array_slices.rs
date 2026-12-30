@@ -108,16 +108,6 @@ fn invalid_slice_declarations_report_at_the_declaration() {
             "&",
         ),
         (
-            "fn f<T>(xs: &[T]) {}",
-            "slice element types cannot depend on type parameters",
-            "[T]",
-        ),
-        (
-            "struct Box<T> { value: T } fn f<T>(xs: &[Box<T>]) {}",
-            "slice element types cannot depend on type parameters",
-            "[Box<T>]",
-        ),
-        (
             "fn f(xs: &[Unit]) {}",
             "`Unit` is not allowed in this type position",
             "Unit",
@@ -200,24 +190,33 @@ fn invalid_slice_declarations_report_at_the_declaration() {
 }
 
 #[test]
-fn concrete_calls_cannot_erase_slice_element_parameter_dependencies() {
-    for element in ["T", "Box<T>", "[T; 2]"] {
+fn explicit_calls_compare_the_substituted_slice_element() {
+    for (element, expected) in [
+        ("T", None),
+        ("Box<T>", Some("expected `&[Box<i32>]`, found `&[i32]`")),
+        ("[T; 2]", Some("expected `&[[i32; 2]]`, found `&[i32]`")),
+    ] {
         let source = format!(
             "struct Box<V> {{ value: V }} fn f<T>(xs: &[{element}]) {{}} fn main() {{ let a: [i32; 1] = [1]; f::<i32>(&a); }}"
         );
-        let failure = compile(CompileInput {
+        let result = compile(CompileInput {
             source_name: "slices.cyt",
             source: &source,
-        })
-        .expect_err("substitution must not permit parameter-dependent slices");
-        let start = source.find(&format!("[{element}]")).unwrap();
-        assert!(
-            failure.diagnostics.iter().any(|d| d.message
-                == "slice element types cannot depend on type parameters"
-                && d.span.start == start),
-            "{source}: {:?}",
-            failure.diagnostics
-        );
+        });
+        let start = source.rfind("&a").unwrap();
+        let expected: Vec<_> = expected
+            .map(|message| (message, start))
+            .into_iter()
+            .collect();
+        let found = result
+            .as_ref()
+            .err()
+            .map_or(&[][..], |failure| &failure.diagnostics);
+        let found: Vec<_> = found
+            .iter()
+            .map(|d| (d.message.as_str(), d.span.start))
+            .collect();
+        assert_eq!(found, expected, "{source}");
     }
 }
 

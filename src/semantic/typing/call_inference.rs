@@ -1,5 +1,5 @@
 use super::{
-    BytesArgument, Expectation, StrBytesArgument, TypeResult, TypingContext, argument_place,
+    BytesArgument, Expectation, StrBytesArgument, TypeResult, TypingContext, borrowed_type,
     check_independent_calls, known_type, operand_type, report_missing_reference, slice_parts,
     type_bytes_argument, type_expression, type_str_bytes_argument,
 };
@@ -190,7 +190,9 @@ fn suppressed(
 fn contains_parameter(ty: &ResolvedType, index: usize, globals: &ResolvedGlobals) -> bool {
     let arguments = match ty {
         ResolvedType::OpaqueParameter { index: i, .. } => return *i == index,
-        ResolvedType::Array { element, .. } => return contains_parameter(element, index, globals),
+        ResolvedType::Array { element, .. } | ResolvedType::Slice { element, .. } => {
+            return contains_parameter(element, index, globals);
+        }
         ResolvedType::Struct(id) => &globals.struct_origins[id.0].arguments,
         ResolvedType::Enum(id) => &globals.enum_origins[id.0].arguments,
         _ => return false,
@@ -242,12 +244,7 @@ impl Inference<'_> {
         let before = Checkpoint::at(cx);
         let member = match type_bytes_argument(arg, Some(param), cx) {
             Some(BytesArgument::Str(bytes)) => {
-                let outcome = if before == Checkpoint::at(cx) {
-                    Outcome::ShapeMismatch
-                } else {
-                    Outcome::Uncertain
-                };
-                return Argument::StrBytes(bytes, outcome);
+                return self.classify_bytes(param, bytes, &before, position, cx);
             }
             Some(BytesArgument::Member(typed)) => Some(typed),
             None => None,
@@ -275,8 +272,8 @@ impl Inference<'_> {
                 } else {
                     None
                 };
-                argument_place(token.span, *access, place, typed, cx)
-                    .map_or(TypeResult::Poisoned, |(ty, _)| TypeResult::Known(ty))
+                borrowed_type(&param.ty, token.span, *access, place, typed, cx)
+                    .map_or(TypeResult::Poisoned, TypeResult::Known)
             }
             _ if param.passing != ParameterPassing::Value => return Argument::MissingReference,
             _ if needs_array_context(arg) => return Argument::ArrayLiteral,
@@ -307,6 +304,48 @@ impl Inference<'_> {
         } else {
             Argument::Typed(outcome)
         }
+    }
+}
+
+impl Inference<'_> {
+    /// 文字列のバイト列は、スライスの仮引数にだけ `u8` の列として渡せます。
+    /// 借用できない式から型引数を決めないよう、照合より先に検査します。
+    fn classify_bytes<'a>(
+        &mut self,
+        param: &ParameterType,
+        bytes: StrBytesArgument<'a>,
+        before: &Checkpoint,
+        position: usize,
+        cx: &mut TypingContext<'_>,
+    ) -> Argument<'a> {
+        let lent = match param.ty {
+            ResolvedType::Slice { access, .. } => Some(ResolvedType::Slice {
+                element: Box::new(ResolvedType::Int {
+                    width: IntWidth::W8,
+                    signed: false,
+                }),
+                access,
+            }),
+            _ => None,
+        };
+        let matching = lent.filter(|lent| self.match_types(&param.ty, lent, &mut Vec::new()));
+        let Some(lent) = matching else {
+            let outcome = if *before == Checkpoint::at(cx) {
+                Outcome::ShapeMismatch
+            } else {
+                Outcome::Uncertain
+            };
+            return Argument::StrBytes(bytes, outcome);
+        };
+        let declared = ParameterType {
+            ty: lent.clone(),
+            passing: param.passing,
+        };
+        let checked = type_str_bytes_argument(bytes, Some(&declared), super::display_type, cx);
+        Argument::Typed(match checked {
+            Some(_) => self.unify(&param.ty, &lent, position),
+            None => Outcome::Uncertain,
+        })
     }
 }
 
@@ -496,6 +535,16 @@ fn substitute(
                 complete,
             )
         }
+        ResolvedType::Slice { element, access } => {
+            let (element, complete) = substitute(element, decisions, globals);
+            (
+                ResolvedType::Slice {
+                    element: Box::new(element),
+                    access: *access,
+                },
+                complete,
+            )
+        }
         ResolvedType::Struct(_) | ResolvedType::Enum(_) => substitute_named(ty, decisions, globals),
         _ => (ty.clone(), true),
     }
@@ -671,6 +720,16 @@ impl<'a> Inference<'a> {
             let before = pending.len();
             return self.match_types(p, a, pending)
                 && (pending.len() > before || parameter == argument);
+        }
+        if let (
+            ResolvedType::Slice { element: p, access },
+            ResolvedType::Slice {
+                element: a,
+                access: lent,
+            },
+        ) = (parameter, argument)
+        {
+            return access == lent && self.match_types(p, a, pending);
         }
         let (Some(p), Some(a)) = (self.origin(parameter), self.origin(argument)) else {
             return parameter == argument;

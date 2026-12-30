@@ -269,14 +269,6 @@ fn mutable_slice_eligibility_and_readonly_restrictions_are_not_weakened() {
             "const function parameter type",
         ),
         (
-            "fn f<T>(xs: &mut [T]) {}",
-            "slice element types cannot depend on type parameters",
-        ),
-        (
-            "struct Box<T> { value: T } fn f<T>(xs: &mut [Box<T>]) {}",
-            "slice element types cannot depend on type parameters",
-        ),
-        (
             "fn f(xs: &mut [[i64; 9223372036854775807]]) {}",
             "object size exceeds the Cytlus limit of 9223372036854775807 bytes",
         ),

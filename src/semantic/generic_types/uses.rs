@@ -1114,23 +1114,25 @@ mod tests {
         };
         for access in [ReferenceAccess::Shared, ReferenceAccess::Mutable] {
             let mut errors = Vec::new();
-            assert!(
-                declarations
-                    .bind(
-                        referent,
-                        ModuleId(0),
-                        scope.parameters,
-                        TypePosition::SliceTarget(access),
-                        false,
-                        &mut errors
-                    )
-                    .is_none()
-            );
-            assert_eq!(errors.len(), 1);
-            assert_eq!(
-                errors[0].message,
-                "slice element types cannot depend on type parameters"
-            );
+            for (argument, invalid) in [(ResolvedType::Bool, false), (ResolvedType::Unit, true)] {
+                let mut use_site = SignatureUse {
+                    site: Span::new(0, 0),
+                    invalid_position: false,
+                    aggregates: Vec::new(),
+                };
+                let ty = builder.substituted_type(
+                    referent,
+                    TypePosition::SliceTarget(access),
+                    &scope,
+                    std::slice::from_ref(&argument),
+                    &mut use_site,
+                    &mut errors,
+                );
+                let element = Box::new(argument);
+                assert_eq!(ty, ResolvedType::Slice { element, access });
+                assert_eq!(use_site.invalid_position, invalid);
+            }
+            assert!(errors.is_empty(), "{errors:?}");
         }
     }
 }

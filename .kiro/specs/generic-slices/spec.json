@@ -1,0 +1,64 @@
+{
+  "feature_name": "generic-slices",
+  "created_at": "2026-12-29T01:04:56Z",
+  "updated_at": "2026-12-30T11:39:43Z",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "利用者の「うん、mergeして設計に進んで」に基づく。AstraとNeonの独立レビューの指摘3件を反映した版を仮承認。反映後の再レビューは受けていない。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "8425992c12bd39054690da9759b518174a6a05668d8ce7daf13defd158e71fda",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-29T03:48:51Z"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。AstraとNeonがともに、P2の2件を直せば仮承認とタスク分解へ進めると判定し、指摘3件を反映した。タスクのレビューで見つかった、型推論を加える前の段階の説明の誤りも直した。最後の修正の再レビューは受けていない。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "e4d996d958c2a23597d32a24f7760283e436c3206fb708d804f8b90be08ca646",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2026-12-30T03:08:07Z"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "利用者の「では続きをお願い」に基づく。AstraとNeonがともに、3.1の前提を直せば仮承認と実装開始に進めると判定し、指摘1件を反映した。4群13タスクを仮承認し、実装を開始する。正式承認は保留。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "4c62e33bc85e9d56138c7e86d666b3bf2824b332a8353b303c3b52c7e03bf491",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2026-12-30T03:08:07Z"
+    }
+  },
+  "ready_for_implementation": true,
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.1",
+      "3.2",
+      "3.3",
+      "3.4",
+      "4.1",
+      "4.2",
+      "4.3"
+    ],
+    "verification_record": "verification.md",
+    "approval_kind": "pending",
+    "human_reviewed": false,
+    "verified_revision": "fe93d16"
+  }
+}

@@ -742,10 +742,12 @@ impl<'d, 'p> Builder<'d, 'p> {
             return ResolvedType::Unknown;
         };
         let ty = self.resolve_symbolic_use(&symbolic, arguments, Some(use_site), diagnostics);
-        if matches!(symbolic, SymbolicType::Parameter(_))
+        let unit_parameter = matches!(symbolic, SymbolicType::Parameter(_))
             && ty == ResolvedType::Unit
-            && !position.allows_unit()
-        {
+            && !position.allows_unit();
+        let unit_slice =
+            matches!(&ty, ResolvedType::Slice { element, .. } if **element == ResolvedType::Unit);
+        if unit_parameter || unit_slice {
             use_site.invalid_position = true;
         }
         ty

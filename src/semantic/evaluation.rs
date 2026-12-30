@@ -1991,14 +1991,23 @@ fn foreach_plan(
             }
         }
         ForEachSource::Array { .. } => {
-            let ResolvedType::Array { element, .. } = &ty else {
-                panic!("for-each array requires a concrete array type")
+            let (ResolvedType::Array { element, .. } | ResolvedType::Slice { element, .. }) = &ty
+            else {
+                panic!("for-each requires a concrete array or slice type")
             };
             assert_eq!(&binding_type, element.as_ref());
-            ForEachSourcePlan::Array {
-                ty,
-                snapshot: key(site, TempRole::ForEachArray, 0),
-                index: key(site, TempRole::ForEachIndex, 0),
+            let index = key(site, TempRole::ForEachIndex, 0);
+            if matches!(ty, ResolvedType::Slice { .. }) {
+                ForEachSourcePlan::Slice {
+                    element: binding_type.clone(),
+                    index,
+                }
+            } else {
+                ForEachSourcePlan::Array {
+                    ty,
+                    snapshot: key(site, TempRole::ForEachArray, 0),
+                    index,
+                }
             }
         }
     };
@@ -2040,6 +2049,14 @@ fn foreach_requests(plan: &ForEachPlan) -> Vec<EvaluationTempRequest> {
             .into_iter()
             .map(|key| value(key, ty))
             .collect(),
+        // スライスの長さは符号付きなので、比較で符号が混ざらないようにそろえる。
+        ForEachSourcePlan::Slice { index, .. } => vec![value(
+            *index,
+            &ResolvedType::Int {
+                width: IntWidth::W64,
+                signed: true,
+            },
+        )],
         ForEachSourcePlan::Array {
             ty,
             snapshot,

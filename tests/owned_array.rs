@@ -1,166 +1,12 @@
-use cytlus::diagnostic::{Diagnostic, Span, render_in};
-use cytlus::modules::InMemoryModuleSource;
-use cytlus::{TargetProfile, compile_program, compile_program_with_header};
-use std::path::{Path, PathBuf};
+use cytlus::TargetProfile;
+use cytlus::diagnostic::Span;
+use harness::{Fixtures, PROFILES, compile_both, suites};
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-const PROFILES: [(TargetProfile, &str); 2] = [
-    (TargetProfile::Hosted, "hosted"),
-    (TargetProfile::Freestanding, "freestanding"),
-];
+#[path = "owned_array/harness.rs"]
+mod harness;
 
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/owned_array")
-}
-
-fn run_directory(label: &str) -> PathBuf {
-    let parent = std::env::var_os("CYTLUS_OWNED_ARRAY_RUN_ROOT").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).join("target/owned-array-runtime"),
-        PathBuf::from,
-    );
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let run = parent.join(format!("{label}-{}-{stamp}", std::process::id()));
-    std::fs::create_dir_all(&run).unwrap();
-    run
-}
-
-fn python(script: &str, arguments: &[&dyn AsRef<std::ffi::OsStr>]) {
-    let interpreter = std::env::var_os("CYTLUS_TEST_PYTHON").unwrap_or_else(|| "python3".into());
-    let mut command = Command::new(interpreter);
-    command.arg(fixtures().join(script)).args(arguments);
-    let output = command.output().unwrap();
-    assert!(
-        output.status.success(),
-        "{command:?}: {}\n{}\n{}",
-        output.status,
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-/// ライブラリと CLI で C にし、出力・ヘッダー・診断・終了値が1バイトまで同じことを確かめます。
-/// 拒否された入力では、位置まで描画した診断を返します。
-fn compile_both(
-    directory: &Path,
-    files: &[(&str, &str)],
-    profile: TargetProfile,
-) -> Result<String, (Vec<Diagnostic>, String)> {
-    std::fs::create_dir_all(directory).unwrap();
-    let mut sources = InMemoryModuleSource::new();
-    for (name, text) in files {
-        std::fs::write(directory.join(name), text).unwrap();
-        sources.add_file(name, *text);
-    }
-    let cli = |header: bool| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_cytlusc"));
-        command.current_dir(directory);
-        if profile == TargetProfile::Freestanding {
-            command.arg("--freestanding");
-        }
-        command.arg("main.cyt");
-        if header {
-            command.args(["--emit-header", "out.h"]);
-        }
-        let output = command.output().unwrap();
-        (
-            output.status.code(),
-            String::from_utf8(output.stdout).unwrap(),
-            String::from_utf8(output.stderr).unwrap(),
-        )
-    };
-    match compile_program_with_header("main.cyt", &sources, profile) {
-        Ok(output) => {
-            assert_eq!(
-                compile_program("main.cyt", &sources, profile).unwrap(),
-                output.c
-            );
-            for header in [false, true] {
-                let expected = (Some(0), format!("{}\n", output.c), String::new());
-                assert_eq!(cli(header), expected, "{}", directory.display());
-            }
-            let header = std::fs::read_to_string(directory.join("out.h")).unwrap();
-            assert_eq!(header, output.header);
-            for internal in ["cytlus_owned", "cytlus_generic", "cytlus_alloc"] {
-                assert!(!header.contains(internal), "{internal}: {header}");
-            }
-            Ok(output.c)
-        }
-        Err(failure) => {
-            let plain = compile_program("main.cyt", &sources, profile).unwrap_err();
-            assert_eq!(plain.diagnostics, failure.diagnostics);
-            let rendered: String = failure
-                .diagnostics
-                .iter()
-                .map(|diagnostic| format!("{}\n\n", render_in(&failure.sources, diagnostic)))
-                .collect();
-            for header in [false, true] {
-                let expected = (Some(1), String::new(), rendered.clone());
-                assert_eq!(cli(header), expected, "{}", directory.display());
-                assert!(!directory.join("out.h").exists());
-            }
-            Err((failure.diagnostics, rendered))
-        }
-    }
-}
-
-/// `tests/owned_array/<suite>` の入力を C にし、固定した期待値で実行します。
-fn run_suite(suite: &str) {
-    let run = run_directory(suite);
-    let read = |name: &str| {
-        let path = fixtures().join(suite).join(name);
-        path.exists()
-            .then(|| std::fs::read_to_string(path).unwrap().replace("\r\n", "\n"))
-    };
-    let declarations = read("declarations.cyt");
-    for (profile, name) in PROFILES {
-        let mut entry = read("entry.cyt").unwrap();
-        if profile == TargetProfile::Hosted {
-            entry += &read("hosted.cyt").unwrap_or_default();
-        }
-        let mut files = vec![("main.cyt", entry.as_str())];
-        files.extend(declarations.as_deref().map(|text| ("array.cyt", text)));
-        let c = compile_both(&run.join("compilation").join(name), &files, profile)
-            .unwrap_or_else(|(_, rendered)| panic!("{suite} {name}: {rendered}"));
-        std::fs::write(run.join(format!("{name}.c")), c).unwrap();
-    }
-    let output = run.join("execution");
-    python(
-        "runtime.py",
-        &[
-            &"--self-test",
-            &"--suite",
-            &suite,
-            &"--generated",
-            &run,
-            &"--output",
-            &output,
-        ],
-    );
-}
-
-macro_rules! suites {
-    ($($name:ident: $suite:literal,)*) => {
-        $(#[test] fn $name() { run_suite($suite); })*
-
-        #[test]
-        fn every_fixture_directory_has_a_test() {
-            let mut found: Vec<_> = std::fs::read_dir(fixtures())
-                .unwrap()
-                .map(|entry| entry.unwrap().path())
-                .filter(|path| path.join("entry.cyt").exists())
-                .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
-                .collect();
-            found.sort();
-            let mut tested = vec![$($suite),*];
-            tested.sort();
-            assert_eq!(found, tested);
-        }
-    };
-}
+const FIXTURES: Fixtures = Fixtures("owned_array");
 
 suites! {
     a_local_array_module_runs_instead_of_the_bundled_one: "runtime",
@@ -177,11 +23,11 @@ suites! {
 
 #[test]
 fn the_runner_compiles_the_same_fixtures_through_the_cli() {
-    let output = run_directory("cli").join("execution");
+    let output = FIXTURES.run_directory("cli").join("execution");
     let compiler = env!("CARGO_BIN_EXE_cytlusc");
     for suite in ["runtime", "growth"] {
         let output = output.with_file_name(suite);
-        python(
+        FIXTURES.python(
             "runtime.py",
             &[
                 &"--self-test",
@@ -198,9 +44,9 @@ fn the_runner_compiles_the_same_fixtures_through_the_cli() {
 
 #[test]
 fn documented_examples_run_and_missing_releases_are_noticed() {
-    let run = run_directory("docs");
+    let run = FIXTURES.run_directory("docs");
     let (inputs, generated) = (run.join("inputs"), run.join("generated"));
-    python("docs.py", &[&"--extract", &"--output", &inputs]);
+    FIXTURES.python("docs.py", &[&"--extract", &"--output", &inputs]);
     std::fs::create_dir(&generated).unwrap();
     std::fs::copy(
         inputs.join("manifest.json"),
@@ -223,7 +69,7 @@ fn documented_examples_run_and_missing_releases_are_noticed() {
         std::fs::write(generated.join(format!("{stem}-{name}.{extension}")), text).unwrap();
     }
     let output = run.join("execution");
-    python(
+    FIXTURES.python(
         "docs.py",
         &[&"--generated", &generated, &"--output", &output],
     );
@@ -274,7 +120,7 @@ fn public_callers_can_use_every_permitted_element_and_take_holders_apart() {
         fn read(h: &mut Holder) {{ h.id = h.xs.len + h.xs.capacity; view(&h.xs[0..1]); }}
         fn main() {{}}"
     );
-    let run = run_directory("accepted");
+    let run = FIXTURES.run_directory("accepted");
     for (profile, name) in PROFILES {
         compile_both(&run.join(name), &[("main.cyt", &source)], profile)
             .unwrap_or_else(|(_, rendered)| panic!("{rendered}"));
@@ -386,7 +232,7 @@ fn public_callers_cannot_cross_the_protected_boundaries() {
             "constant",
         ),
     ];
-    let run = run_directory("rejected");
+    let run = FIXTURES.run_directory("rejected");
     for (index, (body, marked, message)) in cases.into_iter().enumerate() {
         let annotated = format!("{PREFIX}{body} fn main() {{}}");
         let at = annotated.find('@').unwrap();
@@ -409,7 +255,7 @@ fn public_callers_cannot_cross_the_protected_boundaries() {
 
 #[test]
 fn local_names_and_modules_keep_their_own_meaning() {
-    let run = run_directory("local");
+    let run = FIXTURES.run_directory("local");
     let named = "struct Array { len: i32 } struct Source { n: i32 }
         fn fixed(n: i32) -> Source { return Source { n: n }; }
         fn create(a: Source) -> Array { return Array { len: a.n }; }

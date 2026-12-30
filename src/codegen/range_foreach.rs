@@ -1,7 +1,7 @@
 use super::{CExprContext, CodeGenerator, in_context, integer_bits, integer_is_signed};
 use crate::ast::{BlockStatement, ForEachSource, RangeEnd};
 use crate::diagnostic::Span;
-use crate::types::ForEachSourcePlan;
+use crate::types::{ForEachSourcePlan, TempKey};
 
 impl CodeGenerator<'_> {
     pub(super) fn generate_range_foreach(
@@ -15,6 +15,9 @@ impl CodeGenerator<'_> {
             .foreach_plan_at(site)
             .expect("validated for-each plan")
             .clone();
+        if let ForEachSourcePlan::Slice { index, .. } = plan.source {
+            return self.generate_slice_foreach(index, plan.binding.key, source, body);
+        }
         if let ForEachSourcePlan::Text { snapshot, index } = plan.source {
             let ForEachSource::Array { expression } = source else {
                 unreachable!("text source");
@@ -206,6 +209,40 @@ impl CodeGenerator<'_> {
         ));
         self.indent_level -= 1;
         self.emit("}");
+        self.indent_level -= 1;
+        self.emit("}");
+        self.emit_break_target(context);
+    }
+
+    fn generate_slice_foreach(
+        &mut self,
+        index: TempKey,
+        binding: TempKey,
+        source: &ForEachSource,
+        body: &BlockStatement,
+    ) {
+        let ForEachSource::Array { expression } = source else {
+            unreachable!("a slice plan requires a named source");
+        };
+        self.enter_loop();
+        let index = self.temp_for(index).to_string();
+        let binding = self.temp_for(binding).to_string();
+        let slice = in_context(
+            self.evaluate_expression(expression),
+            CExprContext::Operand {
+                parent: super::CExprForm::Postfix,
+                side: super::OperandSide::Left,
+            },
+        );
+        let (data, len) = self.names.slice_members();
+        let head = format!("for ({index} = 0; {index} < {slice}.{len}; ++{index}) {{");
+        let item = format!("{binding} = {slice}.{data}[{index}];");
+        self.emit(&head);
+        self.indent_level += 1;
+        self.emit(&item);
+        self.emit(&format!("(void){binding};"));
+        self.emit_block_body(body);
+        let context = self.finish_loop_body();
         self.indent_level -= 1;
         self.emit("}");
         self.emit_break_target(context);

@@ -2041,8 +2041,29 @@ pub(super) fn text_operand(
     expression: &Expression,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
+    borrowed_operand(expression, |ty| *ty == ResolvedType::StrView, cx)
+}
+
+/// 反復元の型を返します。スライス引数は値として使えませんが、名前で書けば走査できます。
+pub(super) fn foreach_operand(
+    expression: &Expression,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let borrowed =
+        |ty: &ResolvedType| matches!(ty, ResolvedType::StrView | ResolvedType::Slice { .. });
+    borrowed_operand(expression, borrowed, cx)
+}
+
+fn borrowed_operand(
+    expression: &Expression,
+    borrowed: impl FnOnce(&ResolvedType) -> bool,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
     if let Expression::Identifier(name) = expression
-        && cx.scopes.resolved_binding_type(&name.value) == Some(&ResolvedType::StrView)
+        && cx
+            .scopes
+            .resolved_binding_type(&name.value)
+            .is_some_and(borrowed)
     {
         cx.references.record_use(name, cx.scopes);
         cx.defer_names.record_local(name, cx.scopes);
@@ -3320,7 +3341,13 @@ pub(super) fn type_argument(
     }
     let typed_bytes_member = match type_bytes_argument(argument, declared, cx) {
         Some(BytesArgument::Str(bytes)) => {
-            return type_str_bytes_argument(bytes, declared, display_type, cx);
+            let lent = type_str_bytes_argument(bytes, declared, display_type, cx);
+            // 拒否された呼び出しに残した仮のスライス型は、実引数の型と比べるためのものではない。
+            let position_only = declared.is_some_and(|parameter| {
+                matches!(parameter.ty, ResolvedType::Slice { .. })
+                    && parameter.ty.contains_unknown()
+            });
+            return lent.filter(|_| !position_only);
         }
         Some(BytesArgument::Member(typed)) => Some(typed),
         None => None,
@@ -3332,6 +3359,18 @@ pub(super) fn type_argument(
     }
     if declared.is_some_and(|parameter| parameter.ty.contains_unknown()) {
         match argument {
+            Expression::ReferenceArgument {
+                token,
+                access,
+                place,
+            } if declared.is_some_and(|p| matches!(p.ty, ResolvedType::Slice { .. })) => {
+                let typed = typed_bytes_member
+                    .map(|typed| typed.type_member(slice_parts(place).0.span(), cx));
+                let typed = typed.map(|result| known_type(&result));
+                if typed != Some(None) {
+                    lent_slice_type(token.span, *access, place, typed.flatten(), cx);
+                }
+            }
             Expression::ReferenceArgument { place, .. } => {
                 if matches!(place.as_ref(), Expression::Identifier(name)
                     if matches!(cx.scopes.resolved_binding_type(&name.value), Some(ResolvedType::Slice { .. })))
@@ -3584,6 +3623,46 @@ fn type_str_bytes_argument(
     Some(ty)
 }
 
+/// 貸し出すスライスの型を、要素型の決まっていない仮引数のために求めます。
+/// 型引数が決まった後は `type_slice_argument` が範囲と競合を検査します。
+fn lent_slice_type(
+    amp: Span,
+    access: ReferenceAccess,
+    place: &Expression,
+    typed: Option<ResolvedType>,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    let (base, range) = slice_parts(place);
+    let source = reference_place(amp, access, base, true, typed, cx);
+    let ends =
+        range.map(|(start, end, _)| (type_subslice_end(start, cx), type_subslice_end(end, cx)));
+    let (source, _) = source?;
+    let argument = Span::new(amp.start, place.span().end);
+    let element = lent_element(&source, argument, cx)?;
+    if let Some((start, end)) = ends {
+        start.and(end)?;
+    }
+    Some(ResolvedType::Slice { element, access })
+}
+
+fn lent_element(
+    source: &ResolvedType,
+    argument: Span,
+    cx: &mut TypingContext<'_>,
+) -> Option<Box<ResolvedType>> {
+    if let ResolvedType::Array { element, .. } | ResolvedType::Slice { element, .. } = source {
+        return Some(element.clone());
+    }
+    let element = cx.globals.buffer_element(source).map(Box::new);
+    if element.is_none() {
+        cx.report(
+            "slice argument requires an array place or slice parameter".to_string(),
+            argument,
+        );
+    }
+    element
+}
+
 fn type_slice_argument(
     argument: Span,
     amp: Span,
@@ -3603,13 +3682,10 @@ fn type_slice_argument(
     assert_eq!(access, *expected_access);
     let (base, range) = slice_parts(place);
     let source = reference_place(amp, access, base, true, typed, cx);
-    let buffer = source
+    let lent_buffer = source
         .as_ref()
-        .and_then(|(ty, _)| cx.globals.buffer_element(ty));
-    let lent_buffer = buffer
-        .as_ref()
-        .and(source.as_ref())
-        .map(|(ty, _)| ty.clone());
+        .map(|(ty, _)| ty.clone())
+        .filter(|ty| cx.globals.buffer_element(ty).is_some());
     let ends =
         range.map(|(start, end, _)| (type_subslice_end(start, cx), type_subslice_end(end, cx)));
     let (source, mut reference) = source?;
@@ -3624,33 +3700,22 @@ fn type_slice_argument(
         _ if lent_buffer.is_some() => Some(crate::types::SubsliceSource::Buffer),
         _ => None,
     };
-    let (element, kind) = match source {
-        ResolvedType::Array { element, length } => {
-            (element, ReferenceArgumentKind::ArraySlice { length })
-        }
+    let element = lent_element(&source, argument, cx)?;
+    let kind = match source {
+        ResolvedType::Array { length, .. } => ReferenceArgumentKind::ArraySlice { length },
         ResolvedType::Slice {
-            element,
             access: source_access,
-        } => (
-            element,
-            if source_access == access {
-                ReferenceArgumentKind::ForwardedSlice
-            } else {
-                assert_eq!(source_access, ReferenceAccess::Mutable);
-                assert_eq!(access, ReferenceAccess::Shared);
-                ReferenceArgumentKind::SharedSliceReborrow
-            },
-        ),
-        _ => {
-            let Some(element) = buffer else {
-                cx.report(
-                    "slice argument requires an array place or slice parameter".to_string(),
-                    argument,
-                );
-                return None;
-            };
-            (Box::new(element), ReferenceArgumentKind::BufferSlice)
+            ..
+        } if source_access == access => ReferenceArgumentKind::ForwardedSlice,
+        ResolvedType::Slice {
+            access: source_access,
+            ..
+        } => {
+            assert_eq!(source_access, ReferenceAccess::Mutable);
+            assert_eq!(access, ReferenceAccess::Shared);
+            ReferenceArgumentKind::SharedSliceReborrow
         }
+        _ => ReferenceArgumentKind::BufferSlice,
     };
     if *element != **expected_element {
         cx.report(
@@ -3786,6 +3851,21 @@ fn type_reference_argument(
         .arguments
         .push((argument, argument, reference));
     Some(ty)
+}
+
+/// 型引数が決まる前の仮引数に借用を渡すときの、実引数の型を返します。
+fn borrowed_type(
+    parameter: &ResolvedType,
+    amp: Span,
+    access: ReferenceAccess,
+    place: &Expression,
+    typed: Option<ResolvedType>,
+    cx: &mut TypingContext<'_>,
+) -> Option<ResolvedType> {
+    if matches!(parameter, ResolvedType::Slice { .. }) {
+        return lent_slice_type(amp, access, place, typed, cx);
+    }
+    argument_place(amp, access, place, typed, cx).map(|(ty, _)| ty)
 }
 
 fn argument_place(
@@ -4428,7 +4508,7 @@ fn type_call(
             }
             Some(signature)
         }
-        CallSignature::Prepared(signature) => Some(signature),
+        CallSignature::Prepared(signature) => Some(with_slice_positions(id, signature, cx.globals)),
         CallSignature::Infer => {
             return call_inference::infer_call(call, function, id, arguments, cx);
         }
@@ -4436,7 +4516,7 @@ fn type_call(
             check_independent_calls(arguments, cx);
             return TypeResult::Poisoned;
         }
-        CallSignature::Rejected => None,
+        CallSignature::Rejected => rejected_slice_signature(id, cx.globals),
     };
     let globals = cx.globals;
     if let (Some(signature), [capacity]) = (&signature, arguments)
@@ -4454,6 +4534,56 @@ fn type_call(
         generic_call,
         cx,
     )
+}
+
+/// 要素型を置き換えられずに型が不明になった仮引数へ、スライスの位置だけを戻します。
+fn with_slice_positions(
+    id: FunctionId,
+    mut signature: FunctionSignature,
+    globals: &ResolvedGlobals,
+) -> FunctionSignature {
+    let positions = rejected_slice_signature(id, globals).map_or_else(Vec::new, |s| s.params);
+    for (parameter, position) in signature.params.iter_mut().zip(positions) {
+        if parameter.ty == ResolvedType::Unknown {
+            *parameter = position;
+        }
+    }
+    signature
+}
+
+/// 型引数が不適格な呼び出しでも、依存するスライスを取る関数なら、どの仮引数がスライスかを残します。
+/// 失うと、スライスとして正しい実引数まで通常の参照として診断してしまいます。
+fn rejected_slice_signature(
+    id: FunctionId,
+    globals: &ResolvedGlobals,
+) -> Option<FunctionSignature> {
+    let declared = &globals.signatures[id.0];
+    // 具体化した本体の検査では、要素型はすでに不明になっている。
+    let dependent = |ty: &ResolvedType| {
+        matches!(ty, ResolvedType::Slice { .. })
+            && (globals.depends_on_type_parameter(ty) || ty.contains_unknown())
+    };
+    declared
+        .params
+        .iter()
+        .any(|parameter| dependent(&parameter.ty))
+        .then(|| FunctionSignature {
+            params: declared
+                .params
+                .iter()
+                .map(|parameter| ParameterType {
+                    ty: match parameter.ty {
+                        ResolvedType::Slice { access, .. } => ResolvedType::Slice {
+                            element: Box::new(ResolvedType::Unknown),
+                            access,
+                        },
+                        _ => ResolvedType::Unknown,
+                    },
+                    passing: parameter.passing,
+                })
+                .collect(),
+            return_type: ResolvedType::Unknown,
+        })
 }
 
 fn check_independent_calls(arguments: &[Expression], cx: &mut TypingContext<'_>) {

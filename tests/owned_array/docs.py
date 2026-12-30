@@ -22,7 +22,7 @@ spec.loader.exec_module(runner)
 # Hand-written oracle: exit codes, never derived from the documents, the C or its output.
 # None marks an example that every profile rejects with the diagnostics shown in the document.
 EXAMPLES = {
-    "docs/LANGUAGE_SPEC.md": {"basics": 24, "walking": None, "update": 12, "transfer": 10},
+    "docs/LANGUAGE_SPEC.md": {"shared-slices": 21, "basics": 24, "walking": None, "update": 12, "transfer": 10},
     "docs/STD.md": {"sources": 25, "recover": 78, "regions": 34, "handle": 0, "wipe": 10},
     "README.md": {"readme": 30},
     "README.ja.md": {"readme-ja": 30},
@@ -149,6 +149,7 @@ def extract_controls(documents):
     text = documents[path]
     first = BLOCK.search(text)
     unmarked = "\n```cytlus\n" + first[2] + "```\n"
+    before, heading, owned = text.partition("\n## 所有配列\n")
     changes = {
         "missing-example": text.replace(first[0], "", 1),
         "duplicate-example": text.replace(first[0], first[0] + "\n\n" + first[0], 1),
@@ -157,8 +158,8 @@ def extract_controls(documents):
         "marked-twice": text.replace(first[0], "<!-- owned-string-example: basics -->\n" + first[0], 1),
         "claimed-by-two-checkers": text.replace("import array;\n", "import array;\nimport string;\n", 1),
         "changed-exit-code": text.replace("終了コードは24です", "終了コードは25です", 1),
-        "missing-diagnostics": text.replace("```text\nerror: cannot change, mutably borrow or move this place while `x`",
-                                            "```c\nerror: cannot change", 1),
+        "missing-diagnostics": before + heading + owned.replace(
+            "```text\nerror: cannot change, mutably borrow or move this place while `x`", "```c\nerror: cannot change", 1),
     }
     controls = []
     for label, changed in changes.items():

@@ -247,7 +247,7 @@ def options():
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument("--compiler", type=Path, help="published cytlusc; compile the same entry.cyt through the CLI")
     inputs.add_argument("--generated", type=Path, help="directory with hosted.c, freestanding.c and shared fixtures")
-    parser.add_argument("--suite", choices=tuple(SUITE_PINS), default="runtime",
+    parser.add_argument("--suite", choices=tuple(SUITE_PINS), default=FIXTURES.name,
                         help="lifecycle, reserve, append and ownership need internal test observations and accept only --generated")
     parser.add_argument("--output", required=True, type=Path, help="new output directory")
     parser.add_argument("--cc", action="append", help="compiler configuration; repeat for a matrix")

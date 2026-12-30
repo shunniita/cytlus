@@ -21,6 +21,8 @@ mod closures;
 pub(crate) mod const_eval;
 mod evaluation;
 pub(crate) mod extern_buffers;
+#[cfg(test)]
+mod generic_slices_tests;
 mod generic_types;
 mod io;
 pub use io::IoLeaf;

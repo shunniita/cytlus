@@ -874,11 +874,6 @@ fn copy_guarantees_preserve_type_formation_and_concreteness_restrictions() {
             "`match` scrutinee must be an enum, a struct, a tuple, an array, an integer, `char`, `bool`, `str`, `f32`, or `f64`, found `T`",
         ),
         (
-            "fn unused<T: Copy>(items: &[T]) {}",
-            "[T]",
-            "slice element types cannot depend on type parameters",
-        ),
-        (
             "fn unused<T: Copy>(item: T) { let f = fn() -> i32 { let saved = item; return 0; }; }",
             "item",
             "captured bindings must be initialized concrete copy values, not references or callable bindings",

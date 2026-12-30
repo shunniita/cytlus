@@ -101,6 +101,67 @@ pub(in crate::semantic) fn collect_function_declarations_with_constants(
     )
 }
 
+/// 具体化した本体の検査では、汎用関数の宣言自体の型は使いません。
+/// 依存するスライスを取る関数だけは、拒否された呼び出しの実引数を見分けられるよう、スライスの位置を残します。
+fn uninstantiated_signature(
+    signature: &RawSignature,
+    declarations: &TypeDeclarations<'_>,
+) -> FunctionSignature {
+    let depends = |element: &TypeSyntax| {
+        let (module, parameters) = (signature.module, &signature.type_parameters);
+        let position = TypePosition::SliceElement;
+        declarations
+            .bind(
+                element,
+                module,
+                parameters,
+                position,
+                false,
+                &mut Vec::new(),
+            )
+            .is_some_and(|ty| ty.depends_on_parameter())
+    };
+    let slices: Vec<_> = signature
+        .params
+        .iter()
+        .map(|(_, syntax)| lent_slice_syntax(syntax))
+        .collect();
+    let keeps_slices = slices.iter().flatten().any(|(element, _)| depends(element));
+    let parameter = |slice: Option<(&TypeSyntax, ReferenceAccess)>| match slice {
+        Some((_, access)) if keeps_slices => ParameterType {
+            ty: ResolvedType::Slice {
+                element: Box::new(ResolvedType::Unknown),
+                access,
+            },
+            passing: ParameterPassing::Reference(access),
+        },
+        _ => ParameterType {
+            ty: ResolvedType::Unknown,
+            passing: ParameterPassing::Value,
+        },
+    };
+    FunctionSignature {
+        params: slices.into_iter().map(parameter).collect(),
+        return_type: ResolvedType::Unknown,
+    }
+}
+
+fn lent_slice_syntax(syntax: &TypeSyntax) -> Option<(&TypeSyntax, ReferenceAccess)> {
+    let TypeSyntax::Reference {
+        referent, mut_span, ..
+    } = syntax
+    else {
+        return None;
+    };
+    match referent.as_ref() {
+        TypeSyntax::Slice { element, .. } if mut_span.is_some() => {
+            Some((element, ReferenceAccess::Mutable))
+        }
+        TypeSyntax::Slice { element, .. } => Some((element, ReferenceAccess::Shared)),
+        _ => None,
+    }
+}
+
 pub(in crate::semantic) fn check_globals(
     program: &Program,
     declarations: &TypeDeclarations<'_>,
@@ -120,16 +181,7 @@ pub(in crate::semantic) fn check_globals(
     let mut nullable_opaque_returns = HashMap::new();
     for signature in &raw.raw_signatures {
         if instances.source_uses.concrete_check && !signature.type_parameters.is_empty() {
-            signatures.push(FunctionSignature {
-                params: vec![
-                    ParameterType {
-                        ty: ResolvedType::Unknown,
-                        passing: ParameterPassing::Value
-                    };
-                    signature.params.len()
-                ],
-                return_type: ResolvedType::Unknown,
-            });
+            signatures.push(uninstantiated_signature(signature, declarations));
             continue;
         }
         let public = signature.checks_public_types();
@@ -603,7 +655,9 @@ pub(in crate::semantic) fn finish_globals(
     if declaration_check {
         for signature in &mut functions.signatures {
             for parameter in &mut signature.params {
-                if !frozen.moves.type_is_valid(&parameter.ty) {
+                let position_only = matches!(&parameter.ty, ResolvedType::Slice { element, .. }
+                    if **element == ResolvedType::Unknown);
+                if !position_only && !frozen.moves.type_is_valid(&parameter.ty) {
                     parameter.ty = ResolvedType::Unknown;
                 }
             }
