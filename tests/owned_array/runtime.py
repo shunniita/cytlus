@@ -10,6 +10,8 @@ spec = importlib.util.spec_from_file_location("owned_string_runtime", HERE.paren
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 runner.FIXTURES = HERE / "runtime"
+# Another feature can keep its own suites and still use this executor and the C in common/.
+SUITES = HERE
 runner.SUITE_PINS = {
     "coexist": "6afde0dd6b9615063cac859c0bbdd0b9d423c4352b8ca4eb82d872b5a22db20c",
     "foreach": "dad520734e53dad8c2d48458ca9be0392fcb81ef016441cbfdfdecb930c2f223",
@@ -52,7 +54,7 @@ def input_directory(args, output, _expected):
         generated = args.generated.resolve()
     else:
         raise ValueError("--generated or --compiler is required")
-    for source in (HERE / "common", HERE / args.suite):
+    for source in (HERE / "common", SUITES / args.suite):
         for path in source.iterdir():
             shutil.copyfile(path, generated / path.name)
     if args.compiler:

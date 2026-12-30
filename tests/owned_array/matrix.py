@@ -34,17 +34,20 @@ def only(parent, pattern):
     return found[0]
 
 
-def inventory(parent):
-    """Map each group to its generated directory and its planned (profile, case) pairs."""
+def suite_groups(parent):
+    """Map each suite to its generated directory and its planned (profile, case) pairs."""
     groups = {}
     for suite in runner.SUITE_PINS:
         expected = runner.expectations(HERE / suite / "expectations.json", suite)
         cases = {(profile, case) for case, profiles in expected.items() for profile in profiles}
         groups[suite] = (only(parent, f"{suite}-*"), cases)
+    return groups
+
+
+def document_groups(parent):
     generated = only(parent, "docs-*") / "generated"
     rows = docs.records(docs.extract(docs.read_documents()))
-    groups["docs"] = (generated, {(row["profile"], row["stem"]) for row in rows if row["expected"] != "rejected"})
-    return groups
+    return {"docs": (generated, {(row["profile"], row["stem"]) for row in rows if row["expected"] != "rejected"})}
 
 
 def run_group(name, generated, configuration, directory):
@@ -105,7 +108,8 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True)
     configurations = runner.compiler_configurations(args.cc)
-    groups = inventory(args.generated.resolve())
+    generated = args.generated.resolve()
+    groups = {**suite_groups(generated), **document_groups(generated)}
     with ThreadPoolExecutor(args.jobs) as pool:
         # 構成の名前をフォルダーに使うと、Windows のパスの長さの上限を超える。番号は summary.json の順。
         jobs = [pool.submit(run_group, name, generated, cc, output / str(number) / name)
