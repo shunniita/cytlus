@@ -478,9 +478,14 @@ impl Search<'_> {
                 arguments,
                 ..
             } => self.expression(receiver) || arguments.iter().any(|item| self.expression(item)),
-            Expression::TupleLiteral { elements, .. }
-            | Expression::ArrayLiteral { elements, .. } => {
+            Expression::TupleLiteral { elements, .. } => {
                 elements.iter().any(|item| self.expression(item))
+            }
+            Expression::ArrayLiteral {
+                elements, repeat, ..
+            } => {
+                elements.iter().any(|item| self.expression(item))
+                    || repeat.is_some_and(|length| self.array_length(length.span()))
             }
             Expression::SliceAccess {
                 array, start, end, ..

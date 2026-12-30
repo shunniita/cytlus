@@ -34,4 +34,5 @@ fn a_trailing_comma_does_not_change_the_generated_c() {
 
 suites! {
     listed_literals_fix_the_order_that_repeats_must_match: "listed",
+    zero_repeats_clear_every_element_at_every_position: "zero",
 }

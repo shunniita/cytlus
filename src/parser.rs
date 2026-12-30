@@ -2638,7 +2638,8 @@ impl Parser {
         })
     }
 
-    /// 配列リテラル `[expr, expr, ...]` を解析します。最後の要素の後にカンマを1つ書けます。
+    /// 配列リテラル `[expr, expr, ...]` と `[expr; length]` を解析します。
+    /// 並べた要素の最後には、カンマを1つ書けます。
     fn parse_array_literal(&mut self) -> PResult<Expression> {
         let token = self.cur_token.clone(); // '['
 
@@ -2658,6 +2659,18 @@ impl Parser {
 
         self.next_token();
         elements.push(self.parse_enclosed_expression()?);
+
+        if self.peek_token_is(&TokenType::Semicolon) {
+            self.next_token();
+            let repeat = Some(self.parse_array_length()?);
+            self.expect_peek(TokenType::RBracket, "`]` to close the array literal")?;
+            return Ok(Expression::ArrayLiteral {
+                token,
+                elements,
+                repeat,
+                close: self.cur_token.span,
+            });
+        }
 
         while self.peek_token_is(&TokenType::Comma) {
             self.next_token();

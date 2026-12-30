@@ -282,6 +282,20 @@ impl<'a> Collector<'a> {
         shadows
     }
 
+    fn length(&mut self, length: ArrayLengthSyntax, module: ModuleId, shadows: &Environment) {
+        if let ArrayLengthSyntax::Expression { span } = length {
+            self.sites
+                .lengths
+                .entry((span.start, span.end))
+                .or_insert_with(|| shadows.site(module));
+            self.push(
+                Node::Expression(&self.length_expressions[&(span.start, span.end)]),
+                module,
+                &shadows.inside_constant(),
+            );
+        }
+    }
+
     fn ty(&mut self, syntax: &'a TypeSyntax, module: ModuleId, shadows: &Environment) {
         if self.type_impl_headers.ignores(syntax.span()) {
             return;
@@ -290,17 +304,7 @@ impl<'a> Collector<'a> {
             TypeSyntax::Array {
                 element, length, ..
             } => {
-                if let ArrayLengthSyntax::Expression { span } = length {
-                    self.sites
-                        .lengths
-                        .entry((span.start, span.end))
-                        .or_insert_with(|| shadows.site(module));
-                    self.push(
-                        Node::Expression(&self.length_expressions[&(span.start, span.end)]),
-                        module,
-                        &shadows.inside_constant(),
-                    );
-                }
+                self.length(*length, module, shadows);
                 self.push(Node::Type(element), module, shadows);
             }
             TypeSyntax::Named { arguments, .. } => {
@@ -651,10 +655,19 @@ impl<'a> Collector<'a> {
             Expression::MemberAccess { object, .. } => {
                 self.push(Node::Expression(object), module, &shadows)
             }
-            Expression::TupleLiteral { elements, .. }
-            | Expression::ArrayLiteral { elements, .. } => {
+            Expression::TupleLiteral { elements, .. } => {
                 for element in elements {
                     self.push(Node::Expression(element), module, &shadows);
+                }
+            }
+            Expression::ArrayLiteral {
+                elements, repeat, ..
+            } => {
+                for element in elements {
+                    self.push(Node::Expression(element), module, &shadows);
+                }
+                if let Some(length) = repeat {
+                    self.length(*length, module, &shadows);
                 }
             }
             Expression::Identifier(_)

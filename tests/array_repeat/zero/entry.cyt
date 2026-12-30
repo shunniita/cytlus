@@ -1,0 +1,89 @@
+extern "C" fn note(value: i64);
+
+const N: i64 = 4096;
+struct Row { cells: [i32; 3], tail: i32 }
+enum Cell { Filled([i32; 2], i32), Empty }
+
+fn seen(value: i32) -> i32 { note(value as i64); return value; }
+fn may_fail(value: i32) -> std.Result<i32, i32> {
+    note(value as i64);
+    if value < 0 { return std.Result::<i32, i32>::Err(value); }
+    return std.Result::<i32, i32>::Ok(value);
+}
+// 要素が1つでもゼロでなければ、その位置を1から数えて返す。
+fn dirty(xs: &[i32]) -> i64 {
+    for i in 0..xs.len { if xs[i] != 0 { return i + 1; } }
+    return 0;
+}
+fn pass(xs: [i32; 3]) -> i64 { return dirty(&xs); }
+fn returned() -> [[i32; 3]; 2] { return [[0; 3]; 2]; }
+fn chosen(flag: bool) -> [i32; 2] { return if flag { [0; 2] } else { let k = 5 in [k, 0] }; }
+fn matched(n: i32) -> [i32; 2] { return match (n) { 1 => [0; 2], _ => [0, 6] }; }
+fn filled<T: Copy>(zero: [T; 3], at: i64) -> T { return zero[at]; }
+fn apply(f: fn(i32) -> [i32; 3]) -> i64 { let a = f(1); return dirty(&a); }
+fn beside(value: i32) -> std.Result<i64, i32> {
+    let row = Row { cells: [0; 3], tail: may_fail(value)? };
+    return std.Result::<i64, i32>::Ok(dirty(&row.cells) * 100 + row.tail as i64);
+}
+fn note_result(result: std.Result<i64, i32>) {
+    match (result) {
+        std.Result::Ok(total) => { note(total); },
+        std.Result::Err(code) => { note(code as i64 * 100); },
+    }
+}
+
+#[export] fn normal_case() {
+    let mut big: [i32; N] = [0; N];
+    note(dirty(&big));
+    big[N - 1] = 3;
+    note(dirty(&big));
+    big = [0; N];
+    note(dirty(&big));
+
+    let mut grid: [[i32; 3]; 2] = [[1, 2, 3], [4, 5, 6]];
+    grid[seen(1)] = [0; 3];
+    note(dirty(&grid[0]) * 10 + dirty(&grid[1]));
+    grid = returned();
+    note(dirty(&grid[0]) * 10 + dirty(&grid[1]));
+    let mixed: [[i32; 2]; 3] = [[0; 2], [seen(7), 8], [0; 2]];
+    note(dirty(&mixed[0]) * 100 + dirty(&mixed[1]) * 10 + dirty(&mixed[2]));
+
+    note(pass([0; 3]));
+    let a = chosen(true);
+    let b = chosen(false);
+    note(dirty(&a) * 10 + dirty(&b));
+    let c = matched(1);
+    let d = matched(2);
+    note(dirty(&c) * 10 + dirty(&d));
+
+    let row = Row { cells: [0; 3], tail: seen(9) };
+    note(dirty(&row.cells));
+    match (Cell::Filled([0; 2], seen(4))) {
+        Cell::Filled(cells, extra) => { note(dirty(&cells) * 10 + extra as i64); },
+        Cell::Empty() => { note(-1); },
+    }
+    let (left, right): ([i32; 2], i32) = ([0; 2], seen(5));
+    note(dirty(&left) * 10 + right as i64);
+    let [first, second]: [i32; 2] = [0; 2];
+    note(first as i64 + second as i64);
+
+    note(filled::<i32>([0; 3], 2) as i64);
+    note(filled::<u8>([0; 3], 1) as i64);
+    if filled::<f64>([0.0; 3], 2) == 0.0 && !filled::<bool>([false; 3], 2) { note(12); }
+    note(apply(fn(n: i32) -> [i32; 3] {
+        let zero: [i32; 3] = [0; 3];
+        if n > 0 { return [0; 3]; }
+        return zero;
+    }));
+    note_result(beside(8));
+    note_result(beside(-2));
+}
+
+// 代入先の添字が範囲外なら、右辺を書き込まない。
+#[export] fn stop_case() {
+    let mut grid: [[i32; 2]; 2] = [[1, 2], [3, 4]];
+    grid[seen(1)] = [0; 2];
+    note(dirty(&grid[0]) * 10 + dirty(&grid[1]));
+    grid[seen(2)] = [0; 2];
+    note(0);
+}

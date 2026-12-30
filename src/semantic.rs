@@ -10,6 +10,9 @@ use std::collections::{HashMap, HashSet};
 
 // 型の規則は走査から切り出して置きます。走査そのものは本ファイルが持ちます。
 mod allocator;
+mod array_repeat;
+#[cfg(test)]
+mod array_repeat_tests;
 mod owned_array;
 mod owned_string;
 pub(crate) use allocator::FixedSite;
@@ -72,7 +75,7 @@ use crate::types::{
     CallResultPlan, CastPlan, ConstructorSite, EnumId, EnumSchema, EvaluationPlan,
     EvaluationPlanKind, EvaluationTempRequest, FloatEmission, FloatPlan, FloatWidth, FunctionId,
     IntWidth, IntegerEmission, NamedTypeId, ParameterPassing, ParameterType, PropagationEnum,
-    PropagationFailure, ReferenceAccess, ReferenceArgument, ReferenceParameterUse,
+    PropagationFailure, ReferenceAccess, ReferenceArgument, ReferenceParameterUse, RepeatPlan,
     ResolvedStructField, ResolvedType, SaturatingPlan, StandardPropagation, StandardResult,
     StructId, StructSchema, TypeDefinition, TypeSyntax, WrappingPlan,
 };
@@ -1127,6 +1130,10 @@ impl SemanticModel {
 
     pub(crate) fn array_literal_value_sites(&self) -> &[(Span, ArrayLiteralValuePlan)] {
         self.array_literal_values.sites()
+    }
+
+    pub(crate) fn repeat_literal_at(&self, literal: Span) -> Option<&RepeatPlan> {
+        self.array_literal_values.repeat_at(literal)
     }
 
     pub(crate) fn call_result_at(&self, chain: Span) -> Option<&CallResultPlan> {

@@ -576,6 +576,21 @@ pub struct ArrayLiteralValuePlan {
     pub ty: ResolvedType,
 }
 
+/// 繰り返しリテラル `[値; 長さ]` を C でどう作るか。
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub enum RepeatFill {
+    /// 最初の要素だけを書いた初期化子。C が残りの要素をゼロにします。
+    Zero,
+}
+
+/// 型付けできた繰り返しリテラルの計画です。
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct RepeatPlan {
+    /// リテラルの型です。常に`ResolvedType::Array`になります。
+    pub ty: ResolvedType,
+    pub fill: RepeatFill,
+}
+
 /// 一時領域を所有する式・用途・用途内の出現順を合わせた識別子です。
 ///
 /// 同じspanのcall-resultと射影値captureは別用途になります。既存のspanだけの

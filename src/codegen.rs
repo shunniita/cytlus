@@ -1,6 +1,7 @@
 use crate::types::StringComparison;
 mod allocator;
 mod arithmetic;
+mod array_repeat;
 mod bitwise;
 mod borrow_text;
 #[cfg(test)]
@@ -2013,15 +2014,18 @@ impl<'a> CodeGenerator<'a> {
         expr: &Expression,
         replacements: &[(Span, CExpr)],
     ) -> String {
+        let replaced = replacements.iter().any(|(site, _)| *site == expr.span());
         if let Some(elements) = expr.listed_elements()
             && self.ordered_aggregate_key(expr).is_none()
-            && !replacements.iter().any(|(site, _)| *site == expr.span())
+            && !replaced
         {
             let elements: Vec<_> = elements
                 .iter()
                 .map(|e| self.generate_initializer_with(e, replacements))
                 .collect();
             format!("{{ {{ {} }} }}", elements.join(", "))
+        } else if !replaced && let Some(zero) = self.zero_initializer(expr) {
+            zero
         } else {
             self.expression_in_with(expr, CExprContext::AssignmentValue, replacements, true)
         }
@@ -2489,6 +2493,9 @@ impl<'a> CodeGenerator<'a> {
                 return self.render_compound_assignment(expr.span(), left, right, replacements);
             }
             Expression::ArrayLiteral { .. } => {
+                if let Some(repeat) = self.render_repeat_literal(expr) {
+                    return repeat;
+                }
                 // 初期化子と代入の右辺は別の経路で組み立てる。ここへ来るのは計画を持つ値位置だけ。
                 if self.body().array_literal_value_at(expr.span()).is_none() {
                     unreachable!("array literal requires initializer context");

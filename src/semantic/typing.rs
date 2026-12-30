@@ -25,12 +25,13 @@ use crate::semantic::{
 };
 use crate::token::{Token, TokenType};
 use crate::types::{
-    ArithmeticPlan, ArrayAssignPlan, ArrayLiteralValuePlan, BitwiseOp, BitwisePlan,
-    BoundArithmetic, BoundsLength, BoundsSite, BufferAccess, CIntSign, CallOperandKey,
+    ArithmeticPlan, ArrayAssignPlan, ArrayLengthSyntax, ArrayLiteralValuePlan, BitwiseOp,
+    BitwisePlan, BoundArithmetic, BoundsLength, BoundsSite, BufferAccess, CIntSign, CallOperandKey,
     CallResultPlan, CastPlan, CheckedOp, FloatEmission, FloatOp, FloatPlan, FloatWidth, FunctionId,
     IntWidth, IntegerEmission, NamedTypeId, ParameterPassing, ParameterType, PlaceAnchor,
-    ReferenceAccess, ReferenceArgument, ReferenceArgumentKind, ResolvedType, SaturatingOp,
-    SaturatingPlan, StringIndexPlan, StructId, StructSchema, TypeSyntax, WrappingOp, WrappingPlan,
+    ReferenceAccess, ReferenceArgument, ReferenceArgumentKind, RepeatPlan, ResolvedType,
+    SaturatingOp, SaturatingPlan, StringIndexPlan, StructId, StructSchema, TypeSyntax, WrappingOp,
+    WrappingPlan,
 };
 
 /// 整数定数式を評価します。
@@ -1582,6 +1583,7 @@ impl ArrayAssignmentTable {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct ArrayLiteralValueTable {
     entries: Vec<(Span, ArrayLiteralValuePlan)>,
+    repeats: Vec<(Span, RepeatPlan)>,
 }
 
 impl ArrayLiteralValueTable {
@@ -1595,6 +1597,23 @@ impl ArrayLiteralValueTable {
         );
         debug_assert!(matches!(ty, ResolvedType::Array { .. }));
         self.entries.push((literal, ArrayLiteralValuePlan { ty }));
+    }
+
+    /// 繰り返しリテラルの計画は、位置によらず1つずつ記録します。
+    pub(crate) fn record_repeat(&mut self, literal: Span, plan: RepeatPlan) {
+        assert!(
+            self.repeat_at(literal).is_none(),
+            "repeat literal at {literal:?} was recorded more than once"
+        );
+        debug_assert!(matches!(plan.ty, ResolvedType::Array { .. }));
+        self.repeats.push((literal, plan));
+    }
+
+    pub(crate) fn repeat_at(&self, literal: Span) -> Option<&RepeatPlan> {
+        self.repeats
+            .iter()
+            .find(|(span, _)| *span == literal)
+            .map(|(_, plan)| plan)
     }
 
     /// 値の位置に書かれた式が、要素を並べた配列リテラルなら記録します。
@@ -2390,9 +2409,9 @@ fn type_expression_inner(
             expectation,
             cx,
         ),
-        Expression::ArrayLiteral { elements, .. } => {
-            type_array_literal(expr.span(), elements, expectation, cx)
-        }
+        Expression::ArrayLiteral {
+            elements, repeat, ..
+        } => type_array_literal(expr.span(), elements, *repeat, expectation, cx),
         Expression::TupleLiteral { elements, .. } => {
             type_tuple_literal(expr.span(), elements, expectation, cx)
         }
@@ -7076,6 +7095,7 @@ fn type_tuple_literal(
 fn type_array_literal(
     literal: Span,
     elements: &[Expression],
+    repeat: Option<ArrayLengthSyntax>,
     expectation: Expectation<'_>,
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
@@ -7104,6 +7124,17 @@ fn type_array_literal(
         report_unsupported(cx, "an array literal without a type annotation", literal);
         return TypeResult::Poisoned;
     };
+
+    if let Some(repeat) = repeat {
+        return super::array_repeat::type_repeat_literal(
+            literal,
+            &elements[0],
+            repeat,
+            element,
+            *length,
+            cx,
+        );
+    }
 
     let mut all_elements_typed = true;
     for value in elements {
