@@ -46,6 +46,7 @@
 - 型検査の前に、`generic_types::uses` が本体をたどり、構築子に書かれた型を具体化して位置ごとに記録する。「型引数が足りない」という現行の診断は、この段階で出る。
 - 型検査の `type_constructor` は期待型を受け取らない。記録された型から列挙型を求め、結果の型が期待型と合うかは呼び出し元が調べる。
 - パターンの検査は `resolve_pattern_enum` に期待型の列挙型を渡す。この関数は、名前が指す宣言と、期待型の `enum_origins` の宣言が同じなら、期待型の列挙型を返す。別の宣言なら「`expected enum `M<u8>`, found `std.Option`」と診断する。import、公開、構造体、トレイト、型仮引数の検査も含む。
+- 期待型が診断済みの誤り（`Unknown`）のとき、`resolve_let_type`、`check_returned_value`、実引数・フィールド・代入・列挙子の実引数の検査、枝への期待型の受け渡しは、`Expectation::AnyValue` に切り替える。受け取る側からは、期待型がもともとない場合と区別できない。
 - 汎用関数の推論は、`needs_array_context` が真の実引数を推論に使わず、ほかの実引数から型引数が決まった後で、期待型を渡して検査する。型引数が決まらなければ、`check_independent_calls` で内側の独立した誤りだけを調べる。
 
 ### Key Decisions
@@ -53,7 +54,8 @@
 1. **照合にはパターンと同じ関数を使う。** 作るときと受け取るときで、受理する名前の規則がずれない。
 2. **具体化を集める段階では、省略した構築子を記録しない。** 期待型の側が、注釈、関数の署名、フィールドの宣言としてすでに記録されている。
 3. **推論から外す判定を、配列リテラルと共用する。** `needs_array_context` を `needs_expected_type` に改め、省略した構築子も真にする。推論後の検査と、推論できないときの診断は、配列リテラルの経路をそのまま通る。
-4. **型引数が決まらなくても、列挙子の名前と個数は調べる。** 型の宣言の表に列挙子の名前と実引数の個数を加える。型引数がなくても判定でき、利用者が直すべき誤りを先に示せる。
+4. **「期待型がない」と「期待型はあるが診断済み」を区別する。** `Expectation` に `Failed` を加える。省略した構築子だけが、`Failed` では型注釈を求める診断を出さない。ほかの式では `AnyValue` と同じに扱うので、配列リテラルの現行の診断は変わらない。
+5. **型引数が決まらなくても、列挙子の名前と個数は調べる。** 型の宣言の表に列挙子の名前と実引数の個数を加える。型引数がなくても判定でき、利用者が直すべき誤りを先に示せる。
 
 ## File Structure Plan
 
@@ -69,13 +71,14 @@
 
 | ファイル | 変更 |
 |---|---|
-| `src/semantic.rs` | `TypeDeclarationInfo` に、列挙型の列挙子の名前と実引数の個数を加える |
-| `src/semantic/generic_types.rs`、`src/semantic/generic_types/globals.rs` | 宣言から列挙子の名前と個数を写す |
+| `src/semantic.rs` | `TypeDeclarationInfo` に、型仮引数の個数と、列挙型の列挙子の名前と実引数の個数を加える。`resolve_let_type` と `check_returned_value` で `Failed` を使う |
+| `src/semantic/generic_types.rs`、`src/semantic/generic_types/globals.rs` | 宣言から型仮引数の個数と、列挙子の名前と個数を写す。具体化を集める段階で使う省略の判定を加える |
 | `src/semantic/generic_types/uses.rs` | 省略した構築子の型を具体化しない |
-| `src/semantic/tagged_unions.rs` | `type_constructor` が期待型を受け取り、省略した場合は `omitted.rs` から列挙型を得る。残りの検査は共通にする |
-| `src/semantic/typing.rs` | 構築子の検査に期待型を渡す。参照の対象に省略した構築子が来た場合の検査を加える。`check_independent_calls_in` で列挙子の名前と個数を調べる |
+| `src/semantic/tagged_unions.rs` | `type_constructor` が期待型を受け取り、省略した場合は `omitted.rs` から列挙型を得る。残りの検査は共通にする。`branch_expectation` で `Failed` を使う |
+| `src/semantic/typing.rs` | `Expectation::Failed` を加え、`type_argument`、`type_struct_literal`、`type_assign`、`check_without_array_context` で使う。構築子の検査に期待型を渡す。参照の対象に省略した構築子が来た場合の検査を加える。`check_independent_calls_in` で列挙子の名前と個数を調べる |
 | `src/semantic/typing/call_inference.rs` | `needs_array_context` を `needs_expected_type` に改める |
-| `docs/GENERIC_TYPES.md`、`docs/LANGUAGE_SPEC.md`、`docs/STD.md` | 省略の規則と例を加え、必須とする記述を改める |
+| `docs/GENERIC_TYPES.md`、`docs/GENERIC_FUNCTIONS.md`、`docs/LANGUAGE_SPEC.md`、`docs/STD.md` | 省略の規則と例を加え、必須とする記述を改める |
+| `tests/generic_types/examples.json` | `omitted` の例の診断を新しい文言にする |
 
 ## Components and Interfaces
 
@@ -90,7 +93,9 @@ fn omitted_enum<'g>(
 ) -> Option<&'g TypeDeclarationInfo>
 ```
 
-名前に型引数がなく、import を含めて解決した宣言が型引数付きの列挙型であるときに `Some` を返す。型仮引数と同じ名前、未定義の名前、構造体、型引数のない列挙型では `None` を返し、既存の経路に任せる。別モジュールの非公開の列挙型では `Some` を返し、照合の段階で既存の「公開されていない」という診断を出す。
+名前に型引数がなく、import を含めて解決した宣言が型引数付きの列挙型であるときに `Some` を返す。型仮引数と同じ名前、未定義の名前、構造体、型引数のない列挙型では `None` を返し、既存の経路に任せる。
+
+別モジュールの非公開の列挙型も `None` にする。具体化を集める段階が、個数の検査より先に公開の検査をして、「enum `Hidden` is not public in module `lib`」と診断し、型を `Unknown` と記録する。型検査はそれを受けて失敗とするだけなので、期待型の有無、推論、参照の対象のどれでも、この1件だけになる。
 
 `generic_types::uses` は `ResolvedGlobals` ができる前に動くので、同じ判定を `Builder` の宣言の表に対して行う。省略した構築子だけを、`scoped_type` の対象から外す。型仮引数を構築子に使った場合の診断は、従来どおり先に行う。
 
@@ -103,17 +108,24 @@ fn omitted_enum<'g>(
 | 同じ宣言から具体化した列挙型 | その列挙型を使い、列挙子と実引数の検査へ進む |
 | 別の列挙型 | `resolve_pattern_enum` の診断「`expected enum `K`, found `M`」 |
 | 列挙型以外 | 「`expected `i32`, found enum `M`」 |
-| 診断済みの誤りを含む型 | 診断を加えずに失敗とする |
+| 診断済みの誤り（`Failed`、または `Unknown` を含む型） | 列挙子の名前と個数だけを調べ、型引数についての診断を加えずに失敗とする |
 | なし（`AnyValue`、`Statement`） | 列挙子の名前と個数を調べ、正しければ下の診断を出す |
 
 ```text
-error: cannot determine the type arguments of `std.Option`; add a type annotation or write `std.Option::<...>::Some`
+error: cannot determine the type argument of `std.Option`; add a type annotation or write `std.Option::<...>::Some`
  --> main.cyt:2:13
 ```
 
-位置は列挙型の名前とする。名前は、利用者が書いたとおりにモジュール名を付けて示す。
+表の2行目から下の診断は、次の規則にそろえる。
+
+- 位置は、書かれた列挙型の名前とする。列挙子の名前と個数の誤りは、既存の診断と同じく列挙子の名前の位置とする。
+- 列挙型の名前は、利用者が書いたとおりにモジュール名を付けて示す。列挙子の名前と個数の誤りでは、既存の診断と同じく宣言の名前だけを示す。
+- 型引数が1個なら `type argument`、2個以上なら `type arguments` とする。
+- 期待型が別の型なら、その診断だけを出し、列挙子の名前と個数は調べない。パターンの検査と同じ順序である。
 
 列挙型が決まった後は、実引数の期待型、個数、型の検査、`constructors` と `aggregates` への登録を、型引数を明示した場合と同じ処理で行う。実引数に省略した構築子があれば、列挙子の宣言の型が期待型として渡るので、入れ子も同じ規則で決まる。
+
+`Failed` は、期待型が `Unknown` を含むために `AnyValue` へ切り替えている箇所で使う。対象は `resolve_let_type`、`check_returned_value`、`type_argument`、`type_struct_literal`、`type_assign`、`type_constructor`、`branch_expectation` である。`branch_expectation` は、受け取った `Failed` をそのまま枝へ渡す。`check_without_array_context` も、配列リテラルでない式を `Failed` で検査する。
 
 列挙型が決まらなかったときは、実引数を次のように検査する。
 
@@ -131,9 +143,16 @@ fn needs_expected_type(arg: &Expression, cx: &TypingContext<'_>) -> bool
 
 `check_independent_calls_in` は、省略した構築子に出会うと列挙子の名前と個数を調べ、実引数へ進む。`id(std.Option::Unknown())` は、この診断が出たことで推論失敗の診断が抑えられる。
 
+推論が成功した後に、省略した構築子を期待型つきで検査するのは、具体化した関数の署名で呼び出しを検査し直す既存の段階である。推論の段階では構築子を型検査しないので、同じ誤りを2回診断しない。実引数の中にある別の汎用関数の呼び出しは、具体化を集める段階が構文木をたどって見つける。省くのは構築子自身の型の記録だけで、実引数はこれまでどおりたどる。
+
 ### 参照の対象
 
-`&std.Option::None()` は、場所でない式を借りる誤りである。`reference_place` は、対象の式を期待型なしで検査してから「場所が必要」と診断する。省略した構築子では、式の検査を `check_independent_calls` に替え、場所の診断だけを残す。配列リテラルの現行の診断は変えない。
+`&std.Option::None()` は、場所でない式を借りる誤りである。`reference_place` は、対象の式を期待型なしで検査してから「場所が必要」と診断する。対象の結果の位置に省略した構築子がある式では、参照先の型によって検査を変える。`if` の枝に構築子がある式も含む。
+
+- 仮引数の型が分かっていれば、その型を期待型として構築子を検査する。`take(&std.Option::Some(300))` では、明示した場合と同じく、`300` が `u8` に入らない診断と場所の診断の2件になる。
+- 汎用関数の推論中で型が分からなければ、`check_independent_calls` で調べる。
+
+どちらでも場所の診断を1回だけ出し、型注釈を求める診断は出さない。配列リテラルの現行の診断は変えない。
 
 `&` を付けずに参照の仮引数へ渡した場合は、仮引数の型が期待型として渡るので、既存の「`&` が必要」という診断だけになる。
 
@@ -159,7 +178,7 @@ fn needs_expected_type(arg: &Expression, cx: &TypingContext<'_>) -> bool
 
 - 省略した構築子が決まらない場合、結果は失敗（`Poisoned`）とする。`let x = std.Option::Some(1);` の後で `x` を使っても、型に由来する診断は出ない。
 - 型引数が決まった後の誤りは、明示した場合と同じ文言と位置にする。
-- 型検査が終わったプログラムでは、すべての構築子が `ConstructorTable` に列挙型を持つ。既存の不変条件の検査をそのまま使う。
+- 型検査が終わったプログラムでは、すべての構築子が `ConstructorTable` に1回だけ登録される。二重の登録は `ConstructorTable::record` が、登録漏れは生成段階の参照が、内部エラーとして検出する。
 
 ## Testing Strategy
 
@@ -167,17 +186,26 @@ fn needs_expected_type(arg: &Expression, cx: &TypingContext<'_>) -> bool
 
 - `array-repeat-literals` の試験で使う「期待型のある位置」の一覧に、省略した構築子を当てはめ、受理と拒否が配列リテラルと一致することを確かめる。
 - 要件2の表の5つの入力で、診断の文言、位置、件数を固定する。
-- 期待型が決まらない位置は、注釈のない `let`、`match` の対象、`?` の対象、式文、メソッドのレシーバーを試す。
+- 期待型が別の型である場合は、別の列挙型、`i32`、型仮引数 `T` で、文言・位置・件数を固定する。列挙子の名前も誤っている入力で、型の不一致だけが出ることを確かめる。
+- 列挙子の誤りは、期待型なしの `std.Option::Unknown()` と `std.Option::Some(1, 2)`、`id(std.Option::Some(1, 2))`、型引数の一部だけを書いた `std.Result::<u8>::Ok(1)` を試す。
+- 汎用関数の本体では、`std.Result<T, E>` と `std.Option<[T; 2]>` を期待型にし、境界を満たさない場合の診断の時点を、明示した場合と比べる。
+- 期待型が決まらない位置は、注釈のない `let` と `let`-`else`、`match` の対象、`?` の対象、式文、メソッドのレシーバーを試す。
 - 入れ子は、`std.Option::Some(std.Result::Ok(1))` の受理と、注釈がない場合に診断が外側の1件だけになることを試す。`std.Option::Some(zz)` では、未定義の `zz` の診断も出ることを確かめる。
-- 推論は、ほかの実引数で決まる場合、明示した型引数で決まる場合、`if` の片方の枝だけが省略している場合、`if` の条件にだけ現れる場合、推論の途中でまだ具体化されていない型が期待型になる場合を試す。実引数の中に別の汎用関数の呼び出しを置き、その具体化が漏れないことも確かめる。
-- 宣言の種類は、同梱の `std`、利用者の列挙型、別モジュールの公開・非公開の列挙型、型引数のない列挙型、構造体、型仮引数、未定義の名前を試す。
+- 入れ子は、外側を明示して内側だけを省略した `std.Option::<std.Result<u8, i32>>::Some(std.Result::Ok(9))` と、`array-repeat-literals` と組み合わせた `[std.Option::None(); 4]` も試す。
+- 推論は、ほかの実引数で決まる場合、明示した型引数で決まる場合、`if` の片方の枝だけが省略している場合、`match` の枝と `let ... in` の本体にある場合、`if` の条件にだけ現れる場合、推論の途中でまだ具体化されていない型が期待型になる場合を試す。実引数の中に別の汎用関数の呼び出しを置き、その具体化が漏れないことも確かめる。
+- 期待型が診断済みの誤りである場合は、`let x: Missing = std.Option::None();`、戻り値の型、仮引数の型、`if` と `match` の枝で、診断が未定義の型の1件だけになることを確かめる。
+- 期待型が診断済みの誤りである場合は、フィールド、代入、明示した型引数 `id::<Missing>(...)`、`std.Option<Missing>` のように一部だけが誤っている型でも試す。
+- 非公開の列挙型は、期待型なし、別の期待型、推論に使う実引数、存在しない列挙子の4通りで、診断が公開範囲の1件だけになることを確かめる。
+- 参照の対象は、`&std.Option::None()` の1件と、`&std.Option::Some(300)` の2件を、明示した場合と比べる。`&mut` を付けた場合、`&` を付けない場合、汎用関数の `&T` と `&std.Option<T>` へ渡す場合、`if` の枝に構築子がある場合も試す。
+- 宣言の種類は、同梱の `std`、利用者の列挙型、別モジュールの公開・非公開の列挙型、型引数のない列挙型、構造体、型仮引数、未定義の名前を試す。利用者の `enum Option<T>` と `std.Option<T>` を取り違えないことと、列挙型と同じ名前の型仮引数が優先されることも確かめる。
 - `strview::from_utf8` の既存の診断が変わらないことを確かめる。
 
 ### T2 実行結果
 
 - 要件の例、`return match` の枝、`let`-`else`、代入、フィールド、配列とタプルの要素、無名関数の `return`、`?` で伝わる `Err` を実行する。
 - move型を実引数に持つ列挙型で、所有の移動と `errdefer` の動作が、明示した場合と同じになることを確かめる。
-- 汎用関数を2通り以上に具体化して実行する。
+- 汎用関数を2通り以上に具体化して実行する。別モジュールの公開された列挙型を、戻り値と実引数で使う。
+- 副作用のある複数の実引数を持つ構築子で、評価の順序が明示した場合と同じになることを確かめる。
 
 ### T3 互換性と対応環境
 
@@ -187,7 +215,7 @@ fn needs_expected_type(arg: &Expression, cx: &TypingContext<'_>) -> bool
 
 ### T4 文書
 
-- `GENERIC_TYPES.md` に規則と例、`LANGUAGE_SPEC.md` の標準OptionとResultの節に短い書き方を加え、例の結果と診断を実際の出力と照合する。
+- `GENERIC_TYPES.md` に規則と例を加える。`LANGUAGE_SPEC.md` の汎用関数の節と標準OptionとResultの節、`GENERIC_FUNCTIONS.md` と `STD.md` の推論の節にある、構築子の型引数を省略できないという記述を改める。例の結果と診断を実際の出力と照合する。例は、要件3.3に挙げた7種類（`return`、`return match` の枝、型注釈のある `let`、入れ子、利用者の列挙型、期待型がない拒否例、ほかの実引数だけから決まる例）を1つずつ置く。
 - 型引数を明示した既存の例は、書き換えずに残す。明示した書き方も引き続き使えることを示すためである。ただし、新しい書き方を先に説明する。
 
 ## Integration & Migration Notes
