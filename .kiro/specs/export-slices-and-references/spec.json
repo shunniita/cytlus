@@ -1,7 +1,7 @@
 {
   "feature_name": "export-slices-and-references",
   "created_at": "2026-12-30T15:14:58Z",
-  "updated_at": "2026-12-30T16:15:33Z",
+  "updated_at": "2026-12-30T16:33:37Z",
   "language": "ja",
   "phase": "design-generated",
   "approvals": {
@@ -10,11 +10,11 @@
       "approved": true,
       "approval_kind": "provisional",
       "human_reviewed": false,
-      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2026-12-31の「仕様を作りましょう」に基づく。AstraとNeonの初回の指摘を反映した版を両者が再確認し、前回の指摘の解消を認めた。再確認で挙がった表現の指摘も反映した。最後の表現の修正の再レビューは受けていない。設計に合わせて3.2の停止の時点と5.1の診断文言の例外を改めた。この2点は設計のレビューで確認する。",
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2026-12-31の「仕様を作りましょう」に基づく。AstraとNeonの初回の指摘を反映した版を両者が再確認し、前回の指摘の解消を認めた。再確認で挙がった表現の指摘も反映した。最後の表現の修正の再レビューは受けていない。設計に合わせて3.2の停止の時点と5.1の診断文言の例外を改め、AstraとNeonがどちらも妥当と判定した。設計レビューの指摘を受けて、長さ0のポインターの条件と5.1の例外の範囲も改めた。この改訂は設計の再レビューで確認する。",
       "artifact_path": "requirements.md",
-      "artifact_sha256": "6c579bac5ae0ba65ae1f82de672201b7c3c25855065cdef69f9377c6a2b04c49",
+      "artifact_sha256": "9b14ca1aad7e53ea344e7688ab2fae94a8cf964cab3836914b1aadeec52bc2d9",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
-      "approved_at": "2026-12-30T16:15:41Z"
+      "approved_at": "2026-12-30T16:33:37Z"
     },
     "design": {
       "generated": true,
