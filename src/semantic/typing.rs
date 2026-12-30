@@ -3835,13 +3835,18 @@ fn type_reference_argument(
     Some(ty)
 }
 
-fn borrowed_place_type(
+/// 型引数が決まる前の仮引数に借用を渡すときの、実引数の型を返します。
+fn borrowed_type(
+    parameter: &ResolvedType,
     amp: Span,
     access: ReferenceAccess,
     place: &Expression,
     typed: Option<ResolvedType>,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
+    if matches!(parameter, ResolvedType::Slice { .. }) {
+        return lent_slice_type(amp, access, place, typed, cx);
+    }
     argument_place(amp, access, place, typed, cx).map(|(ty, _)| ty)
 }
 

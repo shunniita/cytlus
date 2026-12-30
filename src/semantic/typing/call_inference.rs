@@ -1,7 +1,7 @@
 use super::{
-    BytesArgument, Expectation, StrBytesArgument, TypeResult, TypingContext, borrowed_place_type,
-    check_independent_calls, known_type, lent_slice_type, operand_type, report_missing_reference,
-    slice_parts, type_bytes_argument, type_expression, type_str_bytes_argument,
+    BytesArgument, Expectation, StrBytesArgument, TypeResult, TypingContext, borrowed_type,
+    check_independent_calls, known_type, operand_type, report_missing_reference, slice_parts,
+    type_bytes_argument, type_expression, type_str_bytes_argument,
 };
 use crate::ast::Expression;
 use crate::diagnostic::Span;
@@ -277,12 +277,7 @@ impl Inference<'_> {
                 } else {
                     None
                 };
-                let lend = if matches!(param.ty, ResolvedType::Slice { .. }) {
-                    lent_slice_type
-                } else {
-                    borrowed_place_type
-                };
-                lend(token.span, *access, place, typed, cx)
+                borrowed_type(&param.ty, token.span, *access, place, typed, cx)
                     .map_or(TypeResult::Poisoned, TypeResult::Known)
             }
             _ if param.passing != ParameterPassing::Value => return Argument::MissingReference,
