@@ -64,11 +64,11 @@ fn combined(n: i32) -> std.Result<i32, i32> { let x = pass([may_fail(n)?; 3]); l
     mark(match (combined(-2)) { std.Result::Ok(x) => x, std.Result::Err(e) => e * 100 });
 }
 
-// 代入先の添字を検査し、値を1回だけ計算してから、配列を書き換える。
+// 代入先の添字が範囲外なら、値を計算する前に停止する。
 #[export] fn stop_case() {
     let mut w: [[i32; 2]; 2] = [[1, 2], [3, 4]];
     w[seen(0)] = [10 / (seen(4) - 2); 2];
     mark(sum(&w[0]));
-    w[seen(1)] = [10 / (seen(2) - 2); 2];
+    w[seen(2)] = [seen(9); 2];
     mark(sum(&w[1]));
 }

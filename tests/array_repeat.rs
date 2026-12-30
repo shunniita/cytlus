@@ -32,6 +32,13 @@ fn a_trailing_comma_does_not_change_the_generated_c() {
     }
 }
 
+#[test]
+fn documented_examples_run_and_show_their_diagnostics() {
+    let output = FIXTURES.run_directory("docs").join("execution");
+    let compiler = env!("CARGO_BIN_EXE_cytlusc");
+    FIXTURES.python("docs.py", &[&"--compiler", &compiler, &"--output", &output]);
+}
+
 suites! {
     listed_literals_fix_the_order_that_repeats_must_match: "listed",
     zero_repeats_clear_every_element_at_every_position: "zero",
