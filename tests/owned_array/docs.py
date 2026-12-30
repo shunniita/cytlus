@@ -24,6 +24,7 @@ spec.loader.exec_module(runner)
 EXAMPLES = {
     "docs/LANGUAGE_SPEC.md": {"shared-slices": 21, "basics": 24, "walking": None, "update": 12, "transfer": 10},
     "docs/STD.md": {"sources": 25, "recover": 78, "regions": 34, "handle": 0, "wipe": 10},
+    "docs/RELEASE-v0.4.0.md": {"release-largest": 79},
     "README.md": {"readme": 30},
     "README.ja.md": {"readme-ja": 30},
 }
