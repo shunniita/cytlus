@@ -107,6 +107,10 @@ pub(crate) enum Expectation<'a> {
     Value(&'a ResolvedType),
     /// 値は要るが期待型は供給されない位置。接尾辞のないリテラルは既定型へ落ちます。
     AnyValue,
+    /// 期待型があるはずなのに求められなかった位置。原因の誤りが別に診断されるか、型を具体化する
+    /// 途中の検査で、後からやり直します。値は `AnyValue` と同じに検査しますが、ここに型を書いても
+    /// 直らないので、型を求める診断は重ねません。
+    Failed,
     /// 式文の位置。代入を許し、結果を捨てます。
     Statement,
 }
@@ -3210,7 +3214,7 @@ fn resolve_typed_value(
 ) -> Option<ResolvedType> {
     let target = match expectation {
         Expectation::Value(ty) => Some(ty),
-        Expectation::AnyValue | Expectation::Statement => None,
+        Expectation::AnyValue | Expectation::Failed | Expectation::Statement => None,
     };
     match result {
         TypeResult::Known(ty) => Some(ty),
@@ -3231,13 +3235,17 @@ pub(super) fn operand_type(
     resolve_value(expr, expectation, cx)
 }
 
+pub(super) fn expected_or_failed(supply: Option<&ResolvedType>) -> Expectation<'_> {
+    supply.map_or(Expectation::Failed, Expectation::Value)
+}
+
 pub(super) fn check_without_array_context(expression: &Expression, cx: &mut TypingContext<'_>) {
     if let Expression::ArrayLiteral { elements, .. } = expression {
         for element in elements {
             check_without_array_context(element, cx);
         }
     } else {
-        operand_type(expression, None, cx);
+        resolve_value(expression, Expectation::Failed, cx);
     }
 }
 
@@ -3429,14 +3437,14 @@ pub(super) fn type_argument(
                         report_subslice_as_value(range, cx);
                     }
                 } else {
-                    operand_type(place, None, cx);
+                    resolve_value(place, Expectation::Failed, cx);
                 }
             }
             Expression::ArrayLiteral { .. } if generic_call => {
                 check_without_array_context(argument, cx);
             }
             _ => {
-                operand_type(argument, None, cx);
+                resolve_value(argument, Expectation::Failed, cx);
             }
         }
         return None;
@@ -3489,7 +3497,8 @@ pub(super) fn type_argument(
             }
         }
         _ => {
-            let ty = operand_type(argument, declared.map(|parameter| &parameter.ty), cx)?;
+            let expectation = expected_or_failed(declared.map(|parameter| &parameter.ty));
+            let ty = resolve_value(argument, expectation, cx)?;
             cx.array_literal_values.record_listed(argument, &ty);
             Some(ty)
         }
@@ -6849,7 +6858,7 @@ fn type_struct_literal(
             check_without_array_context(value, cx);
             continue;
         }
-        let Some(actual) = operand_type(value, declared.as_ref(), cx) else {
+        let Some(actual) = resolve_value(value, expected_or_failed(declared.as_ref()), cx) else {
             complete = false;
             continue;
         };
@@ -7002,11 +7011,7 @@ pub(super) fn type_tuple_assignment(
         types.push(ty);
     }
     let expected = ResolvedType::Tuple(types);
-    let expectation = if expected.contains_unknown() {
-        Expectation::AnyValue
-    } else {
-        Expectation::Value(&expected)
-    };
+    let expectation = expected_or_failed((!expected.contains_unknown()).then_some(&expected));
     if let Some(actual) = resolve_value(value, expectation, cx)
         && !expected.contains_unknown()
         && actual != expected
@@ -7022,6 +7027,15 @@ pub(super) fn type_tuple_assignment(
     }
 }
 
+/// 要素の型を決められない集成体で、要素を検査するときの期待です。
+fn without_element_type(expectation: Expectation<'_>) -> Expectation<'static> {
+    match expectation {
+        Expectation::Failed => Expectation::Failed,
+        Expectation::Value(ty) if ty.contains_unknown() => Expectation::Failed,
+        _ => Expectation::AnyValue,
+    }
+}
+
 fn type_tuple_literal(
     literal: Span,
     elements: &[Expression],
@@ -7032,11 +7046,13 @@ fn type_tuple_literal(
         Expectation::Value(ResolvedType::Tuple(types)) => Some(types.as_slice()),
         _ => None,
     };
+    let element_fallback = without_element_type(expectation);
     let mut types = Vec::with_capacity(elements.len());
     let mut valid = true;
     for (index, value) in elements.iter().enumerate() {
         let supply = expected.and_then(|types| types.get(index));
-        let Some(actual) = operand_type(value, supply, cx) else {
+        let expectation = supply.map_or(element_fallback, Expectation::Value);
+        let Some(actual) = resolve_value(value, expectation, cx) else {
             valid = false;
             continue;
         };
@@ -7118,10 +7134,15 @@ fn type_array_literal(
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
     let Expectation::Value(ResolvedType::Array { element, length }) = expectation else {
+        let expectation = without_element_type(expectation);
         let errors_before = cx.diagnostics.len();
         let mut checked = Vec::with_capacity(elements.len());
         for value in elements {
-            checked.push(super::closure_typing::check_untyped_storage(value, cx));
+            checked.push(super::closure_typing::check_untyped_storage(
+                value,
+                expectation,
+                cx,
+            ));
         }
         if cx.diagnostics.len() != errors_before {
             return TypeResult::Poisoned;
@@ -7129,7 +7150,7 @@ fn type_array_literal(
         for (value, result) in elements.iter().zip(checked) {
             let actual = match result {
                 Some(result) => known_type(&result),
-                None => operand_type(value, None, cx),
+                None => resolve_value(value, expectation, cx),
             };
             if let Some(kind) = actual.as_ref().and_then(ResolvedType::first_c_int) {
                 cx.diagnostics
@@ -7256,12 +7277,12 @@ fn type_assign(
     cx: &mut TypingContext<'_>,
 ) -> TypeResult {
     if super::const_eval::runtime::reject_place(left, "assign to", cx) {
-        operand_type(value, None, cx);
+        resolve_value(value, Expectation::Failed, cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
     if let Expression::QualifiedName { module, name } = left {
         report_qualified_non_value(module, name, "variable", left.span(), cx);
-        operand_type(value, None, cx);
+        resolve_value(value, Expectation::Failed, cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
 
@@ -7273,7 +7294,7 @@ fn type_assign(
         // 左辺の型は右辺のリテラルへの手掛かりとしてだけ渡す。渡さないと`g() = 3000000000`
         // （`g`は`i64`を返す）のリテラルが既定の`i32`に収まらないという派生診断が出る。
         let hint = operand_type(left, None, cx).filter(|ty| *ty != ResolvedType::Unit);
-        operand_type(value, hint.as_ref(), cx);
+        resolve_value(value, expected_or_failed(hint.as_ref()), cx);
         return TypeResult::Known(ResolvedType::Unit);
     };
 
@@ -7358,12 +7379,12 @@ fn type_compound_assign(
         .unwrap_or_else(|| unreachable!("unsupported compound assign operator `{operator}`"));
 
     if super::const_eval::runtime::reject_place(left, "assign to", cx) {
-        operand_type(right, None, cx);
+        resolve_value(right, Expectation::Failed, cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
     if let Expression::QualifiedName { module, name } = left {
         report_qualified_non_value(module, name, "variable", left.span(), cx);
-        operand_type(right, None, cx);
+        resolve_value(right, Expectation::Failed, cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
 
@@ -7373,7 +7394,7 @@ fn type_compound_assign(
             left.span(),
         );
         let hint = operand_type(left, None, cx).filter(|ty| *ty != ResolvedType::Unit);
-        operand_type(right, hint.as_ref(), cx);
+        resolve_value(right, expected_or_failed(hint.as_ref()), cx);
         return TypeResult::Known(ResolvedType::Unit);
     };
 
@@ -7386,7 +7407,7 @@ fn type_compound_assign(
         operand_type(left, None, cx)
     };
     let Some(left_ty) = left_ty else {
-        operand_type(right, None, cx);
+        resolve_value(right, Expectation::Failed, cx);
         return TypeResult::Poisoned;
     };
 
@@ -7401,7 +7422,7 @@ fn type_compound_assign(
         && (matches!(left_ty, ResolvedType::Slice { .. }) || is_slice_length(left, cx))
     {
         report_slice_assignment(left, cx);
-        operand_type(right, None, cx);
+        resolve_value(right, Expectation::Failed, cx);
         return TypeResult::Known(ResolvedType::Unit);
     }
 

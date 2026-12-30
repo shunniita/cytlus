@@ -202,11 +202,12 @@ pub(super) fn type_constructor(
             continue;
         }
         if declared.is_some_and(ResolvedType::contains_unknown) {
-            operand_type(argument, None, cx);
+            resolve_value(argument, Expectation::Failed, cx);
             complete = false;
             continue;
         }
-        let Some(actual) = operand_type(argument, declared, cx) else {
+        let expectation = super::typing::expected_or_failed(declared);
+        let Some(actual) = resolve_value(argument, expectation, cx) else {
             complete = false;
             continue;
         };
@@ -690,11 +691,8 @@ fn report_mismatched_arms(
 
 fn branch_expectation(expectation: Expectation<'_>) -> Expectation<'_> {
     match expectation {
-        Expectation::Statement => Expectation::Statement,
-        Expectation::Value(expected) if !expected.contains_unknown() => {
-            Expectation::Value(expected)
-        }
-        _ => Expectation::AnyValue,
+        Expectation::Value(expected) if expected.contains_unknown() => Expectation::Failed,
+        _ => expectation,
     }
 }
 
