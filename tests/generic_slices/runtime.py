@@ -13,6 +13,7 @@ runner = array.runner
 runner.FIXTURES = HERE / "concrete"
 runner.SUITE_PINS = {
     "concrete": "d72e37861d97754d339df2ed40e46d71f1e4feed185983bccd423fcc5e5d92aa",
+    "foreach": "c55ab43b7f011043dd517cc4994bac3e05fa3829f196ddab5a24a0307512894e",
 }
 
 if __name__ == "__main__":

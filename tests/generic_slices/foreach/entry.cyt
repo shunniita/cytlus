@@ -1,0 +1,112 @@
+import std;
+extern "C" fn note(value: i64);
+
+struct Point { n: i32, tag: str }
+struct Row { cells: [i32; 3], start: i64 }
+impl Row {
+    fn total(self: &Row, xs: &[i32]) -> i64 {
+        let mut sum = self.start;
+        for x in xs { sum += x as i64; }
+        return sum;
+    }
+}
+
+fn step(x: i32, mode: i32) -> std.Result<i64, i64> {
+    if mode == 3 && x == 4 { return std.Result::<i64, i64>::Err(44); }
+    return std.Result::<i64, i64>::Ok(x as i64);
+}
+
+// 次の2つは、反復元の型だけが違う。
+fn over_array(xs: [i32; 5], mode: i32) -> std.Result<i64, i64> {
+    defer note(900);
+    for x in xs {
+        defer note(100 + (x as i64));
+        if x == 2 { continue; }
+        defer note(200 + (x as i64));
+        if x == 4 && mode == 1 { break; }
+        if x == 4 && mode == 2 { return std.Result::<i64, i64>::Ok(42); }
+        note(step(x, mode)?);
+    }
+    note(800);
+    return std.Result::<i64, i64>::Ok(0);
+}
+fn over_slice(xs: &[i32], mode: i32) -> std.Result<i64, i64> {
+    defer note(900);
+    for x in xs {
+        defer note(100 + (x as i64));
+        if x == 2 { continue; }
+        defer note(200 + (x as i64));
+        if x == 4 && mode == 1 { break; }
+        if x == 4 && mode == 2 { return std.Result::<i64, i64>::Ok(42); }
+        note(step(x, mode)?);
+    }
+    note(800);
+    return std.Result::<i64, i64>::Ok(0);
+}
+fn result(r: std.Result<i64, i64>) {
+    note(match (r) { std.Result::Ok(v) => v, std.Result::Err(e) => -e });
+}
+
+fn each(xs: &[i32]) { for x in xs { note(x as i64); } note(xs.len); }
+fn pairs(xs: &[i32]) { for x in xs { for y in xs { note((x * 10 + y) as i64); } } }
+fn names(xs: &[i32]) { for xs in xs { let x = xs + 1; note(x as i64); } for x in xs { let xs = x * 2; note(xs as i64); } }
+fn floats(xs: &[f64]) { for x in xs { if x == 0.5 { note(2); } else if x == -1.25 { note(-5); } else { note(0); } } }
+fn bytes(xs: &[u8]) { for x in xs { note(x as i64); } }
+fn texts(xs: &[str]) { for x in xs { note(x.len); } }
+fn points(xs: &[Point]) { for p in xs { note(p.n as i64); note(p.tag.len); } }
+fn tuples(xs: &[(i32, i64)]) { for p in xs { note((p.0 as i64) + p.1); } }
+fn rows(xs: &[[i32; 2]]) { for row in xs { for x in row { note(x as i64); } } }
+
+// 走査を抜けた後は、同じスライスを変更できる。
+fn shift(xs: &mut [i32]) {
+    let mut last = 0;
+    for x in xs { last = x; if x == 3 { break; } }
+    xs[0] = last;
+    for x in xs { note(x as i64); }
+}
+
+#[export] fn normal_case() {
+    let a: [i32; 5] = [1, 2, 3, 4, 5];
+    for mode in 0..4 {
+        result(over_array(a, mode));
+        result(over_slice(&a, mode));
+    }
+}
+
+#[export] fn value_case() {
+    let mut a: [i32; 5] = [1, 2, 3, 4, 5];
+    each(&a[2..2]);
+    each(&a[4..5]);
+    each(&a[1..4]);
+    pairs(&a[0..2]);
+    names(&a[0..2]);
+    let f: [f64; 2] = [0.5, -1.25];
+    floats(&f);
+    let b: [u8; 3] = [0, 255, 7];
+    bytes(&b);
+    let t: [str; 3] = ["ab", "", "cde"];
+    texts(&t);
+    let p: [Point; 2] = [Point { n: 6, tag: "x" }, Point { n: -7, tag: "yz" }];
+    points(&p);
+    let q: [(i32, i64); 2] = [(1, 10), (2, 20)];
+    tuples(&q);
+    let m: [[i32; 2]; 2] = [[1, 2], [3, 4]];
+    rows(&m);
+    let r = Row { cells: [10, 20, 30], start: 5 };
+    note(r.total(&r.cells));
+    note(r.total(&r.cells[1..2]));
+    shift(&mut a);
+}
+
+// 2番目の要素5は範囲外なので、後始末を残したまま停止する。
+#[export] fn stop_case() {
+    let a: [i32; 2] = [1, 5];
+    inside(&a);
+}
+fn inside(xs: &[i32]) {
+    for x in xs {
+        defer note(300);
+        note(xs[x] as i64);
+    }
+    note(0);
+}
