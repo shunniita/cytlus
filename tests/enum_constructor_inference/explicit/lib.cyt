@@ -1,0 +1,3 @@
+pub enum Choice<T> { Left(T), Right(std.Option<T>) }
+
+pub fn right(value: i32) -> Choice<i32> { return Choice::<i32>::Right(std.Option::<i32>::Some(value)); }
