@@ -73,18 +73,6 @@ pub(super) fn resolve_omitted(
     None
 }
 
-/// 省略した構築子の、型引数によらない誤りだけを調べます。
-pub(in crate::semantic) fn check_omitted_variant(
-    type_name: &TypeSyntax,
-    variant: &Identifier,
-    supplied: usize,
-    cx: &mut TypingContext<'_>,
-) {
-    if let Some(declaration) = omitted_enum(type_name, cx.globals) {
-        check_variant(declaration, variant, supplied, cx);
-    }
-}
-
 fn check_variant(
     declaration: &TypeDeclarationInfo,
     variant: &Identifier,

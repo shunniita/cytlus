@@ -4733,16 +4733,6 @@ fn check_independent_calls_in(argument: &Expression, cx: &mut TypingContext<'_>)
             BodyNode::Expression(literal @ Expression::FunctionLiteral { .. }) => {
                 super::closure_typing::type_literal(literal, cx);
             }
-            BodyNode::Expression(Expression::Constructor {
-                type_name,
-                variant,
-                arguments,
-                ..
-            }) => {
-                let supplied = arguments.len();
-                super::tagged_unions::check_omitted_variant(type_name, variant, supplied, cx);
-                return true;
-            }
             BodyNode::Expression(Expression::LetIn {
                 name, value, body, ..
             }) => {

@@ -573,6 +573,18 @@ fn inference_uses_the_other_arguments_only() {
     let inner = "fn g<T: Copy>(y: T) -> T { return same(std.Option$::Some(y), y); } fn main() { let r = g(1u8); let s = g(2i64); }";
     same_as_explicit(&format!("{GENERICS}{inner}"), "::<T>").unwrap();
 
+    // 配列の中や、個数を誤った呼び出しの実引数は、明示した場合も調べない。
+    for body in [
+        "id([std.Option$::Unknown()])",
+        "id([std.Option$::Some(1, 2)])",
+        "id(if true { [std.Option$::Some(zz)] } else { [std.Option$::None()] })",
+        "id(std.Option$::Unknown(), 1)",
+        "id::<u8, u8>(std.Option$::Unknown())",
+    ] {
+        let template = format!("{GENERICS}fn main() {{ let r = {body}; }}");
+        same_as_explicit(&template, "::<u8>").unwrap_err();
+    }
+
     let id = (
         "cannot infer type argument `T` of `id`; write them explicitly as `id::<...>`",
         "id",
