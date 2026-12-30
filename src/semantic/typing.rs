@@ -112,6 +112,9 @@ pub(crate) enum Expectation<'a> {
     /// 途中の検査で、後からやり直します。値は `AnyValue` と同じに検査しますが、ここに型を書いても
     /// 直らないので、型を求める診断は重ねません。
     Failed,
+    /// 型の決まらない構築子の実引数。独立した誤りだけを調べるので、リテラルを既定型へ落とさず、
+    /// 型を求める診断も出しません。
+    Undetermined,
     /// 式文の位置。代入を許し、結果を捨てます。
     Statement,
 }
@@ -3216,10 +3219,14 @@ fn resolve_typed_value(
 ) -> Option<ResolvedType> {
     let target = match expectation {
         Expectation::Value(ty) => Some(ty),
-        Expectation::AnyValue | Expectation::Failed | Expectation::Statement => None,
+        Expectation::AnyValue
+        | Expectation::Failed
+        | Expectation::Undetermined
+        | Expectation::Statement => None,
     };
     match result {
         TypeResult::Known(ty) => Some(ty),
+        _ if matches!(expectation, Expectation::Undetermined) => None,
         other => finalize_operand(other, target, cx),
     }
 }
@@ -3248,18 +3255,6 @@ pub(super) fn check_without_array_context(expression: &Expression, cx: &mut Typi
         }
     } else {
         resolve_value(expression, Expectation::Failed, cx);
-    }
-}
-
-/// 型の決まらない構築子に渡した実引数から、独立した誤りだけを示します。
-pub(super) fn check_undetermined_arguments(arguments: &[Expression], cx: &mut TypingContext<'_>) {
-    for argument in arguments {
-        if call_inference::needs_array_context(argument) {
-            check_independent_calls(std::slice::from_ref(argument), cx);
-        } else {
-            // 既定の `i32` へ確定させると、決まらない型に由来する値域の診断が重なる。
-            type_expression(argument, Expectation::Failed, cx);
-        }
     }
 }
 
@@ -7091,6 +7086,7 @@ pub(super) fn type_tuple_assignment(
 fn without_element_type(expectation: Expectation<'_>) -> Expectation<'static> {
     match expectation {
         Expectation::Failed => Expectation::Failed,
+        Expectation::Undetermined => Expectation::Undetermined,
         Expectation::Value(ty) if ty.contains_unknown() => Expectation::Failed,
         _ => Expectation::AnyValue,
     }
@@ -7217,7 +7213,8 @@ fn type_array_literal(
                     .push(c_int_position_diagnostic(kind.cytlus_name(), value.span()));
             }
         }
-        if cx.diagnostics.len() != errors_before {
+        if cx.diagnostics.len() != errors_before || matches!(expectation, Expectation::Undetermined)
+        {
             return TypeResult::Poisoned;
         }
         report_unsupported(cx, "an array literal without a type annotation", literal);

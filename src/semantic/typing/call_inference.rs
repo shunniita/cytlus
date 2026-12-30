@@ -1,6 +1,6 @@
 use super::{
     BytesArgument, Expectation, StrBytesArgument, TypeResult, TypingContext, borrowed_type,
-    check_independent_calls, known_type, report_missing_reference, slice_parts,
+    check_independent_calls, known_type, report_missing_reference, resolve_value, slice_parts,
     type_bytes_argument, type_expression, type_str_bytes_argument,
 };
 use crate::ast::Expression;
@@ -208,7 +208,7 @@ fn contains_parameter(ty: &ResolvedType, index: usize, globals: &ResolvedGlobals
         .any(|ty| contains_parameter(ty, index, globals))
 }
 
-pub(super) fn needs_array_context(arg: &Expression) -> bool {
+fn needs_array_context(arg: &Expression) -> bool {
     any_result(arg, &|result| {
         matches!(result, Expression::ArrayLiteral { .. })
     })
@@ -447,11 +447,13 @@ impl Argument<'_> {
             }
             Self::NeedsExpected => {
                 let before = Checkpoint::at(cx);
-                independent(arg, cx);
+                check_undetermined(arg, cx);
                 (before != Checkpoint::at(cx)).then_some(Outcome::Uncertain)
             }
             Self::BorrowsOmitted(amp) => {
-                independent(arg, cx);
+                if let Expression::ReferenceArgument { place, .. } = arg {
+                    check_undetermined(place, cx);
+                }
                 super::report_not_a_place(amp, cx);
                 Some(Outcome::Uncertain)
             }
@@ -527,6 +529,15 @@ fn check_branch_mismatch(
     crate::semantic::tagged_unions::unify_branch_types(&results, Expectation::Value(&expected), cx);
 }
 
+/// 型引数が決まらなかった呼び出しの実引数から、独立した誤りだけを示します。
+fn check_undetermined(arg: &Expression, cx: &mut TypingContext<'_>) {
+    if yields_omitted(arg, cx.globals) {
+        resolve_value(arg, Expectation::Undetermined, cx);
+    } else {
+        check_independent_calls(std::slice::from_ref(arg), cx);
+    }
+}
+
 fn check_missing_reference(
     arg: &Expression,
     supply: Option<&ResolvedType>,
@@ -534,7 +545,7 @@ fn check_missing_reference(
 ) -> Outcome {
     let before = Checkpoint::at(cx);
     if supply.is_none() && needs_expected_type(arg, cx.globals) {
-        check_independent_calls(std::slice::from_ref(arg), cx);
+        check_undetermined(arg, cx);
         if before != Checkpoint::at(cx) {
             return Outcome::Uncertain;
         }

@@ -61,7 +61,7 @@ pub(super) fn resolve_omitted(
                 type_name.span(),
             );
         }
-        Expectation::Value(_) | Expectation::Failed => {
+        Expectation::Value(_) | Expectation::Failed | Expectation::Undetermined => {
             check_variant(declaration, variant, supplied, cx);
         }
         Expectation::AnyValue | Expectation::Statement => {

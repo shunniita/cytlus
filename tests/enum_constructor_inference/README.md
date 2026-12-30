@@ -41,5 +41,6 @@ python3 tests/enum_constructor_inference/matrix.py --generated <その作業フ�
 | 組 | 確かめること |
 |---|---|
 | `explicit` | 型引数を明示した構築子の結果。構築子は、すべて期待型のある位置に置く。省略した場合の生成 C を比べる基準になる |
+| `omitted` | 型引数を書かずに書いたプログラムの結果。推論の後に型が決まる実引数、入れ子、評価の順序、停止を含む |
 
 組の `expectations.json` は言語仕様から手で求めた。変えたときは、`runtime.py` に固定したハッシュも更新する。

@@ -203,7 +203,9 @@ fn an_undetermined_constructor_reports_one_cause() {
         "std.Option::Some([1, 2])",
         "std.Option::Some(3000000000)",
         "std.Option::Some(if true { [1] } else { [2] })",
-        "std.Option::Some((std.Option::None(), 1))",
+        "std.Option::Some((std.Option::None(), 4000000000))",
+        "std.Option::Some(if true { 4000000000 } else { 2 })",
+        "std.Option::Some(match (1) { 1 => 4000000000, _ => 2 })",
         "std.Option::Some([std.Option::None()])",
         "1 + std.Option::Some(1)",
         "std.Option::Some(1) as i32",
@@ -254,6 +256,15 @@ fn an_undetermined_constructor_reports_one_cause() {
         (
             "std.Option::Some([std.Result::Ok(1, 2)])",
             ("`Result::Ok` takes 1 argument(s) but 2 were supplied", "Ok"),
+        ),
+        ("std.Option::Some([zz])", ("undefined variable `zz`", "zz")),
+        (
+            "std.Option::Some(if true { [1] } else { [zz] })",
+            ("undefined variable `zz`", "zz"),
+        ),
+        (
+            "std.Option::Some(if true { 1i64 } else { false })",
+            ("expected `i64`, found `bool`", "false"),
         ),
     ] {
         expect(
@@ -452,7 +463,7 @@ const GENERICS: &str = "fn id<T>(x: T) -> T { return x; } fn same<T: Copy>(x: st
 #[test]
 fn inference_uses_the_other_arguments_only() {
     type Diagnostics<'a> = &'a [(&'a str, &'a str)];
-    let cases: [(&str, &str, Diagnostics); 19] = [
+    let cases: [(&str, &str, Diagnostics); 21] = [
         ("same(std.Option$::None(), 1u8)", "::<u8>", &[]),
         ("same(std.Option$::Some(3), 1u8)", "::<u8>", &[]),
         ("same::<u8>(std.Option$::Some(3), 1)", "::<u8>", &[]),
@@ -523,6 +534,17 @@ fn inference_uses_the_other_arguments_only() {
             "id(std.Option$::Unknown())",
             "::<u8>",
             &[("enum `Option` has no variant `Unknown`", "Unknown")],
+        ),
+        // 型引数が決まらなくても、実引数の独立した誤りは示す。
+        (
+            "id(std.Option$::Some(zz))",
+            "::<u8>",
+            &[("undefined variable `zz`", "zz")],
+        ),
+        (
+            "id(if true { std.Option$::Some(zz) } else { std.Option$::None() })",
+            "::<u8>",
+            &[("undefined variable `zz`", "zz")],
         ),
         ("id::<Missing>(std.Option$::None())", "::<u8>", &[MISSING]),
         (
@@ -668,6 +690,8 @@ fn borrowed_constructors_report_what_explicit_ones_do() {
                 "f(&if true { std.Option$::None() } else { std.Option$::Some(3) }, 1u8);",
                 "g(&std.Option$::None());",
                 "g(&std.Option$::Unknown());",
+                "g(&std.Option$::Some(zz));",
+                "g(std.Option$::Some(zz));",
                 "g(std.Option$::None());",
                 "g(std.Option$::Unknown());",
                 "gm(&mut std.Option$::None());",

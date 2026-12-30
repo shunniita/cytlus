@@ -177,7 +177,9 @@ pub(super) fn type_constructor(
         let resolved =
             omitted::resolve_omitted(declaration, type_name, variant, supplied, expectation, cx);
         if resolved.is_none() {
-            super::typing::check_undetermined_arguments(arguments, cx);
+            for argument in arguments {
+                resolve_value(argument, Expectation::Undetermined, cx);
+            }
             return TypeResult::Poisoned;
         }
         resolved
