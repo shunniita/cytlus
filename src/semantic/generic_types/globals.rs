@@ -243,7 +243,11 @@ pub(in crate::semantic) fn check_globals(
                         validate_abi_type(
                             ty,
                             FunctionAbi::Callback,
-                            is_return,
+                            if is_return {
+                                SignatureSlot::Return
+                            } else {
+                                SignatureSlot::Parameter
+                            },
                             syntax.span(),
                             abi_metadata(ty, program, declarations, instances),
                             &kinds,
@@ -277,7 +281,7 @@ pub(in crate::semantic) fn check_globals(
                 validate_abi_type(
                     &ty,
                     abi,
-                    false,
+                    SignatureSlot::of_parameter(passing),
                     syntax.span(),
                     abi_metadata(&ty, program, declarations, instances),
                     &kinds,
@@ -320,7 +324,7 @@ pub(in crate::semantic) fn check_globals(
                 validate_abi_type(
                     &result,
                     abi,
-                    true,
+                    SignatureSlot::Return,
                     span,
                     abi_metadata(&result, program, declarations, instances),
                     &kinds,

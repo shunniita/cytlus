@@ -5,11 +5,13 @@
 use crate::ast::{
     Expression, FunctionDef, Identifier, LengthOf, Mutability, Parameter, Program, Statement,
 };
-use crate::diagnostic::Span;
+use crate::diagnostic::{Diagnostic, Span};
 use crate::semantic::FunctionAbi;
 use crate::semantic::extern_buffers::split_extern_parameters;
 
 use crate::token::{Token, TokenType};
+use crate::types::ParameterPassing;
+use crate::validated::ValidatedProgram;
 
 #[cfg(test)]
 mod tests;
@@ -22,6 +24,25 @@ pub(crate) fn bind_lengths(program: &mut Program) {
             bind_function(function);
         }
     }
+}
+
+/// C から受け取る入口をまだ出力できない、公開関数の仮引数です。
+pub(crate) fn unsupported_parameters(validated: &ValidatedProgram<'_>) -> Vec<Diagnostic> {
+    validated
+        .defined_functions()
+        .filter(|(_, function)| function.export.is_some())
+        .flat_map(|(id, function)| {
+            let signature = validated.function_signature(id);
+            function.params.iter().zip(&signature.params)
+        })
+        .filter(|(_, parameter)| parameter.passing != ParameterPassing::Value)
+        .map(|(parameter, _)| {
+            Diagnostic::new(
+                "`#[export]` functions cannot receive this parameter type yet",
+                parameter.param_type.span(),
+            )
+        })
+        .collect()
 }
 
 fn bind_function(function: &mut FunctionDef) {

@@ -132,20 +132,10 @@ fn pass_through(input: {ty}) -> {ty} {{
 }
 
 #[test]
-fn c_int_references_are_rejected_in_exports_and_boundary_returns() {
+fn c_int_references_are_rejected_in_boundary_returns() {
     for profile in PROFILES {
         for (ty, _) in C_INT_TYPES {
             for access in ["&", "&mut "] {
-                let source = format!("#[export] fn inspect(p: {access}{ty}) {{}}");
-                assert_eq!(
-                    compile(&source, profile).unwrap_err(),
-                    [Diagnostic::new(
-                        "references cannot be used at the external C boundary",
-                        at(&source, "&"),
-                    )],
-                    "{source}"
-                );
-
                 let source = format!("extern \"C\" fn inspect() -> {access}{ty};");
                 assert_eq!(
                     compile(&source, profile).unwrap_err(),

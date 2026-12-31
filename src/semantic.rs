@@ -2363,6 +2363,15 @@ pub(crate) enum SignatureSlot {
     ReferenceTarget,
 }
 
+impl SignatureSlot {
+    fn of_parameter(passing: ParameterPassing) -> Self {
+        match passing {
+            ParameterPassing::Value => Self::Parameter,
+            ParameterPassing::Reference(_) => Self::ReferenceTarget,
+        }
+    }
+}
+
 /// 宣言のABIから型の位置を決めます。通常とジェネリクスの両方のシグネチャ解決がこれを使います。
 pub(crate) fn signature_type_position(
     abi: Option<FunctionAbi>,
@@ -2377,13 +2386,12 @@ pub(crate) fn signature_type_position(
             Some(FunctionAbi::External | FunctionAbi::Exported | FunctionAbi::Callback),
             SignatureSlot::Return,
         ) => TypePosition::BoundaryReturn,
-        (Some(FunctionAbi::External), SignatureSlot::ReferenceTarget) => {
+        (Some(FunctionAbi::External | FunctionAbi::Exported), SignatureSlot::ReferenceTarget) => {
             TypePosition::ExternReferenceTarget
         }
-        (
-            Some(FunctionAbi::Exported | FunctionAbi::Callback) | None,
-            SignatureSlot::ReferenceTarget,
-        ) => TypePosition::ReferenceTarget,
+        (Some(FunctionAbi::Callback) | None, SignatureSlot::ReferenceTarget) => {
+            TypePosition::ReferenceTarget
+        }
         (None, SignatureSlot::Parameter) => TypePosition::Parameter,
         (None, SignatureSlot::Return) => TypePosition::ReturnType,
     }
@@ -2990,7 +2998,7 @@ fn parameter_type_syntax_with<'a>(
             ParameterPassing::Reference(ReferenceAccess::Mutable),
         ));
     }
-    let external_reference = abi == Some(FunctionAbi::External)
+    let external_reference = matches!(abi, Some(FunctionAbi::External | FunctionAbi::Exported))
         && (slice
             || matches!(
                 &**referent,
@@ -3181,7 +3189,8 @@ fn resolve_globals(
                     c_callbacks::check_type(syntax, ty, |syntax, ty, is_return, passing, diagnostics| {
                         let invalid_storage = move_kinds.check_aggregate_storage(syntax, ty, diagnostics);
                         if !invalid_storage && passing == ParameterPassing::Value {
-                            validate_abi_type(ty, FunctionAbi::Callback, is_return, syntax.span(), raw.abi_metadata(ty), &move_kinds, diagnostics);
+                            let slot = if is_return { SignatureSlot::Return } else { SignatureSlot::Parameter };
+                            validate_abi_type(ty, FunctionAbi::Callback, slot, syntax.span(), raw.abi_metadata(ty), &move_kinds, diagnostics);
                         }
                     }, diagnostics);
                     if is_pub
@@ -3199,7 +3208,7 @@ fn resolve_globals(
                     if let Some(kind) = signature.abi_kind.filter(|kind| {
                         !invalid_storage && signature.callback_data[index].is_none() && !(*kind == FunctionAbi::Callback && parameter.passing != ParameterPassing::Value)
                     }) {
-                        validate_abi_type(ty, kind, false, syntax.span(), raw.abi_metadata(ty), &move_kinds, diagnostics);
+                        validate_abi_type(ty, kind, SignatureSlot::of_parameter(parameter.passing), syntax.span(), raw.abi_metadata(ty), &move_kinds, diagnostics);
                     }
                     if let Some(name) = pattern.binding_name() {
                         declarations.register(name.token.span, ty.clone());
@@ -3238,7 +3247,7 @@ fn resolve_globals(
                 validate_abi_type(
                     &return_type,
                     kind,
-                    true,
+                    SignatureSlot::Return,
                     signature
                         .return_type
                         .as_ref()
@@ -3639,33 +3648,32 @@ impl RawGlobalIndex {
 fn validate_abi_type(
     ty: &ResolvedType,
     kind: FunctionAbi,
-    is_return: bool,
+    slot: SignatureSlot,
     span: Span,
     metadata: AbiTypeMetadata<'_>,
     move_kinds: &moves::MoveKinds,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    if kind == FunctionAbi::External && matches!(ty, ResolvedType::OpaqueHandle(_)) {
-        return;
-    }
-    if kind == FunctionAbi::External && !is_return {
-        match ty {
-            ResolvedType::CCallback { .. } => return,
-            ResolvedType::Slice { element, .. } => {
-                if !matches!(
-                    element.as_ref(),
-                    ResolvedType::Int { .. } | ResolvedType::CInt(CIntKind::Char)
-                ) {
-                    diagnostics.push(Diagnostic::new(
-                        "external C slice elements must be fixed-width integers or `c_char`",
-                        span,
-                    ));
-                }
-                return;
-            }
-            ResolvedType::Str => return,
-            _ => {}
+    let external = kind == FunctionAbi::External;
+    let is_return = slot == SignatureSlot::Return;
+    match ty {
+        ResolvedType::OpaqueHandle(_) if external || slot == SignatureSlot::ReferenceTarget => {
+            return;
         }
+        ResolvedType::Slice { element, .. } => {
+            if !matches!(
+                element.as_ref(),
+                ResolvedType::Int { .. } | ResolvedType::CInt(CIntKind::Char)
+            ) {
+                diagnostics.push(Diagnostic::new(
+                    "external C slice elements must be fixed-width integers or `c_char`",
+                    span,
+                ));
+            }
+            return;
+        }
+        ResolvedType::CCallback { .. } | ResolvedType::Str if external && !is_return => return,
+        _ => {}
     }
     let kind = kind.label();
     if metadata.generic {
@@ -6544,7 +6552,7 @@ mod tests {
             (
                 Some(FunctionAbi::Exported),
                 SignatureSlot::ReferenceTarget,
-                TypePosition::ReferenceTarget,
+                TypePosition::ExternReferenceTarget,
             ),
             (None, SignatureSlot::Parameter, TypePosition::Parameter),
             (None, SignatureSlot::Return, TypePosition::ReturnType),
@@ -10488,16 +10496,10 @@ mod tests {
         for prefix in ["", "struct Marker<T> {} "] {
             for (body, expected, site, length) in [
                 (
-                    "#[export] fn read(value: &Handle) {}",
-                    "references cannot be used at the external C boundary",
-                    "&Handle",
-                    1,
-                ),
-                (
-                    "#[export] fn write(value: &mut Handle) {}",
-                    "references cannot be used at the external C boundary",
-                    "&mut Handle",
-                    1,
+                    "#[export] fn read(value: &Handle, owned: Handle) {}",
+                    "move types cannot be used in exported function types at the external C boundary",
+                    "Handle",
+                    6,
                 ),
                 (
                     "extern \"C\" fn consume(value: Handle); extern \"C\" fn read(value: &Handle, n: i32); fn dispose(value: Handle) -> i32 { consume(value); return 0; } fn relay(value: Handle) { read(&value, dispose(value)); }",

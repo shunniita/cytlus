@@ -202,16 +202,6 @@ fn cli_keeps_type_move_storage_and_external_abi_rejections() {
             "array element types cannot contain move types",
         ),
         (
-            "export-reference",
-            r#"extern "C" type A; #[export] fn take(value: &A) {}"#,
-            "references cannot be used at the external C boundary",
-        ),
-        (
-            "export-mutable-reference",
-            r#"extern "C" type A; #[export] fn take(value: &mut A) {}"#,
-            "references cannot be used at the external C boundary",
-        ),
-        (
             "extern-reference-return",
             r#"extern "C" type A; extern "C" fn acquire() -> &A;"#,
             "reference types are only allowed as function parameter types",

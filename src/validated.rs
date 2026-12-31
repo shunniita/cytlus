@@ -1009,6 +1009,13 @@ pub(crate) fn analyze_program_with_sources<'a>(
             Vec::new(),
         )
     };
+    assert!(
+        program.functions.iter().all(|function| function
+            .params
+            .iter()
+            .all(|parameter| parameter.length_of.is_none())),
+        "length parameters of exports are bound before the analysis or rejected by it"
+    );
     let functions = program
         .functions
         .iter()
