@@ -72,9 +72,11 @@ impl Fixtures {
             let mut files = vec![("main.cyt", entry.as_str())];
             files.extend(declarations.as_deref().map(|text| ("array.cyt", text)));
             files.extend(library.as_deref().map(|text| ("lib.cyt", text)));
-            let c = compile_both(&run.join("compilation").join(name), &files, profile)
+            let compilation = run.join("compilation").join(name);
+            let c = compile_both(&compilation, &files, profile)
                 .unwrap_or_else(|(_, rendered)| panic!("{suite} {name}: {rendered}"));
             std::fs::write(run.join(format!("{name}.c")), c).unwrap();
+            std::fs::copy(compilation.join("out.h"), run.join(format!("{name}.h"))).unwrap();
         }
         let output = run.join("execution");
         self.python(
