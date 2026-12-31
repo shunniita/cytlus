@@ -1,6 +1,6 @@
 # 型引数付きstructとenum
 
-structとenumには1個以上の型仮引数を宣言できます。型の位置は`Pair<i32, bool>`、値の構築は`Pair::<i32, bool> { ... }`と書きます。型引数はすべて明示し、期待型やpayloadからは推論しません。型引数の順序と、fieldに使わない引数も型同一性の一部です。
+structとenumには1個以上の型仮引数を宣言できます。型の位置は`Pair<i32, bool>`、値の構築は`Pair::<i32, bool> { ... }`と書きます。enumの値は、型が決まっている場所なら`Maybe::Some(1)`のように[型引数を省略して作れます](#構築での型引数の省略)。structの値を作るときは、型引数をすべて書きます。型引数の順序と、fieldに使わない引数も型同一性の一部です。
 
 以下のCytlusコードブロックはすべて完全な入力ファイルです。[文書テスト](../tests/generic_types/docs.py)が本文から抽出し、受理例の生成Cをgccとclangで実行します。リポジトリのrootで`cargo build`、`python -B tests/generic_types/docs.py`を実行してください。拒否例はCを出力せず、[固定oracle](../tests/generic_types/examples.json)のファイル・行・列と診断理由に一致する必要があります。
 
@@ -32,6 +32,95 @@ fn main() -> i32 {
 ```
 
 終了値は`7 + 35 + 0 = 42`です。`Pair<i32, bool>`と`Pair<bool, i32>`、`Maybe<i32>`と`Maybe<bool>`はそれぞれ別の型で、暗黙に変換できません。
+
+## 構築での型引数の省略
+
+enumの値を作る場所で型が決まっていれば、型引数を書かずに`std.Result::Ok(x)`や`std.Option::None()`と書けます。型は、戻り値の型、変数の型注釈、関数の仮引数、構造体のフィールドなどから決まります。使える場所は、配列リテラル`[1, 2]`を書ける場所と同じです。同梱の`std.Option`と`std.Result`、利用者が定義したenum、importしたモジュールの公開enumのどれにも使えます。
+
+<!-- gt-example: omitted_return -->
+```cytlus
+enum ParseError { Empty, TooLarge(i32) }
+fn parse(n: i32) -> std.Result<u8, ParseError> {
+    if n == 0 { return std.Result::Err(ParseError::Empty()); }
+    if n > 255 { return std.Result::Err(ParseError::TooLarge(n)); }
+    return std.Result::Ok(n as u8);
+}
+fn main() -> i32 {
+    return match (parse(9)) {
+        std.Result::Ok(x) => x as i32,
+        std.Result::Err(_) => 0,
+    };
+}
+```
+
+終了値は9です。`match`や`if`の枝、`let ... in`の本体にも、外側で決まった型が伝わります。次の例の終了値は`5 + 1 = 6`です。
+
+<!-- gt-example: omitted_match -->
+```cytlus
+fn half(n: i32) -> std.Option<i32> {
+    return match (n % 2) {
+        0 => std.Option::Some(n / 2),
+        _ => std.Option::None(),
+    };
+}
+fn main() -> i32 { return std.unwrap_or(half(10), 0) + std.unwrap_or(half(11), 1); }
+```
+
+型注釈のある変数の初期値と、変数への代入でも省略できます。実引数は、決まった型で検査します。次の`200`は`u8`になり、終了値は202です。
+
+<!-- gt-example: omitted_let -->
+```cytlus
+fn main() -> i32 {
+    let limit: std.Option<u8> = std.Option::Some(200);
+    let mut last: std.Option<u8> = std.Option::None();
+    last = std.Option::Some(2);
+    return (std.unwrap_or(limit, 0) as i32) + (std.unwrap_or(last, 0) as i32);
+}
+```
+
+入れ子の内側でも省略できます。終了値は39です。
+
+<!-- gt-example: omitted_nested -->
+```cytlus
+fn find(key: i32) -> std.Result<std.Option<i32>, i32> {
+    if key < 0 { return std.Result::Err(2); }
+    return std.Result::Ok(if key == 0 { std.Option::Some(39) } else { std.Option::None() });
+}
+fn main() -> i32 {
+    return match (find(0)) {
+        std.Result::Ok(std.Option::Some(n)) => n,
+        std.Result::Ok(std.Option::None()) => 1,
+        std.Result::Err(code) => code,
+    };
+}
+```
+
+利用者が定義したenumの例です。フィールドの型から型引数が決まり、終了値は43です。
+
+<!-- gt-example: omitted_user -->
+```cytlus
+enum Maybe<T> { None, Some(T) }
+struct Slot { value: Maybe<i32> }
+fn read(slot: Slot) -> i32 {
+    return match (slot.value) { Maybe::Some(n) => n, Maybe::None() => 3 };
+}
+fn main() -> i32 {
+    let slots: [Slot; 2] = [Slot { value: Maybe::Some(4) }, Slot { value: Maybe::None() }];
+    return read(slots[0]) * 10 + read(slots[1]);
+}
+```
+
+汎用関数に渡した場合は、ほかの実引数か明示した型引数から関数の型引数が決まれば、その型を使います。省略した構築自体は、関数の型引数の推論に使いません。次の例では`limit`から`T = u8`と決まり、終了値は7です。
+
+<!-- gt-example: omitted_inference -->
+```cytlus
+fn main() -> i32 {
+    let limit: u8 = 7;
+    return std.unwrap_or(std.Option::None(), limit) as i32;
+}
+```
+
+型引数は、全部省略するか、全部書きます。`Maybe::<i32>::Some(1)`のように書いた場合は、書いた型引数を使います。型が決まらない場所では、[型引数か型注釈が必要です](#主要な拒否例)。
 
 ## module
 
@@ -134,7 +223,7 @@ fn main() -> i32 {
 
 ## 主要な拒否例
 
-型引数を省略した構築は、payloadから推論しません。
+型が決まらない場所では、enumの型引数を省略できません。payloadからは推論しないので、`let value: Maybe<i32>`のように型注釈を付けるか、`Maybe::<i32>::Some(1)`と書いてください。
 
 <!-- gt-example: omitted -->
 ```cytlus

@@ -34,7 +34,7 @@ fn one(source: &str) -> (String, String) {
 }
 
 /// 期待型のある位置とない位置。`@` に配列リテラルを置きます。
-const POSITIONS: [(&str, bool); 28] = [
+pub(super) const POSITIONS: [(&str, bool); 28] = [
     ("fn main() { let a: [i32; 2] = @; }", true),
     ("fn main() { let a: [i32; 2] = (@); }", true),
     ("fn main() { let mut a: [i32; 2] = [1, 2]; a = @; }", true),

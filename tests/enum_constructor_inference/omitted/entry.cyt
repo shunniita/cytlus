@@ -1,0 +1,78 @@
+extern "C" fn note(value: i64);
+
+enum ParseError { Empty, TooLarge(i32) }
+enum Step<T> { Stay, Move(T, T) }
+
+fn seen(value: i32) -> i32 { note(value as i64); return value; }
+
+fn parse(n: i32) -> std.Result<u8, ParseError> {
+    if n == 0 { return std.Result::Err(ParseError::Empty()); }
+    if n > 255 { return std.Result::Err(ParseError::TooLarge(n)); }
+    return std.Result::Ok(n as u8);
+}
+fn total(a: i32, b: i32) -> std.Result<i32, ParseError> {
+    return std.Result::Ok(parse(a)? as i32 + parse(b)? as i32);
+}
+fn code(result: std.Result<i32, ParseError>) -> i64 {
+    return match (result) {
+        std.Result::Ok(sum) => sum as i64,
+        std.Result::Err(ParseError::Empty()) => -1,
+        std.Result::Err(ParseError::TooLarge(n)) => -(n as i64),
+    };
+}
+fn half(n: i32) -> std.Option<i32> {
+    return match (n % 2) {
+        0 => std.Option::Some(n / 2),
+        _ => std.Option::None(),
+    };
+}
+
+fn or<T: Copy>(value: std.Option<T>, fallback: T) -> T {
+    return match (value) { std.Option::Some(v) => v, std.Option::None() => fallback };
+}
+fn walk<T: Copy + Add>(step: Step<T>, start: T) -> T {
+    return match (step) { Step::Stay() => start, Step::Move(a, b) => start + a + b };
+}
+fn deep<T: Copy>(value: std.Option<std.Result<T, T>>, fallback: T) -> T {
+    return match (value) {
+        std.Option::Some(std.Result::Ok(v)) => v,
+        std.Option::Some(std.Result::Err(v)) => v,
+        std.Option::None() => fallback,
+    };
+}
+fn first<T: Copy>(value: T) -> T { return or(std.Option::None(), value); }
+fn wrapped<T: Copy>(value: T) -> std.Option<std.Option<T>> { return std.Option::Some(std.Option::Some(value)); }
+
+#[export] fn normal_case() {
+    note(code(total(200, 50)));
+    note(code(total(1, 0)));
+    note(code(total(1, 300)));
+    note(or(half(10), -7) as i64);
+    note(or(half(11), -7) as i64);
+
+    // ほかの実引数だけから、関数の型引数が決まる。
+    note(or(std.Option::None(), 3u8) as i64);
+    note(or(std.Option::Some(250), 3u8) as i64);
+    note(or(if or(half(4), 0) == 2 { std.Option::None() } else { std.Option::Some(6) }, 1i64));
+    note(or(match (half(3)) { std.Option::Some(_) => std.Option::None(), std.Option::None() => std.Option::Some(seen(8) as i64) }, 1i64));
+    note(or::<i32>(std.Option::Some(seen(9)), seen(10)) as i64);
+    note(walk(Step::Stay(), 4) as i64);
+    note(walk(Step::Move(seen(1), seen(2)), seen(3)) as i64);
+    note(deep(std.Option::Some(std.Result::Err(5)), 1u8) as i64);
+    note(deep(std.Option::None(), 1i64));
+    note(first(7) as i64);
+    note(first(9u8) as i64);
+    note(or(or(wrapped(11), std.Option::None()), 0) as i64);
+
+    let mut slots: [std.Option<i32>; 4] = [std.Option::None(); 4];
+    slots[2] = std.Option::Some(6);
+    let mut sum = 0;
+    for slot in slots { sum += or(slot, 1); }
+    note(sum as i64);
+}
+
+// 省略した構築子の後の実引数で停止しても、評価の順序は変わらない。
+#[export] fn stop_case() {
+    let values: [i32; 2] = [1, 2];
+    note(or(std.Option::Some(seen(1)), values[seen(4)]) as i64);
+}

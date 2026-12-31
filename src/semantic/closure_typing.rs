@@ -337,6 +337,7 @@ pub(super) fn type_literal(expression: &Expression, cx: &mut TypingContext<'_>) 
 
 pub(super) fn type_callable_argument(
     argument: &Expression,
+    declared: &ResolvedType,
     cx: &mut TypingContext<'_>,
 ) -> Option<ResolvedType> {
     match argument {
@@ -351,12 +352,16 @@ pub(super) fn type_callable_argument(
                 .resolve(name, cx.diagnostics)
                 .filter(|ty| !ty.contains_unknown())
         }
-        _ => typing::operand_type(argument, None, cx),
+        _ => {
+            let supply = typing::yields_omitted(argument, cx.globals).then_some(declared);
+            typing::operand_type(argument, supply, cx)
+        }
     }
 }
 
 pub(super) fn check_untyped_storage(
     expression: &Expression,
+    expectation: typing::Expectation<'_>,
     cx: &mut TypingContext<'_>,
 ) -> Option<TypeResult> {
     let mut callable = false;
@@ -371,7 +376,7 @@ pub(super) fn check_untyped_storage(
         };
     });
     // 名前の出現だけで拒否せず、calleeと対応する仮引数の文脈を通常の型付けへ渡す
-    callable.then(|| typing::type_expression(expression, typing::Expectation::AnyValue, cx))
+    callable.then(|| typing::type_expression(expression, expectation, cx))
 }
 
 pub(super) fn type_indirect_call(

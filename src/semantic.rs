@@ -13,6 +13,8 @@ mod allocator;
 mod array_repeat;
 #[cfg(test)]
 mod array_repeat_tests;
+#[cfg(test)]
+mod enum_constructor_tests;
 mod owned_array;
 mod owned_string;
 pub(crate) use allocator::FixedSite;
@@ -2501,7 +2503,9 @@ struct TypeDeclarationInfo {
     module: ModuleId,
     name: String,
     public: bool,
-    generic: bool,
+    type_parameters: usize,
+    /// 列挙子の名前と実引数の個数。構造体では空。
+    variants: Vec<(String, usize)>,
 }
 
 /// 型を解決したあとのglobal表です。
@@ -4331,7 +4335,7 @@ fn resolve_let_type(
         if cx.globals.source_types.concrete_check {
             typing::check_without_array_context(value, cx);
         } else {
-            typing::resolve_value(value, typing::Expectation::AnyValue, cx);
+            typing::resolve_value(value, typing::Expectation::Failed, cx);
         }
         return annotation;
     }
@@ -4984,7 +4988,7 @@ fn check_returned_value(
         if cx.globals.source_types.concrete_check {
             typing::check_without_array_context(value, cx);
         } else {
-            typing::resolve_value(value, typing::Expectation::AnyValue, cx);
+            typing::resolve_value(value, typing::Expectation::Failed, cx);
         }
         return;
     }
@@ -5330,11 +5334,11 @@ fn analyze_statements<'a>(
                 if let Some(value) = return_value {
                     let mut cx = context(scopes, globals, names, out);
                     if deferred {
-                        let expectation = if return_type.contains_unknown() {
-                            typing::Expectation::AnyValue
-                        } else {
-                            typing::Expectation::Value(return_type)
-                        };
+                        let expectation = typing::hint_or_failed(
+                            value,
+                            (!return_type.contains_unknown()).then_some(return_type),
+                            globals,
+                        );
                         typing::resolve_value(value, expectation, &mut cx);
                     } else {
                         check_returned_value(value, return_type, &mut cx);

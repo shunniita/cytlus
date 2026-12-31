@@ -1,0 +1,10 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "5 -400 40 4084 5 -200 -2 5 67 9 0 1 2 12 -1 6 38 9 45 -4 2 6 -8 7 11 12 -2 3 40 -10 5 200 -1 33 1 6 30 27 27 9 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "5 -400 40 4084 5 -200 -2 5 67 9 0 1 2 12 -1 6 38 9 45 -4 2 6 -8 7 11 12 -2 3 40 -10 5 200 -1 33 1 6 30 27 27 9 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "1 4 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "1 4 ", "stderr": "freestanding-handler"}
+  }
+}

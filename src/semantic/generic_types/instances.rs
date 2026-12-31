@@ -43,6 +43,8 @@ pub(in crate::semantic) struct SourceTypeUses {
     pub(in crate::semantic) bundled_array: Option<ModuleId>,
     pub(in crate::semantic) formats: Option<crate::io_format::SharedFormats>,
     pub(in crate::semantic) entries: Vec<(Span, ResolvedType)>,
+    /// 型引数を省略した構築子が指す宣言。型は期待型から決まるので `entries` には入らない。
+    pub(in crate::semantic) omitted_enums: HashMap<Span, NamedTypeDeclId>,
     /// 型宣言に書かれた、型仮引数によらない型。汎用宣言は具体化されなくても含む。
     pub(in crate::semantic) declared: Vec<(Span, ResolvedType)>,
     /// `Copy` がないまま `array` の要素になり、診断済みの型仮引数。
@@ -776,6 +778,20 @@ impl<'d, 'p> Builder<'d, 'p> {
             self.resolve_symbolic(&ty, &scope.arguments(), diagnostics)
         });
         self.output.source_uses.record(site, ty);
+    }
+
+    /// 型引数を省略した構築子なら、指している宣言だけを記録します。
+    pub(super) fn record_omitted_enum(
+        &mut self,
+        syntax: &TypeSyntax,
+        scope: &FunctionTypeScope<'_>,
+    ) -> bool {
+        let omitted = self.declarations.omitted_enum(syntax, scope.module);
+        if let Some(id) = omitted {
+            let omitted_enums = &mut self.output.source_uses.omitted_enums;
+            omitted_enums.insert(syntax.span(), id);
+        }
+        omitted.is_some()
     }
 
     pub(super) fn reject_opaque_constructor(

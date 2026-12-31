@@ -53,7 +53,7 @@ Cytlus v0.4.0 では、実行時に長さを変えられる[所有配列](#所�
 | 飽和加減算 | ローカル検証済み | `saturating_add(250u8, 10)` の結果は `255u8`。固定幅整数8型の加減算に使え、定数式と実行時で同じ結果を返す。[上下限で止める飽和加減算](docs/LANGUAGE_SPEC.md#上下限で止める飽和加減算) |
 | `checked_add`、`checked_sub`、`checked_neg`、`checked_mul`、`checked_div`、`checked_rem` | 実装済み（正式承認は保留） | `import std;` なしで[加算](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う加算)、[減算と符号付き整数の符号反転](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う減算と符号反転)、[乗算](docs/LANGUAGE_SPEC.md#オーバーフローを値で扱う乗算)、[除算](docs/LANGUAGE_SPEC.md#検査付き除算)、[剰余](docs/LANGUAGE_SPEC.md#検査付き剰余)の結果を `Some(value)` または `None()` で受け取る |
 | タグ付きunionと網羅的match | ローカル統合検証済み・正式承認は保留 | 具体的なpayload、式/文match、所有と観察、module、defer。専用の実生成C32構成とWindowsでの統合検証に成功。[利用方法と制限](docs/TAGGED_UNIONS.md) |
-| 型引数付きstruct/enum | 実装済み、専用matrix検証済み | 明示型引数、具体化ごとのcopy/move、module・match・defer。専用32構成の832観測が成功。[利用方法と制限](docs/GENERIC_TYPES.md)と[統合検証・審査状態](.kiro/specs/generic-named-types/verification/task-9.md)を参照。正式承認は保留 |
+| 型引数付きstruct/enum | 実装済み、専用matrix検証済み | 明示型引数、enumの構築での型引数の省略、具体化ごとのcopy/move、module・match・defer。専用32構成の832観測が成功。[利用方法と制限](docs/GENERIC_TYPES.md)と[統合検証・審査状態](.kiro/specs/generic-named-types/verification/task-9.md)を参照。正式承認は保留 |
 | 汎用関数 | ローカル検証済み・正式承認は保留 | `first(40, 99)` のように実引数から型を推論させるか、`first::<i32>(40, 99)` のように全型引数を指定する。[利用方法と制限](docs/GENERIC_FUNCTIONS.md) |
 | matchのpattern | 実装・ローカル検証済み（正式承認は保留） | 入れ子のvariant、タプル、整数とboolのliteral、`_`、名前束縛、`\|` による候補。網羅していない値は反例で示す。[利用方法と制限](docs/TAGGED_UNIONS.md#matchのpattern) |
 | トレイト | 実装済み | 汎用関数に境界を付け、`Score::<T>::score(value)` で具体型の実装を呼び出す。[利用方法と制限](docs/TRAITS.md) |

@@ -35,9 +35,9 @@ def compile_with_cli(compiler, generated, output):
         if profile == "hosted" and hosted.exists():
             entry += hosted.read_bytes()
         (directory / "main.cyt").write_bytes(entry)
-        declarations = generated / "declarations.cyt"
-        if declarations.exists():
-            shutil.copyfile(declarations, directory / "array.cyt")
+        for source, module in (("declarations.cyt", "array.cyt"), ("lib.cyt", "lib.cyt")):
+            if (generated / source).exists():
+                shutil.copyfile(generated / source, directory / module)
         flags = ["--freestanding"] if profile == "freestanding" else []
         result = runner.execute([compiler.resolve(), *flags, directory / "main.cyt"], output / f"cli-{profile}", 120)
         if result["exit"] != 0 or result["error"] or result["timed_out"]:

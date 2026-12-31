@@ -1,12 +1,13 @@
 use super::{
     BytesArgument, Expectation, StrBytesArgument, TypeResult, TypingContext, borrowed_type,
-    check_independent_calls, known_type, operand_type, report_missing_reference, slice_parts,
+    check_independent_calls, known_type, report_missing_reference, resolve_value, slice_parts,
     type_bytes_argument, type_expression, type_str_bytes_argument,
 };
 use crate::ast::Expression;
 use crate::diagnostic::Span;
 use crate::semantic::ResolvedGlobals;
 use crate::semantic::generic_types::{ConcreteOrigin, GenericCallTarget, InferredTypeArguments};
+use crate::semantic::tagged_unions::{is_omitted, names_another_enum};
 use crate::types::{
     EnumId, FloatWidth, FunctionId, IntWidth, ParameterPassing, ParameterType, ResolvedType,
     StructId,
@@ -28,9 +29,14 @@ enum Argument<'a> {
     Concrete,
     StrBytes(StrBytesArgument<'a>, Outcome),
     Function,
-    PassingMismatch { typed_bytes_member: bool },
+    PassingMismatch {
+        typed_bytes_member: bool,
+    },
     MissingReference,
-    ArrayLiteral,
+    /// 期待型がなければ型が決まらない式。ほかの実引数から型引数が決まった後で検査します。
+    NeedsExpected,
+    /// 省略した構築子を借りる実引数。`&` の位置を持ちます。
+    BorrowsOmitted(Span),
     Typed(Outcome),
     Mismatch(TypeResult),
     UncertainBranches(ResolvedType),
@@ -203,16 +209,41 @@ fn contains_parameter(ty: &ResolvedType, index: usize, globals: &ResolvedGlobals
 }
 
 fn needs_array_context(arg: &Expression) -> bool {
-    match arg {
-        Expression::ArrayLiteral { .. } => true,
+    any_result(arg, &|result| {
+        matches!(result, Expression::ArrayLiteral { .. })
+    })
+}
+
+fn needs_expected_type(arg: &Expression, globals: &ResolvedGlobals) -> bool {
+    needs_array_context(arg) || yields_omitted(arg, globals)
+}
+
+/// 省略した構築子の値になりうる式か。
+pub(in crate::semantic) fn yields_omitted(arg: &Expression, globals: &ResolvedGlobals) -> bool {
+    any_result(arg, &|result| is_omitted(result, globals))
+}
+
+/// 値になりうる省略した構築子があり、そのすべてが `ty` の列挙型を指すか。
+pub(super) fn yields_omitted_of(
+    arg: &Expression,
+    ty: &ResolvedType,
+    globals: &ResolvedGlobals,
+) -> bool {
+    yields_omitted(arg, globals)
+        && !any_result(arg, &|result| names_another_enum(result, ty, globals))
+}
+
+/// 式の値になりうる式のどれかが、条件を満たすか調べます。
+fn any_result(expression: &Expression, matches: &impl Fn(&Expression) -> bool) -> bool {
+    match expression {
         Expression::ValueIf {
             consequence,
             alternative,
             ..
-        } => needs_array_context(consequence) || needs_array_context(alternative),
-        Expression::Match { arms, .. } => arms.iter().any(|arm| needs_array_context(&arm.body)),
-        Expression::LetIn { body, .. } => needs_array_context(body),
-        _ => false,
+        } => any_result(consequence, matches) || any_result(alternative, matches),
+        Expression::Match { arms, .. } => arms.iter().any(|arm| any_result(&arm.body, matches)),
+        Expression::LetIn { body, .. } => any_result(body, matches),
+        _ => matches(expression),
     }
 }
 
@@ -263,6 +294,9 @@ impl Inference<'_> {
                         typed_bytes_member: member.is_some(),
                     };
                 }
+                if yields_omitted(place, cx.globals) {
+                    return Argument::BorrowsOmitted(token.span);
+                }
                 let typed = if let Some(member) = member {
                     let ty = member.type_member(slice_parts(place).0.span(), cx);
                     let Some(ty) = known_type(&ty) else {
@@ -276,7 +310,7 @@ impl Inference<'_> {
                     .map_or(TypeResult::Poisoned, TypeResult::Known)
             }
             _ if param.passing != ParameterPassing::Value => return Argument::MissingReference,
-            _ if needs_array_context(arg) => return Argument::ArrayLiteral,
+            _ if needs_expected_type(arg, cx.globals) => return Argument::NeedsExpected,
             _ => type_expression(arg, Expectation::AnyValue, cx),
         };
         let after = Checkpoint::at(cx);
@@ -411,10 +445,17 @@ impl Argument<'_> {
                 let (ty, complete) = substitute(&param.ty, decisions, cx.globals);
                 Some(check_missing_reference(arg, complete.then_some(&ty), cx))
             }
-            Self::ArrayLiteral => {
+            Self::NeedsExpected => {
                 let before = Checkpoint::at(cx);
-                independent(arg, cx);
+                check_undetermined(arg, cx);
                 (before != Checkpoint::at(cx)).then_some(Outcome::Uncertain)
+            }
+            Self::BorrowsOmitted(amp) => {
+                if let Expression::ReferenceArgument { place, .. } = arg {
+                    check_undetermined(place, cx);
+                }
+                super::report_not_a_place(amp, cx);
+                Some(Outcome::Uncertain)
             }
             Self::PassingMismatch { typed_bytes_member } => {
                 if !typed_bytes_member {
@@ -488,21 +529,30 @@ fn check_branch_mismatch(
     crate::semantic::tagged_unions::unify_branch_types(&results, Expectation::Value(&expected), cx);
 }
 
+/// 型引数が決まらなかった呼び出しの実引数から、独立した誤りだけを示します。
+fn check_undetermined(arg: &Expression, cx: &mut TypingContext<'_>) {
+    if yields_omitted(arg, cx.globals) {
+        resolve_value(arg, Expectation::Undetermined, cx);
+    } else {
+        check_independent_calls(std::slice::from_ref(arg), cx);
+    }
+}
+
 fn check_missing_reference(
     arg: &Expression,
     supply: Option<&ResolvedType>,
     cx: &mut TypingContext<'_>,
 ) -> Outcome {
     let before = Checkpoint::at(cx);
-    if supply.is_none() && needs_array_context(arg) {
-        check_independent_calls(std::slice::from_ref(arg), cx);
+    if supply.is_none() && needs_expected_type(arg, cx.globals) {
+        check_undetermined(arg, cx);
         if before != Checkpoint::at(cx) {
             return Outcome::Uncertain;
         }
         report_missing_reference(arg, cx);
         return Outcome::ShapeMismatch;
     }
-    if operand_type(arg, supply, cx).is_none() {
+    if !super::check_unborrowed_argument(arg, supply, cx) {
         return Outcome::Uncertain;
     }
     let outcome = if before != Checkpoint::at(cx) {

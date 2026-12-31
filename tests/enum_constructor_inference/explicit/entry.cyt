@@ -1,0 +1,154 @@
+import lib;
+
+extern "C" fn note(value: i64);
+
+enum Tree<T> { Leaf, One(T), Pair(T, T) }
+struct Holder { first: std.Option<i32>, second: Tree<i64> }
+struct Counter { step: i32 }
+
+#[move]
+struct Handle { id: i32 }
+
+fn seen(value: i32) -> i32 { note(value as i64); return value; }
+fn close(h: Handle) { note(20 + h.id as i64); }
+
+fn opt(o: std.Option<i32>) -> i64 {
+    return match (o) { std.Option::Some(v) => v as i64, std.Option::None() => -1 };
+}
+fn res(r: std.Result<i64, i32>) -> i64 {
+    return match (r) { std.Result::Ok(v) => v, std.Result::Err(code) => code as i64 * 100 };
+}
+fn tree(t: Tree<i64>) -> i64 {
+    return match (t) { Tree::Leaf() => 0, Tree::One(a) => a, Tree::Pair(a, b) => a * 10 + b };
+}
+fn choice(c: lib.Choice<i32>) -> i64 {
+    return match (c) { lib.Choice::Left(v) => v as i64, lib.Choice::Right(o) => opt(o) * 10 };
+}
+
+impl Counter {
+    fn add(self: Self, by: std.Option<i32>) -> i64 { return self.step as i64 + opt(by); }
+    fn of(by: std.Option<i32>) -> i64 { return opt(by) * 2; }
+}
+
+fn checked(n: i32) -> std.Result<i64, i32> {
+    if n < 0 { return std.Result::<i64, i32>::Err(n); }
+    return std.Result::<i64, i32>::Ok(n as i64 + 1);
+}
+fn chosen(n: i32) -> std.Result<i64, i32> {
+    return match (n) {
+        0 => std.Result::<i64, i32>::Err(seen(40)),
+        1 => if true { std.Result::<i64, i32>::Ok(41) } else { std.Result::<i64, i32>::Err(42) },
+        _ => std.Result::<i64, i32>::Ok(43),
+    };
+}
+fn added(a: i32, b: i32) -> std.Result<i64, i32> {
+    return std.Result::<i64, i32>::Ok(checked(a)? + checked(b)?);
+}
+fn nested(n: i32) -> std.Option<std.Result<Tree<i64>, i32>> {
+    if n == 0 { return std.Option::<std.Result<Tree<i64>, i32>>::None(); }
+    if n == 1 { return std.Option::<std.Result<Tree<i64>, i32>>::Some(std.Result::<Tree<i64>, i32>::Err(5)); }
+    return std.Option::<std.Result<Tree<i64>, i32>>::Some(std.Result::<Tree<i64>, i32>::Ok(Tree::<i64>::Pair(6, 7)));
+}
+fn depth(value: std.Option<std.Result<Tree<i64>, i32>>) -> i64 {
+    return match (value) {
+        std.Option::Some(std.Result::Ok(t)) => tree(t),
+        std.Option::Some(std.Result::Err(code)) => code as i64,
+        std.Option::None() => -2,
+    };
+}
+
+fn keep<T: Copy>(value: T, some: bool) -> std.Option<T> {
+    if some { return std.Option::<T>::Some(value); }
+    return std.Option::<T>::None();
+}
+fn twice<T: Copy, E: Copy>(value: T, error: E, good: bool) -> std.Result<std.Option<[T; 2]>, E> {
+    return if good { std.Result::<std.Option<[T; 2]>, E>::Ok(std.Option::<[T; 2]>::Some([value, value])) } else { std.Result::<std.Option<[T; 2]>, E>::Err(error) };
+}
+
+fn open(fail: bool) -> std.Result<Handle, i32> {
+    let h = Handle { id: 7 };
+    errdefer close(h);
+    if fail { return std.Result::<Handle, i32>::Err(9); }
+    return std.Result::<Handle, i32>::Ok(h);
+}
+fn use_handle(fail: bool) {
+    match (open(fail)) {
+        std.Result::Ok(h) => { note(30); close(h); },
+        std.Result::Err(code) => { note(code as i64); },
+    }
+}
+fn call(f: fn(i32) -> std.Option<i32>) -> i64 { return opt(f(3)); }
+
+#[export] fn normal_case() {
+    note(res(checked(4)));
+    note(res(checked(-4)));
+    note(res(chosen(0)) + res(chosen(1)) + res(chosen(2)));
+    note(res(added(1, 2)));
+    note(res(added(1, -2)));
+    note(depth(nested(0)));
+    note(depth(nested(1)));
+    note(depth(nested(2)));
+
+    let limit: std.Option<i32> = std.Option::<i32>::Some(9);
+    note(opt(limit));
+    let mut current: Tree<i64> = Tree::<i64>::Leaf();
+    note(tree(current));
+    current = Tree::<i64>::Pair(seen(1) as i64, seen(2) as i64);
+    note(tree(current));
+    let picked: std.Option<i32> = if opt(limit) > 5 { std.Option::<i32>::None() } else { std.Option::<i32>::Some(1) };
+    note(opt(picked));
+    let bound: std.Option<i32> = if true { let k = 6 in std.Option::<i32>::Some(k) } else { std.Option::<i32>::None() };
+    note(opt(bound));
+    let holder = Holder { first: std.Option::<i32>::Some(3), second: Tree::<i64>::One(8) };
+    note(opt(holder.first) * 10 + tree(holder.second));
+    let many: [std.Option<i32>; 2] = [std.Option::<i32>::Some(1), std.Option::<i32>::None()];
+    note(opt(many[0]) * 10 + opt(many[1]));
+    let pair: (std.Option<i32>, i32) = (std.Option::<i32>::Some(4), 5);
+    let (first, second) = pair;
+    note(opt(first) * 10 + second as i64);
+    let empty: [std.Option<i32>; 4] = [std.Option::<i32>::None(); 4];
+    note(opt(empty[0]) + opt(empty[1]) + opt(empty[2]) + opt(empty[3]));
+    let filled: [std.Option<i32>; 3] = [std.Option::<i32>::Some(seen(2)); 3];
+    note(opt(filled[0]) + opt(filled[1]) + opt(filled[2]));
+    let mut left: std.Option<i32> = std.Option::<i32>::Some(1);
+    let mut right = 1;
+    (left, right) = (std.Option::<i32>::None(), 2);
+    note(opt(left) * 10 + right as i64);
+    let std.Option::Some(taken): std.Option<i32> = std.Option::<i32>::Some(7) else { return; };
+    note(taken as i64);
+
+    note(opt(std.Option::<i32>::Some(11)));
+    let counter = Counter { step: 10 };
+    note(counter.add(std.Option::<i32>::Some(2)));
+    note(Counter::of(std.Option::<i32>::None()));
+    note(choice(lib.Choice::<i32>::Left(3)));
+    note(choice(lib.right(4)));
+    note(choice(lib.Choice::<i32>::Right(std.Option::<i32>::None())));
+
+    note(opt(keep(5, true)));
+    match (keep(200u8, true)) { std.Option::Some(v) => { note(v as i64); }, std.Option::None() => { note(-1); } }
+    match (keep(200u8, false)) { std.Option::Some(v) => { note(v as i64); }, std.Option::None() => { note(-1); } }
+    match (twice(3, 4u8, true)) {
+        std.Result::Ok(std.Option::Some(a)) => { note(a[0] as i64 * 10 + a[1] as i64); },
+        std.Result::Ok(std.Option::None()) => { note(-3); },
+        std.Result::Err(e) => { note(e as i64); },
+    }
+    match (twice(7i64, 1i32, false)) {
+        std.Result::Ok(_) => { note(-3); },
+        std.Result::Err(e) => { note(e as i64); },
+    }
+    note(call(fn(n: i32) -> std.Option<i32> {
+        if n > 5 { return std.Option::<i32>::None(); }
+        return std.Option::<i32>::Some(n * 2);
+    }));
+
+    use_handle(false);
+    use_handle(true);
+}
+
+// 2つ目の実引数で停止しても、1つ目の副作用は残る。
+#[export] fn stop_case() {
+    let values: [i64; 2] = [1, 2];
+    let t: Tree<i64> = Tree::<i64>::Pair(seen(1) as i64, values[seen(4)]);
+    note(tree(t));
+}

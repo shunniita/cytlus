@@ -241,7 +241,7 @@ fn collect_block(
                     .output
                     .source_uses
                     .record(type_name.span(), ResolvedType::Unknown);
-            } else {
+            } else if !builder.record_omitted_enum(type_name, scope) {
                 builder.scoped_type(type_name, TypePosition::ConstructorPath, scope, diagnostics);
             }
         }
