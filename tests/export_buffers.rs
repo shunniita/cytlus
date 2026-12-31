@@ -8,6 +8,8 @@ const FIXTURES: Fixtures = Fixtures("export_buffers");
 suites! {
     exported_values_reach_a_separate_c_caller: "values",
     an_entry_stops_even_if_its_body_never_does: "minimal",
+    references_from_c_update_the_callers_variables: "references",
+    handle_tags_work_with_a_library_typedef: "handles",
     slices_from_c_behave_like_ordinary_slices: "slices",
     every_element_and_length_type_is_checked: "types",
 }
@@ -25,11 +27,6 @@ fn rejections_are_the_same_with_and_without_a_header() {
             "body",
             "#[export] fn f(xs: &[i32], #[length_of(xs)] n: i64) { n = 1; }",
             "cannot assign to parameter `n`; parameters are immutable",
-        ),
-        (
-            "entry",
-            "#[export] fn f(x: &i32) {}",
-            "`#[export]` functions cannot receive this parameter type yet",
         ),
     ] {
         for (profile, name) in PROFILES {

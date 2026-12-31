@@ -227,3 +227,123 @@ fn len_size_t(xs: &[i32], #[length_of(xs)] n: size_t) -> i64 {
     note(1);
     return xs.len * 100 + n as i64;
 }
+
+#[export]
+fn get_i8(value: &i8) -> i64 { return value as i64; }
+
+#[export]
+fn set_i8(value: &mut i8, to: i64) { value = to as i8; }
+
+#[export]
+fn get_i16(value: &i16) -> i64 { return value as i64; }
+
+#[export]
+fn set_i16(value: &mut i16, to: i64) { value = to as i16; }
+
+#[export]
+fn get_i32(value: &i32) -> i64 { return value as i64; }
+
+#[export]
+fn set_i32(value: &mut i32, to: i64) { value = to as i32; }
+
+#[export]
+fn get_i64(value: &i64) -> i64 { return value as i64; }
+
+#[export]
+fn set_i64(value: &mut i64, to: i64) { value = to as i64; }
+
+#[export]
+fn get_u8(value: &u8) -> i64 { return value as i64; }
+
+#[export]
+fn set_u8(value: &mut u8, to: i64) { value = to as u8; }
+
+#[export]
+fn get_u16(value: &u16) -> i64 { return value as i64; }
+
+#[export]
+fn set_u16(value: &mut u16, to: i64) { value = to as u16; }
+
+#[export]
+fn get_u32(value: &u32) -> i64 { return value as i64; }
+
+#[export]
+fn set_u32(value: &mut u32, to: i64) { value = to as u32; }
+
+#[export]
+fn get_u64(value: &u64) -> i64 { return value as i64; }
+
+#[export]
+fn set_u64(value: &mut u64, to: i64) { value = to as u64; }
+
+#[export]
+fn get_c_char(value: &c_char) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_char(value: &mut c_char, to: i64) { value = to as c_char; }
+
+#[export]
+fn get_c_schar(value: &c_schar) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_schar(value: &mut c_schar, to: i64) { value = to as c_schar; }
+
+#[export]
+fn get_c_uchar(value: &c_uchar) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_uchar(value: &mut c_uchar, to: i64) { value = to as c_uchar; }
+
+#[export]
+fn get_c_short(value: &c_short) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_short(value: &mut c_short, to: i64) { value = to as c_short; }
+
+#[export]
+fn get_c_ushort(value: &c_ushort) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_ushort(value: &mut c_ushort, to: i64) { value = to as c_ushort; }
+
+#[export]
+fn get_c_int(value: &c_int) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_int(value: &mut c_int, to: i64) { value = to as c_int; }
+
+#[export]
+fn get_c_uint(value: &c_uint) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_uint(value: &mut c_uint, to: i64) { value = to as c_uint; }
+
+#[export]
+fn get_c_long(value: &c_long) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_long(value: &mut c_long, to: i64) { value = to as c_long; }
+
+#[export]
+fn get_c_ulong(value: &c_ulong) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_ulong(value: &mut c_ulong, to: i64) { value = to as c_ulong; }
+
+#[export]
+fn get_c_longlong(value: &c_longlong) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_longlong(value: &mut c_longlong, to: i64) { value = to as c_longlong; }
+
+#[export]
+fn get_c_ulonglong(value: &c_ulonglong) -> i64 { return value as i64; }
+
+#[export]
+fn set_c_ulonglong(value: &mut c_ulonglong, to: i64) { value = to as c_ulonglong; }
+
+#[export]
+fn get_size_t(value: &size_t) -> i64 { return value as i64; }
+
+#[export]
+fn set_size_t(value: &mut size_t, to: i64) { value = to as size_t; }

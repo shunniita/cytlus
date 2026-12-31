@@ -8,6 +8,7 @@ use crate::validated::ValidatedProgram;
 #[derive(Default)]
 struct HeaderTypes {
     structs: BTreeSet<StructId>,
+    opaque: BTreeSet<String>,
     stdint: bool,
     stdbool: bool,
     stddef: bool,
@@ -25,6 +26,9 @@ impl HeaderTypes {
                 }
             }
             ResolvedType::Slice { element, .. } => self.collect(element, validated),
+            ResolvedType::OpaqueHandle(id) => {
+                self.opaque.insert(validated.opaque_name(*id).to_owned());
+            }
             ResolvedType::Unit
             | ResolvedType::Float(_)
             | ResolvedType::CInt(_)
@@ -65,6 +69,13 @@ impl CodeGenerator<'_> {
             }
         }
         if !lines.is_empty() {
+            lines.push(String::new());
+        }
+        // C99 では同じ `typedef` を2回書けないので、利用者のヘッダーと併用できるタグだけを宣言する。
+        for name in &types.opaque {
+            lines.push(format!("struct {name};"));
+        }
+        if !types.opaque.is_empty() {
             lines.push(String::new());
         }
         for definition in self.validated.type_definitions() {

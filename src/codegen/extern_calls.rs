@@ -1,9 +1,14 @@
-use super::{CExpr, CExprContext, CExprForm, CodeGenerator, format_declaration, in_context};
+use super::{
+    CExpr, CExprContext, CExprForm, CodeGenerator, format_borrowed_handle, format_declaration,
+    in_context,
+};
 use crate::ast::{ExternFunctionDecl, Parameter};
 use crate::cnames::ExternThunkNames;
 use crate::diagnostic::Span;
 use crate::semantic::extern_buffers::ExternCParameter;
-use crate::types::{CastPlan, ExternArgumentCheck, FunctionId, ReferenceAccess, ResolvedType};
+use crate::types::{
+    CastPlan, ExternArgumentCheck, FunctionId, ParameterPassing, ReferenceAccess, ResolvedType,
+};
 use std::collections::HashSet;
 
 impl CodeGenerator<'_> {
@@ -96,6 +101,11 @@ impl CodeGenerator<'_> {
                                     ""
                                 };
                                 format!("{qualifier}{} *{name}", c_type(element))
+                            }
+                            ty @ ResolvedType::OpaqueHandle(_)
+                                if let ParameterPassing::Reference(access) = parameter.passing =>
+                            {
+                                format_borrowed_handle(access, ty, name, c_type)
                             }
                             ResolvedType::Str => format!(
                                 "const {} *{name}",

@@ -214,13 +214,6 @@ fn compile_loaded_with<T>(
             });
         }
     };
-    let unsupported = export_buffers::unsupported_parameters(&validated);
-    if !unsupported.is_empty() {
-        return Err(ProgramFailure {
-            sources: loaded.sources,
-            diagnostics: unsupported,
-        });
-    }
     let mut generator = CodeGenerator::with_entry_plan(&validated, profile, plan, keep_set);
     let format_module = formats.as_ref().and_then(|calls| calls.helper_module);
     if let Some(id) = generator.unlowered_io_leaf(format_module) {

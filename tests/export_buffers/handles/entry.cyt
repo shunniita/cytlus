@@ -1,0 +1,14 @@
+extern "C" type Counter;
+extern "C" fn counter_add(counter: &mut Counter, step: i32);
+extern "C" fn counter_value(counter: &Counter) -> i32;
+
+#[export]
+fn bump(counter: &mut Counter, step: &i32) -> i32 {
+    counter_add(&mut counter, step);
+    return counter_value(&counter);
+}
+
+#[export]
+fn current_total(counter: &Counter, extra: &[u8], #[length_of(extra)] n: size_t) -> i64 {
+    return counter_value(&counter) as i64 + n as i64;
+}

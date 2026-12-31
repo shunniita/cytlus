@@ -231,6 +231,7 @@ pub(crate) struct ExportEntryNames {
 pub(crate) enum EntryParameterNames {
     Direct,
     Slice { length: String, empty: String },
+    Handle(String),
 }
 
 /// ソースの字面と出力位置を、生成 C で使う名前へ写します。
@@ -1172,6 +1173,9 @@ impl CNames {
                         length: registry.allocate("cytlus_length", NamePosition::BlockScope),
                         empty: registry.allocate("cytlus_empty", NamePosition::BlockScope),
                     },
+                    ResolvedType::OpaqueHandle(_) => EntryParameterNames::Handle(
+                        registry.allocate("cytlus_handle", NamePosition::BlockScope),
+                    ),
                     _ => EntryParameterNames::Direct,
                 })
                 .collect();

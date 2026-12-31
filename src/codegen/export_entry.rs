@@ -4,7 +4,7 @@ use super::CodeGenerator;
 use crate::ast::FunctionDef;
 use crate::cnames::EntryParameterNames;
 use crate::semantic::extern_buffers::ExternCParameter;
-use crate::types::{CastPlan, FunctionId, ResolvedType};
+use crate::types::{CastPlan, FunctionId, ParameterPassing, ResolvedType};
 
 impl CodeGenerator<'_> {
     /// 生成 C の定義とヘッダーの宣言が食い違わないように、どちらもここで組み立てます。
@@ -79,7 +79,22 @@ impl CodeGenerator<'_> {
                         self.names.slice_type(ty)
                     ));
                 }
-                _ => arguments.push(name.to_owned()),
+                (EntryParameterNames::Handle(handle), _) => {
+                    checks.push(format!("if ({name} == 0) {{ {trap}(); }}"));
+                    // `&H` から `const` を外しても、`&H` を通じた変更は型検査が拒否する。
+                    declarations.push(format!(
+                        "{} = ({}){name};",
+                        self.c_decl(ty, handle),
+                        self.c_type(ty).trim_end()
+                    ));
+                    arguments.push(format!("&{handle}"));
+                }
+                _ => {
+                    if signature.params[*index].passing != ParameterPassing::Value {
+                        checks.push(format!("if ({name} == 0) {{ {trap}(); }}"));
+                    }
+                    arguments.push(name.to_owned());
+                }
             }
         }
         let call = format!(

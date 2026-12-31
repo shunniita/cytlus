@@ -347,6 +347,21 @@ fn c_temp_declarator(
     format_temp_declaration(ty, name, |ty| c_base_type(ty, validated, names))
 }
 
+/// C の関数は、ハンドルを持つ変数ではなく、ハンドルが指す先への参照を受け取ります。
+fn format_borrowed_handle(
+    access: crate::types::ReferenceAccess,
+    ty: &ResolvedType,
+    name: &str,
+    c_type: impl FnOnce(&ResolvedType) -> String,
+) -> String {
+    let qualifier = if access == crate::types::ReferenceAccess::Shared {
+        "const "
+    } else {
+        ""
+    };
+    format!("{qualifier}{}{name}", c_type(ty))
+}
+
 fn format_temp_declaration(
     ty: &CTempType,
     name: &str,
@@ -1298,8 +1313,7 @@ impl<'a> CodeGenerator<'a> {
                 if self.validated.is_extern(func_id)
                     && matches!(ty, ResolvedType::OpaqueHandle(_)) =>
             {
-                let qualifier = if access == Shared { "const " } else { "" };
-                format!("{qualifier}{}{name}", c_type(ty))
+                format_borrowed_handle(access, ty, name, c_type)
             }
             ParameterPassing::Reference(access) => format_temp_declaration(
                 &if access == Shared {

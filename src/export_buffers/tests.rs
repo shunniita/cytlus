@@ -9,7 +9,6 @@ use std::collections::HashSet;
 /// 型引数付きの型を含むプログラムは、別の経路で署名を検査する。
 const GENERIC: &str = "struct Box<T> { v: T } fn boxed() { let b = Box::<i32> { v: 1 }; } ";
 
-const PENDING: &str = "`#[export]` functions cannot receive this parameter type yet";
 const LENGTH_TYPE: &str = "a length parameter must have a fixed-width integer or C integer type";
 
 fn needs_length(name: &str) -> String {
@@ -262,7 +261,7 @@ const C_INTEGERS: [&str; 12] = [
     "size_t",
 ];
 
-/// 検査を通った公開関数の、入口をまだ出力できない仮引数の診断を除きます。
+/// 診断の文言と、`declaration` の中での位置を返します。
 fn rejections(prefix: &str, declaration: &str) -> Vec<(String, usize)> {
     const LIBRARY: &str = "#[repr(C)] pub struct Shared { x: i32 } #[repr(C)] struct Hidden { x: i32 } extern \"C\" type Open;";
     let source = format!("import lib; {prefix}{declaration}");
@@ -274,7 +273,6 @@ fn rejections(prefix: &str, declaration: &str) -> Vec<(String, usize)> {
     let found = failure.map_or(Vec::new(), |failure| failure.diagnostics);
     let mut found: Vec<_> = found
         .into_iter()
-        .filter(|d| d.message != PENDING)
         .map(|d| (d.message, d.span.start - start))
         .collect();
     found.sort_unstable();
@@ -609,35 +607,6 @@ fn calls_omit_the_length_and_keep_the_borrow_rules() {
 }
 
 #[test]
-fn checked_parameters_wait_for_their_entry_points() {
-    for (parameters, expected) in [
-        ("xs: &[i32], #[length_of(xs)] n: size_t", vec![]),
-        ("x: &i32, y: i32, z: &mut c_int", vec!["&i32", "&mut c_int"]),
-        (
-            "xs: &mut [u8], #[length_of(xs)] n: u8, x: &i32",
-            vec!["&i32"],
-        ),
-        ("x: i32", vec![]),
-    ] {
-        let expected: Vec<_> = expected.iter().map(|at| (PENDING, *at)).collect();
-        expect(&format!("#[export] fn f({parameters}) {{}}"), &expected);
-    }
-    // 型の誤りがあれば、その診断だけを示す。
-    expect(
-        "#[export] fn f(x: &i32) { let y: bool = x; }",
-        &[("expected `bool`, found `i32`", "x")],
-    );
-    let mut sources = InMemoryModuleSource::new();
-    sources.add_file("main.cyt", "#[export] fn f(x: &i32) {}");
-    for profile in [TargetProfile::Hosted, TargetProfile::Freestanding] {
-        let plain = compile_program("main.cyt", &sources, profile).unwrap_err();
-        let header = crate::compile_program_with_header("main.cyt", &sources, profile).unwrap_err();
-        assert_eq!(plain.diagnostics, header.diagnostics);
-        assert_eq!(plain.diagnostics.len(), 1);
-    }
-}
-
-#[test]
 fn only_c_calls_go_through_the_checked_entry() {
     let source = "#[export] fn plain(x: i32) -> i32 { return x; } #[export] fn sum(xs: &[i32], #[length_of(xs)] n: size_t) -> i64 { return xs.len; } fn relay(xs: &[i32]) -> i64 { return sum(&xs) + plain(1) as i64; } #[export] fn first(xs: &[i32], #[length_of(xs)] n: i64) -> i64 { return relay(&xs) + first(&xs); }";
     let mut sources = InMemoryModuleSource::new();
@@ -670,5 +639,45 @@ fn only_c_calls_go_through_the_checked_entry() {
     // 公開名が宣言と定義にしか現れなければ、Cytlus からの呼び出しは本体へ直接届く。
     for name in [" sum(", " first("] {
         assert_eq!(output.c.matches(name).count(), 2, "{}", output.c);
+    }
+}
+
+/// 目印のマクロを除いた、生成ヘッダーの中身です。
+fn header_of(source: &str) -> String {
+    let mut sources = InMemoryModuleSource::new();
+    sources.add_file("main.cyt", source);
+    let [hosted, freestanding] =
+        [TargetProfile::Hosted, TargetProfile::Freestanding].map(|profile| {
+            crate::compile_program_with_header("main.cyt", &sources, profile)
+                .unwrap()
+                .header
+        });
+    assert_eq!(hosted, freestanding);
+    let lines: Vec<_> = hosted.lines().collect();
+    lines[2..lines.len() - 1].join("\n")
+}
+
+#[test]
+fn headers_include_only_what_the_declarations_need() {
+    for (source, expected) in [
+        (
+            "#[export] fn f(xs: &[c_char], #[length_of(xs)] n: size_t) {}",
+            "#include <stddef.h>\n\nvoid f(const char *xs, size_t n);",
+        ),
+        (
+            "#[export] fn f(#[length_of(xs)] n: u32, xs: &mut [c_char]) {}",
+            "#include <stdint.h>\n\nvoid f(uint32_t n, char *xs);",
+        ),
+        ("#[export] fn f(x: &c_int) {}", "void f(const int *x);"),
+        (
+            "extern \"C\" type H; extern \"C\" type Unused; #[export] fn f(h: &H, g: &mut H) {} fn g(h: &Unused) {}",
+            "struct H;\n\nvoid f(const struct H *h, struct H *g);",
+        ),
+        (
+            "extern \"C\" type H; #[repr(C)] struct Inner { x: bool } #[repr(C)] struct S { inner: Inner } #[repr(C)] struct Unused { x: i32 } #[export] fn f(s: &mut S, h: &H) {}",
+            "#include <stdbool.h>\n\nstruct H;\n\ntypedef struct Inner {\n    bool x;\n} Inner;\n\ntypedef struct S {\n    Inner inner;\n} S;\n\nvoid f(S *s, const struct H *h);",
+        ),
+    ] {
+        assert_eq!(header_of(source), expected, "{source}");
     }
 }

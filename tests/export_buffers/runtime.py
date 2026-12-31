@@ -12,9 +12,11 @@ array.SUITES = HERE
 runner = array.runner
 runner.FIXTURES = HERE / "values"
 runner.SUITE_PINS = {
-    "minimal": "72bfa662fd3bac4701716f8b1b0d62efcd0c1ba95b3b94aaef0824801cd4eee8",
+    "handles": "e69427eb43300afa424f2f65dd001e0a80e15e8103e4933aad8a779b83d70fe2",
+    "references": "249ed1aa1eecb0f23e07380fd650fbc33d20549bc278eebe8a8db6f9e3501681",
+    "minimal": "43436931ec5a28ab8a06c2a2924c9268aa35bffeebebd8bffd15c5f66c5eed30",
     "slices": "8a28960e96099160f203e02b3ff71d8c200ff87141e8fe967a662a522c067c17",
-    "types": "8dfb433a17b0c6e875d262797f1f8a6c2184137f83bb5dcb29a173b29b356250",
+    "types": "70c8d35767ed393ac5e3b9b79a5607c7170b2a46628d9d3589bab3a670391465",
     "values": "6c6588a1364c83f25121ee102890bf99c4158f0af95808f16eded24e2b19462c",
 }
 shared_input, shared_command = runner.input_directory, runner.compiler_command
@@ -28,8 +30,14 @@ def input_directory(args, output, expected):
     include = {profile: f'#include "{(generated / f"{profile}.h").as_posix()}"' for profile in runner.PROFILES}
     # The header comes first, so it cannot depend on anything that the caller includes.
     header = f"#if CYTLUS_TEST_HOSTED\n{include['hosted']}\n#else\n{include['freestanding']}\n#endif\n"
-    # The caller defines what instrumentation.c and preamble.c would add to the generated C.
-    (generated / "preamble.c").unlink()
+    preamble = generated / "preamble.c"
+    if "typedef struct" in (generated / "hosted.h").read_text("utf-8"):
+        # Both files define the structs, so they cannot be compiled together.
+        preamble.unlink()
+    else:
+        # Compiling the declarations with the definitions finds the differences that linking does not.
+        before = generated / "before_header.c"
+        preamble.write_text((before.read_text("utf-8") if before.exists() else "") + header, "utf-8", newline="\n")
     text = header + (generated / "caller.c").read_text("utf-8") + (generated / "driver.c").read_text("utf-8")
     (generated / "driver.c").write_text(text, "utf-8", newline="\n")
     return generated
