@@ -7,6 +7,9 @@ const FIXTURES: Fixtures = Fixtures("export_buffers");
 
 suites! {
     exported_values_reach_a_separate_c_caller: "values",
+    an_entry_stops_even_if_its_body_never_does: "minimal",
+    slices_from_c_behave_like_ordinary_slices: "slices",
+    every_element_and_length_type_is_checked: "types",
 }
 
 #[test]
@@ -25,7 +28,7 @@ fn rejections_are_the_same_with_and_without_a_header() {
         ),
         (
             "entry",
-            "#[export] fn f(xs: &[i32], #[length_of(xs)] n: i64) {}",
+            "#[export] fn f(x: &i32) {}",
             "`#[export]` functions cannot receive this parameter type yet",
         ),
     ] {

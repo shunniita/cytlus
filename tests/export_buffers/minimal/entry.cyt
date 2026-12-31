@@ -1,0 +1,2 @@
+#[export]
+fn accepts(xs: &[i32], #[length_of(xs)] n: i64) -> bool { return true; }

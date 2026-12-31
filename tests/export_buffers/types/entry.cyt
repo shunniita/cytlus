@@ -1,0 +1,229 @@
+extern "C" fn note(value: i64);
+
+#[export]
+fn read_i8(xs: &[i8], #[length_of(xs)] n: size_t) -> i64 {
+    let mut sum: i64 = 0;
+    for x in xs { sum += x as i64; }
+    return sum;
+}
+
+#[export]
+fn write_i8(#[length_of(xs)] n: size_t, xs: &mut [i8]) {
+    for i in 0..xs.len { xs[i] += 1; }
+}
+
+#[export]
+fn read_i16(xs: &[i16], #[length_of(xs)] n: size_t) -> i64 {
+    let mut sum: i64 = 0;
+    for x in xs { sum += x as i64; }
+    return sum;
+}
+
+#[export]
+fn write_i16(#[length_of(xs)] n: size_t, xs: &mut [i16]) {
+    for i in 0..xs.len { xs[i] += 1; }
+}
+
+#[export]
+fn read_i32(xs: &[i32], #[length_of(xs)] n: size_t) -> i64 {
+    let mut sum: i64 = 0;
+    for x in xs { sum += x as i64; }
+    return sum;
+}
+
+#[export]
+fn write_i32(#[length_of(xs)] n: size_t, xs: &mut [i32]) {
+    for i in 0..xs.len { xs[i] += 1; }
+}
+
+#[export]
+fn read_i64(xs: &[i64], #[length_of(xs)] n: size_t) -> i64 {
+    let mut sum: i64 = 0;
+    for x in xs { sum += x as i64; }
+    return sum;
+}
+
+#[export]
+fn write_i64(#[length_of(xs)] n: size_t, xs: &mut [i64]) {
+    for i in 0..xs.len { xs[i] += 1; }
+}
+
+#[export]
+fn read_u8(xs: &[u8], #[length_of(xs)] n: size_t) -> i64 {
+    let mut sum: i64 = 0;
+    for x in xs { sum += x as i64; }
+    return sum;
+}
+
+#[export]
+fn write_u8(#[length_of(xs)] n: size_t, xs: &mut [u8]) {
+    for i in 0..xs.len { xs[i] += 1; }
+}
+
+#[export]
+fn read_u16(xs: &[u16], #[length_of(xs)] n: size_t) -> i64 {
+    let mut sum: i64 = 0;
+    for x in xs { sum += x as i64; }
+    return sum;
+}
+
+#[export]
+fn write_u16(#[length_of(xs)] n: size_t, xs: &mut [u16]) {
+    for i in 0..xs.len { xs[i] += 1; }
+}
+
+#[export]
+fn read_u32(xs: &[u32], #[length_of(xs)] n: size_t) -> i64 {
+    let mut sum: i64 = 0;
+    for x in xs { sum += x as i64; }
+    return sum;
+}
+
+#[export]
+fn write_u32(#[length_of(xs)] n: size_t, xs: &mut [u32]) {
+    for i in 0..xs.len { xs[i] += 1; }
+}
+
+#[export]
+fn read_u64(xs: &[u64], #[length_of(xs)] n: size_t) -> i64 {
+    let mut sum: i64 = 0;
+    for x in xs { sum += x as i64; }
+    return sum;
+}
+
+#[export]
+fn write_u64(#[length_of(xs)] n: size_t, xs: &mut [u64]) {
+    for i in 0..xs.len { xs[i] += 1; }
+}
+
+#[export]
+fn read_c_char(xs: &[c_char], #[length_of(xs)] n: size_t) -> i64 {
+    let mut sum: i64 = 0;
+    for i in 0..xs.len { sum += xs[i] as i64; }
+    return sum;
+}
+
+#[export]
+fn write_c_char(#[length_of(xs)] n: size_t, xs: &mut [c_char]) {
+    for i in 0..xs.len { xs[i] = 65 as c_char; }
+}
+
+#[export]
+fn len_i8(xs: &[i32], #[length_of(xs)] n: i8) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_i16(xs: &[i32], #[length_of(xs)] n: i16) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_i32(xs: &[i32], #[length_of(xs)] n: i32) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_i64(xs: &[i32], #[length_of(xs)] n: i64) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_u8(xs: &[i32], #[length_of(xs)] n: u8) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_u16(xs: &[i32], #[length_of(xs)] n: u16) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_u32(xs: &[i32], #[length_of(xs)] n: u32) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_u64(xs: &[i32], #[length_of(xs)] n: u64) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_char(xs: &[i32], #[length_of(xs)] n: c_char) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_schar(xs: &[i32], #[length_of(xs)] n: c_schar) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_uchar(xs: &[i32], #[length_of(xs)] n: c_uchar) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_short(xs: &[i32], #[length_of(xs)] n: c_short) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_ushort(xs: &[i32], #[length_of(xs)] n: c_ushort) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_int(xs: &[i32], #[length_of(xs)] n: c_int) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_uint(xs: &[i32], #[length_of(xs)] n: c_uint) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_long(xs: &[i32], #[length_of(xs)] n: c_long) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_ulong(xs: &[i32], #[length_of(xs)] n: c_ulong) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_longlong(xs: &[i32], #[length_of(xs)] n: c_longlong) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_c_ulonglong(xs: &[i32], #[length_of(xs)] n: c_ulonglong) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}
+
+#[export]
+fn len_size_t(xs: &[i32], #[length_of(xs)] n: size_t) -> i64 {
+    note(1);
+    return xs.len * 100 + n as i64;
+}

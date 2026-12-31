@@ -11,6 +11,7 @@ mod c_callbacks;
 mod casts;
 mod closures;
 mod entry_point;
+mod export_entry;
 mod export_header;
 mod extern_calls;
 mod floats;
@@ -458,6 +459,8 @@ pub struct CodeGenerator<'a> {
     current_body: Option<crate::types::BodyId>,
     expression_spills: std::cell::Cell<[usize; ExpressionSpill::ALL.len()]>,
     match_string_eq_used: std::cell::Cell<bool>,
+    /// 次に出力する本体の先頭で、読まれないかもしれない長さの変数の数。
+    unread_length_bindings: usize,
     float_use: std::cell::Cell<FloatUse>,
     pub(crate) loop_stack: Vec<LoopControlContext>,
     pub(crate) next_loop_id: usize,
@@ -555,6 +558,7 @@ impl<'a> CodeGenerator<'a> {
             current_body: None,
             expression_spills: Default::default(),
             match_string_eq_used: std::cell::Cell::new(false),
+            unread_length_bindings: 0,
             float_use: Default::default(),
             loop_stack: Vec::new(),
             next_loop_id: 0,
@@ -629,10 +633,14 @@ impl<'a> CodeGenerator<'a> {
             .into_iter()
             .filter(|plan| self.keeps_plan(SemanticModel::checked_operation_sites, plan))
             .collect();
+        let received_lengths: Vec<_> = self.validated.received_length_casts().collect();
         let cast_plans: Vec<_> = self
             .names
             .cast_helpers()
-            .filter(|(plan, _)| self.keeps_plan(SemanticModel::cast_operation_sites, plan))
+            .filter(|(plan, _)| {
+                self.keeps_plan(SemanticModel::cast_operation_sites, plan)
+                    || received_lengths.contains(plan)
+            })
             .collect();
         let float_plans: Vec<_> = self
             .names
@@ -731,6 +739,7 @@ impl<'a> CodeGenerator<'a> {
             || string_needs.c_string
             || self.keep_set.owned_string_needs().needs_checked_next_char
             || !self.names.extern_length_checks().is_empty()
+            || self.validated.export_entries().next().is_some()
             || self.keep_set.alloc_needs().trap()
             || self.keep_set.array_needs().trap();
         let trap_name = needs_trap.then(|| self.names.trap().to_string());
@@ -833,6 +842,7 @@ impl<'a> CodeGenerator<'a> {
         for (func_id, func) in functions {
             self.generate_function(func_id, func);
             self.emit("");
+            self.generate_export_entry(func_id, func);
         }
         self.generate_closure_bodies();
 
@@ -953,6 +963,15 @@ impl<'a> CodeGenerator<'a> {
             for (func_id, func) in &functions {
                 let signature = self.format_signature(*func_id, &func.params);
                 self.emit(&format!("{};", signature));
+                if self.names.export_entry(*func_id).is_some() {
+                    let entry = self.format_entry_signature(
+                        *func_id,
+                        func,
+                        |ty| self.c_type(ty),
+                        |name| name,
+                    );
+                    self.emit(&format!("{entry};"));
+                }
             }
             for &(func_id, func) in &externs {
                 let signature = self.format_signature(func_id, &func.params);
@@ -1196,7 +1215,7 @@ impl<'a> CodeGenerator<'a> {
     ) -> String {
         let signature = self.validated.function_signature(func_id);
         let params: Vec<_> = if self.validated.lowers_extern_call(func_id) {
-            self.extern_parameter_declarations(func_id, parameters)
+            self.extern_parameter_declarations(func_id, parameters, c_type, parameter_name)
         } else if let Some(site) = self.array_fixed_parameter(func_id) {
             vec![site]
         } else {
@@ -1221,7 +1240,7 @@ impl<'a> CodeGenerator<'a> {
         let exported = matches!(
             self.validated.function(func_id),
             FunctionDeclaration::Defined(definition) if definition.export.is_some()
-        );
+        ) && !self.validated.needs_export_entry(func_id);
         let external = self.validated.is_extern(func_id)
             || exported
             || (self.validated.is_public_main(func_id) && !self.is_entry_body(func_id));
@@ -1346,6 +1365,7 @@ impl<'a> CodeGenerator<'a> {
         }
 
         self.emit_function_parameters(&func.params);
+        self.unread_length_bindings = func.length_bindings();
         self.emit_function_body(&func.body);
         self.emit("}");
         self.current_body = None;
@@ -1454,8 +1474,16 @@ impl<'a> CodeGenerator<'a> {
     fn emit_block_body(&mut self, block: &BlockStatement) {
         self.defer_frames.push(DeferFrame::default());
         self.indent_level += 1;
-        for stmt in &block.statements {
+        // 長さの仮引数は、本体で読まなくても変数になる。
+        let lengths = std::mem::take(&mut self.unread_length_bindings);
+        for (index, stmt) in block.statements.iter().enumerate() {
             self.generate_statement(stmt);
+            if index < lengths
+                && let Statement::Let { name, .. } = stmt
+            {
+                let name = self.names.c_name(&name.value, NamePosition::BlockScope);
+                self.emit(&format!("(void){name};"));
+            }
         }
         // 最後の`return`、`break`、`continue`がこのframeのdeferを貼り終えているので、到達しない終わりへは重ねない。
         if !matches!(

@@ -24,6 +24,7 @@ impl HeaderTypes {
                     self.collect(&field.ty, validated);
                 }
             }
+            ResolvedType::Slice { element, .. } => self.collect(element, validated),
             ResolvedType::Unit
             | ResolvedType::Float(_)
             | ResolvedType::CInt(_)
@@ -48,6 +49,10 @@ impl CodeGenerator<'_> {
                 types.collect(&parameter.ty, self.validated);
             }
         }
+        // 長さは本体の署名に現れないので、`size_t` に必要なヘッダーをここで集める。
+        for cast in self.validated.received_length_casts() {
+            types.collect(&cast.source, self.validated);
+        }
 
         let mut lines = Vec::new();
         for (needed, include) in [
@@ -70,19 +75,18 @@ impl CodeGenerator<'_> {
                 lines.push(String::new());
             }
         }
+        let parameter_name: fn(&str) -> &str = if types.stdint {
+            omit_type_name
+        } else {
+            |name| name
+        };
         for (id, definition) in exports {
-            let signature = self.format_signature_with_type(
-                id,
-                &definition.params,
-                |ty| self.header_type(ty),
-                |name| {
-                    if types.stdint && creserved::TYPEDEFS.iter().any(|ty| ty.source == name) {
-                        ""
-                    } else {
-                        name
-                    }
-                },
-            );
+            let c_type = |ty: &ResolvedType| self.header_type(ty);
+            let signature = if self.names.export_entry(id).is_some() {
+                self.format_entry_signature(id, definition, c_type, parameter_name)
+            } else {
+                self.format_signature_with_type(id, &definition.params, c_type, parameter_name)
+            };
             lines.push(format!("{signature};"));
         }
         let body = if lines.is_empty() {
@@ -109,6 +113,15 @@ impl CodeGenerator<'_> {
         } else {
             base
         }
+    }
+}
+
+/// `<stdint.h>` の型名と同じ仮引数名は、後ろの仮引数の型を隠すので書きません。
+fn omit_type_name(name: &str) -> &str {
+    if creserved::TYPEDEFS.iter().any(|ty| ty.source == name) {
+        ""
+    } else {
+        name
     }
 }
 

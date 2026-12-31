@@ -611,11 +611,11 @@ fn calls_omit_the_length_and_keep_the_borrow_rules() {
 #[test]
 fn checked_parameters_wait_for_their_entry_points() {
     for (parameters, expected) in [
-        ("xs: &[i32], #[length_of(xs)] n: size_t", vec!["&[i32]"]),
+        ("xs: &[i32], #[length_of(xs)] n: size_t", vec![]),
         ("x: &i32, y: i32, z: &mut c_int", vec!["&i32", "&mut c_int"]),
         (
             "xs: &mut [u8], #[length_of(xs)] n: u8, x: &i32",
-            vec!["&mut [u8]", "&i32"],
+            vec!["&i32"],
         ),
         ("x: i32", vec![]),
     ] {
@@ -634,5 +634,41 @@ fn checked_parameters_wait_for_their_entry_points() {
         let header = crate::compile_program_with_header("main.cyt", &sources, profile).unwrap_err();
         assert_eq!(plain.diagnostics, header.diagnostics);
         assert_eq!(plain.diagnostics.len(), 1);
+    }
+}
+
+#[test]
+fn only_c_calls_go_through_the_checked_entry() {
+    let source = "#[export] fn plain(x: i32) -> i32 { return x; } #[export] fn sum(xs: &[i32], #[length_of(xs)] n: size_t) -> i64 { return xs.len; } fn relay(xs: &[i32]) -> i64 { return sum(&xs) + plain(1) as i64; } #[export] fn first(xs: &[i32], #[length_of(xs)] n: i64) -> i64 { return relay(&xs) + first(&xs); }";
+    let mut sources = InMemoryModuleSource::new();
+    sources.add_file("main.cyt", source);
+    let output =
+        crate::compile_program_with_header("main.cyt", &sources, TargetProfile::Hosted).unwrap();
+    for declaration in [
+        "int32_t plain(int32_t x);",
+        "int64_t sum(const int32_t *xs, size_t n);",
+        "int64_t first(const int32_t *xs, int64_t n);",
+    ] {
+        assert!(
+            output.header.lines().any(|line| line == declaration),
+            "{declaration}"
+        );
+    }
+    for definition in [
+        "i32 plain(i32 x) {",
+        "static i64 cytlus_export_body_0(cytlus_slice_0 xs) {",
+        "i64 sum(const i32 *xs, size_t n) {",
+        "static i64 cytlus_export_body_1(cytlus_slice_0 xs) {",
+        "i64 first(const i32 *xs, i64 n) {",
+    ] {
+        assert_eq!(
+            output.c.lines().filter(|line| *line == definition).count(),
+            1,
+            "{definition}"
+        );
+    }
+    // 公開名が宣言と定義にしか現れなければ、Cytlus からの呼び出しは本体へ直接届く。
+    for name in [" sum(", " first("] {
+        assert_eq!(output.c.matches(name).count(), 2, "{}", output.c);
     }
 }

@@ -473,6 +473,34 @@ impl<'a> ValidatedProgram<'a> {
             .get(&self.canonical_function(id))
     }
 
+    /// ポインターを受け取る公開関数は、C から呼ばれる入口と本体に分けて出力します。
+    pub(crate) fn needs_export_entry(&self, id: FunctionId) -> bool {
+        matches!(self.function(id), FunctionDeclaration::Defined(function) if function.export.is_some())
+            && self
+                .function_signature(id)
+                .params
+                .iter()
+                .any(|parameter| parameter.passing != ParameterPassing::Value)
+    }
+
+    pub(crate) fn export_entries(
+        &self,
+    ) -> impl Iterator<Item = (FunctionId, &'a FunctionDef)> + '_ {
+        self.defined_functions()
+            .filter(|(id, _)| self.needs_export_entry(*id))
+    }
+
+    pub(crate) fn received_length_casts(&self) -> impl Iterator<Item = CastPlan> + '_ {
+        use crate::semantic::extern_buffers::ExternCParameter;
+        self.export_entries()
+            .filter_map(|(id, _)| self.extern_c_layout(id))
+            .flat_map(|layout| &layout.parameters)
+            .filter_map(|parameter| match parameter {
+                ExternCParameter::Length { ty, .. } => Some(CastPlan::received_length(ty)),
+                _ => None,
+            })
+    }
+
     pub(crate) fn lowers_extern_call(&self, id: FunctionId) -> bool {
         self.is_extern(id)
             && (self.extern_c_layout(id).is_some()
@@ -722,7 +750,8 @@ impl<'a> ValidatedProgram<'a> {
     pub fn integer_cast_pairs(&self) -> Vec<CastPlan> {
         unique_plans(
             self.emission_body_models()
-                .flat_map(SemanticModel::integer_cast_pairs),
+                .flat_map(SemanticModel::integer_cast_pairs)
+                .chain(self.received_length_casts()),
         )
     }
 

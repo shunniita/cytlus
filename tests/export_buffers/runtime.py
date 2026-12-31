@@ -12,6 +12,9 @@ array.SUITES = HERE
 runner = array.runner
 runner.FIXTURES = HERE / "values"
 runner.SUITE_PINS = {
+    "minimal": "72bfa662fd3bac4701716f8b1b0d62efcd0c1ba95b3b94aaef0824801cd4eee8",
+    "slices": "8a28960e96099160f203e02b3ff71d8c200ff87141e8fe967a662a522c067c17",
+    "types": "8dfb433a17b0c6e875d262797f1f8a6c2184137f83bb5dcb29a173b29b356250",
     "values": "6c6588a1364c83f25121ee102890bf99c4158f0af95808f16eded24e2b19462c",
 }
 shared_input, shared_command = runner.input_directory, runner.compiler_command

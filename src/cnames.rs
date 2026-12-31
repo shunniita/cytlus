@@ -221,6 +221,18 @@ pub(crate) struct CallbackEntryNames {
     pub(crate) parameters: Vec<String>,
 }
 
+pub(crate) struct ExportEntryNames {
+    /// C から見える公開名。`function_c_name` は本体の名前を返します。
+    pub(crate) function: String,
+    /// 本体の仮引数ごとに、入口で使う一時変数。
+    pub(crate) parameters: Vec<EntryParameterNames>,
+}
+
+pub(crate) enum EntryParameterNames {
+    Direct,
+    Slice { length: String, empty: String },
+}
+
 /// ソースの字面と出力位置を、生成 C で使う名前へ写します。
 pub struct CNames {
     pub(crate) io: io::IoNames,
@@ -230,6 +242,7 @@ pub struct CNames {
     renamed: Vec<(String, NamePosition, String)>,
     functions: Vec<(FunctionId, String)>,
     callback_entries: Vec<(FunctionId, CallbackEntryNames)>,
+    export_entries: HashMap<FunctionId, ExportEntryNames>,
     extern_thunks: HashMap<FunctionId, ExternThunkNames>,
     extern_length_checks: Vec<LengthCheckName>,
     structs: Vec<(StructId, String)>,
@@ -939,6 +952,7 @@ impl CNames {
             renamed,
             functions,
             callback_entries: Vec::new(),
+            export_entries: HashMap::new(),
             extern_thunks: HashMap::new(),
             extern_length_checks: Vec::new(),
             structs,
@@ -1128,7 +1142,49 @@ impl CNames {
                 byte: registry.allocate("cytlus_string_byte", NamePosition::BlockScope),
             });
         }
+        names.allocate_export_entries(validated, &mut registry);
         names
+    }
+
+    // ほかの名前が変わらないように、すべての割り当てが済んでから呼ぶ。
+    fn allocate_export_entries(
+        &mut self,
+        validated: &ValidatedProgram<'_>,
+        registry: &mut NameRegistry,
+    ) {
+        for (index, (id, _)) in validated.export_entries().enumerate() {
+            let body = registry.allocate(
+                &format!("cytlus_export_body_{index}"),
+                NamePosition::FileScope,
+            );
+            let (_, function) = self
+                .functions
+                .iter_mut()
+                .find(|(function, _)| *function == id)
+                .expect("exports have a C name");
+            let function = std::mem::replace(function, body);
+            let parameters = validated
+                .function_signature(id)
+                .params
+                .iter()
+                .map(|parameter| match parameter.ty {
+                    ResolvedType::Slice { .. } => EntryParameterNames::Slice {
+                        length: registry.allocate("cytlus_length", NamePosition::BlockScope),
+                        empty: registry.allocate("cytlus_empty", NamePosition::BlockScope),
+                    },
+                    _ => EntryParameterNames::Direct,
+                })
+                .collect();
+            let names = ExportEntryNames {
+                function,
+                parameters,
+            };
+            self.export_entries.insert(id, names);
+        }
+    }
+
+    pub(crate) fn export_entry(&self, id: FunctionId) -> Option<&ExportEntryNames> {
+        self.export_entries.get(&id)
     }
 
     pub(crate) fn callback_entries(&self) -> &[(FunctionId, CallbackEntryNames)] {
@@ -4312,6 +4368,7 @@ mod tests {
             renamed: Vec::new(),
             functions: Vec::new(),
             callback_entries: Vec::new(),
+            export_entries: Default::default(),
             extern_thunks: Default::default(),
             extern_length_checks: Vec::new(),
             structs: Vec::new(),

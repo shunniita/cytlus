@@ -10,7 +10,7 @@ use crate::semantic::FunctionAbi;
 use crate::semantic::extern_buffers::split_extern_parameters;
 
 use crate::token::{Token, TokenType};
-use crate::types::ParameterPassing;
+use crate::types::{ParameterPassing, ResolvedType};
 use crate::validated::ValidatedProgram;
 
 #[cfg(test)]
@@ -35,7 +35,10 @@ pub(crate) fn unsupported_parameters(validated: &ValidatedProgram<'_>) -> Vec<Di
             let signature = validated.function_signature(id);
             function.params.iter().zip(&signature.params)
         })
-        .filter(|(_, parameter)| parameter.passing != ParameterPassing::Value)
+        .filter(|(_, parameter)| {
+            parameter.passing != ParameterPassing::Value
+                && !matches!(parameter.ty, ResolvedType::Slice { .. })
+        })
         .map(|(parameter, _)| {
             Diagnostic::new(
                 "`#[export]` functions cannot receive this parameter type yet",

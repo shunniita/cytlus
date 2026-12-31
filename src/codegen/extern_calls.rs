@@ -1,4 +1,4 @@
-use super::{CExpr, CExprContext, CExprForm, CodeGenerator, in_context};
+use super::{CExpr, CExprContext, CExprForm, CodeGenerator, format_declaration, in_context};
 use crate::ast::{ExternFunctionDecl, Parameter};
 use crate::cnames::ExternThunkNames;
 use crate::diagnostic::Span;
@@ -61,7 +61,11 @@ impl CodeGenerator<'_> {
         self.emit_helper_section("// External Slice Length Checks", &helpers);
     }
 
-    fn extern_parameters(&self, function: FunctionId, count: usize) -> Vec<ExternCParameter> {
+    pub(super) fn extern_parameters(
+        &self,
+        function: FunctionId,
+        count: usize,
+    ) -> Vec<ExternCParameter> {
         self.validated.extern_c_layout(function).map_or_else(
             || (0..count).map(ExternCParameter::Argument).collect(),
             |layout| layout.parameters.clone(),
@@ -72,13 +76,15 @@ impl CodeGenerator<'_> {
         &self,
         function: FunctionId,
         params: &[Parameter],
+        c_type: impl Fn(&ResolvedType) -> String + Copy,
+        parameter_name: impl Fn(&str) -> &str,
     ) -> Vec<String> {
         let signature = self.validated.function_signature(function);
         self.extern_parameters(function, params.len())
             .into_iter()
             .zip(params)
             .map(|(parameter, declaration)| {
-                let name = self.parameter_name(declaration);
+                let name = parameter_name(self.parameter_name(declaration));
                 match parameter {
                     ExternCParameter::Argument(index) => {
                         let parameter = &signature.params[index];
@@ -89,16 +95,16 @@ impl CodeGenerator<'_> {
                                 } else {
                                     ""
                                 };
-                                format!("{qualifier}{} *{name}", self.c_type(element))
+                                format!("{qualifier}{} *{name}", c_type(element))
                             }
                             ResolvedType::Str => format!(
                                 "const {} *{name}",
-                                self.c_type(&ResolvedType::CInt(crate::types::CIntKind::Char))
+                                c_type(&ResolvedType::CInt(crate::types::CIntKind::Char))
                             ),
-                            _ => self.format_parameter(function, parameter, name),
+                            _ => self.format_parameter_with_type(function, parameter, name, c_type),
                         }
                     }
-                    ExternCParameter::Length { ty, .. } => self.c_decl(&ty, name),
+                    ExternCParameter::Length { ty, .. } => format_declaration(&ty, name, c_type),
                     ExternCParameter::CallbackState { .. } => format!("void *{name}"),
                 }
             })

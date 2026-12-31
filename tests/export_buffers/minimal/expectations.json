@@ -1,0 +1,10 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "1 1 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "1 1 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "", "stderr": "freestanding-handler"}
+  }
+}
