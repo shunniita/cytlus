@@ -204,7 +204,9 @@ pub(in crate::semantic) fn check_globals(
         };
         let mut params = Vec::new();
         for (index, (_, syntax)) in signature.params.iter().enumerate() {
-            let (mut ty, passing) = if signature.callback_data[index].is_some() {
+            let (mut ty, passing) = if signature.rejected_lengths[index] {
+                (ResolvedType::Unknown, ParameterPassing::Value)
+            } else if signature.callback_data[index].is_some() {
                 c_callbacks::state_type_syntax(syntax, diagnostics).map_or(
                     (ResolvedType::Unknown, ParameterPassing::Value),
                     |(syntax, _, passing)| (source_type(syntax), passing),

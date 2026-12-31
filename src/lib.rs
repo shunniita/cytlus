@@ -6,6 +6,7 @@ pub mod codegen;
 mod creserved;
 pub mod diagnostic;
 mod entry_point;
+mod export_buffers;
 mod io_format;
 mod io_input;
 mod iterator_syntax;

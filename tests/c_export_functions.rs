@@ -264,8 +264,7 @@ fn misplaced_parameter_attributes_report_the_whole_attribute_and_recover() {
         );
         let start = source.find(attribute).unwrap();
         let span = Span::new(start, start + attribute.len());
-        let message =
-            "parameter attributes are only allowed in `extern \"C\"` function declarations";
+        let message = "parameter attributes are only allowed in `extern \"C\"` function declarations, and `#[length_of]` also in `#[export]` functions";
         rejected(&source, span, message);
         let (program, diagnostics) = parse(&source);
         assert_eq!(diagnostics, vec![Diagnostic::new(message, span)]);

@@ -1481,10 +1481,6 @@ fn caller() {
                 overlap,
             ),
             (
-                "#[export] fn f(view: &[u8]) {}",
-                "slice parameters cannot be used at the external C boundary",
-            ),
-            (
                 "#[export] fn f() -> &[u8] {}",
                 "reference types are only allowed as function parameter types",
             ),

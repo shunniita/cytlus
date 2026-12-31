@@ -183,7 +183,8 @@ def accepted_problems(record, declaration):
     if (record["header"] or b"").decode().splitlines().count(declaration) != 1:
         problems.append("the header does not declare it once")
     name = re.search(r"(\w+)\(", declaration)[1]
-    if len(re.findall(rf"^(?!static ).*\b{name}\(.*\{{$", record["stdout"].decode(), re.M)) != 1:
+    # Only a definition starts its line with the return type.
+    if len(re.findall(rf"^(?!static )\w[\w ]*[ *]{name}\(.*\) \{{$", record["stdout"].decode(), re.M)) != 1:
         problems.append("the C code does not define it once")
     return problems
 
@@ -223,6 +224,9 @@ def check_accepted_controls():
         {**good, "header": None},
         {**good, "header": b"void f(const int32_t *n);\n"},
         {**good, "stdout": b"static void f(i32 n) {\n}\n"},
+        {**good, "stdout": b"    static void f(i32 n) {\n}\n"},
+        {**good, "stdout": b"    if (f(n)) {\n    }\n"},
+        {**good, "stdout": b"if (f(n)) {\n}\n"},
     ):
         assert accepted_problems(bad, "void f(int32_t n);"), bad
 

@@ -147,6 +147,8 @@ pub(crate) struct RawSignature {
     module: ModuleId,
     params: Vec<(Pattern, TypeSyntax)>,
     callback_data: Vec<Option<crate::ast::CallbackData>>,
+    /// 対応の誤りを診断済みの長さの仮引数か。型の誤りは重ねて診断しません。
+    rejected_lengths: Vec<bool>,
     return_type: Option<TypeSyntax>,
     abi_kind: Option<FunctionAbi>,
     is_public: bool,
@@ -352,7 +354,7 @@ fn collect_functions_with_constants<'a>(
                 f.module,
                 f.owner,
                 &f.name,
-                &f.params,
+                f.declared_parameters(),
                 &f.return_type,
                 FunctionAbi::of_definition(f),
                 f.public.is_some(),
@@ -364,7 +366,7 @@ fn collect_functions_with_constants<'a>(
                 f.module,
                 FunctionOwner::TopLevel,
                 &f.name,
-                &f.params,
+                f.params.as_slice(),
                 &f.return_type,
                 Some(FunctionAbi::External),
                 false,
@@ -457,11 +459,17 @@ fn collect_functions_with_constants<'a>(
         }
 
         let params = collect_params(parameters, struct_name_set, import_names, diagnostics);
+        let abi_kind = abi_kind.filter(|_| type_parameters.is_empty());
         let split = extern_buffers::split_extern_parameters(parameters, abi_kind, diagnostics);
         let callback_data = split
             .visible
             .iter()
             .map(|&index| parameters[index].callback_data.clone())
+            .collect();
+        let rejected_lengths = split
+            .visible
+            .iter()
+            .map(|&index| parameters[index].length_of.is_some())
             .collect();
         let params = if split.visible.len() == params.len() {
             params
@@ -483,8 +491,9 @@ fn collect_functions_with_constants<'a>(
             module,
             params,
             callback_data,
+            rejected_lengths,
             return_type: return_type.clone(),
-            abi_kind: abi_kind.filter(|_| type_parameters.is_empty()),
+            abi_kind,
             is_public,
             is_type_function: matches!(owner, FunctionOwner::Impl(id) if program.impls[id.0].trait_ref.is_none()),
             type_parameters: type_parameters.to_vec(),
@@ -3162,7 +3171,11 @@ fn resolve_globals(
                 .iter()
                 .enumerate()
                 .map(|(index, (pattern, syntax))| {
-                    let mut parameter = resolve_parameter_type(syntax, signature.abi_kind, signature.callback_data[index].is_some(), signature.module, raw, diagnostics);
+                    let mut parameter = if signature.rejected_lengths[index] {
+                        ParameterType { ty: ResolvedType::Unknown, passing: ParameterPassing::Value }
+                    } else {
+                        resolve_parameter_type(syntax, signature.abi_kind, signature.callback_data[index].is_some(), signature.module, raw, diagnostics)
+                    };
                     closures::check_signature(syntax, &mut parameter.ty, &|ty| !move_kinds.contains_move(ty), diagnostics);
                     let ty = &parameter.ty;
                     c_callbacks::check_type(syntax, ty, |syntax, ty, is_return, passing, diagnostics| {
@@ -4735,8 +4748,32 @@ fn analyze_body_group(
             import_names,
         };
 
+        let (lengths, statements) = definition
+            .body
+            .statements
+            .split_at(definition.length_bindings());
+        for statement in lengths {
+            let Statement::Let { name, value, .. } = statement else {
+                unreachable!("length parameters are bound by `let` statements");
+            };
+            let ty = resolve_let_type(
+                value,
+                None,
+                &mut context(&mut scopes, globals, &names, &mut out),
+            );
+            // 利用者から見れば仮引数なので、代入と再宣言の診断をほかの仮引数にそろえる。
+            scopes.declare_parameter(
+                name,
+                Mutability::Immutable,
+                struct_names,
+                import_names,
+                ty.clone(),
+            );
+            out.declarations.register(name.token.span, ty.clone());
+            record_used_type(out.used_types, &ty);
+        }
         analyze_statements(
-            &definition.body.statements,
+            statements,
             &mut scopes,
             globals,
             &names,

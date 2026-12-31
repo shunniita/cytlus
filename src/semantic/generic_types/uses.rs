@@ -304,7 +304,7 @@ fn signature(
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     for parameter in parameters {
-        if abi == Some(FunctionAbi::External) && parameter.length_of.is_some() {
+        if parameter.length_of.is_some() {
             continue;
         }
         if parameter.callback_data.is_some() {
