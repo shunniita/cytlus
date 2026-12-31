@@ -1,31 +1,31 @@
 {
   "feature_name": "enum-constructor-inference",
   "created_at": "2026-12-30T15:14:58Z",
-  "updated_at": "2026-12-30T19:44:00Z",
+  "updated_at": "2026-12-31T01:05:47Z",
   "language": "ja",
-  "phase": "tasks-approved",
+  "phase": "implementation-complete",
   "approvals": {
     "requirements": {
       "generated": true,
       "approved": true,
       "approval_kind": "provisional",
       "human_reviewed": false,
-      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2026-12-31の「仕様を作りましょう」に基づく。AstraとNeonの初回の指摘を反映した版を両者が再確認し、前回の指摘の解消を認めた。再確認で挙がった表現の指摘も反映した。最後の表現の修正の再レビューは受けていない。",
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2026-12-31の「仕様を作りましょう」に基づく。AstraとNeonの初回の指摘を反映した版を両者が再確認し、前回の指摘の解消を認めた。再確認で挙がった表現の指摘も反映した。最後の表現の修正の再レビューは受けていない。 実装のランダムな比較の結果を受けて、1.5に、生成Cの中だけで使う型と関数の連番の違いを差に含めないと書き加えた。",
       "artifact_path": "requirements.md",
-      "artifact_sha256": "af607a719b64cfc1985209f4c67c7e842107cea68bed09b866a923cdcb6cad00",
+      "artifact_sha256": "3a88578fdee7551ae751be15ae482955d64072692e2e5d4a39d629eea361844e",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
-      "approved_at": "2026-12-30T15:52:20Z"
+      "approved_at": "2026-12-31T01:05:47Z"
     },
     "design": {
       "generated": true,
       "approved": true,
       "approval_kind": "provisional",
       "human_reviewed": false,
-      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。最後の確認でNeonは合格、Astraは残る1件を明記すれば仮承認できると判定し、その1件とNeonの補足を反映した。反映後の再レビューは受けていない。 その後、タスク案のレビューでAstraとNeonが挙げた指摘と、読み直して見つけた2件を反映し、`Failed`の扱い、`&`のない参照の実引数、`strview`と関数型の仮引数の規則を直した。この修正の再レビューは受けていない。",
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。最後の確認でNeonは合格、Astraは残る1件を明記すれば仮承認できると判定し、その1件とNeonの補足を反映した。反映後の再レビューは受けていない。 その後、タスク案のレビューでAstraとNeonが挙げた指摘と、読み直して見つけた2件を反映し、`Failed`の扱い、`&`のない参照の実引数、`strview`と関数型の仮引数の規則を直した。この修正の再レビューは受けていない。 実装のレビューとランダムな比較の結果を受けて、型の決まらない構築子の実引数、値の型を照合しない位置、`strview` の仮引数の検査と、連番の違いの扱いを、確認済みの実装に合わせて改めた。この修正そのものの再レビューは受けていない。",
       "artifact_path": "design.md",
-      "artifact_sha256": "eaef9556b7f241d60b5e6539a61599e454ec8756e1cc5645290f8ff06004ab1a",
+      "artifact_sha256": "b1de157989f373968fe726a6b27d24c2010b15d3a9faa51d19c78c46a8b180c5",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
-      "approved_at": "2026-12-30T19:44:00Z"
+      "approved_at": "2026-12-31T01:05:47Z"
     },
     "tasks": {
       "generated": true,
@@ -39,5 +39,23 @@
       "approved_at": "2026-12-30T19:44:00Z"
     }
   },
-  "ready_for_implementation": true
+  "ready_for_implementation": true,
+  "implementation": {
+    "completed_tasks": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "3.1",
+      "3.2",
+      "3.3"
+    ],
+    "verification_record": "verification.md",
+    "approval_kind": "pending",
+    "human_reviewed": false,
+    "verified_revision": "1071ff1"
+  }
 }

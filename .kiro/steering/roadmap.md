@@ -19,7 +19,7 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 | 順 | 仕様 | 範囲 |
 |---|---|---|
 | 1 | `array-repeat-literals` | `[値; 長さ]` で同じ値の配列を作る。配列リテラルの末尾のカンマも受理する。[要件](../specs/array-repeat-literals/requirements.md)・[設計](../specs/array-repeat-literals/design.md)・[タスク](../specs/array-repeat-literals/tasks.md)・[検証記録](../specs/array-repeat-literals/verification.md) |
-| 2 | `enum-constructor-inference` | 期待型が決まっている位置で、型引数付き列挙型の構築子の型引数を省略できるようにする。[要件](../specs/enum-constructor-inference/requirements.md) |
+| 2 | `enum-constructor-inference` | 期待型が決まっている位置で、型引数付き列挙型の構築子の型引数を省略できるようにする。[要件](../specs/enum-constructor-inference/requirements.md)・[設計](../specs/enum-constructor-inference/design.md)・[タスク](../specs/enum-constructor-inference/tasks.md)・[検証記録](../specs/enum-constructor-inference/verification.md) |
 | 3 | `export-slices-and-references` | `#[export]` 関数がCからスライスと参照を受け取れるようにする。[要件](../specs/export-slices-and-references/requirements.md) |
 
 3つを統合した後、試作の2本を新しい書き方に直して効果を確かめてから公開する。

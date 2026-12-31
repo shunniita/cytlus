@@ -128,13 +128,14 @@ error: cannot determine the type argument of `std.Option`; add a type annotation
 
 列挙型が決まらなかった構築子の実引数は、`Expectation::Undetermined` で検査する。`Failed` と同じく型を求める診断を出さず、数値リテラルを既定型にも確定させない。`std.Option::Some(if true { 4000000000 } else { 2 })` で、`4000000000` が `i32` に入らないという派生診断を出さないためである。配列リテラルに型注釈を求める診断も出さない。未定義の変数や、型の分かっている枝どうしの不一致は、そのまま示す。
 
-`Failed` は、期待型が `Unknown` を含むために `AnyValue` へ切り替えている箇所で使う。規則は次の3つとする。
+`Failed` は、期待型が `Unknown` を含むために `AnyValue` へ切り替えている箇所で使う。規則は次の4つとする。
 
 - **切り替える箇所**: `resolve_let_type`、`check_returned_value`、`defer` の中の `return`、`type_argument`（借りる対象の式の検査を含む）、`type_struct_literal`、`type_assign`、`type_tuple_assignment`、`type_constructor`、`branch_expectation`、`check_without_array_context`。受け先の型を求められず、期待型なしで値を検査している箇所も含む。未定義のフィールドへの値、列挙型を解決できなかった構築子の実引数、仮引数のない実引数（未定義の関数や個数の誤りで、`type_argument` の `declared` が `None` になる場合）、代入先が誤っている `type_assign` のすべての経路がこれに当たる。どの経路も、受け先の誤りを先に診断している。
+- **値の型を照合しない箇所**: 代入できない左辺、スライスや文字列の長さと要素への代入、`defer` の中の `return` では、期待型をリテラルの手掛かりとしてだけ渡す。省略した構築子は期待型との不一致を自分で診断するので、構築子そのものを別の型の位置に置いた場合は `Failed` を渡す（`hint_or_failed`）。
 - **引き継ぐ箇所**: タプルリテラルと配列リテラルの要素、`if` と `match` の枝、`let ... in` の本体。親が `Failed` を受け取ったら、同じ `Failed` で検査する。要素に関数型の値がある配列リテラルは、先に `check_untyped_storage` で要素を検査するので、そこにも渡す。配列リテラル自身の診断は、`AnyValue` の場合と変えない。枝の型をそろえる `unify_branch_types` でも、`Failed` は `AnyValue` と同じに扱い、決まった型を外側へ返す。`let x: Missing = if true { if true { 1 } else { 2 } } else { false };` では、いまと同じく `i32` と `bool` の不一致を示す。`unify_branch_types` が `Unknown` を含む `Value` を直接受け取った場合に、型を返さない規則も変えない。
 - **漏れの検出**: T1で、期待型のあるすべての位置について、注釈の型だけを未定義の型に変え、明示した場合と省略した場合の診断が一致することを確かめる。
 
-`strview` の仮引数（`type_strview_argument`）と関数型の仮引数（`type_callable_argument`）は、実引数を期待型なしで検査している。省略した構築子が結果の位置にある実引数だけは、仮引数の型を期待型として渡し、表の「列挙型以外」の診断にする。ほかの実引数の検査は変えない。
+`strview` の仮引数（`type_strview_argument`）と関数型の仮引数（`type_callable_argument`）は、実引数を期待型なしで検査している。省略した構築子が結果の位置にある実引数だけは、仮引数の型を期待型として渡し、表の「列挙型以外」の診断にする。枝の照合では、`strview` に変換できる `str` を不一致とみなさない。`&` を付けた実引数は、独立した誤りだけを調べてから、`&` の誤りを示す。ほかの実引数の検査は変えない。
 
 ### 推論との関係
 
