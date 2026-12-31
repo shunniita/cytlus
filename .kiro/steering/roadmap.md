@@ -22,7 +22,14 @@ v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記
 | 2 | `enum-constructor-inference` | 期待型が決まっている位置で、型引数付き列挙型の構築子の型引数を省略できるようにする。[要件](../specs/enum-constructor-inference/requirements.md)・[設計](../specs/enum-constructor-inference/design.md)・[タスク](../specs/enum-constructor-inference/tasks.md)・[検証記録](../specs/enum-constructor-inference/verification.md) |
 | 3 | `export-slices-and-references` | `#[export]` 関数がCからスライスと参照を受け取れるようにする。[要件](../specs/export-slices-and-references/requirements.md)・[設計](../specs/export-slices-and-references/design.md)・[タスク](../specs/export-slices-and-references/tasks.md)・[検証記録](../specs/export-slices-and-references/verification.md) |
 
-3つを統合した後、試作の2本を新しい書き方に直して効果を確かめてから公開する。
+3つは2026-12-31にPR #30・#31・#32で `main` へ統合した。同日、試作の2本を新しい書き方に直し、元の試験がすべて通ることと、次の効果を確かめた。
+
+| 試作 | 構築子の型引数 | 並べて書いた `0` | 受信データ |
+|---|---|---|---|
+| 受信データの解析 | 13か所 → 0 | 39個 → 0 | C関数を呼んで取りに行く → Cが受信バッファを渡す |
+| SQLiteの集計 | 8か所 → 0 | 96個 → 0 | — |
+
+コードの行数の差は小さい（148 → 142行、134 → 131行）。Cortex-M4向けの `-Os` の実行コードは1,998 → 2,038バイトで、ほぼ変わらない。
 
 | 試作 | 内容 | v0.4.0での不便 |
 |---|---|---|
