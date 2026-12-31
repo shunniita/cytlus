@@ -3358,7 +3358,14 @@ fn type_strview_argument(
         {
             return text_operand(argument, cx);
         }
-        let ty = operand_type(place, None, cx)?;
+        let ty = if yields_omitted(place, cx.globals) {
+            if !has_no_independent_error(place, cx) {
+                return None;
+            }
+            ResolvedType::Unknown
+        } else {
+            operand_type(place, None, cx)?
+        };
         if cx.globals.is_owned_string(&ty) {
             if cx.references.place_path(place).is_none() {
                 cx.report(
@@ -3561,8 +3568,13 @@ fn check_unborrowed_argument(
         return operand_type(argument, supply, cx).is_some();
     }
     // 省略した構築子は別の型からは型を決められないが、`&` の不足はその型によらない。
+    has_no_independent_error(argument, cx)
+}
+
+/// 型の決まらない式を検査し、型によらない誤りがなければ真を返します。
+fn has_no_independent_error(expression: &Expression, cx: &mut TypingContext<'_>) -> bool {
     let errors_before = cx.diagnostics.len();
-    resolve_value(argument, Expectation::Failed, cx);
+    resolve_value(expression, Expectation::Failed, cx);
     cx.diagnostics.len() == errors_before
 }
 

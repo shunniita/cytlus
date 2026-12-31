@@ -412,6 +412,46 @@ fn another_expected_type_is_the_only_error() {
 }
 
 #[test]
+fn strview_parameters_report_only_the_constructor() {
+    let reference = ("references are only allowed as call arguments", "&");
+    for (argument, expected) in [
+        ("&std.Option::None()", reference),
+        ("&mut std.Option::None()", reference),
+        ("&std.Option::Some(1)", reference),
+        (
+            "&if true { std.Option::None() } else { std.Option::None() }",
+            reference,
+        ),
+        ("&std.Option::Some(zz)", ("undefined variable `zz`", "zz")),
+        (
+            "&std.Option::Unknown()",
+            ("enum `Option` has no variant `Unknown`", "Unknown"),
+        ),
+    ] {
+        let source = format!("import string; fn t(s: strview) {{}} fn main() {{ t({argument}); }}");
+        let found = diagnostics(&source);
+        assert_eq!(found.len(), 1, "{source}: {found:?}");
+        assert_eq!(found[0].0, expected.0, "{source}");
+        assert!(found[0].1.starts_with(expected.1), "{source}");
+    }
+    let found = ("expected `strview`, found enum `std.Option`", "std.Option");
+    for argument in [
+        "if true { \"hi\" } else { std.Option::None() }",
+        "if true { std.Option::None() } else { \"hi\" }",
+        "match (0) { 0 => \"a\", 1 => \"b\", _ => std.Option::None() }",
+        "if true { \"hi\" } else { if true { \"x\" } else { std.Option::None() } }",
+    ] {
+        for declaration in [
+            "fn t(s: strview) {} fn main() { t(@); }",
+            "fn t<T>(x: T, s: strview) {} fn main() { t(1, @); }",
+            "struct A { x: i32 } impl A { fn t(self: &A, s: strview) {} } fn main() { let a = A { x: 1 }; a.t(@); }",
+        ] {
+            expect(&declaration.replace('@', argument), &[found]);
+        }
+    }
+}
+
+#[test]
 fn other_names_keep_their_diagnostics() {
     let hidden = "enum `Hidden` is not public in module `lib`";
     for (source, expected) in [

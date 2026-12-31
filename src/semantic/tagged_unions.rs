@@ -723,9 +723,12 @@ fn report_mismatched_arms(
 ) -> bool {
     let mut mismatched = false;
     for (span, ty_opt) in arm_results {
+        // 文字列リテラルは、枝の照合が済んでから `strview` に変換する。
+        let converts = *expected == ResolvedType::StrView && *ty_opt == Some(ResolvedType::Str);
         if let Some(ty) = ty_opt
             && !ty.contains_unknown()
             && ty != expected
+            && !converts
         {
             cx.report(
                 format!("expected `{}`, found `{}`", cx.show(expected), cx.show(ty)),
