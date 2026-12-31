@@ -8,7 +8,9 @@ import argparse
 import gzip
 import hashlib
 import importlib.util
+import itertools
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -180,8 +182,8 @@ def accepted_problems(record, declaration):
         problems.append("not accepted")
     if (record["header"] or b"").decode().splitlines().count(declaration) != 1:
         problems.append("the header does not declare it once")
-    name = declaration.split("(")[0]
-    if sum(line.startswith(name + "(") and line.endswith("{") for line in record["stdout"].decode().splitlines()) != 1:
+    name = re.search(r"(\w+)\(", declaration)[1]
+    if len(re.findall(rf"^(?!static ).*\b{name}\(.*\{{$", record["stdout"].decode(), re.M)) != 1:
         problems.append("the C code does not define it once")
     return problems
 
@@ -196,8 +198,7 @@ def compare(stage, groups, wanted, results):
     return string.compare(exact, results, {}) + failures
 
 
-def self_test(inventory, groups, wanted):
-    repeat.self_test(groups, wanted, inventory["compiler_commit"])
+def check_changed_inputs(groups, wanted):
     # The renderer reproduces the start compiler, so the later stages differ from it only by the listed diagnostics.
     exact, accepted = expected_at("1.2", groups, wanted)
     assert exact == wanted and not accepted
@@ -210,6 +211,9 @@ def self_test(inventory, groups, wanted):
         and (SLICE.encode() in record["stderr"] or REFERENCE.encode() in record["stderr"])
     }
     assert affected == CHANGED.keys() | STILL_REJECTED, affected ^ (CHANGED.keys() | STILL_REJECTED)
+
+
+def check_accepted_controls():
     good = {"exit": 0, "stderr": b"", "header": b"void f(int32_t n);\n", "stdout": b"void f(i32 n) {\n}\n"}
     assert not accepted_problems(good, "void f(int32_t n);")
     for bad in (
@@ -221,15 +225,37 @@ def self_test(inventory, groups, wanted):
         {**good, "stdout": b"static void f(i32 n) {\n}\n"},
     ):
         assert accepted_problems(bad, "void f(int32_t n);"), bad
+
+
+def results_at(stage, groups, wanted):
+    """What a correct compiler of the stage returns, with the smallest accepted records."""
+    results, accepted = expected_at(stage, groups, wanted)
+    for (group, key), declaration in accepted.items():
+        body = declaration.replace(";", " {\n}\n")
+        results[group][key] = {"exit": 0, "stderr": b"", "header": declaration.encode(), "stdout": body.encode()}
+    return results
+
+
+def check_stages(groups, wanted):
+    results = {stage: results_at(stage, groups, wanted) for stage in STAGES}
+    for stage in STAGES:
+        assert not compare(stage, groups, wanted, results[stage]), stage
     # Using a stage too early or too late fails for exactly the observations that change between the two.
-    for index, stage in enumerate(STAGES):
-        for other in STAGES[index + 1 :]:
-            exact, _ = expected_at(stage, groups, wanted)
-            moved = {name for name, steps in CHANGED.items() if at_stage(steps, stage) != at_stage(steps, other)}
-            assert moved, (stage, other)
-            failed = {failure.split("|", 1)[0] for failure in compare(other, groups, wanted, exact)}
-            assert failed >= {name for name in moved if isinstance(at_stage(CHANGED[name], stage), list)}, (stage, other)
-            assert failed <= moved | {name for name in CHANGED if isinstance(at_stage(CHANGED[name], stage), str)}, (stage, other)
+    for stage, other in itertools.permutations(STAGES, 2):
+        failed = {failure.split("|", 1)[0] for failure in compare(other, groups, wanted, results[stage])}
+        moved = {name for name, steps in CHANGED.items() if at_stage(steps, stage) != at_stage(steps, other)}
+        assert moved and failed == moved, (stage, other)
+    # An unlisted observation stays fixed after some inputs are accepted.
+    key, record = next(iter(wanted["frozen"].items()))
+    broken = {**results["2.4"], "frozen": {**results["2.4"]["frozen"], key: {**record, "stdout": record["stdout"] + b" "}}}
+    assert {failure.split(": ")[0] for failure in compare("2.4", groups, wanted, broken)} == {f"frozen:{key}"}
+
+
+def self_test(inventory, groups, wanted):
+    repeat.self_test(groups, wanted, inventory["compiler_commit"])
+    check_changed_inputs(groups, wanted)
+    check_accepted_controls()
+    check_stages(groups, wanted)
     print(f"stage self-test PASS: {len(CHANGED) * len(PROFILES)} listed observations")
 
 

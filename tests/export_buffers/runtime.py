@@ -34,8 +34,8 @@ def input_directory(args, output, expected):
 
 def compiler_command(configuration, *paths):
     command = shared_command(configuration, *paths)
-    # The conversions of C integers compare against limits that some of the types can never exceed; GCC warns about that.
-    return command if configuration.split()[0] == "cl" else [*command, "-Wno-type-limits"]
+    # The conversions of C integers compare against limits that some of the types can never exceed; only GCC warns about it.
+    return [*command, "-Wno-type-limits"] if "gcc" in Path(configuration.split()[0]).name else command
 
 
 runner.input_directory, runner.compiler_command = input_directory, compiler_command
