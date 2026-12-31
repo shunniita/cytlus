@@ -38,3 +38,19 @@ fn rejections_are_the_same_with_and_without_a_header() {
         }
     }
 }
+
+#[test]
+fn a_returning_stop_handler_never_resumes_the_call() {
+    let run = FIXTURES.run_directory("returning");
+    let entry = std::fs::read_to_string(FIXTURES.fixtures().join("minimal/entry.cyt")).unwrap();
+    let (profile, name) = PROFILES[1];
+    let compilation = run.join("compilation");
+    let c = compile_both(&compilation, &[("main.cyt", &entry)], profile).unwrap();
+    std::fs::write(run.join(format!("{name}.c")), c).unwrap();
+    std::fs::copy(compilation.join("out.h"), run.join(format!("{name}.h"))).unwrap();
+    let output = run.join("execution");
+    FIXTURES.python(
+        "returning.py",
+        &[&"--generated", &run, &"--output", &output],
+    );
+}
