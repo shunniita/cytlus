@@ -621,6 +621,12 @@ fn only_c_calls_go_through_the_checked_entry() {
     sources.add_file("main.cyt", source);
     let output =
         crate::compile_program_with_header("main.cyt", &sources, TargetProfile::Hosted).unwrap();
+    let input = CompileInput {
+        source_name: "main.cyt",
+        source,
+    };
+    // モジュールを読み込まない入口も、別に前処理を呼ぶ。
+    assert_eq!(compile(input).unwrap(), output.c);
     for declaration in [
         "int32_t plain(int32_t x);",
         "int64_t sum(const int32_t *xs, size_t n);",
@@ -675,6 +681,10 @@ fn headers_include_only_what_the_declarations_need() {
         (
             "#[export] fn f(#[length_of(xs)] n: u32, xs: &mut [c_char]) {}",
             "#include <stdint.h>\n\nvoid f(uint32_t n, char *xs);",
+        ),
+        (
+            "#[export] fn f(xs: &[u8], #[length_of(xs)] n: c_int) {}",
+            "#include <stdint.h>\n\nvoid f(const uint8_t *xs, int n);",
         ),
         ("#[export] fn f(x: &c_int) {}", "void f(const int *x);"),
         (
