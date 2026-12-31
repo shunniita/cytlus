@@ -1,9 +1,9 @@
 {
   "feature_name": "export-slices-and-references",
   "created_at": "2026-12-30T15:14:58Z",
-  "updated_at": "2026-12-30T16:56:28Z",
+  "updated_at": "2026-12-31T01:06:11Z",
   "language": "ja",
-  "phase": "design-approved",
+  "phase": "tasks-approved",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -21,16 +21,23 @@
       "approved": true,
       "approval_kind": "provisional",
       "human_reviewed": false,
-      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。最後の確認でAstraは合格、Neonはパターンの仮引数の記述を直せば仮承認できると判定し、その指摘と推奨を反映した。反映後の再レビューは受けていない。",
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。最後の確認でAstraは合格、Neonはパターンの仮引数の記述を直せば仮承認できると判定し、その指摘と推奨を反映した。反映後の再レビューは受けていない。 その後、タスク案のレビューでAstraが挙げた指摘を受けて、対応を誤った長さの仮引数の型を不明として扱うことを加え、試験する長さの型の数を明確にした。この追記は、Neonが妥当と判定した。",
       "artifact_path": "design.md",
-      "artifact_sha256": "b355845ccacb6ef25c4560365aebcbb7347fb11ae188c00162676d3ca9efcc1e",
+      "artifact_sha256": "80121695883c1a45c4daac14cf05edb3d0aa28f48de0515fa5d783ab286f464f",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
-      "approved_at": "2026-12-30T16:56:28Z"
+      "approved_at": "2026-12-31T01:06:11Z"
     },
     "tasks": {
-      "generated": false,
-      "approved": false
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。Astraは初回を不合格、直した版を条件付き合格とし、Neonはその指摘を反映した版を条件付き合格と判定した。両者の指摘をすべて反映した。最後の反映の再レビューは受けていない。3群11タスクを仮承認し、実装を開始する。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "1752f04e89f8ee7588d62c45d8e8bccc6476b9552105e9c820c6668f2133a84e",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2026-12-31T01:06:11Z"
     }
   },
-  "ready_for_implementation": false
+  "ready_for_implementation": true
 }
