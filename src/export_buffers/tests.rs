@@ -153,6 +153,29 @@ fn the_length_keeps_the_rules_of_parameter_names() {
 }
 
 #[test]
+fn a_const_export_is_judged_by_what_was_written() {
+    let parameter = "const function parameter type must be a concrete integer or bool";
+    let body = "const function body must contain a single return expression";
+    let position = "C integer type `size_t` can only be used at the C boundary and in local variables; convert with `as`";
+    for (function, expected) in [
+        (
+            "f(xs: &[i32], #[length_of(xs)] n: i32) -> i32 { return n; }",
+            vec![(parameter, "&[i32]")],
+        ),
+        (
+            "f(#[length_of(xs)] n: size_t, xs: &[i32]) -> i32 { return 0; }",
+            vec![(position, "size_t"), (parameter, "&[i32]")],
+        ),
+        (
+            "f(xs: &[i32], #[length_of(xs)] n: i32) -> i32 { let k = 1; return k; }",
+            vec![(parameter, "&[i32]"), (body, "let")],
+        ),
+    ] {
+        expect(&format!("#[export] const fn {function}"), &expected);
+    }
+}
+
+#[test]
 fn a_generic_export_only_reports_that_it_cannot_be_exported() {
     for parameters in [
         "xs: &[T]",

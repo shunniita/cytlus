@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 
 use super::{CodeGenerator, c_base_type};
+use crate::ast::FunctionDef;
 use crate::creserved;
-use crate::types::{CIntKind, ResolvedType, StructId, TypeDefinition};
+use crate::types::{CIntKind, FunctionId, ResolvedType, StructId, TypeDefinition};
 use crate::validated::ValidatedProgram;
 
 #[derive(Default)]
@@ -15,6 +16,22 @@ struct HeaderTypes {
 }
 
 impl HeaderTypes {
+    fn of_exports(exports: &[(FunctionId, &FunctionDef)], validated: &ValidatedProgram) -> Self {
+        let mut types = Self::default();
+        for (id, _) in exports {
+            let signature = validated.function_signature(*id);
+            types.collect(&signature.return_type, validated);
+            for parameter in &signature.params {
+                types.collect(&parameter.ty, validated);
+            }
+        }
+        // 長さは本体の署名に現れないので、`size_t` に必要なヘッダーをここで集める。
+        for cast in validated.received_length_casts() {
+            types.collect(&cast.source, validated);
+        }
+        types
+    }
+
     fn collect(&mut self, ty: &ResolvedType, validated: &ValidatedProgram) {
         match ty {
             ResolvedType::Int { .. } => self.stdint = true,
@@ -45,18 +62,7 @@ impl CodeGenerator<'_> {
             .defined_functions()
             .filter(|(_, definition)| definition.export.is_some())
             .collect();
-        let mut types = HeaderTypes::default();
-        for (id, _) in &exports {
-            let signature = self.validated.function_signature(*id);
-            types.collect(&signature.return_type, self.validated);
-            for parameter in &signature.params {
-                types.collect(&parameter.ty, self.validated);
-            }
-        }
-        // 長さは本体の署名に現れないので、`size_t` に必要なヘッダーをここで集める。
-        for cast in self.validated.received_length_casts() {
-            types.collect(&cast.source, self.validated);
-        }
+        let types = HeaderTypes::of_exports(&exports, self.validated);
 
         let mut lines = Vec::new();
         for (needed, include) in [
