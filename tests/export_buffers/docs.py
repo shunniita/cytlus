@@ -17,9 +17,12 @@ spec.loader.exec_module(runtime)
 runner = runtime.runner
 
 DOCUMENT = "docs/LANGUAGE_SPEC.md"
+RELEASE = "docs/RELEASE-v0.5.0.md"
 SECTION = "#### Cからバッファと参照を受け取る\n"
 EXAMPLES = {"summary": "cytlus", "declarations": "c", "caller": "c", "output": "text", "stop": "c"}
-BLOCK = re.compile(r"^<!-- export-buffers-example: ([a-z]+) -->\n```([a-z]+)\n(.*?)^```$", re.M | re.S)
+RELEASE_EXAMPLES = {"release": "cytlus", "release-declaration": "c"}
+RELEASE_EXIT = 49
+BLOCK = re.compile(r"^<!-- export-buffers-example: ([a-z-]+) -->\n```([a-z]+)\n(.*?)^```$", re.M | re.S)
 # Statements that were true before exports could receive slices and references, compared without spaces and markup.
 OUTDATED = (
     "exportの仮引数の参照は拒否",
@@ -44,8 +47,9 @@ def plain(text):
 
 
 def read_documents():
-    # Release notes describe the version they were written for.
+    # Older release notes describe the version they were written for.
     paths = [path for path in sorted((ROOT / "docs").glob("*.md")) if not path.name.startswith("RELEASE-")]
+    paths += [ROOT / RELEASE]
     paths += [*sorted(ROOT.glob("README*.md")), ROOT / ".kiro/steering/tech.md"]
     return {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8") for path in paths}
 
@@ -57,11 +61,13 @@ def extract(documents):
             require(statement not in plain(text), f"{path}: outdated statement: {statement}")
         blocks = BLOCK.findall(text)
         require(text.count("<!-- export-buffers-example:") == len(blocks), f"{path}: malformed example")
-        require(path == DOCUMENT or not blocks, f"{path}: unexpected example")
+        known = {DOCUMENT: EXAMPLES, RELEASE: RELEASE_EXAMPLES}.get(path, {})
         for name, language, body in blocks:
-            require(EXAMPLES.get(name) == language and name not in found, f"unknown or duplicate example: {name}")
+            require(known.get(name) == language and name not in found, f"{path}: unknown or duplicate example: {name}")
             found[name] = body
-    require(set(found) == set(EXAMPLES), f"missing examples: {sorted(set(EXAMPLES) - set(found))}")
+    expected = {**EXAMPLES, **RELEASE_EXAMPLES}
+    require(set(found) == set(expected), f"missing examples: {sorted(set(expected) - set(found))}")
+    require(f"終了コードは{RELEASE_EXIT}です" in documents[RELEASE], "the release notes state another exit code")
     section = documents[DOCUMENT].split(SECTION, 1)[1].split("\n## ", 1)[0]
     require(len(re.findall(r"^```[a-z]+$", section, re.M)) == len(EXAMPLES), "unmarked example in the section")
     return found
@@ -107,17 +113,37 @@ def controls(documents, examples):
             require(not as_documented(name, profile, changed, examples), f"control was accepted: {name} {changed}")
 
 
-def check(compiler, output, examples, profile):
-    directory = output / profile
+def generate(compiler, directory, source, declarations, profile):
     directory.mkdir(parents=True)
-    (directory / "main.cyt").write_text(examples["summary"], encoding="utf-8", newline="\n")
+    (directory / "main.cyt").write_text(source, encoding="utf-8", newline="\n")
     flags = ["--freestanding"] if profile == "freestanding" else []
     command = [str(compiler), *flags, str(directory / "main.cyt"), "--emit-header", str(directory / "cytlus_exports.h")]
     result = runner.execute(command, directory / "compile", 60)
     require(result["exit"] == 0, f"{profile}: {bytes.fromhex(result['stderr']).decode()}")
     (directory / "generated.c").write_bytes(bytes.fromhex(result["stdout"]))
     header = (directory / "cytlus_exports.h").read_text("utf-8")
-    require(f"\n{examples['declarations']}#endif" in header, f"{profile}: undocumented declarations\n{header}")
+    require(f"\n{declarations}#endif" in header, f"{profile}: undocumented declarations\n{header}")
+
+
+def check_release(compiler, output, examples, profile):
+    directory = output / f"release-{profile}"
+    generate(compiler, directory, examples["release"], examples["release-declaration"], profile)
+    handler = directory / "handler.c"
+    handler.write_text("#include <stdio.h>" + HANDLER, "utf-8", newline="\n")
+    configurations = runner.compiler_configurations(None)
+    for number, configuration in enumerate(configurations):
+        executable = directory / f"release{number}.exe"
+        command = runner.compiler_command(configuration, profile, directory / "generated.c", handler, executable)
+        build = runner.execute(command, directory / f"build{number}", 120)
+        require(build["exit"] == 0, f"release {profile}: C build failed\n{bytes.fromhex(build['stderr']).decode()}")
+        run = runner.execute([str(executable)], directory / f"run{number}", 20)
+        require(runner.matches(run, {"exit": RELEASE_EXIT, "stdout": "", "stderr": ""}), f"release {profile}: {run}")
+    return len(configurations)
+
+
+def check(compiler, output, examples, profile):
+    directory = output / profile
+    generate(compiler, directory, examples["summary"], examples["declarations"], profile)
     configurations = runner.compiler_configurations(None)
     for number, configuration in enumerate(configurations):
         for name in ("caller", "stop"):
@@ -142,7 +168,8 @@ def main():
     documents = read_documents()
     examples = extract(documents)
     controls(documents, examples)
-    runs = sum(check(args.compiler.resolve(), output, examples, profile) for profile in runner.PROFILES)
+    runs = sum(run(args.compiler.resolve(), output, examples, profile)
+               for run in (check, check_release) for profile in runner.PROFILES)
     print(f"PASS export-buffers documentation: {len(examples)} blocks, {runs} executions")
 
 
