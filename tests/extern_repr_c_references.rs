@@ -298,7 +298,6 @@ fn rejected_visibility_and_declaration_forms(prefix: &str) {
 
     for (declaration, highlight, message) in [
         ("extern \"C\" fn inspect() -> &S;", "&", REFERENCE_RETURN),
-        ("#[export] fn inspect(p: &S) {}", "&", REFERENCE_BOUNDARY),
         (
             "#[export] fn inspect() -> &S { return S { x: 0 }; }",
             "&",

@@ -1,0 +1,42 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "1 1 3 9 1 0 2 7 45 10 13 3 4 9 0 1 1 2 3 110 110 4 110 5 133 2 7 45 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "1 1 3 9 1 0 2 7 45 10 13 3 4 9 0 1 1 2 3 110 110 4 110 5 133 2 7 45 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "6 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "6 ", "stderr": "freestanding-handler"}
+  },
+  "slice-before-reference": {
+    "hosted": {"exit": 98, "stdout": "6 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "6 ", "stderr": "freestanding-handler"}
+  },
+  "first-integer": {
+    "hosted": {"exit": 98, "stdout": "6 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "6 ", "stderr": "freestanding-handler"}
+  },
+  "second-integer": {
+    "hosted": {"exit": 98, "stdout": "6 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "6 ", "stderr": "freestanding-handler"}
+  },
+  "struct": {
+    "hosted": {"exit": 98, "stdout": "6 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "6 ", "stderr": "freestanding-handler"}
+  },
+  "mutable-handle": {
+    "hosted": {"exit": 98, "stdout": "6 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "6 ", "stderr": "freestanding-handler"}
+  },
+  "shared-handle": {
+    "hosted": {"exit": 98, "stdout": "6 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "6 ", "stderr": "freestanding-handler"}
+  },
+  "reference-after-handle": {
+    "hosted": {"exit": 98, "stdout": "6 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "6 ", "stderr": "freestanding-handler"}
+  },
+  "length-after-references": {
+    "hosted": {"exit": 98, "stdout": "6 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "6 ", "stderr": "freestanding-handler"}
+  }
+}

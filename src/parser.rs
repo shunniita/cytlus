@@ -65,7 +65,8 @@ impl Attribute {
 
 #[derive(Clone, Copy, PartialEq)]
 enum ParameterAttributes {
-    Allowed,
+    Extern,
+    Export,
     Rejected,
 }
 
@@ -472,7 +473,15 @@ impl Parser {
             bounds,
             params,
             return_type,
-        } = self.parse_function_header(true, !is_export, ParameterAttributes::Rejected)?;
+        } = self.parse_function_header(
+            true,
+            !is_export,
+            if is_export {
+                ParameterAttributes::Export
+            } else {
+                ParameterAttributes::Rejected
+            },
+        )?;
 
         self.expect_peek(TokenType::LBrace, "`{` to start the function body")?;
         self.record_type_function_header(token.span, &name);
@@ -489,6 +498,7 @@ impl Parser {
             type_parameters,
             bounds,
             params,
+            export_parameters: None,
             return_type,
             body,
         })
@@ -764,7 +774,7 @@ impl Parser {
     fn parse_extern_function(&mut self, token: Token) -> PResult<ExternFunctionDecl> {
         self.expect_peek(TokenType::Function, "`fn` after the external ABI")?;
         let header_start = self.tokens_read;
-        let header = self.parse_function_header(false, false, ParameterAttributes::Allowed);
+        let header = self.parse_function_header(false, false, ParameterAttributes::Extern);
         if header.is_err() && self.tokens_read == header_start {
             self.advance_failed_declaration_start();
         }
@@ -958,8 +968,10 @@ impl Parser {
             self.next_token();
             let (name, arguments, span) = self.parse_parameter_attribute()?;
             let message = if attributes == ParameterAttributes::Rejected {
-                "parameter attributes are only allowed in `extern \"C\"` function declarations"
+                "parameter attributes are only allowed in `extern \"C\"` function declarations, and `#[length_of]` also in `#[export]` functions"
                     .into()
+            } else if attributes == ParameterAttributes::Export && name == "callback_data" {
+                "`#[callback_data]` is only allowed in `extern \"C\"` function declarations".into()
             } else if name != "length_of" && name != "callback_data" {
                 format!("unsupported parameter attribute `{name}`")
             } else if std::mem::replace(
@@ -3374,12 +3386,11 @@ mod tests {
     #[test]
     fn parameter_attributes_are_rejected_outside_external_function_headers() {
         for marker in ["#[length_of(other)]", "#[callback_data(other)]"] {
-            let message =
-                "parameter attributes are only allowed in `extern \"C\"` function declarations";
+            let message = "parameter attributes are only allowed in `extern \"C\"` function declarations, and `#[length_of]` also in `#[export]` functions";
             for declaration in [
                 format!("fn f({marker} len: i32, other: i32) {{}}"),
                 format!("fn f<T>({marker} len: i32, other: T) {{}}"),
-                format!("#[export] fn f({marker} len: i32, other: i32) {{}}"),
+                format!("#[callback] fn f({marker} len: i32, other: i32) {{}}"),
                 format!("trait T {{ fn f(self: Self, {marker} len: i32, other: i32); }}"),
                 format!(
                     "struct S {{}} impl S {{ fn f(receiver: Self, {marker} len: i32, other: i32) {{}} }}"
@@ -3406,6 +3417,36 @@ mod tests {
                     "{source}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn exported_functions_accept_only_the_length_attribute() {
+        let header = |attribute: &str| {
+            format!("#[export] fn f({attribute} len: i32, other: i32) {{}} fn after() {{}}")
+        };
+        let mut parser = Parser::new(Lexer::new(header("#[length_of(other)]")));
+        let program = parser.parse_program();
+        assert_eq!(parser.diagnostics, []);
+        let length = program.functions[0].params[0].length_of.as_ref().unwrap();
+        assert_eq!(length.target.value, "other");
+        for (attribute, message) in [
+            (
+                "#[callback_data(other)]",
+                "`#[callback_data]` is only allowed in `extern \"C\"` function declarations",
+            ),
+            (
+                "#[unknown(other)]",
+                "unsupported parameter attribute `unknown`",
+            ),
+        ] {
+            let source = header(attribute);
+            let mut parser = Parser::new(Lexer::new(source.clone()));
+            let program = parser.parse_program();
+            let start = source.find(attribute).unwrap();
+            let span = Span::new(start, start + attribute.len());
+            assert_eq!(parser.diagnostics, [Diagnostic::new(message, span)]);
+            assert_eq!(program.functions[1].name.value, "after");
         }
     }
 

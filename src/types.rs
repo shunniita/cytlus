@@ -393,6 +393,15 @@ impl CastPlan {
         }
     }
 
+    /// C から渡された長さを、スライスの長さに直す変換です。
+    pub(crate) fn received_length(source: &ResolvedType) -> Self {
+        let Self { source: target, .. } = Self::slice_length(source);
+        Self {
+            source: source.clone(),
+            target,
+        }
+    }
+
     /// trapの入口と補助関数の両方がこの1つの判定を使います。
     /// 固定幅整数どうしはsourceの値域がtargetに含まれないとき、Cの整数型を含む組は同じ種類どうしを除いて実行時検査が必要です。
     pub(crate) fn needs_check(&self) -> bool {

@@ -6,7 +6,7 @@ use crate::parser::iterator_for::{Candidate, CandidateKind, Replay};
 use crate::semantic::{SourceClassification, classify_provisional_sources};
 use crate::{
     CompileInput, Lexer, Parser, ProgramFailure, SourceMap, TargetProfile, associated_paths,
-    recover_single_syntax,
+    export_buffers, recover_single_syntax,
 };
 
 pub(crate) type Replays = HashMap<String, HashMap<usize, Replay>>;
@@ -215,6 +215,7 @@ fn parse_single(
     let matches = recover_single_syntax(&program, &mut parser);
     if parser.diagnostics.is_empty() || !candidates.is_empty() {
         associated_paths::classify(&mut program, &matches);
+        export_buffers::bind_lengths(&mut program);
     }
     let mut sources = SourceMap::new();
     sources.push(input.source_name, input.source);

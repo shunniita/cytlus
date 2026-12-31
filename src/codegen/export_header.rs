@@ -1,19 +1,37 @@
 use std::collections::BTreeSet;
 
 use super::{CodeGenerator, c_base_type};
+use crate::ast::FunctionDef;
 use crate::creserved;
-use crate::types::{CIntKind, ResolvedType, StructId, TypeDefinition};
+use crate::types::{CIntKind, FunctionId, ResolvedType, StructId, TypeDefinition};
 use crate::validated::ValidatedProgram;
 
 #[derive(Default)]
 struct HeaderTypes {
     structs: BTreeSet<StructId>,
+    opaque: BTreeSet<String>,
     stdint: bool,
     stdbool: bool,
     stddef: bool,
 }
 
 impl HeaderTypes {
+    fn of_exports(exports: &[(FunctionId, &FunctionDef)], validated: &ValidatedProgram) -> Self {
+        let mut types = Self::default();
+        for (id, _) in exports {
+            let signature = validated.function_signature(*id);
+            types.collect(&signature.return_type, validated);
+            for parameter in &signature.params {
+                types.collect(&parameter.ty, validated);
+            }
+        }
+        // 長さは本体の署名に現れないので、`size_t` に必要なヘッダーをここで集める。
+        for cast in validated.received_length_casts() {
+            types.collect(&cast.source, validated);
+        }
+        types
+    }
+
     fn collect(&mut self, ty: &ResolvedType, validated: &ValidatedProgram) {
         match ty {
             ResolvedType::Int { .. } => self.stdint = true,
@@ -23,6 +41,10 @@ impl HeaderTypes {
                 for field in validated.struct_fields(*id) {
                     self.collect(&field.ty, validated);
                 }
+            }
+            ResolvedType::Slice { element, .. } => self.collect(element, validated),
+            ResolvedType::OpaqueHandle(id) => {
+                self.opaque.insert(validated.opaque_name(*id).to_owned());
             }
             ResolvedType::Unit
             | ResolvedType::Float(_)
@@ -40,14 +62,7 @@ impl CodeGenerator<'_> {
             .defined_functions()
             .filter(|(_, definition)| definition.export.is_some())
             .collect();
-        let mut types = HeaderTypes::default();
-        for (id, _) in &exports {
-            let signature = self.validated.function_signature(*id);
-            types.collect(&signature.return_type, self.validated);
-            for parameter in &signature.params {
-                types.collect(&parameter.ty, self.validated);
-            }
-        }
+        let types = HeaderTypes::of_exports(&exports, self.validated);
 
         let mut lines = Vec::new();
         for (needed, include) in [
@@ -62,6 +77,13 @@ impl CodeGenerator<'_> {
         if !lines.is_empty() {
             lines.push(String::new());
         }
+        // C99 では同じ `typedef` を2回書けないので、利用者のヘッダーと併用できるタグだけを宣言する。
+        for name in &types.opaque {
+            lines.push(format!("struct {name};"));
+        }
+        if !types.opaque.is_empty() {
+            lines.push(String::new());
+        }
         for definition in self.validated.type_definitions() {
             if let TypeDefinition::Struct(id) = definition
                 && types.structs.contains(id)
@@ -70,19 +92,18 @@ impl CodeGenerator<'_> {
                 lines.push(String::new());
             }
         }
+        let parameter_name: fn(&str) -> &str = if types.stdint {
+            omit_type_name
+        } else {
+            |name| name
+        };
         for (id, definition) in exports {
-            let signature = self.format_signature_with_type(
-                id,
-                &definition.params,
-                |ty| self.header_type(ty),
-                |name| {
-                    if types.stdint && creserved::TYPEDEFS.iter().any(|ty| ty.source == name) {
-                        ""
-                    } else {
-                        name
-                    }
-                },
-            );
+            let c_type = |ty: &ResolvedType| self.header_type(ty);
+            let signature = if self.names.export_entry(id).is_some() {
+                self.format_entry_signature(id, definition, c_type, parameter_name)
+            } else {
+                self.format_signature_with_type(id, &definition.params, c_type, parameter_name)
+            };
             lines.push(format!("{signature};"));
         }
         let body = if lines.is_empty() {
@@ -109,6 +130,15 @@ impl CodeGenerator<'_> {
         } else {
             base
         }
+    }
+}
+
+/// `<stdint.h>` の型名と同じ仮引数名は、後ろの仮引数の型を隠すので書きません。
+fn omit_type_name(name: &str) -> &str {
+    if creserved::TYPEDEFS.iter().any(|ty| ty.source == name) {
+        ""
+    } else {
+        name
     }
 }
 

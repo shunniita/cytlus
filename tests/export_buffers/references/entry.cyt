@@ -1,0 +1,91 @@
+extern "C" fn note(value: i64);
+extern "C" fn add_ten(value: &mut i32);
+extern "C" fn widen(range: &mut Range);
+
+extern "C" type Counter;
+extern "C" fn counter_add(counter: &mut Counter, step: i32);
+extern "C" fn counter_value(counter: &Counter) -> i32;
+
+#[repr(C)]
+struct Range { low: i32, high: i64 }
+
+#[repr(C)]
+struct Summary { count: i32, highest: i32 }
+
+fn doubled(value: &i32) -> i32 { return value * 2; }
+fn clear(value: &mut i32) { value = 0; }
+fn shift(range: &mut Range, by: i32) { range.low += by; range.high += by as i64; }
+fn twice(counter: &mut Counter, step: i32) { counter_add(&mut counter, step); counter_add(&mut counter, step); }
+
+#[export]
+fn summarize(samples: &[i32], #[length_of(samples)] n: size_t, out: &mut Summary) -> bool {
+    note(1);
+    if samples.len == 0 { return false; }
+    out = Summary { count: 0, highest: samples[0] };
+    for x in samples {
+        out.count += 1;
+        if x > out.highest { out.highest = x; }
+    }
+    return true;
+}
+
+#[export]
+fn update(value: &mut i32, by: &i32) -> i32 {
+    note(2);
+    value += by;
+    add_ten(&mut value);
+    let before = doubled(&value);
+    clear(&mut value);
+    value = before + 1;
+    return by;
+}
+
+#[export]
+fn move_range(range: &mut Range, by: i32) {
+    shift(&mut range, by);
+    widen(&mut range);
+}
+
+#[export]
+fn width(range: &Range) -> i64 { return range.high - range.low as i64; }
+
+#[export]
+fn set_fields(out: &mut Range) {
+    out.low = 4;
+    out.high = out.low as i64 + 5;
+}
+
+#[export]
+fn try_read(ready: bool, out: &mut Range) -> bool {
+    if !ready { return false; }
+    out = Range { low: 1, high: 2 };
+    return true;
+}
+
+#[export]
+fn count_up(counter: &mut Counter, step: i32) -> i32 {
+    note(3);
+    twice(&mut counter, step);
+    return counter_value(&counter);
+}
+
+#[export]
+fn count_of(counter: &Counter) -> i32 {
+    note(4);
+    return counter_value(&counter);
+}
+
+#[export]
+fn count_total(counter: &mut Counter, range: &Range, steps: &[i32], #[length_of(steps)] n: c_int) -> i32 {
+    note(5);
+    for step in steps { counter_add(&mut counter, step + range.low); }
+    return counter_value(&counter);
+}
+
+#[export]
+fn from_cytlus() -> i32 {
+    let mut value = 5;
+    let by = 7;
+    note(update(&mut value, &by) as i64);
+    return value;
+}

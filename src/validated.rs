@@ -473,6 +473,34 @@ impl<'a> ValidatedProgram<'a> {
             .get(&self.canonical_function(id))
     }
 
+    /// ポインターを受け取る公開関数は、C から呼ばれる入口と本体に分けて出力します。
+    pub(crate) fn needs_export_entry(&self, id: FunctionId) -> bool {
+        matches!(self.function(id), FunctionDeclaration::Defined(function) if function.export.is_some())
+            && self
+                .function_signature(id)
+                .params
+                .iter()
+                .any(|parameter| parameter.passing != ParameterPassing::Value)
+    }
+
+    pub(crate) fn export_entries(
+        &self,
+    ) -> impl Iterator<Item = (FunctionId, &'a FunctionDef)> + '_ {
+        self.defined_functions()
+            .filter(|(id, _)| self.needs_export_entry(*id))
+    }
+
+    pub(crate) fn received_length_casts(&self) -> impl Iterator<Item = CastPlan> + '_ {
+        use crate::semantic::extern_buffers::ExternCParameter;
+        self.export_entries()
+            .filter_map(|(id, _)| self.extern_c_layout(id))
+            .flat_map(|layout| &layout.parameters)
+            .filter_map(|parameter| match parameter {
+                ExternCParameter::Length { ty, .. } => Some(CastPlan::received_length(ty)),
+                _ => None,
+            })
+    }
+
     pub(crate) fn lowers_extern_call(&self, id: FunctionId) -> bool {
         self.is_extern(id)
             && (self.extern_c_layout(id).is_some()
@@ -722,7 +750,8 @@ impl<'a> ValidatedProgram<'a> {
     pub fn integer_cast_pairs(&self) -> Vec<CastPlan> {
         unique_plans(
             self.emission_body_models()
-                .flat_map(SemanticModel::integer_cast_pairs),
+                .flat_map(SemanticModel::integer_cast_pairs)
+                .chain(self.received_length_casts()),
         )
     }
 
@@ -1009,6 +1038,13 @@ pub(crate) fn analyze_program_with_sources<'a>(
             Vec::new(),
         )
     };
+    assert!(
+        program.functions.iter().all(|function| function
+            .params
+            .iter()
+            .all(|parameter| parameter.length_of.is_none())),
+        "length parameters of exports are bound before the analysis or rejected by it"
+    );
     let functions = program
         .functions
         .iter()
@@ -1479,10 +1515,6 @@ fn caller() {
             (
                 r#"extern "C" fn both(view: &mut [c_char], #[length_of(view)] n: size_t, element: &c_char); fn caller() { let ch = 65 as c_char; let mut frame: [c_char; 2] = [ch, ch]; both(&mut frame, &frame[0]); }"#,
                 overlap,
-            ),
-            (
-                "#[export] fn f(view: &[u8]) {}",
-                "slice parameters cannot be used at the external C boundary",
             ),
             (
                 "#[export] fn f() -> &[u8] {}",

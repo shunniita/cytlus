@@ -107,9 +107,9 @@ fn length_check(
     }
 }
 
-pub(super) struct SplitParameters {
+pub(crate) struct SplitParameters {
     pub(super) visible: Vec<usize>,
-    pub(super) layout: Option<ExternCLayout>,
+    pub(crate) layout: Option<ExternCLayout>,
 }
 
 fn is_slice(syntax: &TypeSyntax) -> bool {
@@ -131,12 +131,17 @@ fn unqualified_type(syntax: &TypeSyntax) -> Option<&str> {
     }
 }
 
-pub(super) fn split_extern_parameters(
+/// スライスと長さの仮引数の対応を検査し、Cytlus から見える仮引数と、C での並びに分けます。
+///
+/// 公開関数で対応が決まらなければ、長さも見える仮引数に残します。本体の検査は、仮引数の一覧と署名を
+/// 添字で対応させるためです。
+pub(crate) fn split_extern_parameters(
     params: &[Parameter],
     abi: Option<FunctionAbi>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> SplitParameters {
-    if abi != Some(FunctionAbi::External)
+    let exported = abi == Some(FunctionAbi::Exported);
+    if !(exported || abi == Some(FunctionAbi::External))
         || !params
             .iter()
             .any(|p| p.length_of.is_some() || p.callback_data.is_some() || is_slice(&p.param_type))
@@ -215,12 +220,21 @@ pub(super) fn split_extern_parameters(
                 .expect("external C parameters have names")
                 .value;
             diagnostics.push(Diagnostic::new(
-                format!("slice parameter `{name}` of an external C function needs a length parameter marked `#[length_of({name})]`"),
+                format!(
+                    "slice parameter `{name}` of an {} needs a length parameter marked `#[length_of({name})]`",
+                    if exported { "exported function" } else { "external C function" }
+                ),
                 parameter.param_type.span(),
             ));
         }
     }
-    let layout = (diagnostics.len() == before).then(|| ExternCLayout {
+    // `mut` は仮引数の検査が診断するので、ここでは対応が決まらないものとして扱うだけにする。
+    let binds_mutable_length = exported
+        && params
+            .iter()
+            .any(|p| p.length_of.is_some() && p.mut_span.is_some());
+    let valid = diagnostics.len() == before && !binds_mutable_length;
+    let layout = valid.then(|| ExternCLayout {
         parameters: argument_at
             .iter()
             .enumerate()
@@ -247,6 +261,11 @@ pub(super) fn split_extern_parameters(
             })
             .collect(),
     });
+    let visible = if exported && layout.is_none() {
+        (0..params.len()).collect()
+    } else {
+        visible
+    };
     SplitParameters { visible, layout }
 }
 

@@ -117,18 +117,10 @@ fn unsupported_external_referents_keep_the_boundary_diagnostic_at_the_ampersand(
 }
 
 #[test]
-fn integer_references_remain_forbidden_in_exports_and_returns() {
+fn integer_references_remain_forbidden_in_returns() {
     for profile in PROFILES {
         for ty in INTEGERS {
             for access in ["&", "&mut "] {
-                let source = format!("#[export] fn inspect(p: {access}{ty}) {{}}");
-                assert_eq!(
-                    compile(&source, profile).unwrap_err(),
-                    [Diagnostic::new(
-                        "references cannot be used at the external C boundary",
-                        at(&source, "&"),
-                    )]
-                );
                 let source = format!("extern \"C\" fn inspect() -> {access}{ty};");
                 assert_eq!(
                     compile(&source, profile).unwrap_err(),

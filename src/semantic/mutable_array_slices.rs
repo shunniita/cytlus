@@ -258,7 +258,7 @@ fn mutable_slice_eligibility_and_readonly_restrictions_are_not_weakened() {
         ),
         (
             "#[export] fn f(xs: &mut [i32]) {}",
-            "slice parameters cannot be used at the external C boundary",
+            "slice parameter `xs` of an exported function needs a length parameter marked `#[length_of(xs)]`",
         ),
         (
             "fn f() { let action = fn(xs: &mut [i32]) -> Unit {}; }",

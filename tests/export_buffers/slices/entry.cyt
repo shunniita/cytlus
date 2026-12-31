@@ -1,0 +1,94 @@
+extern "C" fn note(value: i64);
+extern "C" fn mark(value: i64) -> i64;
+extern "C" fn seen(data: &[i32], #[length_of(data)] n: size_t);
+
+#[repr(C)]
+struct Range { low: i32, high: i32 }
+
+fn total(xs: &[i32]) -> i64 {
+    let mut sum: i64 = 0;
+    for x in xs { sum += x as i64; }
+    return sum;
+}
+
+#[export]
+fn sum(xs: &[i32], #[length_of(xs)] n: size_t) -> i64 {
+    note(1);
+    seen(&xs);
+    seen(&xs[0..0]);
+    note(n as i64);
+    note(xs.len);
+    return total(&xs);
+}
+
+#[export]
+fn fill(#[length_of(out)] n: u16, out: &mut [u8], first: u8) {
+    for i in 0..out.len { out[i] = first + i as u8; }
+}
+
+#[export]
+fn swap_ends(xs: &mut [i32], #[length_of(xs)] n: i64) {
+    let held = xs[0];
+    xs[0] = xs[n - 1];
+    xs[n - 1] = held;
+}
+
+#[export]
+fn copied(
+    scale: i32,
+    to: &mut [i32],
+    #[length_of(from)] from_count: u32,
+    #[length_of(to)] to_count: c_int,
+    from: &[i32]
+) -> bool {
+    note(2);
+    if to_count as i64 < from_count as i64 { return false; }
+    for i in 0..from.len { to[i] = from[i] * scale; }
+    return true;
+}
+
+#[export]
+fn range(xs: &[i32], #[length_of(xs)] n: size_t) -> Range {
+    let mut found = Range { low: xs[0], high: xs[0] };
+    for x in xs {
+        if x < found.low { found.low = x; }
+        if x > found.high { found.high = x; }
+    }
+    return found;
+}
+
+#[export]
+fn depth(xs: &[i32], #[length_of(xs)] n: size_t) -> i64 {
+    if xs.len == 0 { return 0; }
+    return 1 + depth(&xs[1..xs.len]);
+}
+
+#[export]
+fn narrow(#[length_of(xs)] n: u8, xs: &[i32], last: i64) -> i64 {
+    note(3);
+    return n as i64 + last;
+}
+
+#[export]
+fn called_from_cytlus() -> i64 {
+    let a: [i32; 3] = [4, 5, 6];
+    note(narrow(&a, mark(10)));
+    note(narrow(&a[mark(1)..mark(2)], mark(20)));
+    return depth(&a);
+}
+
+#[export]
+fn overflow_from_cytlus() {
+    let a: [i32; 256] = [0; 256];
+    note(narrow(&a, mark(30)));
+}
+
+#[export]
+fn names(
+    int32_t: &[i32], #[length_of(int32_t)] uintmax_t: size_t,
+    names: &[i32], #[length_of(names)] intmax_t: size_t,
+    cytlus_empty: &[i32], #[length_of(cytlus_empty)] cytlus_length: size_t,
+    cytlus_empty_0: i64
+) -> i64 {
+    return uintmax_t as i64 + intmax_t as i64 * 10 + cytlus_length as i64 * 100 + cytlus_empty_0 + total(&int32_t);
+}

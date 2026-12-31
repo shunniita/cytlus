@@ -204,7 +204,9 @@ pub(in crate::semantic) fn check_globals(
         };
         let mut params = Vec::new();
         for (index, (_, syntax)) in signature.params.iter().enumerate() {
-            let (mut ty, passing) = if signature.callback_data[index].is_some() {
+            let (mut ty, passing) = if signature.rejected_lengths[index] {
+                (ResolvedType::Unknown, ParameterPassing::Value)
+            } else if signature.callback_data[index].is_some() {
                 c_callbacks::state_type_syntax(syntax, diagnostics).map_or(
                     (ResolvedType::Unknown, ParameterPassing::Value),
                     |(syntax, _, passing)| (source_type(syntax), passing),
@@ -241,7 +243,11 @@ pub(in crate::semantic) fn check_globals(
                         validate_abi_type(
                             ty,
                             FunctionAbi::Callback,
-                            is_return,
+                            if is_return {
+                                SignatureSlot::Return
+                            } else {
+                                SignatureSlot::Parameter
+                            },
                             syntax.span(),
                             abi_metadata(ty, program, declarations, instances),
                             &kinds,
@@ -275,7 +281,7 @@ pub(in crate::semantic) fn check_globals(
                 validate_abi_type(
                     &ty,
                     abi,
-                    false,
+                    SignatureSlot::of_parameter(passing),
                     syntax.span(),
                     abi_metadata(&ty, program, declarations, instances),
                     &kinds,
@@ -318,7 +324,7 @@ pub(in crate::semantic) fn check_globals(
                 validate_abi_type(
                     &result,
                     abi,
-                    true,
+                    SignatureSlot::Return,
                     span,
                     abi_metadata(&result, program, declarations, instances),
                     &kinds,

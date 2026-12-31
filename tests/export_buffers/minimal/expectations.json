@@ -1,0 +1,14 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "1 1 5 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "1 1 5 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "", "stderr": "freestanding-handler"}
+  },
+  "null-reference": {
+    "hosted": {"exit": 98, "stdout": "", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "", "stderr": "freestanding-handler"}
+  }
+}

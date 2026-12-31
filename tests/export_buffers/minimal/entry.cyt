@@ -1,0 +1,5 @@
+#[export]
+fn accepts(xs: &[i32], #[length_of(xs)] n: i64) -> bool { return true; }
+
+#[export]
+fn inspect(x: &i32) -> i32 { return x; }

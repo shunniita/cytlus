@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::ast::{ConstSyntax, Expression, FunctionOwner, Identifier, Import, ModuleId, Program};
 use crate::creserved::{NamePosition, classify_rejected};
 use crate::diagnostic::{Diagnostic, Span};
+use crate::export_buffers;
 use crate::iterator_syntax::{LocatedCandidate, ProvisionalSyntax, Replays};
 use crate::lexer::Lexer;
 use crate::parser::associated_paths::AssociatedPathRecovery;
@@ -1074,6 +1075,7 @@ fn load_provisional_iterators_with_check(
     let (mut loaded, bundled_std, matches) = loader.load_syntax(root_file_name);
     if loader.diagnostics.is_empty() || !loader.iterator_candidates.is_empty() {
         associated_paths::classify(&mut loaded.program, &matches);
+        export_buffers::bind_lengths(&mut loaded.program);
     }
     ProvisionalSyntax {
         loaded,

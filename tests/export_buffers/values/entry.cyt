@@ -1,0 +1,25 @@
+extern "C" fn note(value: i64);
+
+#[repr(C)]
+struct Point { x: i32, y: i32 }
+
+#[export]
+fn add(a: i32, b: i64) -> i64 { return a as i64 + b; }
+
+#[export]
+fn mirrored(p: Point) -> Point { return Point { x: p.y, y: p.x }; }
+
+#[export]
+fn announce(n: c_int) { note(n as i64); }
+
+#[export]
+fn is_large(n: size_t) -> bool { return n as i64 > 100; }
+
+#[export]
+fn nth(index: i64) -> i32 {
+    note(1);
+    let values: [i32; 3] = [4, 5, 6];
+    let found = values[index];
+    note(2);
+    return found;
+}

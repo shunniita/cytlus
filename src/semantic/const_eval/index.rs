@@ -346,7 +346,7 @@ fn check_function(function: &FunctionDef, diagnostics: &mut Vec<Diagnostic>) -> 
         ));
     }
     let params = function
-        .params
+        .declared_parameters()
         .iter()
         .map(|parameter| {
             if parameter
@@ -379,16 +379,15 @@ fn check_function(function: &FunctionDef, diagnostics: &mut Vec<Diagnostic>) -> 
         ));
         ResolvedType::Unknown
     };
+    let statements = &function.body.statements[function.length_bindings()..];
     if !matches!(
-        function.body.statements.as_slice(),
+        statements,
         [Statement::Return {
             return_value: Some(_),
             ..
         }]
     ) {
-        let span = function
-            .body
-            .statements
+        let span = statements
             .iter()
             .find(|s| {
                 !matches!(
@@ -399,7 +398,7 @@ fn check_function(function: &FunctionDef, diagnostics: &mut Vec<Diagnostic>) -> 
                     }
                 )
             })
-            .or_else(|| function.body.statements.get(1))
+            .or_else(|| statements.get(1))
             .map_or(function.body.token.span, statement_start);
         diagnostics.push(Diagnostic::new(
             "const function body must contain a single return expression",

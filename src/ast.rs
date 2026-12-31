@@ -354,10 +354,24 @@ pub struct FunctionDef {
     pub bounds: Vec<Vec<TraitRef>>,
     /// パラメータ（引数）のリスト
     pub params: Vec<Parameter>,
+    /// 長さの仮引数を本体の変数に置き換えた公開関数で、置き換える前の仮引数の並び。
+    pub export_parameters: Option<Vec<Parameter>>,
     /// 戻り値の型注釈（省略時はNone）
     pub return_type: Option<TypeSyntax>,
     /// 関数の本体ブロック
     pub body: BlockStatement,
+}
+
+impl FunctionDef {
+    /// 利用者が宣言した仮引数の並び。
+    pub fn declared_parameters(&self) -> &[Parameter] {
+        self.export_parameters.as_deref().unwrap_or(&self.params)
+    }
+
+    /// 本体の先頭にある、長さの仮引数から作った変数の宣言の数。
+    pub fn length_bindings(&self) -> usize {
+        self.declared_parameters().len() - self.params.len()
+    }
 }
 
 #[derive(Debug, PartialEq, Clone)]

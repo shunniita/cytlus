@@ -104,8 +104,8 @@ fn invalid_slice_declarations_report_at_the_declaration() {
         ),
         (
             "#[export] fn f(xs: &[i32]) {}",
-            "slice parameters cannot be used at the external C boundary",
-            "&",
+            "slice parameter `xs` of an exported function needs a length parameter marked `#[length_of(xs)]`",
+            "&[i32]",
         ),
         (
             "fn f(xs: &[Unit]) {}",

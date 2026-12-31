@@ -1,0 +1,22 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "1 1 1 4 4 18 1 1 1 1 1 7 1 1 1 0 0 0 1 1 1 0 0 0 1 1 1 0 0 0 250 251 252 4 -2 9 7 2 1 12 -6 2 0 -2 9 4 3 104 10 3 13 1 2 20 3 21 3 1325 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "1 1 1 4 4 18 1 1 1 1 1 7 1 1 1 0 0 0 1 1 1 0 0 0 1 1 1 0 0 0 250 251 252 4 -2 9 7 2 1 12 -6 2 0 -2 9 4 3 104 10 3 13 1 2 20 3 21 3 1325 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "7 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "7 ", "stderr": "freestanding-handler"}
+  },
+  "second-slice": {
+    "hosted": {"exit": 98, "stdout": "7 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "7 ", "stderr": "freestanding-handler"}
+  },
+  "second-length": {
+    "hosted": {"exit": 98, "stdout": "7 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "7 ", "stderr": "freestanding-handler"}
+  },
+  "narrow": {
+    "hosted": {"exit": 98, "stdout": "7 30 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "7 30 ", "stderr": "freestanding-handler"}
+  }
+}
