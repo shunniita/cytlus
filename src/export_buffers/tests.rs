@@ -39,6 +39,7 @@ fn diagnostics(source: &str) -> Vec<Diagnostic> {
 
 /// 診断の文言と、その位置に書かれたソースを、順序によらず比べます。
 fn expect(source: &str, expected: &[(&str, &str)]) {
+    assert!(!checks_with_generics("") && checks_with_generics(GENERIC));
     for prefix in ["", GENERIC] {
         let source = format!("{prefix}{source}");
         let found = diagnostics(&source);
@@ -279,6 +280,15 @@ fn rejections(prefix: &str, declaration: &str) -> Vec<(String, usize)> {
     found
 }
 
+fn checks_with_generics(source: &str) -> bool {
+    let mut sources = InMemoryModuleSource::new();
+    sources.add_file("main.cyt", source);
+    let (loaded, _) =
+        crate::iterator_syntax::resolve_modules("main.cyt", &sources, TargetProfile::Hosted)
+            .unwrap();
+    crate::semantic::checks_with_generics(&loaded.program)
+}
+
 #[test]
 fn exported_parameters_follow_external_declarations() {
     let mut parameters = Vec::new();
@@ -332,26 +342,15 @@ fn exported_parameters_follow_external_declarations() {
         ]
         .map(String::from),
     );
-    let declarations = format!(
-        "extern \"C\" type Handle; #[repr(C)] struct Point {{ x: i32 }} struct Plain {{ x: i32 }} #[move] struct Owner {{ x: i32 }} enum Choice {{ A, B }} {GENERIC}"
-    );
-    let declarations = declarations.replace(" fn boxed() { let b = Box::<i32> { v: 1 }; }", "");
+    let declarations = "extern \"C\" type Handle; #[repr(C)] struct Point { x: i32 } struct Plain { x: i32 } #[move] struct Owner { x: i32 } enum Choice { A, B } ";
+    let generic = format!("{declarations}{GENERIC}");
+    assert!(!checks_with_generics(declarations) && checks_with_generics(&generic));
     let external = "extern \"C\" fn f(";
     let exported = "#[export] fn f(";
     let mut accepted = 0;
     for parameters in &parameters {
-        // 外部C関数だけが受け取れる型は、下の試験で確かめる。
-        if ["n: str", "n: Handle", "n: fn"]
-            .iter()
-            .any(|own| parameters.ends_with(own))
-        {
-            continue;
-        }
-        for prefix in [
-            declarations.clone(),
-            format!("{declarations}fn id<T>(x: T) -> T {{ return x; }} "),
-        ] {
-            let wanted: Vec<_> = rejections(&prefix, &format!("{external}{parameters});"))
+        for prefix in [declarations, &generic] {
+            let wanted: Vec<_> = rejections(prefix, &format!("{external}{parameters});"))
                 .into_iter()
                 .map(|(message, at)| {
                     let message = message
@@ -360,7 +359,7 @@ fn exported_parameters_follow_external_declarations() {
                     (message, at - external.len())
                 })
                 .collect();
-            let found: Vec<_> = rejections(&prefix, &format!("{exported}{parameters}) {{}}"))
+            let found: Vec<_> = rejections(prefix, &format!("{exported}{parameters}) {{}}"))
                 .into_iter()
                 .map(|(message, at)| (message, at - exported.len()))
                 .collect();
@@ -584,13 +583,22 @@ fn calls_omit_the_length_and_keep_the_borrow_rules() {
             Some("reference argument access does not match the parameter"),
         ),
     ] {
+        let lends_owned = body.contains("owned");
+        let (parameter, import) = if lends_owned {
+            ("owned: &array.Array<u8>", "import array; ")
+        } else {
+            ("", "")
+        };
         let caller = format!(
-            "fn caller(owned: &array.Array<u8>) {{ let mut a: [u8; 2] = [1, 2]; let b: [u8; 1] = [3]; let mut i = 1; {body} }}"
+            "fn caller({parameter}) {{ let mut a: [u8; 2] = [1, 2]; let b: [u8; 1] = [3]; let mut i = 1; {body} }}"
         );
-        for prefix in [
-            "import array; ".to_owned(),
-            format!("import array; {GENERIC}"),
-        ] {
+        for generic in ["", GENERIC] {
+            let prefix = format!("{import}{generic}");
+            // 所有配列は型引数付きなので、使うプログラムはいつも型引数付きの経路で検査される。
+            assert_eq!(
+                checks_with_generics(&format!("{prefix}{external}{caller}")),
+                lends_owned || !generic.is_empty()
+            );
             let found = rejections(&format!("{prefix}{exported}"), &caller);
             assert_eq!(
                 found,

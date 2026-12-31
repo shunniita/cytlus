@@ -597,6 +597,11 @@ fn collect_unique_fields(
     (fields, duplicate_types)
 }
 
+#[cfg(test)]
+pub(crate) fn checks_with_generics(program: &Program) -> bool {
+    generic_types::requires_instantiation(program)
+}
+
 fn collect_params(
     parameters: &[Parameter],
     struct_names: &HashSet<&str>,
