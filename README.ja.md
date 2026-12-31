@@ -6,7 +6,7 @@
 
 Cytlusは、読みやすい標準Cへ変換する実験的な静的型付け言語です。Cの挙動をそのまま言語仕様にせず、先にCytlusの意味を定め、Cバックエンドが未定義動作へ依存せずに再現します。
 
-Cytlus v0.5.0 では、Cのコードから[バッファと参照を受け取る関数](docs/LANGUAGE_SPEC.md#cからバッファと参照を受け取る)を公開できます。`[0; 64]`のような[同じ値の配列](docs/LANGUAGE_SPEC.md#同じ値の配列を作る)を書けるようになり、列挙型の値を作るときの[型引数も省略](docs/GENERIC_TYPES.md#構築での型引数の省略)できます。変更点は[リリースノート](docs/RELEASE-v0.5.0.md)を参照してください。[整数の合計](examples/sum.cyt)と[UTF-8 のエコー](examples/echo.cyt)も試せます。
+Cytlus v0.5.0 では、[Cのコードからバッファと参照を受け取る](docs/LANGUAGE_SPEC.md#cからバッファと参照を受け取る)関数を公開できます。`[0; 64]`のような[同じ値の配列](docs/LANGUAGE_SPEC.md#同じ値の配列を作る)を書けるようになり、列挙型の値を作るときの[型引数も省略](docs/GENERIC_TYPES.md#構築での型引数の省略)できます。変更点は[リリースノート](docs/RELEASE-v0.5.0.md)を参照してください。[整数の合計](examples/sum.cyt)と[UTF-8 のエコー](examples/echo.cyt)も試せます。
 
 タプル値、分割宣言、分割代入、整数の閉区間をローカルで実装・検証しました。これらの仕様の正式承認は保留中です。[検証記録](.kiro/steering/roadmap.md#phase-5-タプルと閉区間)
 
