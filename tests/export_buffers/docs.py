@@ -20,16 +20,16 @@ DOCUMENT = "docs/LANGUAGE_SPEC.md"
 SECTION = "#### Cからバッファと参照を受け取る\n"
 EXAMPLES = {"summary": "cytlus", "declarations": "c", "caller": "c", "output": "text", "stop": "c"}
 BLOCK = re.compile(r"^<!-- export-buffers-example: ([a-z]+) -->\n```([a-z]+)\n(.*?)^```$", re.M | re.S)
-# Statements that were true before exports could receive slices and references.
+# Statements that were true before exports could receive slices and references, compared without spaces and markup.
 OUTDATED = (
-    "`#[export]`の仮引数の参照は拒否",
+    "exportの仮引数の参照は拒否",
     "外部C宣言の仮引数にだけ書けます",
-    "`#[export]`の参照引数",
-    "`#[export]`の仮引数や戻り値には参照を使えません",
-    "`#[export]`のスライス引数",
-    "`#[export]`・`const fn`・無名関数の署名には可変スライス引数",
-    "`#[export]` の引数と戻り値に不透明型",
-    "using one as an `#[export]` parameter",
+    "exportの参照引数",
+    "exportの仮引数や戻り値には参照を使えません",
+    "exportのスライス引数",
+    "export・constfn・無名関数の署名には可変スライス引数",
+    "exportの引数と戻り値に不透明型",
+    "usingoneasanexportparameter",
 )
 HANDLER = "\n#include <stdlib.h>\nvoid cytlus_trap_handler(void);\nvoid cytlus_trap_handler(void) { fflush(stdout); _Exit(99); }\n"
 
@@ -37,6 +37,10 @@ HANDLER = "\n#include <stdlib.h>\nvoid cytlus_trap_handler(void);\nvoid cytlus_t
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def plain(text):
+    return re.sub(r"[\s`#\[\]]", "", text)
 
 
 def read_documents():
@@ -50,7 +54,7 @@ def extract(documents):
     found = {}
     for path, text in documents.items():
         for statement in OUTDATED:
-            require(statement not in text, f"{path}: outdated statement: {statement}")
+            require(statement not in plain(text), f"{path}: outdated statement: {statement}")
         blocks = BLOCK.findall(text)
         require(text.count("<!-- export-buffers-example:") == len(blocks), f"{path}: malformed example")
         require(path == DOCUMENT or not blocks, f"{path}: unexpected example")
@@ -63,6 +67,17 @@ def extract(documents):
     return found
 
 
+def as_documented(name, profile, run, examples):
+    """Whether a run printed what the document shows and ended the way it describes."""
+    shown = bytes.fromhex(run["stdout"]).replace(b"\r\n", b"\n").decode()
+    if run["timed_out"] or run["error"]:
+        return False
+    if name == "caller":
+        return run["exit"] == 0 and shown == examples["output"]
+    stopped = run["exit"] == 99 if profile == "freestanding" else run["exit"] != 0
+    return stopped and shown == "before\n"
+
+
 def controls(documents, examples):
     text = documents[DOCUMENT]
     first = BLOCK.search(text)[0]
@@ -70,14 +85,26 @@ def controls(documents, examples):
         "missing": text.replace(first, "", 1),
         "duplicate": text.replace(first, first + "\n\n" + first, 1),
         "unmarked": text.replace("<!-- export-buffers-example: stop -->\n", "", 1),
-        "outdated": text + "\n" + OUTDATED[0],
+        "outdated": text + "\n`#[export]` の参照引数は未提供",
+        "outdated-plain": text + "\nexportの参照引数は未提供",
     }
     for name, changed in changes.items():
         require(changed != text, f"{name}: the control changed nothing")
         require(runner.rejects(lambda: extract({**documents, DOCUMENT: changed})), f"control was accepted: {name}")
-    expected = {"exit": 0, "stdout": examples["output"], "stderr": ""}
-    changed = {"exit": 0, "timed_out": False, "error": "", "stdout": (examples["output"] + "x").encode().hex(), "stderr": ""}
-    require(not runner.matches(changed, expected), "control was accepted: output")
+    row = {"timed_out": False, "error": "", "stderr": ""}
+    for profile in runner.PROFILES:
+        stop = {**row, "exit": 99, "stdout": b"before\n".hex()}
+        printed = {**row, "exit": 0, "stdout": examples["output"].encode().hex()}
+        require(as_documented("caller", profile, printed, examples), "the documented output was rejected")
+        require(as_documented("stop", profile, stop, examples), "the documented stop was rejected")
+        for name, changed in (
+            ("caller", {**printed, "stdout": (examples["output"] + "x").encode().hex()}),
+            ("caller", {**printed, "exit": 1}),
+            ("stop", {**stop, "exit": 0}),
+            ("stop", {**stop, "stdout": b"before\nafter\n".hex()}),
+            ("stop", {**stop, "exit": None, "timed_out": True}),
+        ):
+            require(not as_documented(name, profile, changed, examples), f"control was accepted: {name} {changed}")
 
 
 def check(compiler, output, examples, profile):
@@ -101,12 +128,7 @@ def check(compiler, output, examples, profile):
             build = runner.execute(command, directory / f"build-{name}{number}", 120)
             require(build["exit"] == 0, f"{name} {profile}: C build failed\n{bytes.fromhex(build['stderr']).decode()}")
             run = runner.execute([str(executable)], directory / f"run-{name}{number}", 20)
-            shown = bytes.fromhex(run["stdout"]).replace(b"\r\n", b"\n").decode()
-            if name == "caller":
-                require(run["exit"] == 0 and shown == examples["output"], f"{name} {profile}: {run}")
-            else:
-                stopped = run["exit"] == 99 if profile == "freestanding" else run["exit"] not in (0, None)
-                require(stopped and shown == "before\n", f"{name} {profile}: {run}")
+            require(as_documented(name, profile, run, examples), f"{name} {profile}: {run}")
     return 2 * len(configurations)
 
 
