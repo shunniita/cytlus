@@ -19,8 +19,8 @@ use crate::types::{
     EvaluationTempKind, EvaluationTempRequest, FloatOp, ForEachPlan, ForEachSourcePlan, IntWidth,
     IteratorForEachPlan, IteratorReceiverPlan, MatchArmPlan, MatchBindingCapture, MatchMode,
     MatchPlan, MatchSubjectCapture, OperandCapture, ParameterPassing, PlaceAnchor, PlaceCapture,
-    ReferenceAccess, ReferenceArgument, ReferenceArgumentKind, ResolvedType, TempKey, TempRole,
-    ValueCapture,
+    ReferenceAccess, ReferenceArgument, ReferenceArgumentKind, RepeatFill, ResolvedType, TempKey,
+    TempRole, ValueCapture,
 };
 use std::collections::HashMap;
 
@@ -2552,6 +2552,7 @@ impl EvaluationTable {
             propagation::plans(roots, model, facts, self),
             "missing, duplicate or stale propagation evaluation plan"
         );
+        validate_repeats(&expressions, model);
         let intrinsic = intrinsic_sensitive_spans(&expressions, model);
         let sensitive = |site: Span| {
             intrinsic
@@ -2891,6 +2892,29 @@ fn reference_plan_input<'a>(
         }
         _ => panic!("reference plan requires a reference argument or receiver"),
     }
+}
+
+/// 一時領域を持つのは、値の位置で埋める繰り返しリテラルだけです。
+fn validate_repeats(expressions: &[&Expression], model: &super::SemanticModel) {
+    let mut written = 0;
+    for expression in expressions {
+        if let Expression::ArrayLiteral {
+            repeat: Some(_), ..
+        } = expression
+        {
+            written += 1;
+            let site = expression.span();
+            let plan = model
+                .repeat_literal_at(site)
+                .expect("a repeat literal needs a plan");
+            assert_eq!(
+                plan.fill == RepeatFill::Temporary,
+                model.array_literal_value_at(site).is_some(),
+                "a repeat literal's storage differs from its plan"
+            );
+        }
+    }
+    assert_eq!(written, model.repeat_literal_sites().len());
 }
 
 fn validate_ordered_values(

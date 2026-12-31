@@ -755,9 +755,7 @@ pub(super) fn type_match_expression(
     let ty = site.result_type.clone();
     if ty != ResolvedType::Unit {
         for arm in arms {
-            if matches!(&*arm.body, Expression::ArrayLiteral { .. }) {
-                cx.array_literal_values.record(arm.body.span(), ty.clone());
-            }
+            cx.array_literal_values.record_listed(&arm.body, &ty);
         }
     }
     cx.matches.record(expr_span, site);

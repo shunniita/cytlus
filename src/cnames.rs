@@ -1,5 +1,6 @@
 use crate::types::StringComparison;
 mod allocator;
+mod array_repeat;
 mod closures;
 mod io;
 mod owned_array;
@@ -262,6 +263,7 @@ pub struct CNames {
     entry_result: Option<String>,
     checked_shl_bits: Option<String>,
     size_fits_uintmax: Option<String>,
+    repeat: Option<array_repeat::RepeatNames>,
     parameter_names: Vec<(Span, String)>,
 }
 
@@ -974,6 +976,7 @@ impl CNames {
             entry_result: None,
             checked_shl_bits: None,
             size_fits_uintmax: None,
+            repeat: None,
         };
         // 割当を最後に置き、非衝突の識別子とtemp番号を動かさない
         names.remap_conditional_header_names(validated, &declarations, &mut registry);
@@ -1096,6 +1099,7 @@ impl CNames {
                 )
             })
             .collect();
+        names.repeat = array_repeat::RepeatNames::allocate(validated, &mut registry);
         let arrays = keep_set.array_needs();
         names.alloc = allocator::AllocNames::allocate(
             keep_set.alloc_needs(),
@@ -1205,6 +1209,12 @@ impl CNames {
 
     pub(crate) fn checked_shl_bits_name(&self) -> Option<&str> {
         self.checked_shl_bits.as_deref()
+    }
+
+    pub(crate) fn repeat_names(&self) -> &array_repeat::RepeatNames {
+        self.repeat
+            .as_ref()
+            .expect("a filled array has helper names")
     }
 
     pub(crate) fn size_fits_uintmax_name(&self) -> Option<&str> {
@@ -4333,6 +4343,7 @@ mod tests {
             enums: None,
             entry_result: None,
             checked_shl_bits: None,
+            repeat: None,
             size_fits_uintmax: None,
             parameter_names: Vec::new(),
         };

@@ -1,0 +1,125 @@
+extern "C" fn note(value: i64);
+extern "C" fn negative(value: f64) -> i64;
+extern "C" fn negative_f32(value: f32) -> i64;
+extern "C" fn letters(data: &[c_char], #[length_of(data)] size: i64) -> i64;
+
+// 補助関数の仮引数やループ変数と似た名前の型。
+struct count { x: i32, y: i32 }
+struct items { value: u8 }
+struct cytlus_fill_items { n: i32 }
+fn cytlus_fill_0() -> i32 { return 8; }
+struct Tag<T> { n: i32 }
+#[move] struct Token { id: i32 }
+enum Kind { Some(i32), Empty }
+
+fn seen(value: i32) -> i32 { note(value as i64); return value; }
+fn nothing() { note(3); }
+fn next(counter: &mut i32) -> i32 { counter += 1; return counter; }
+fn negative_zeros() -> [f64; 2] { return [-0.0; 2]; }
+fn may_fail(value: i32) -> std.Result<i32, i32> {
+    note(value as i64);
+    if value < 0 { return std.Result::<i32, i32>::Err(value); }
+    return std.Result::<i32, i32>::Ok(value);
+}
+fn same<T: Copy + Eq>(xs: &[T], x: T) -> i64 {
+    let mut n = 0i64;
+    for y in xs { if y == x { n += 1; } }
+    return n;
+}
+fn sum(xs: &[i32]) -> i64 {
+    let mut total = 0i64;
+    for x in xs { total += x as i64; }
+    return total;
+}
+fn last<T: Copy>(x: T) -> T { let a: [T; 3] = [x; 3]; return a[2]; }
+fn tagged<T>(tag: Tag<T>) -> i64 { let a: [Tag<T>; 2] = [tag; 2]; return a[1].n as i64; }
+fn apply(f: fn(i32) -> i64) -> i64 { return f(6); }
+fn early(value: i32) -> std.Result<i64, i32> {
+    let a: [i32; 5] = [may_fail(value)?; 5];
+    let b: [[i32; 2]; 3] = [[may_fail(value)?, 2]; 3];
+    return std.Result::<i64, i32>::Ok(sum(&a) + sum(&b[0]) + sum(&b[1]) + sum(&b[2]));
+}
+fn note_result(result: std.Result<i64, i32>) {
+    match (result) {
+        std.Result::Ok(total) => { note(total); },
+        std.Result::Err(code) => { note(code as i64 * 100); },
+    }
+}
+
+#[export] fn normal_case() {
+    let a: [i32; 4] = [seen(7); 4];
+    note(same(&a, 7));
+    let mut big: [u8; 4096] = [0xFF; 4096];
+    note(same(&big, 255));
+    big[4095] = 0;
+    note(same(&big, 255));
+    let one: [i64; 1] = [-9223372036854775808; 1];
+    note(same(&one, -9223372036854775808));
+    let low: [i8; 16] = [-128; 16];
+    note(same(&low, -128));
+    let h: [i16; 3] = [-2; 3];
+    let i: [u16; 3] = [65535; 3];
+    let j: [u32; 3] = [4294967295; 3];
+    let k: [u64; 3] = [18446744073709551615; 3];
+    note(same(&h, -2) + same(&i, 65535) + same(&j, 4294967295) + same(&k, 18446744073709551615));
+    let f: [f32; 3] = [1.5; 3];
+    let d: [f64; 3] = [-0.0; 3];
+    let z: [f64; 3] = [0.0; 3];
+    note(same(&f, 1.5));
+    note(negative(d[0]) + negative(d[2]) * 10 + negative(z[0]) * 100 + negative(z[2]) * 1000);
+    let yes: [bool; 3] = [true; 3];
+    let c: [char; 3] = ['z'; 3];
+    let s: [str; 3] = ["ab"; 3];
+    note(same(&yes, true) + same(&c, 'z') + same(&s, "ab"));
+    let bytes: [c_char; 2] = [65 as c_char; 2];
+    note(letters(&bytes));
+    let units: [Unit; 2] = [nothing(); 2];
+    let unit = units[1];
+    unit;
+
+    let points: [count; 3] = [count { x: seen(1), y: 2 }; 3];
+    note(points[0].x as i64 + points[2].y as i64);
+    let cells: [items; 2] = [items { value: 8 }; 2];
+    note(cells[1].value as i64);
+    let kinds: [Kind; 2] = [Kind::Some(seen(6)); 2];
+    note(match (kinds[1]) { Kind::Some(value) => value as i64, Kind::Empty() => -1 });
+    let pairs: [(i32, u8); 2] = [(seen(4), 5); 2];
+    let (left, right) = pairs[1];
+    note(left as i64 * 10 + right as i64);
+
+    let rows: [[i32; 2]; 3] = [[1, 2]; 3];
+    note(sum(&rows[0]) * 100 + sum(&rows[1]) * 10 + sum(&rows[2]));
+    let ordered: [[i32; 2]; 3] = [[seen(8), seen(9)]; 3];
+    note(sum(&ordered[0]) + sum(&ordered[2]));
+    let chosen: [i32; 2] = [if a[3] == 7 { let half = seen(5) in half * 2 } else { 1 }; 2];
+    note(sum(&chosen));
+
+    note(last(3) as i64 * 10 + last(4u8) as i64);
+    note(tagged(Tag::<Token> { n: 2 }));
+    note(apply(fn(n: i32) -> i64 { let a: [i32; 3] = [n; 3]; return same(&a, n); }));
+    note_result(early(4));
+    note_result(early(-3));
+
+    let mut calls = 0;
+    let once: [i32; 1] = [next(&mut calls); 1];
+    let several: [i32; 16] = [next(&mut calls); 16];
+    let many: [i32; 4096] = [next(&mut calls); 4096];
+    note(same(&once, 1));
+    note(same(&several, 2));
+    note(same(&many, 3));
+    note(calls as i64);
+    let cytlus_fill_count: [cytlus_fill_items; 2] = [cytlus_fill_items { n: cytlus_fill_0() }; 2];
+    note(cytlus_fill_count[1].n as i64);
+    let small: [f32; 3] = [-0.0; 3];
+    note(negative_f32(small[0]) + negative_f32(small[2]) * 10);
+    let returned = negative_zeros();
+    note(negative(returned[0]) + negative(returned[1]) * 10);
+}
+
+// 値を計算できなければ、配列を埋めずに停止する。
+#[export] fn stop_case() {
+    let a: [i32; 2] = [10 / (seen(4) - 2); 2];
+    note(sum(&a));
+    let b: [i32; 2] = [10 / (seen(2) - 2); 2];
+    note(sum(&b));
+}

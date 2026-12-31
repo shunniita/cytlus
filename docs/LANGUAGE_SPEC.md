@@ -1179,7 +1179,7 @@ q.x = 3;        // OK
 - 値の仮引数は不変です。例外として、`p: &mut T`は参照先を更新できます。`mut p: T`という仮引数の宣言は使えません（`mutable parameter is unsupported`）。詳しくは[関数引数の参照](#関数引数の参照)を参照してください。
 - 単一代入の左辺は変数、field、配列要素のいずれかです。`f() = 1`や`(x + 1) = 2`は`invalid left-hand side of assignment`になります。
 - 配列全体の代入も、代入先のrootが`let mut`なら書けます。binding自身、配列型field、多次元配列の行に同じ規則を適用します。
-- 生成Cでは、不変の変数を`const`付きで宣言します（`let x: i32 = 1;` → `const i32 x = 1;`）。
+- 生成Cでは、不変の変数を`const`付きで宣言します（`let x: i32 = 1;` → `const i32 x = 1;`）。例外として、[繰り返しリテラル](#同じ値の配列を作る)を直接の初期値にし、宣言した変数を関数で埋める場合は、`const`が付きません。Cytlusの中で不変であることは変わりません。
 
 ## 関数
 
@@ -3881,6 +3881,122 @@ let arr: [i32; 5] = [10, 20, 30, 40, 50];
 
 パディングを含む実際のサイズ、Cコンパイラ固有の上限、ILP32で表現できるサイズはCコンパイラが判定します。Cytlusの検査を通過しても、Cのビルドが成功する保証はありません。
 
+要素を並べる配列リテラルでは、最後の要素の後にカンマを1つ書けます。表の行を足したり並べ替えたりするときに、前の行を直さずに済みます。
+
+<!-- array-repeat-example: table -->
+```cytlus
+fn main() -> i32 {
+    let weights: [[i32; 2]; 3] = [
+        [1, 2],
+        [3, 4],
+        [5, 6],
+    ];
+    return weights[2][1];
+}
+```
+
+終了コードは6です。
+
+### 同じ値の配列を作る
+
+`[値; 長さ]` と書くと、同じ値を長さの分だけ並べた配列になります。長さを定数にしておけば、バッファの大きさを1か所で変えられます。
+
+<!-- array-repeat-example: buffer -->
+```cytlus
+const CAPACITY: i64 = 64;
+
+fn receive(buffer: &mut [u8]) -> i64 {
+    buffer[0] = 7;
+    buffer[1] = 5;
+    return 2;
+}
+
+fn main() -> i32 {
+    let mut buffer: [u8; CAPACITY] = [0; CAPACITY];
+    let used = receive(&mut buffer);
+    let mut total = 0;
+    for byte in buffer { total += byte as i32; }
+    return total + used as i32;
+}
+```
+
+終了コードは14です。`receive` が書いた2要素のほかは、0のままです。
+
+値にもう一度 `[値; 長さ]` を書くと、多次元配列になります。
+
+<!-- array-repeat-example: grid -->
+```cytlus
+fn main() -> i32 {
+    let mut grid: [[i32; 4]; 3] = [[1; 4]; 3];
+    grid[2] = [5; 4];
+    let mut total = 0;
+    for row in grid { for cell in row { total += cell; } }
+    return total;
+}
+```
+
+終了コードは28です。1が8個と、5が4個あります。
+
+値の式は、長さによらず1回だけ評価します。
+
+<!-- array-repeat-example: once -->
+```cytlus
+fn next(counter: &mut i32) -> i32 {
+    counter += 1;
+    return counter;
+}
+
+fn main() -> i32 {
+    let mut counter = 0;
+    let ids: [i32; 100] = [next(&mut counter); 100];
+    return ids[0] * 10 + ids[99] + counter;
+}
+```
+
+終了コードは12です。`next` は1回だけ呼ばれ、100個の要素はどれも1になります。
+
+- 書ける場所は、要素を並べる配列リテラル `[1, 2, 3]` と同じです。変数の型注釈、関数の実引数、戻り値、代入の右辺のように、配列の型が決まっている場所で使います。`let a = [0; 4];` のように型が決まらない場所では拒否します。
+- 長さには、[配列型の長さと同じ定数式](#配列長と文法)を書きます。長さは、期待される配列の長さと同じでなければなりません。長さの後にカンマは書けません。
+- 要素はコピーできる型に限ります。長さが1でも同じです。
+- 値にリテラルの `0`、`0.0`、`false`、またはその繰り返しを書くと、生成Cは `{ { 0 } }` のように最初の要素だけを書いた初期化子になります。定数や変数、`-0.0` などのそれ以外の値では、要素を埋める関数を呼びます。どちらも、初期化に使うCの文と式の数は、長さによって変わりません。
+
+長さが合わない場合は、配列リテラルの位置に診断が出ます。
+
+<!-- array-repeat-example: mismatch -->
+```cytlus
+fn main() -> i32 {
+    let pair: [i32; 2] = [0; 3];
+    return pair[0];
+}
+```
+
+```text
+error: expected 2 elements, found 3
+ --> main.cyt:2:26
+  |
+2 |     let pair: [i32; 2] = [0; 3];
+  |                          ^^^^^^
+```
+
+汎用関数では、型仮引数に `Copy` がなければ拒否します。
+
+<!-- array-repeat-example: uncopyable -->
+```cytlus
+fn pair<T>(value: T) -> [T; 2] {
+    return [value; 2];
+}
+
+fn main() {}
+```
+
+```text
+error: a repeated array element must be copyable, but `T` is not
+ --> main.cyt:2:13
+  |
+2 |     return [value; 2];
+  |             ^^^^^
+```
+
 ### 配列アクセス
 
 ```cytlus
@@ -6257,8 +6373,8 @@ fn main() -> i32 {
 
 ### 今後の予定
 
-- Phase 3: 外部Cとの生ポインター、固定幅整数・Cの整数型・`#[repr(C)]` struct・不透明型以外の参照の境界、ビルドprofileの追加フラグ。外部C関数呼び出し、不透明なCハンドル、export、freestanding出力、モジュールと到達可能性解析は実装済み
-- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。[確保したバイト列](#確保したバイト列)は実装済み。[所有文字列](#所有文字列)は実装済み。[所有配列](#所有配列)は実装済み。release時の境界検査無効化は後続。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
+- Phase 3: 外部Cとの生ポインター、固定幅整数・Cの整数型・`#[repr(C)]` struct・不透明型以外の参照の境界。外部C関数呼び出し、不透明なCハンドル、export、freestanding出力、モジュールと到達可能性解析は実装済み
+- Phase 4: [標準OptionとResult](#標準optionとresult)は実装済み。[固定長配列の読み取り専用スライス引数](#読み取り専用スライス引数)は実装済み。[確保したバイト列](#確保したバイト列)は実装済み。[所有文字列](#所有文字列)は実装済み。[所有配列](#所有配列)は実装済み。move型とdeferの保護・消費規則は実装・feature全体のローカル検証を完了し、正式承認は保留中
 - Phase 5: 単相enumと限定的matchは2026-11-22にmainへ統合済み。一般のpatternは実装・ローカル検証済み。正式承認とreleaseは保留中
 - Phase 6: トレイト、型引数付きstruct/enum、境界付き汎用関数、型の `impl`、メソッド呼び出しと型の関数のパス呼び出しは実装済み。[トレイトの利用ガイド](TRAITS.md)、[汎用関数の検証状況](../.kiro/specs/generic-functions/verification/task-9.md)
 

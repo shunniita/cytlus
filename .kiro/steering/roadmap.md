@@ -12,6 +12,35 @@
 
 v0.1.0 より前の PR 番号（旧PR #N を含む）・コミット・CI の記録は、非公開の旧開発リポジトリのもの。公開リポジトリの履歴は v0.1.0 の初期コミット `b1ad578` から始まる。
 
+## v0.5 試作で見つかった不便の解消
+
+2026-12-31にshunniitaが決定した。v0.5では、公開版のv0.4.0で小さな実用プログラムを2本書き、実際に詰まった箇所から次の3つを直す。
+
+| 順 | 仕様 | 範囲 |
+|---|---|---|
+| 1 | `array-repeat-literals` | `[値; 長さ]` で同じ値の配列を作る。配列リテラルの末尾のカンマも受理する。[要件](../specs/array-repeat-literals/requirements.md)・[設計](../specs/array-repeat-literals/design.md)・[タスク](../specs/array-repeat-literals/tasks.md)・[検証記録](../specs/array-repeat-literals/verification.md) |
+| 2 | `enum-constructor-inference` | 期待型が決まっている位置で、型引数付き列挙型の構築子の型引数を省略できるようにする。[要件](../specs/enum-constructor-inference/requirements.md) |
+| 3 | `export-slices-and-references` | `#[export]` 関数がCからスライスと参照を受け取れるようにする。[要件](../specs/export-slices-and-references/requirements.md) |
+
+3つを統合した後、試作の2本を新しい書き方に直して効果を確かめてから公開する。
+
+| 試作 | 内容 | v0.4.0での不便 |
+|---|---|---|
+| 受信データの解析 | freestanding、ヒープなし。CRC検査・温度換算・中央値・異常検知を行い、結果をCへ返す | Cからバッファを渡せない。型引数の明示が13か所。`0` を39個並べる |
+| SQLiteの集計 | hosted。標準入力の行をSQLiteに保存し、名前ごとに件数・平均・中央値を出す | 型引数の明示が8か所。`0` を96個並べる |
+
+試作で優先度が変わったもの:
+
+- 値を返す `match` は実装済みだった
+- 配列の定数は急がない。関数の中に書いた256要素の表は、最適化したGCC（x64）とClang（Cortex-M4）の出力でスタックに載らなかった
+- 仮引数の `mut`、型の別名、構造体の `==`、ループのラベルは、2本とも必要にならなかった
+- 静的な変数と `volatile` は、安全性の設計が要るためv0.6の候補とする。試作ではノードごとの状態とレジスターの読み取りをC側に置いた
+
+別に扱う改善（どちらも生成CにCコンパイラの警告が出るだけで、実行結果には影響しない）:
+
+- `c_int` から固定幅整数への変換で、GCCの `-Wextra` が `-Wtype-limits` の警告を出す（SQLiteの試作で3件）
+- `take([f()?, 2])` のように `?` を含む配列リテラルを実引数に直接書くと、使われない一時変数が残り、`-Wunused-variable` の警告が出る
+
 ## v0.4 可変長の所有配列
 
 2026-12-26にshunniitaが決定した。v0.4ではコピー可能で型引数に使える要素型を持つ可変長の所有配列を導入する。
@@ -760,6 +789,7 @@ backendと数値意味論の作業は、次の順に進める。可変性と配�
 | Linuxでの浮動小数検証（`float`・`float-release`の2段） | 対応済み（2026-12-06）: `linux-float-qualification`（旧PR #129）で、Linux x86_64・glibcの記録を認定とRelease受入に通せるようにした。WSL2のUbuntuで標準検証が全段成功し、Ubuntu CIの `float-linux` ジョブも成功した（[v0.1 リリース計画](#並行する作業)）。2026-11-04のLinux標準検証で14段中2段が失敗した原因は、浮動小数の結果ではなく、認定のCランタイム識別がWindows PEだけに対応していることだった。[再現記録](../../docs/parentheses-portability-20261104.md) |
 | 文字型と文字リテラル（`'a'`） | 決定済み（2026-12-19）: [v0.3](#v03-文字と所有する文字列)で、Unicodeスカラー値を表す `char` を導入する。Cの `char` は1バイトの整数として `c_char`・`c_int`・`&[u8]` で扱い、v0.1 ではバイトリテラル `b'A'` だけを入れる |
 | 浮動小数点のソフトウェア実装（`double` が32ビットの環境での `f64`） | v0.1 の後。`FLOAT-MODEL` の「満たせないtarget向けの専用runtime」に当たる |
+| 静的な変数と `volatile` | v0.6 の候補。割り込みや再入からの読み書き、初期化の時点、所有の規則との関係を先に決める。[v0.5](#v05-試作で見つかった不便の解消)の試作では、状態の保存とレジスターの読み取りをC側に置いた |
 | 外部パッケージ管理（`cytlus-pkg`） | 2026-12-02、shunniitaが構想のみ残して本体の機能を優先すると決定。[要件](../specs/offline-package-resolution/requirements.md)と[設計](../specs/offline-package-resolution/design.md)を構想として保持し、試作実装はブランチ `feat/offline-package-resolution` に置いたままmainへ統合しない。モジュール・import・同梱モジュール・名前解決を変える仕様は、この構想（モジュール名の一意性、絶対パスに依存しない識別、同梱名との衝突検査）と矛盾しないか設計時に照合する |
 | 言語名と拡張子の最終決定 | 決定済み: 言語名Cytlus、拡張子 `.cyt`、コンパイラ `cytlusc`。`.cytl` と `cytlus` コマンドは予約のみで未実装 |
 

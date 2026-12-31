@@ -1,6 +1,7 @@
 use crate::types::StringComparison;
 mod allocator;
 mod arithmetic;
+mod array_repeat;
 mod bitwise;
 mod borrow_text;
 #[cfg(test)]
@@ -912,6 +913,7 @@ impl<'a> CodeGenerator<'a> {
         self.emit_helper_section("// Owned String Support", &self.owned_string_view_helper());
         self.emit_helper_section("// Allocator Support", &self.alloc_support());
         self.emit_helper_section("// Owned Array Support", &self.array_support());
+        self.emit_helper_section("// Repeated Array Elements", &self.repeat_helpers());
 
         if let Some(slice) = self
             .validated
@@ -1706,16 +1708,24 @@ impl<'a> CodeGenerator<'a> {
                 mutability,
                 ..
             } => {
-                let expr_code = self.generate_initializer(value);
+                let fills_declaration = self.repeat_literal(value).is_some_and(|(_, plan)| {
+                    matches!(plan.fill, crate::types::RepeatFill::Declared(_))
+                });
                 // 型注釈の有無で分けない。注釈が無い宣言の型を決めるのは意味解析の責務で、
                 // ここで規則を持ち直すと二重になる。
                 let ty = self.body().resolved_type_at(name.token.span);
                 let name = self.names.c_name(&name.value, NamePosition::BlockScope);
                 let declaration = match mutability {
-                    Mutability::Immutable => self.c_const_decl(ty, name),
-                    Mutability::Mutable => self.c_decl(ty, name),
+                    Mutability::Immutable if !fills_declaration => self.c_const_decl(ty, name),
+                    _ => self.c_decl(ty, name),
                 };
-                self.emit(&format!("{declaration} = {expr_code};"));
+                let expr_code = self.generate_initializer(value);
+                if fills_declaration {
+                    self.emit(&format!("{declaration};"));
+                    self.emit(&format!("{expr_code};"));
+                } else {
+                    self.emit(&format!("{declaration} = {expr_code};"));
+                }
             }
             Statement::While {
                 condition, body, ..
@@ -2013,15 +2023,18 @@ impl<'a> CodeGenerator<'a> {
         expr: &Expression,
         replacements: &[(Span, CExpr)],
     ) -> String {
-        if let Expression::ArrayLiteral { elements, .. } = expr
+        let replaced = replacements.iter().any(|(site, _)| *site == expr.span());
+        if let Some(elements) = expr.listed_elements()
             && self.ordered_aggregate_key(expr).is_none()
-            && !replacements.iter().any(|(site, _)| *site == expr.span())
+            && !replaced
         {
             let elements: Vec<_> = elements
                 .iter()
                 .map(|e| self.generate_initializer_with(e, replacements))
                 .collect();
             format!("{{ {{ {} }} }}", elements.join(", "))
+        } else if !replaced && let Some(zero) = self.zero_initializer(expr) {
+            zero
         } else {
             self.expression_in_with(expr, CExprContext::AssignmentValue, replacements, true)
         }
@@ -2489,6 +2502,9 @@ impl<'a> CodeGenerator<'a> {
                 return self.render_compound_assignment(expr.span(), left, right, replacements);
             }
             Expression::ArrayLiteral { .. } => {
+                if let Some(repeat) = self.render_repeat_literal(expr, replacements) {
+                    return repeat;
+                }
                 // 初期化子と代入の右辺は別の経路で組み立てる。ここへ来るのは計画を持つ値位置だけ。
                 if self.body().array_literal_value_at(expr.span()).is_none() {
                     unreachable!("array literal requires initializer context");
@@ -3339,9 +3355,9 @@ impl<'a> CodeGenerator<'a> {
         replacements: &[(Span, CExpr)],
         parts: &mut Vec<String>,
     ) {
-        let Expression::ArrayLiteral { elements, .. } = literal else {
-            unreachable!("an array-assignment literal plan must refer to an array literal")
-        };
+        let elements = literal
+            .listed_elements()
+            .expect("an array-assignment literal plan must refer to listed elements");
         let items = self.names.array_items();
 
         for (index, element) in elements.iter().enumerate() {

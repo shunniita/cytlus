@@ -1,0 +1,74 @@
+extern "C" fn note(value: i64);
+fn mark(value: i32) { note(value as i64); }
+struct S { a: [i32; 3], b: i32 }
+enum E { P([i32; 2], i32), Q }
+fn seen(n: i32) -> i32 { mark(n); return n; }
+fn may_fail(n: i32) -> std.Result<i32, i32> { mark(n); if n < 0 { return std.Result::<i32, i32>::Err(n); } return std.Result::<i32, i32>::Ok(n); }
+fn sum(xs: &[i32]) -> i32 { let mut t = 0; for x in xs { t += x; } return t; }
+fn pass(a: [i32; 3]) -> i32 { return sum(&a); }
+fn two(a: [i32; 3], b: i32, c: [i32; 2]) -> i32 { return sum(&a) * 100 + b * 10 + sum(&c); }
+fn rows() -> [[i32; 3]; 2] { return [[7; 3], [8; 3]]; }
+fn repeated_rows() -> [[i32; 3]; 2] { return [[seen(7); 3]; 2]; }
+fn listed_rows() -> [[i32; 2]; 3] { return [[1, 2]; 3]; }
+fn ordered_rows() -> [[i32; 2]; 3] { return [[seen(1), seen(2)]; 3]; }
+fn fallible_rows(n: i32) -> std.Result<[[i32; 2]; 3], i32> { return std.Result::<[[i32; 2]; 3], i32>::Ok([[may_fail(n)?, 2]; 3]); }
+fn chosen(c: bool) -> [i32; 3] { return if c { [seen(1); 3] } else { let k = seen(2) in [k; 3] }; }
+fn matched(n: i32) -> [i32; 3] { return match (n) { 1 => [n; 3], _ => [seen(9); 3] }; }
+fn twice<T: Copy>(x: T) -> [T; 2] { return [x; 2]; }
+fn apply(h: fn(i32) -> [i32; 3]) -> i32 { let a = h(4); return sum(&a); }
+fn combined(n: i32) -> std.Result<i32, i32> { let x = pass([may_fail(n)?; 3]); let s = S { a: [may_fail(n)?; 3], b: may_fail(n + 1)? }; return std.Result::<i32, i32>::Ok(x + sum(&s.a) + s.b); }
+#[export] fn normal_case() {
+    let a = rows();
+    mark(sum(&a[0]) * 100 + sum(&a[1]));
+    let b = repeated_rows();
+    mark(sum(&b[0]) * 100 + sum(&b[1]));
+    let c = listed_rows();
+    let d = ordered_rows();
+    mark(sum(&c[0]) * 100 + sum(&c[2]) * 10 + sum(&d[2]));
+
+    let mut v: [i32; 3] = [1, 2, 3];
+    v = [v[1]; 3];
+    mark(sum(&v));
+    let mut w: [[i32; 3]; 2] = [[seen(3); 3]; 2];
+    w[seen(1)] = [seen(5); 3];
+    mark(sum(&w[0]) * 100 + sum(&w[1]));
+
+    let s = S { a: [seen(1); 3], b: seen(2) };
+    mark(sum(&s.a) * 10 + s.b);
+    let t: ([i32; 2], i32) = ([seen(3); 2], seen(4));
+    let (left, right) = t;
+    mark(sum(&left) * 10 + right);
+    mark(match (E::P([seen(5); 2], seen(6))) { E::P(cells, extra) => sum(&cells) + extra, E::Q() => 0 });
+    let [first, second]: [i32; 2] = [seen(7); 2];
+    mark(first * 10 + second);
+
+    mark(two([seen(1); 3], seen(2), [seen(3); 2]));
+    let picked = chosen(true);
+    let other = chosen(false);
+    mark(sum(&picked) * 10 + sum(&other));
+    let one = matched(1);
+    let nine = matched(2);
+    mark(sum(&one) * 100 + sum(&nine));
+    let words = twice(5i32);
+    let bytes = twice(6u8);
+    mark(words[1] * 10 + bytes[1] as i32);
+    mark(apply(fn(n: i32) -> [i32; 3] {
+        let a: [i32; 3] = [n; 3];
+        if a[0] == 0 { return a; }
+        return [n + 1; 3];
+    }));
+
+    mark(match (fallible_rows(3)) { std.Result::Ok(x) => sum(&x[0]) * 10 + sum(&x[2]), std.Result::Err(e) => e });
+    mark(match (fallible_rows(-1)) { std.Result::Ok(x) => sum(&x[2]), std.Result::Err(e) => e * 100 });
+    mark(match (combined(2)) { std.Result::Ok(x) => x, std.Result::Err(e) => e });
+    mark(match (combined(-2)) { std.Result::Ok(x) => x, std.Result::Err(e) => e * 100 });
+}
+
+// 代入先の添字が範囲外なら、値を計算する前に停止する。
+#[export] fn stop_case() {
+    let mut w: [[i32; 2]; 2] = [[1, 2], [3, 4]];
+    w[seen(0)] = [10 / (seen(4) - 2); 2];
+    mark(sum(&w[0]));
+    w[seen(2)] = [seen(9); 2];
+    mark(sum(&w[1]));
+}

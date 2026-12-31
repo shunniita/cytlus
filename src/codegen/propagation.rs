@@ -29,7 +29,7 @@ impl CodeGenerator<'_> {
             .propagation_evaluation_at(self.body_context(), expression.span())
             .cloned()
         else {
-            if matches!(expression, Expression::ArrayLiteral { .. })
+            if expression.listed_elements().is_some()
                 && self.ordered_aggregate_key(expression).is_none()
                 && self
                     .body()
@@ -548,7 +548,7 @@ impl CodeGenerator<'_> {
                 form: CExprForm::Postfix,
             };
         }
-        if matches!(expression, Expression::ArrayLiteral { .. })
+        if expression.listed_elements().is_some()
             && self.ordered_aggregate_key(expression).is_none()
         {
             return self.render_propagation_array(expression, &replacements);

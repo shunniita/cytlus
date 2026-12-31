@@ -1,7 +1,7 @@
 use crate::diagnostic::Span;
 use crate::numeric::{FloatSuffix, IntegerMagnitude};
 use crate::token::Token;
-use crate::types::{ReferenceAccess, TypeSyntax};
+use crate::types::{ArrayLengthSyntax, ReferenceAccess, TypeSyntax};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 /// 宣言が属するmoduleの番号。単一ファイルでは常に `ModuleId(0)`。
@@ -972,8 +972,10 @@ pub enum Expression {
     ArrayLiteral {
         /// '[' トークン
         token: Token,
-        /// 要素のリスト
+        /// 要素のリスト。`repeat` があるときは、繰り返す値だけを1つ持ちます。
         elements: Vec<Expression>,
+        /// `[値; 長さ]` の長さ
+        repeat: Option<ArrayLengthSyntax>,
         /// 閉じ `]` の位置。式全体の範囲を作るために保持します。
         close: Span,
     },
@@ -1019,6 +1021,18 @@ impl Expression {
             Self::Prefix { right, .. } => Some(right.as_ref()),
             _ => None,
         })
+    }
+
+    /// 要素を並べた配列リテラルの要素。繰り返しリテラルとほかの式では `None` です。
+    pub(crate) fn listed_elements(&self) -> Option<&[Self]> {
+        match self {
+            Self::ArrayLiteral {
+                elements,
+                repeat: None,
+                ..
+            } => Some(elements),
+            _ => None,
+        }
     }
 
     pub(crate) fn innermost_prefix_operand(&self) -> &Self {

@@ -16,6 +16,8 @@ mod patterns;
 mod tagged_unions;
 mod traits;
 
+#[cfg(test)]
+mod array_literal_tests;
 pub(crate) mod associated_paths;
 mod borrow_text;
 #[cfg(test)]
@@ -2636,7 +2638,8 @@ impl Parser {
         })
     }
 
-    /// 配列リテラル `[expr, expr, ...]` を解析します。
+    /// 配列リテラル `[expr, expr, ...]` と `[expr; length]` を解析します。
+    /// 並べた要素の最後には、カンマを1つ書けます。
     fn parse_array_literal(&mut self) -> PResult<Expression> {
         let token = self.cur_token.clone(); // '['
 
@@ -2649,6 +2652,7 @@ impl Parser {
             return Ok(Expression::ArrayLiteral {
                 token,
                 elements,
+                repeat: None,
                 close,
             });
         }
@@ -2656,9 +2660,24 @@ impl Parser {
         self.next_token();
         elements.push(self.parse_enclosed_expression()?);
 
+        if self.peek_token_is(&TokenType::Semicolon) {
+            self.next_token();
+            let repeat = Some(self.parse_array_length()?);
+            self.expect_peek(TokenType::RBracket, "`]` to close the array literal")?;
+            return Ok(Expression::ArrayLiteral {
+                token,
+                elements,
+                repeat,
+                close: self.cur_token.span,
+            });
+        }
+
         while self.peek_token_is(&TokenType::Comma) {
-            self.next_token(); // ','
-            self.next_token(); // 次の要素
+            self.next_token();
+            if self.peek_token_is(&TokenType::RBracket) {
+                break;
+            }
+            self.next_token();
             elements.push(self.parse_enclosed_expression()?);
         }
 
@@ -2667,6 +2686,7 @@ impl Parser {
         Ok(Expression::ArrayLiteral {
             token,
             elements,
+            repeat: None,
             close: self.cur_token.span,
         })
     }

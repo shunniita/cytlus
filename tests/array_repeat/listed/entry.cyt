@@ -1,0 +1,56 @@
+extern "C" fn note(value: i64);
+
+struct Row { cells: [i32; 3], tail: i32 }
+enum Cell { Filled([i32; 2], i32), Empty }
+
+fn seen(value: i32) -> i32 { note(value as i64); return value; }
+fn may_fail(value: i32) -> std.Result<i32, i32> {
+    note(value as i64);
+    if value < 0 { return std.Result::<i32, i32>::Err(value); }
+    return std.Result::<i32, i32>::Ok(value);
+}
+fn sum(xs: &[i32]) -> i64 {
+    let mut total = 0i64;
+    for x in xs { total += x as i64; }
+    return total;
+}
+fn returned() -> [[i32; 3]; 2] { return [[7, 7, 7], [8, 8, 8]]; }
+fn total_or(value: i32) -> std.Result<i64, i32> {
+    let a: [i32; 2] = [may_fail(value)?, 9];
+    return std.Result::<i64, i32>::Ok(sum(&a));
+}
+fn note_result(result: std.Result<i64, i32>) {
+    match (result) {
+        std.Result::Ok(total) => { note(total); },
+        std.Result::Err(code) => { note(code as i64 * 100); },
+    }
+}
+
+#[export] fn normal_case() {
+    let mut a: [i32; 3] = [seen(1), seen(2), seen(3)];
+    note(sum(&a));
+    a = [a[1], a[1], a[1]];
+    note(sum(&a));
+    let grid = returned();
+    note(sum(&grid[0]) * 100 + sum(&grid[1]));
+    let row = Row { cells: [seen(4), 5, 6], tail: seen(5) };
+    note(sum(&row.cells) + row.tail as i64);
+    match (Cell::Filled([seen(6), 0], seen(7))) {
+        Cell::Filled(cells, extra) => { note(sum(&cells) * 10 + extra as i64); },
+        Cell::Empty() => { note(-1); },
+    }
+    let pair: ([i32; 2], i32) = ([seen(8), 1], seen(9));
+    let (cells, extra) = pair;
+    note(sum(&cells) * 10 + extra as i64);
+    note_result(total_or(4));
+    note_result(total_or(-3));
+}
+
+// 代入先の添字は、右辺より先に検査する。
+#[export] fn stop_case() {
+    let mut grid: [[i32; 2]; 2] = [[1, 2], [3, 4]];
+    grid[seen(1)] = [seen(5), seen(6)];
+    note(sum(&grid[1]));
+    grid[seen(2)] = [seen(7), seen(8)];
+    note(0);
+}
