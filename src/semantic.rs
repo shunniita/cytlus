@@ -3630,6 +3630,15 @@ fn validate_repr_c_field(
     }
 }
 
+/// C との境界で名前と属性を調べる型です。スライスでは要素を指します。
+fn abi_named_type(ty: &ResolvedType) -> &ResolvedType {
+    match ty {
+        ResolvedType::Slice { element, .. } => element,
+        _ => ty,
+    }
+}
+
+/// `abi_named_type` が指す型の情報です。
 struct AbiTypeMetadata<'a> {
     name: Option<&'a str>,
     repr_c: bool,
@@ -3638,7 +3647,7 @@ struct AbiTypeMetadata<'a> {
 
 impl RawGlobalIndex {
     fn abi_metadata(&self, ty: &ResolvedType) -> AbiTypeMetadata<'_> {
-        let id = match ty {
+        let id = match abi_named_type(ty) {
             ResolvedType::Struct(id) => Some(*id),
             _ => None,
         };
@@ -3661,20 +3670,25 @@ fn validate_abi_type(
 ) {
     let external = kind == FunctionAbi::External;
     let is_return = slot == SignatureSlot::Return;
+    let undeclared_struct = || {
+        format!(
+            "struct `{}` must be declared with `#[repr(C)]` to be used in {} function types",
+            metadata.name.expect("struct ABI metadata must have a name"),
+            kind.label()
+        )
+    };
     match ty {
         ResolvedType::OpaqueHandle(_) if external || slot == SignatureSlot::ReferenceTarget => {
             return;
         }
         ResolvedType::Slice { element, .. } => {
-            if !matches!(
-                element.as_ref(),
-                ResolvedType::Int { .. } | ResolvedType::CInt(CIntKind::Char)
-            ) {
-                diagnostics.push(Diagnostic::new(
-                    "external C slice elements must be fixed-width integers or `c_char`",
-                    span,
-                ));
-            }
+            let message = match element.as_ref() {
+                ResolvedType::Int { .. } | ResolvedType::CInt(CIntKind::Char) => return,
+                ResolvedType::Struct(_) if metadata.repr_c => return,
+                ResolvedType::Struct(_) if !metadata.generic => undeclared_struct(),
+                _ => "external C slice elements must be fixed-width integers, `c_char` or `#[repr(C)]` structs".to_owned(),
+            };
+            diagnostics.push(Diagnostic::new(message, span));
             return;
         }
         ResolvedType::CCallback { .. } | ResolvedType::Str if external && !is_return => return,
@@ -3710,10 +3724,7 @@ fn validate_abi_type(
             "function types cannot be used in {kind} function signatures at the external C boundary"
         ),
         ResolvedType::Struct(_) if metadata.repr_c => return,
-        ResolvedType::Struct(_) => format!(
-            "struct `{}` must be declared with `#[repr(C)]` to be used in {kind} function types",
-            metadata.name.expect("struct ABI metadata must have a name")
-        ),
+        ResolvedType::Struct(_) => undeclared_struct(),
         _ => format!(
             "{kind} function types must be fixed-width integers, C integer types, f32, f64, bool or `#[repr(C)]` structs (Unit is allowed only as a return type)"
         ),

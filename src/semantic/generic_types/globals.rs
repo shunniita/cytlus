@@ -629,6 +629,7 @@ fn abi_metadata<'a>(
     declarations: &'a TypeDeclarations<'_>,
     instances: &Instances,
 ) -> AbiTypeMetadata<'a> {
+    let ty = abi_named_type(ty);
     let (name, repr_c) = if let ResolvedType::Struct(id) = ty {
         let declaration = declarations.declaration(instances.struct_origins[id.0].declaration);
         let NamedTypeDeclId::Struct(source) = declaration.id else {
