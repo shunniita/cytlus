@@ -1,0 +1,8 @@
+#[repr(C)] struct Inner { a: u8, b: i32 }
+#[repr(C)] struct Item { inner: Inner, tag: i16 }
+extern "C" fn fill(item: &mut Item);
+extern "C" fn fill_all(items: &mut [Item], #[length_of(items)] n: i64);
+#[export] fn write(items: &mut [Item], #[length_of(items)] n: i64) { items[0].inner.b = 1; items[0].tag = 2; items[0].inner = Inner { a: 3, b: 4 }; items[1] = Item { inner: Inner { a: 5, b: 6 }, tag: 7 }; }
+#[export] fn read_one(items: &[Item], #[length_of(items)] n: i64) -> i32 { return items[0].inner.b; }
+#[export] fn unread(items: &[Item], #[length_of(items)] n: i64) -> i64 { return items.len; }
+#[export] fn lend(items: &mut [Item], #[length_of(items)] n: i64) { fill(&mut items[0]); fill_all(&mut items); }

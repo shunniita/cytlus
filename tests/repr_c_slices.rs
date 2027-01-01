@@ -597,20 +597,6 @@ fn declarations_match_the_hand_written_interface() {
     }
 }
 
-/// 入口は検査と変換だけを行い、受け取った要素を読みません。
-#[test]
-fn an_entry_only_checks_and_forwards() {
-    const ENTRY: &str = "bool read_cells(const Cell *cells, size_t n) {
-    Cell cytlus_empty = { 0 };
-    const i64 cytlus_length = cytlus_cast_size_t_to_i64(n);
-    if (cytlus_length < 0 || (cytlus_length > 0 && cells == 0)) { cytlus_trap(); }
-    return cytlus_export_body_0((cytlus_slice_3){ .cytlus_data = cytlus_length == 0 ? &cytlus_empty : cells, .cytlus_len = cytlus_length });";
-    for (profile, _) in PROFILES {
-        let c = compile(&[("main.cyt", DECLARATIONS)], profile).unwrap();
-        assert_eq!(definition(&c, "read_cells"), ENTRY);
-    }
-}
-
 #[test]
 fn unreached_declarations_of_other_modules_are_checked_but_not_emitted() {
     const MODULE: &str = "#[repr(C)] struct Deep { x: i32 } #[repr(C)] struct Dead { d: Deep } #[repr(C)] pub struct Live { x: i32 } \
@@ -633,93 +619,18 @@ fn unreached_declarations_of_other_modules_are_checked_but_not_emitted() {
     }
 }
 
-/// 関数の定義を、次の関数の手前まで返します。
-fn definition<'a>(c: &'a str, name: &str) -> &'a str {
-    let name = format!(" {name}(");
-    let mut lines = c.match_indices(&name).filter_map(|(at, _)| {
-        let start = c[..at].rfind('\n').unwrap() + 1;
-        let first = c[start..].lines().next().unwrap();
-        (!first.starts_with(' ') && first.ends_with(") {")).then_some(start)
-    });
-    let start = lines.next().unwrap();
-    assert!(lines.next().is_none(), "{name}");
-    c[start..].split("\n}\n").next().unwrap()
-}
-
-/// 構造体を値として持つ変数か、要素全体を読む式があるかを調べます。
-/// 場所を求める `&place`、フィールドへ進む `place.f`、書き込む `place = ...` は読み取りではありません。
-fn copies_a_struct(body: &str) -> bool {
-    let holds = |ty: &str| {
-        let declared = format!("    {ty} ");
-        body.split(&declared)
-            .skip(1)
-            .any(|rest| !rest.starts_with('*'))
-    };
-    let reads = |start: &str, open: char, close: char| {
-        body.match_indices(start).any(|(at, _)| {
-            let mut depth = 0;
-            let end = body[at..]
-                .find(|c| {
-                    depth += i32::from(c == open) - i32::from(c == close);
-                    c == close && depth == 0
-                })
-                .unwrap();
-            let before = body[..at]
-                .trim_end_matches(|c: char| c.is_ascii_alphanumeric() || "_.".contains(c));
-            let after = &body[at + end + 1..];
-            !before.ends_with('&') && !after.starts_with('.') && !after.starts_with(" = ")
-        })
-    };
-    holds("Nested")
-        || holds("Inner")
-        || reads("cytlus_data[", '[', ']')
-        || reads("(*cytlus_temp", '(', ')')
-}
-
-/// 公開関数の入口と本体を返します。
-fn entry_and_body<'a>(c: &'a str, function: &str) -> [&'a str; 2] {
-    let entry = definition(c, function);
-    let call = entry.split("cytlus_export_body_").nth(1).unwrap();
-    let number = call.split('(').next().unwrap();
-    [
-        entry,
-        definition(c, &format!("cytlus_export_body_{number}")),
-    ]
-}
-
-/// 入口は、空の変数、長さ、検査、本体の呼び出しの4文だけで、受け取ったポインターを1回ずつ検査して渡します。
-fn only_forwards(entry: &str) -> bool {
-    let lines: Vec<_> = entry.lines().collect();
-    lines.len() == 5
-        && lines[1].ends_with(" = { 0 };")
-        && lines[3].contains(" && items == 0)")
-        && lines[4].contains(" : items, ")
-        && entry.matches("items").count() == 3
-}
-
-/// 未初期化の値は、使われなければコピーしても検査に現れないので、生成 C を直接調べます。
+/// 未初期化の値は、使われなければコピーしても検査に現れません。
+/// そこで、入口と本体の生成 C の全文を、余分な読み取りがないと確かめた期待値と比べます。
 #[test]
-fn field_accesses_do_not_copy_whole_elements() {
-    let source = std::fs::read_to_string(FIXTURES.fixtures().join("borrow/entry.cyt")).unwrap();
+fn entries_and_bodies_touch_only_what_the_source_says() {
+    let read = |name: &str| {
+        let path = FIXTURES.fixtures().join("generated").join(name);
+        std::fs::read_to_string(path).unwrap().replace("\r\n", "\n")
+    };
+    let (source, expected) = (read("fields.cyt"), read("fields.c"));
     for (profile, _) in PROFILES {
         let c = compile(&[("main.cyt", &source)], profile).unwrap();
-        for function in ["scan", "edit"] {
-            let [entry, body] = entry_and_body(&c, function);
-            assert!(only_forwards(entry) && copies_a_struct(body), "{body}");
-        }
-        for function in ["fill_only", "one_field", "unread", "lend_again"] {
-            let [entry, body] = entry_and_body(&c, function);
-            assert!(only_forwards(entry), "{entry}");
-            assert!(!copies_a_struct(body), "{body}");
-            let entry = format!("{entry}\n    Nested copy = items[0];");
-            assert!(!only_forwards(&entry));
-            for copy in [
-                "Nested copy = *cytlus_temp0;",
-                "(*cytlus_temp0) = (*cytlus_temp1);",
-                "(*cytlus_temp0) = items.cytlus_data[0];",
-            ] {
-                assert!(copies_a_struct(&format!("{body}\n    {copy}")), "{copy}");
-            }
-        }
+        let start = c.find("static void cytlus_export_body_0(cytlus_slice_0 items) {");
+        assert_eq!(c[start.unwrap()..].trim_end(), expected.trim_end());
     }
 }
