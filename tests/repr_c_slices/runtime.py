@@ -13,7 +13,7 @@ runner = exports.runner
 runner.FIXTURES = HERE / "state"
 runner.SUITE_PINS = {
     "borrow": "56034107f70531abf4510d692f9791c14e0d320196e1da3d18102ea6f1130066",
-    "lend": "cbd8d1dc4aec03adcb56d396cfc8f5c31faacc30c1cd5a95726e34c28fd14aba",
+    "lend": "a4d8d85e70b75f1276b55b4d8db9208de929a18117780260a7752d534b7bdb23",
     "minimal": "43436931ec5a28ab8a06c2a2924c9268aa35bffeebebd8bffd15c5f66c5eed30",
     "state": "3ab57dceab65453510c3f4fbfff25347dab106f099252827c81c96245973fdf9",
 }

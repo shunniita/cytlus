@@ -8,13 +8,10 @@ typedef struct Item { bool ok; int64_t big; uint8_t seq; } Item;
 void note(int64_t value);
 int64_t look(const Item *items, size_t n);
 void change(uint16_t n, Item *items);
-void remember(const Item *first);
-int64_t offset(const Item *items, int n);
+int64_t position(const Item *whole, size_t n, const Item *part, int m);
 int64_t pick(const Item *items, uint32_t n, int64_t last);
 void short_length(uint8_t n, const Item *items, int64_t last);
 int run_case(const char *name);
-
-static const Item *remembered;
 
 int64_t look(const Item *items, size_t n) {
     int64_t sum = 0;
@@ -35,11 +32,14 @@ void change(uint16_t n, Item *items) {
     }
 }
 
-void remember(const Item *first) { remembered = first; }
-
-int64_t offset(const Item *items, int n) {
-    (void)n;
-    return items - remembered;
+/* 別の配列を受け取っても未定義動作にならないよう、差ではなく等値で位置を探す。 */
+int64_t position(const Item *whole, size_t n, const Item *part, int m) {
+    size_t i;
+    (void)m;
+    for (i = 0; i <= n; i++) {
+        if (part == whole + i) { return (int64_t)i; }
+    }
+    return -1;
 }
 
 int64_t pick(const Item *items, uint32_t n, int64_t last) {

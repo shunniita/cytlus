@@ -9,6 +9,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -102,10 +103,14 @@ def accepted_problems(record, declaration):
     problems = []
     if record["exit"] != 0 or record["stderr"] != b"":
         problems.append("not accepted")
-    if not declaration.startswith("extern "):
-        return problems + exports.accepted_problems({**record, "stdout": record["stdout"] or b""}, declaration)
-    if (record["stdout"] or b"").decode().splitlines().count(declaration) != 1:
-        problems.append("the C code does not declare it once")
+    external = declaration.startswith("extern ")
+    if not external and (record["header"] or b"").decode().splitlines().count(declaration) != 1:
+        problems.append("the header does not declare it once")
+    # The names in these declarations are the same in the header and in the C code. Calls are indented.
+    lines = [line for line in (record["stdout"] or b"").decode().splitlines() if re.match(r"\S.*\bf\(", line)]
+    wanted = [declaration] if external else [declaration, declaration[:-1] + " {"]
+    if sorted(lines) != sorted(wanted):
+        problems.append("the C code does not declare and define exactly this function")
     return problems
 
 
@@ -124,7 +129,7 @@ def results_at(stage, groups, wanted):
     results, accepted = expected_at(stage, groups, wanted)
     for key, declaration in accepted.items():
         external = declaration.startswith("extern ")
-        body = f"{declaration}\n" if external else declaration.replace(";", " {\n}\n")
+        body = f"{declaration}\n" if external else f"{declaration}\n{declaration[:-1]} {{\n}}\n"
         header = b"" if external else declaration.encode()
         results["struct"][key] = {"exit": 0, "stderr": b"", "header": header, "stdout": body.encode()}
     return results
@@ -171,6 +176,7 @@ def check_stages(groups, wanted, listed):
         for change in (
             {"exit": 1}, {"stderr": b"warning"}, {"stderr": None}, {"stdout": None}, {"stdout": b""},
             {field: None}, {field: other.encode()}, {field: good[field] * 2},
+            {"stdout": b"void f(void) {\n}\n"}, {"stdout": good["stdout"] + other.encode() + b"\n"},
         ):
             assert compare("2.1", groups, wanted, with_record(results["2.1"], "struct", key, {**good, **change})), (key, change)
             controls += 1

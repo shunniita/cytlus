@@ -1,4 +1,4 @@
-use cytlus::diagnostic::Diagnostic;
+use cytlus::diagnostic::{Diagnostic, render_in};
 use cytlus::modules::InMemoryModuleSource;
 use cytlus::{TargetProfile, compile_program};
 use harness::{Fixtures, PROFILES, compile_both, suites};
@@ -338,6 +338,7 @@ fn external_declarations_merge_only_when_everything_matches() {
     check_merge(&declaration(first), &result, false, CONFLICT);
 }
 
+/// 統合する場合は、両方のモジュールから呼んで、どちらの宣言も生成 C に残るようにします。
 fn check_merge(first: &str, second: &str, same: bool, conflict: &str) {
     const ROWS: &str =
         "#[repr(C)] pub struct Row { x: i32 } #[repr(C)] pub struct Other { x: i32 }";
@@ -345,24 +346,44 @@ fn check_merge(first: &str, second: &str, same: bool, conflict: &str) {
         text.replace("[Row]", "[rows.Row]")
             .replace("[Other]", "[rows.Other]")
     };
+    let (call, start) = if same {
+        (
+            "pub fn call(xs: &[rows.Row]) { f(&xs, &xs, 2); }",
+            "#[export] fn start(xs: &[rows.Row], #[length_of(xs)] n: size_t) { f(&xs, &xs, 1); other.call(&xs); }",
+        )
+    } else {
+        ("", "")
+    };
     for route in [PLAIN, GENERIC_STRUCT, GENERIC_FUNCTION] {
-        let main = format!("import rows; import other; {route}{}", rows(first));
-        let other = format!("import rows; {}", rows(second));
-        let files = [
-            ("main.cyt", main.as_str()),
-            ("other.cyt", &other),
-            ("rows.cyt", ROWS),
-        ];
+        let other = format!("import rows; {} {call}", rows(second));
+        let mut sources = InMemoryModuleSource::new();
+        sources.add_file(
+            "main.cyt",
+            format!("import rows; import other; {route}{} {start}", rows(first)),
+        );
+        sources.add_file("other.cyt", other.as_str());
+        sources.add_file("rows.cyt", ROWS);
         for (profile, _) in PROFILES {
-            match compile(&files, profile) {
+            match compile_program("main.cyt", &sources, profile) {
                 Ok(c) => {
                     assert!(same, "{second}");
-                    assert_eq!(c.matches("extern void f(").count(), 1, "{c}");
+                    let declared = c.lines().filter(|line| line.contains(" f("));
+                    let declared = declared.filter(|line| !line.starts_with(' ')).count();
+                    assert_eq!((declared, c.matches("    f(").count()), (1, 1), "{c}");
+                    assert_eq!(c.matches("cytlus_extern_f(").count(), 3, "{c}");
                 }
-                Err(found) => {
-                    assert!(!same, "{second}: {found:?}");
-                    assert_eq!(found.len(), 1, "{second}: {found:?}");
-                    assert_eq!(found[0].message, conflict);
+                Err(failure) => {
+                    assert!(!same, "{second}: {:?}", failure.diagnostics);
+                    let [diagnostic] = failure.diagnostics.as_slice() else {
+                        panic!("{second}: {:?}", failure.diagnostics);
+                    };
+                    assert_eq!(diagnostic.message, conflict);
+                    let column = other.find("fn f(").unwrap() + "fn ".len() + 1;
+                    let rendered = render_in(&failure.sources, diagnostic);
+                    assert!(
+                        rendered.contains(&format!(" --> other.cyt:1:{column}\n")),
+                        "{rendered}"
+                    );
                 }
             }
         }
@@ -511,22 +532,34 @@ const STRUCTS: [(&str, &str, Option<&str>); 6] = [
     ("Foreign", "    Hidden inner;\n", Some("Hidden")),
 ];
 
-/// 手で書いた宣言と構造体が、生成 C に1回ずつあり、使う側より前に定義されるかを調べます。
+/// 手で書いた宣言と構造体が、生成 C に過不足なくあり、使う側より前に定義されるかを調べます。
 fn declaration_problems(c: &str) -> Vec<&str> {
-    let lines: Vec<_> = c.lines().collect();
-    let count = |line: String| lines.iter().filter(|found| ***found == line).count();
-    let mut problems: Vec<_> = PROTOTYPES
-        .into_iter()
-        .filter(|prototype| {
-            let defined = count(format!("{prototype} {{"));
-            let expected = usize::from(!prototype.starts_with("extern "));
-            count(format!("{prototype};")) != 1 || defined != expected
-        })
-        .collect();
+    let count = |line: &str| c.lines().filter(|found| *found == line).count();
+    let mut problems = Vec::new();
+    let mut first_use = c.len();
+    for prototype in PROTOTYPES {
+        let declaration = format!("{prototype};");
+        let defined = usize::from(!prototype.starts_with("extern "));
+        let name = prototype.split('(').next().unwrap();
+        let name = format!(" {}(", name.rsplit(' ').next().unwrap());
+        // 字下げのある行は呼び出しで、ほかは宣言か定義である。
+        let mentions = c
+            .lines()
+            .filter(|line| !line.starts_with(' ') && line.contains(&name))
+            .count();
+        if count(&declaration) != 1
+            || count(&format!("{prototype} {{")) != defined
+            || mentions != 1 + defined
+        {
+            problems.push(prototype);
+        }
+        first_use = first_use.min(c.find(&declaration).unwrap_or_default());
+    }
     let start = |name: &str| c.find(&format!("typedef struct {name} {{"));
     for (name, fields, needed) in STRUCTS {
         let definition = format!("typedef struct {name} {{\n{fields}}} {name};\n");
-        let ordered = needed.is_none_or(|needed| start(needed) < start(name));
+        let ordered = needed.is_none_or(|needed| start(needed) < start(name))
+            && start(name) < Some(first_use);
         if c.matches(&definition).count() != 1 || !ordered {
             problems.push(name);
         }
@@ -552,6 +585,15 @@ fn declarations_match_the_hand_written_interface() {
         ] {
             assert!(!declaration_problems(&c.replace(from, to)).is_empty());
         }
+        let foreign = "extern void c_foreign(const Foreign *items, size_t n);\n";
+        let early = c.replace(foreign, "").replacen(
+            "typedef struct Foreign {",
+            &format!("{foreign}typedef struct Foreign {{"),
+            1,
+        );
+        assert!(!declaration_problems(&early).is_empty());
+        let conflicting = format!("{c}extern void c_foreign(Foreign *items, size_t n);\n");
+        assert!(!declaration_problems(&conflicting).is_empty());
     }
 }
 
@@ -604,38 +646,80 @@ fn definition<'a>(c: &'a str, name: &str) -> &'a str {
     c[start..].split("\n}\n").next().unwrap()
 }
 
-/// 要素の場所を求めるだけの `&xs.data[i]` と、フィールドへ進む `xs.data[i].f` のほかは、要素全体を読みます。
-fn reads_an_element(body: &str) -> bool {
-    body.match_indices("cytlus_data[").any(|(at, _)| {
-        let mut depth = 0;
-        let end = body[at..]
-            .find(|c| {
-                depth += i32::from(c == '[') - i32::from(c == ']');
-                c == ']' && depth == 0
-            })
-            .unwrap();
-        let place =
-            body[..at].trim_end_matches(|c: char| c.is_ascii_alphanumeric() || "_.".contains(c));
-        !place.ends_with('&') && !body[at + end + 1..].starts_with('.')
-    })
+/// 構造体を値として持つ変数か、要素全体を読む式があるかを調べます。
+/// 場所を求める `&place`、フィールドへ進む `place.f`、書き込む `place = ...` は読み取りではありません。
+fn copies_a_struct(body: &str) -> bool {
+    let holds = |ty: &str| {
+        let declared = format!("    {ty} ");
+        body.split(&declared)
+            .skip(1)
+            .any(|rest| !rest.starts_with('*'))
+    };
+    let reads = |start: &str, open: char, close: char| {
+        body.match_indices(start).any(|(at, _)| {
+            let mut depth = 0;
+            let end = body[at..]
+                .find(|c| {
+                    depth += i32::from(c == open) - i32::from(c == close);
+                    c == close && depth == 0
+                })
+                .unwrap();
+            let before = body[..at]
+                .trim_end_matches(|c: char| c.is_ascii_alphanumeric() || "_.".contains(c));
+            let after = &body[at + end + 1..];
+            !before.ends_with('&') && !after.starts_with('.') && !after.starts_with(" = ")
+        })
+    };
+    holds("Nested")
+        || holds("Inner")
+        || reads("cytlus_data[", '[', ']')
+        || reads("(*cytlus_temp", '(', ')')
+}
+
+/// 公開関数の入口と本体を返します。
+fn entry_and_body<'a>(c: &'a str, function: &str) -> [&'a str; 2] {
+    let entry = definition(c, function);
+    let call = entry.split("cytlus_export_body_").nth(1).unwrap();
+    let number = call.split('(').next().unwrap();
+    [
+        entry,
+        definition(c, &format!("cytlus_export_body_{number}")),
+    ]
+}
+
+/// 入口は、空の変数、長さ、検査、本体の呼び出しの4文だけで、受け取ったポインターを1回ずつ検査して渡します。
+fn only_forwards(entry: &str) -> bool {
+    let lines: Vec<_> = entry.lines().collect();
+    lines.len() == 5
+        && lines[1].ends_with(" = { 0 };")
+        && lines[3].contains(" && items == 0)")
+        && lines[4].contains(" : items, ")
+        && entry.matches("items").count() == 3
 }
 
 /// 未初期化の値は、使われなければコピーしても検査に現れないので、生成 C を直接調べます。
 #[test]
 fn field_accesses_do_not_copy_whole_elements() {
-    let entry = std::fs::read_to_string(FIXTURES.fixtures().join("borrow/entry.cyt")).unwrap();
+    let source = std::fs::read_to_string(FIXTURES.fixtures().join("borrow/entry.cyt")).unwrap();
     for (profile, _) in PROFILES {
-        let c = compile(&[("main.cyt", &entry)], profile).unwrap();
-        let copies = |function: &str| {
-            let body = definition(&c, function);
-            let call = body.split("cytlus_export_body_").nth(1).unwrap();
-            let number = call.split('(').next().unwrap();
-            let body = definition(&c, &format!("cytlus_export_body_{number}"));
-            body.contains("    Nested cytlus_") || reads_an_element(body)
-        };
-        assert!(copies("scan") && copies("edit"));
+        let c = compile(&[("main.cyt", &source)], profile).unwrap();
+        for function in ["scan", "edit"] {
+            let [entry, body] = entry_and_body(&c, function);
+            assert!(only_forwards(entry) && copies_a_struct(body), "{body}");
+        }
         for function in ["fill_only", "one_field", "unread", "lend_again"] {
-            assert!(!copies(function), "{function}: {c}");
+            let [entry, body] = entry_and_body(&c, function);
+            assert!(only_forwards(entry), "{entry}");
+            assert!(!copies_a_struct(body), "{body}");
+            let entry = format!("{entry}\n    Nested copy = items[0];");
+            assert!(!only_forwards(&entry));
+            for copy in [
+                "Nested copy = *cytlus_temp0;",
+                "(*cytlus_temp0) = (*cytlus_temp1);",
+                "(*cytlus_temp0) = items.cytlus_data[0];",
+            ] {
+                assert!(copies_a_struct(&format!("{body}\n    {copy}")), "{copy}");
+            }
         }
     }
 }
