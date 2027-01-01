@@ -1,0 +1,22 @@
+# C互換構造体のスライスの試験
+
+## 固定比較
+
+`compat.py` は、v0.5.0（`ab40c3a`）の公開配布物と比較する。期待値を書き出す機能は持たない。Windows と WSL Ubuntu でそれぞれ実行する。
+
+```powershell
+python3 tests/repr_c_slices/compat.py <compiler> --through 2.1 --scratch <新しい作業フォルダー>
+python3 tests/repr_c_slices/compat.py --self-test --scratch <別の新しい作業フォルダー>
+```
+
+`tests/export_buffers/compat.py` の22,816観測を最終段階の期待値で引き継ぎ、62入力・124観測（`struct`）を加えて、22,940観測とする。前の比較が宣言だけを固定していた10観測は、全バイトで固定し直した。
+
+変更を許すのは、`CHANGED` にある12入力（24観測）だけである。拒否を続ける入力は診断の全バイトを、受理する入力は宣言を照合する。受理した後の動作は、実行試験で確かめる。
+
+## 実行試験
+
+`tests/repr_c_slices.rs` は、組ごとの `entry.cyt` を生成 C とヘッダーにする。`runtime.py` は `tests/export_buffers/runtime.py` を再利用し、生成ヘッダーを最初に取り込む C の呼び出し側（`caller.c`）を、生成 C とは別にコンパイルしてリンクする。期待値は手で求め、ハッシュで固定する。
+
+| 組 | 確かめること |
+|---|---|
+| `state` | C が保持する配列を複数回の呼び出しで更新する例と、固定長配列を外部 C 関数へ貸す例 |

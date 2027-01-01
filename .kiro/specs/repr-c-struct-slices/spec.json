@@ -1,7 +1,7 @@
 {
   "feature_name": "repr-c-struct-slices",
   "created_at": "2027-01-01T14:44:53Z",
-  "updated_at": "2027-01-01T15:47:24Z",
+  "updated_at": "2027-01-01T20:47:27Z",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
@@ -29,8 +29,15 @@
     },
     "tasks": {
       "generated": true,
-      "approved": false
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。Astraは初回を不合格とし、5件の指摘を反映した版を合格とした。Neonも同じ版を合格とした。3群8タスクを仮承認し、実装を開始する。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "d0313820f7d5180318800c1837ab948b6616a8b7e647c8734e545ff13c269d65",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2027-01-01T20:47:27Z"
     }
   },
-  "ready_for_implementation": false
+  "ready_for_implementation": true
 }
