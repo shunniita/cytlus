@@ -1,9 +1,9 @@
 {
   "feature_name": "repr-c-struct-slices",
   "created_at": "2027-01-01T14:44:53Z",
-  "updated_at": "2027-01-01T15:01:07Z",
+  "updated_at": "2027-01-01T15:38:50Z",
   "language": "ja",
-  "phase": "requirements-generated",
+  "phase": "design-generated",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -17,8 +17,15 @@
       "approved_at": "2027-01-01T15:01:07Z"
     },
     "design": {
-      "generated": false,
-      "approved": false
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2027-01-02の「Astra君が合格ならタスク作成に進んで」に基づく。初回はAstraが条件付き合格とし、5件の指摘を反映した版をNeonが合格とした。Astraの再確認は条件付き合格で、move型を含む#[repr(C)]構造体の診断の行を直せば仮承認できると判定した。その1点と、参照で受け取る場合の説明の改善を反映した。反映後の再レビューは受けていない。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "086e429e3450261a5fdf0d77cc38f7528166daa968921adb639a55f70483e7e2",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2027-01-01T15:38:50Z"
     },
     "tasks": {
       "generated": false,
