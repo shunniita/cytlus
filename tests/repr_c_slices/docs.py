@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Extract, build and run the documented struct arrays shared with C, and find outdated statements.
+
+python3 tests/repr_c_slices/docs.py --compiler COMPILER --output NEW_DIRECTORY
+"""
+import argparse
+import importlib.util
+from pathlib import Path
+import re
+import sys
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("export_buffers_docs", HERE.parent / "export_buffers/docs.py")
+exports = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(exports)
+runner, require, plain = exports.runner, exports.require, exports.plain
+
+DOCUMENT = exports.DOCUMENT
+SECTION = "#### 構造体の配列をCと受け渡す\n"
+EXAMPLES = {"source": "cytlus", "declarations": "c", "caller": "c", "output": "text"}
+BLOCK = re.compile(r"^<!-- repr-c-slices-example: ([a-z-]+) -->\n```([a-z]+)\n(.*?)^```$", re.M | re.S)
+# Statements that were true while slices at the C boundary held only integers, compared without spaces and markup.
+OUTDATED = (
+    "外部C関数へ渡せるスライスの要素型は、8つの固定幅整数型とc_charです",
+    "スライスの要素は、8つの固定幅整数型とc_charです",
+    "fixed-widthintegersorc_char",
+)
+
+
+def extract(documents):
+    for path, text in documents.items():
+        for statement in OUTDATED:
+            require(statement not in plain(text), f"{path}: outdated statement: {statement}")
+        require(path == DOCUMENT or "repr-c-slices-example:" not in text, f"{path}: unexpected example")
+    text = documents[DOCUMENT]
+    section = re.split(r"\n#{2,4} ", text.split(SECTION, 1)[1], maxsplit=1)[0]
+    blocks = BLOCK.findall(section)
+    require([(name, language) for name, language, _ in blocks] == list(EXAMPLES.items()), "the examples differ")
+    require(text.count("<!-- repr-c-slices-example:") == len(blocks), "an example is outside the section")
+    require(len(re.findall(r"^```[a-z]+$", section, re.M)) == len(blocks), "unmarked example in the section")
+    return {name: body for name, _, body in blocks}
+
+
+def as_documented(run, examples):
+    shown = bytes.fromhex(run["stdout"]).replace(b"\r\n", b"\n").decode()
+    return run["exit"] == 0 and not run["timed_out"] and not run["error"] and shown == examples["output"]
+
+
+def controls(documents, examples):
+    text = documents[DOCUMENT]
+    first = BLOCK.search(text)[0]
+    for name, changed in {
+        "missing": text.replace(first, "", 1),
+        "duplicate": text.replace(first, first + "\n\n" + first, 1),
+        "unmarked": text.replace("<!-- repr-c-slices-example: output -->\n", "", 1),
+        "outside": text + "\n" + first,
+        "outdated": text + "\nスライスの要素は、8つの固定幅整数型と`c_char`です。",
+    }.items():
+        require(changed != text, f"{name}: the control changed nothing")
+        require(runner.rejects(lambda: extract({**documents, DOCUMENT: changed})), f"control was accepted: {name}")
+    good = {"exit": 0, "timed_out": False, "error": "", "stdout": examples["output"].encode().hex()}
+    require(as_documented(good, examples), "the documented output was rejected")
+    for changed in ({"exit": 1}, {"timed_out": True}, {"stdout": (examples["output"] + "x").encode().hex()}):
+        require(not as_documented({**good, **changed}, examples), f"control was accepted: {changed}")
+
+
+def check(compiler, output, examples, profile):
+    directory = output / profile
+    exports.generate(compiler, directory, examples["source"], examples["declarations"], profile)
+    source = directory / "caller.c"
+    handler = exports.HANDLER if profile == "freestanding" else ""
+    source.write_text(examples["caller"] + handler, "utf-8", newline="\n")
+    configurations = runner.compiler_configurations(None)
+    for number, configuration in enumerate(configurations):
+        executable = directory / f"caller{number}.exe"
+        command = runner.compiler_command(configuration, profile, directory / "generated.c", source, executable)
+        build = runner.execute(command, directory / f"build{number}", 120)
+        require(build["exit"] == 0, f"{profile}: C build failed\n{bytes.fromhex(build['stderr']).decode()}")
+        run = runner.execute([str(executable)], directory / f"run{number}", 20)
+        require(as_documented(run, examples), f"{profile}: {run}")
+    return len(configurations)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--compiler", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True, help="new output directory")
+    args = parser.parse_args()
+    output = args.output.resolve()
+    output.mkdir(parents=True)
+    documents = exports.read_documents()
+    examples = extract(documents)
+    controls(documents, examples)
+    runs = sum(check(args.compiler.resolve(), output, examples, profile) for profile in runner.PROFILES)
+    print(f"PASS struct-slice documentation: {len(examples)} blocks, {runs} executions")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

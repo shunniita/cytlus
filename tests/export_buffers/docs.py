@@ -68,7 +68,7 @@ def extract(documents):
     expected = {**EXAMPLES, **RELEASE_EXAMPLES}
     require(set(found) == set(expected), f"missing examples: {sorted(set(expected) - set(found))}")
     require(f"終了コードは{RELEASE_EXIT}です" in documents[RELEASE], "the release notes state another exit code")
-    section = documents[DOCUMENT].split(SECTION, 1)[1].split("\n## ", 1)[0]
+    section = re.split(r"\n#{2,4} ", documents[DOCUMENT].split(SECTION, 1)[1], maxsplit=1)[0]
     require(len(re.findall(r"^```[a-z]+$", section, re.M)) == len(EXAMPLES), "unmarked example in the section")
     return found
 

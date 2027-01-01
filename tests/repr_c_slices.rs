@@ -555,6 +555,20 @@ fn declarations_match_the_hand_written_interface() {
     }
 }
 
+/// 入口は検査と変換だけを行い、受け取った要素を読みません。
+#[test]
+fn an_entry_only_checks_and_forwards() {
+    const ENTRY: &str = "bool read_cells(const Cell *cells, size_t n) {
+    Cell cytlus_empty = { 0 };
+    const i64 cytlus_length = cytlus_cast_size_t_to_i64(n);
+    if (cytlus_length < 0 || (cytlus_length > 0 && cells == 0)) { cytlus_trap(); }
+    return cytlus_export_body_0((cytlus_slice_3){ .cytlus_data = cytlus_length == 0 ? &cytlus_empty : cells, .cytlus_len = cytlus_length });";
+    for (profile, _) in PROFILES {
+        let c = compile(&[("main.cyt", DECLARATIONS)], profile).unwrap();
+        assert_eq!(definition(&c, "read_cells"), ENTRY);
+    }
+}
+
 #[test]
 fn unreached_declarations_of_other_modules_are_checked_but_not_emitted() {
     const MODULE: &str = "#[repr(C)] struct Deep { x: i32 } #[repr(C)] struct Dead { d: Deep } #[repr(C)] pub struct Live { x: i32 } \

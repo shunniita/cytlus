@@ -66,6 +66,7 @@ def main():
         [py, "tests/generic_slices/docs.py", "--compiler", str(compiler), "--output", str(logs / "generic-slices")],
         [py, "tests/array_repeat/docs.py", "--compiler", str(compiler), "--output", str(logs / "array-repeat")],
         [py, "tests/export_buffers/docs.py", "--compiler", str(compiler), "--output", str(logs / "export-buffers")],
+        [py, "tests/repr_c_slices/docs.py", "--compiler", str(compiler), "--output", str(logs / "repr-c-slices")],
     ]
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(run, checkers))
