@@ -20,3 +20,16 @@ python3 tests/repr_c_slices/compat.py --self-test --scratch <別の新しい作�
 | 組 | 確かめること |
 |---|---|
 | `state` | C が保持する配列を複数回の呼び出しで更新する例と、固定長配列を外部 C 関数へ貸す例 |
+| `borrow` | C から借りたスライス。長さ0と NULL、要素とフィールドの更新、状態の保持、外部 C 関数への貸し直し、初期化していない配列、停止 |
+| `lend` | 外部 C 関数へ貸すスライス。固定長配列と所有配列の全体・部分範囲・空の範囲、C の書き込み、評価の順序、長さの型のあふれ |
+| `minimal` | 本体に停止する処理がない関数。`returning.py` は、停止処理から戻っても続きを実行しないことを確かめる |
+
+診断、宣言の統合、生成 C とヘッダーの宣言は、`tests/repr_c_slices.rs` が手で書いた期待値と照合する。
+
+`matrix.py` は、この試験を1回実行して残した C とヘッダーを、指定した全構成でもう一度実行する。
+
+```powershell
+$env:CYTLUS_REPR_C_SLICES_RUN_ROOT = "<新しい作業フォルダー>"
+cargo test --locked --test repr_c_slices
+python3 tests/repr_c_slices/matrix.py --generated <その作業フォルダー> --output <別の新しい作業フォルダー> --cc "gcc -std=c99 -O2 -fstrict-aliasing" --cc "clang -std=c23 -O0"
+```

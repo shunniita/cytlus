@@ -1,0 +1,8 @@
+#[repr(C)]
+struct Point { x: i32, y: i32 }
+
+#[export]
+fn accepts(points: &[Point], #[length_of(points)] n: size_t) -> bool { return true; }
+
+#[export]
+fn inspect(point: &Point) -> i32 { return point.x; }
