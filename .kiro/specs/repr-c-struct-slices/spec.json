@@ -1,0 +1,29 @@
+{
+  "feature_name": "repr-c-struct-slices",
+  "created_at": "2027-01-01T14:44:53Z",
+  "updated_at": "2027-01-01T15:01:07Z",
+  "language": "ja",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2027-01-01の「構造体スライスの要件作成に進んで」に基づく。初回の判定はAstraが不合格、Neonが条件付き合格だった。指摘を反映した版は両者とも条件付き合格で、示された2点（読み取り専用の配列に書き込みを求めないこと、#[repr(C)]が必要と示す診断の条件）を直せば仮承認できると判定した。その2点と改善の指摘を反映した。反映後の再レビューは受けていない。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "130799cbe469fa39ce892f5b86564e01953c81e6bb8bd24ffebcb9e65001e968",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2027-01-01T15:01:07Z"
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "ready_for_implementation": false
+}
