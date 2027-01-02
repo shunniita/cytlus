@@ -1,7 +1,7 @@
 {
   "feature_name": "generated-c-warnings",
   "created_at": "2027-01-02T11:35:36Z",
-  "updated_at": "2027-01-02T13:40:12Z",
+  "updated_at": "2027-01-02T13:45:45Z",
   "language": "ja",
   "phase": "tasks-generated",
   "approvals": {
@@ -21,11 +21,11 @@
       "approved": true,
       "approval_kind": "provisional",
       "human_reviewed": false,
-      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。Astraは初回を不合格とし、既存の仕組みで宣言だけを省く方式に改めた版を合格とした。Astraの最後の指摘（実測の記述）を直した版を、Neonが合格とした。",
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。Astraは初回を不合格とし、既存の仕組みで宣言だけを省く方式に改めた版を合格とした。Astraの最後の指摘（実測の記述）を直した版を、Neonが合格とした。その後、タスク案のレビューでAstraが挙げた指摘を受けて、T5で調べる警告の指定を-Wtype-limitsに限ると明記した。",
       "artifact_path": "design.md",
-      "artifact_sha256": "77a2caa016542db3128e1d56f155714434de9ce10ef75c616b8eb9942c15cdef",
+      "artifact_sha256": "0b94401743d370566886ce1c9b0334434bc340da1b13f1c528fb1db2fd9e8e67",
       "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
-      "approved_at": "2027-01-02T13:40:12Z"
+      "approved_at": "2027-01-02T13:45:45Z"
     },
     "tasks": {
       "generated": true,
