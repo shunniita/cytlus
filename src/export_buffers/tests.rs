@@ -390,8 +390,8 @@ fn exported_parameters_follow_external_declarations() {
             accepted += usize::from(found.is_empty());
         }
     }
-    // 参照先は整数20種と、構造体2種、不透明型2種。要素は9種、長さは20種。
-    assert_eq!(accepted, 2 * (2 * 24 + 2 * 9 + 20 + 2));
+    // 参照先は整数20種と、構造体2種、不透明型2種。要素は整数9種と構造体2種、長さは20種。
+    assert_eq!(accepted, 2 * (2 * 24 + 2 * 11 + 20 + 2));
 }
 
 #[test]

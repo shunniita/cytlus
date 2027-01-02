@@ -1,0 +1,104 @@
+extern "C" fn note(value: i64);
+extern "C" fn mark(value: i64) -> i64;
+extern "C" fn seen(items: &[Flagged], #[length_of(items)] n: u32);
+extern "C" fn set_tag(item: &mut Nested);
+extern "C" fn copy_tag(items: &mut [Nested], #[length_of(items)] n: size_t);
+
+#[repr(C)]
+struct Flagged { ok: bool, big: i64, seq: u8 }
+
+#[repr(C)]
+struct Real { value: f32, count: i32 }
+
+#[repr(C)]
+struct Inner { a: u8, b: i32 }
+
+#[repr(C)]
+struct Nested { inner: Inner, tag: i16 }
+
+fn through(items: &[Flagged]) { seen(&items); }
+fn add_one(value: &mut i16) { value += 1; }
+
+#[export]
+fn scan(items: &[Nested], #[length_of(items)] n: size_t) -> i64 {
+    note(1);
+    let mut sum: i64 = 0;
+    for item in items { sum += item.inner.a as i64 + item.inner.b as i64 + item.tag as i64; }
+    return sum;
+}
+
+#[export]
+fn edit(items: &mut [Nested], #[length_of(items)] n: i64) {
+    note(2);
+    items[n - 1] = items[0];
+    items[0].inner.b = 50;
+    items[0].inner = Inner { a: 7, b: items[0].inner.b };
+    add_one(&mut items[1].tag);
+}
+
+#[export]
+fn count_up(items: &mut [Flagged], #[length_of(items)] n: u16) -> i64 {
+    for i in 0..items.len {
+        items[i].ok = true;
+        items[i].big += 5;
+        items[i].seq += 1;
+    }
+    return items[1].big + items[1].seq as i64;
+}
+
+#[export]
+fn scale(items: &mut [Real], #[length_of(items)] n: size_t) {
+    for i in 0..items.len {
+        items[i].value = items[i].value * 2.0;
+        items[i].count += 1;
+    }
+}
+
+#[export]
+fn relay(items: &mut [Flagged], #[length_of(items)] n: c_int) {
+    seen(&items);
+    through(&items);
+}
+
+#[export]
+fn fill_only(items: &mut [Nested], #[length_of(items)] n: size_t) {
+    for i in 0..items.len {
+        items[i].inner.a = (i + 1) as u8;
+        items[i].inner.b = (i + 1) as i32 * 10;
+        items[i].tag = (i + 1) as i16 * 100;
+    }
+}
+
+#[export]
+fn one_field(items: &mut [Nested], #[length_of(items)] n: size_t) -> i32 {
+    items[1].tag = 5;
+    return items[1].tag as i32;
+}
+
+#[export]
+fn unread(items: &mut [Nested], #[length_of(items)] n: size_t) -> i64 { return items.len; }
+
+#[export]
+fn lend_again(items: &mut [Nested], #[length_of(items)] n: size_t) -> i32 {
+    set_tag(&mut items[0]);
+    copy_tag(&mut items);
+    return items[0].tag as i32 * 100 + items[1].tag as i32;
+}
+
+#[export]
+fn pair(#[length_of(a)] n: u64, a: &[Flagged], b: &mut [Real], #[length_of(b)] m: i64) -> i64 {
+    note(5);
+    return a.len + b.len;
+}
+
+#[export]
+fn narrow(items: &[Flagged], #[length_of(items)] n: u8, last: i64) -> i64 {
+    note(3);
+    return items.len + last;
+}
+
+#[export]
+fn from_cytlus(end: i64) -> i64 {
+    let items: [Flagged; 256] = [Flagged { ok: true, big: 1, seq: 1 }; 256];
+    return narrow(&items[0..end], mark(4));
+}

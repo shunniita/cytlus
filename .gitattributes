@@ -50,3 +50,9 @@ tests/owned_array/start.json.gz binary
 tests/owned_array/start.sha256  text eol=lf
 tests/owned_array/**/*.cyt text eol=lf
 tests/owned_array/**/expectations.json text eol=lf
+
+# repr-c-struct-slices の互換比較と期待値もhashで固定する。
+tests/repr_c_slices/start.json.gz binary
+tests/repr_c_slices/start.sha256  text eol=lf
+tests/repr_c_slices/**/*.cyt text eol=lf
+tests/repr_c_slices/**/expectations.json text eol=lf

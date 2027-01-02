@@ -68,7 +68,12 @@ impl CodeGenerator<'_> {
                 ) => {
                     let received = length_of(*index).expect("every slice has a length");
                     let (data, len) = self.names.slice_members();
-                    declarations.push(format!("{} = 0;", self.c_decl(element, empty)));
+                    let zero = if matches!(element.as_ref(), ResolvedType::Struct(_)) {
+                        "{ 0 }"
+                    } else {
+                        "0"
+                    };
+                    declarations.push(format!("{} = {zero};", self.c_decl(element, empty)));
                     declarations.push(format!("const i64 {length} = {received};"));
                     checks.push(format!(
                         "if ({length} < 0 || ({length} > 0 && {name} == 0)) {{ {trap}(); }}"

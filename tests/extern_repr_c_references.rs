@@ -269,18 +269,11 @@ fn rejected_boundaries(prefix: &str) {
             prefix,
             &source,
             "",
-            &[
-                error(
-                    &source,
-                    ty,
-                    "slice parameter `p` of an external C function needs a length parameter marked `#[length_of(p)]`",
-                ),
-                error(
-                    &source,
-                    ty,
-                    "external C slice elements must be fixed-width integers or `c_char`",
-                ),
-            ],
+            &[error(
+                &source,
+                ty,
+                "slice parameter `p` of an external C function needs a length parameter marked `#[length_of(p)]`",
+            )],
         );
     }
 }

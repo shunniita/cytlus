@@ -1,0 +1,70 @@
+import alloc;
+import array;
+import std;
+
+extern "C" fn note(value: i64);
+extern "C" fn mark(value: i64) -> i64;
+extern "C" fn look(items: &[Item], #[length_of(items)] n: size_t) -> i64;
+extern "C" fn change(#[length_of(items)] n: u16, items: &mut [Item]);
+extern "C" fn position(whole: &[Item], #[length_of(whole)] n: size_t, part: &[Item], #[length_of(part)] m: c_int) -> i64;
+extern "C" fn pick(items: &[Item], #[length_of(items)] n: u32, last: i64) -> i64;
+extern "C" fn short_length(#[length_of(items)] n: u8, items: &[Item], last: i64);
+
+#[repr(C)]
+struct Item { ok: bool, big: i64, seq: u8 }
+
+fn flag(value: bool) -> i64 {
+    if value { return 1; }
+    return 0;
+}
+
+fn forward(items: &[Item]) -> i64 { return look(&items) + look(&items[1..items.len]); }
+
+#[export]
+fn fixed() {
+    let mut a: [Item; 4] = [Item { ok: true, big: 0, seq: 9 }; 4];
+    for i in 0..4 { a[i].big = i as i64 + 1; }
+    note(look(&a));
+    note(look(&a[1..3]));
+    note(look(&a[2..2]));
+    note(position(&a, &a[1..3]));
+    note(position(&a, &a[2..2]));
+    note(position(&a, &a[4..4]));
+    change(&mut a[1..3]);
+    for item in a { note(item.big); }
+    note(flag(a[0].ok));
+    note(flag(a[1].ok));
+    note(a[2].seq as i64);
+    note(pick(&a[mark(0)..mark(2)], mark(7)));
+    note(forward(&a[0..2]));
+}
+
+fn grown(source: &mut array.Source<Item>) -> std.Result<i64, alloc.Error> {
+    let mut items = array.create(&mut source, 0)?;
+    defer array.free(&mut source, items);
+    note(look(&items));
+    for i in 5..8 { array.push(&mut source, &mut items, Item { ok: false, big: i as i64, seq: 0 })?; }
+    note(look(&items));
+    note(look(&items[1..2]));
+    note(look(&items[3..3]));
+    note(position(&items, &items[3..3]));
+    change(&mut items);
+    return std.Result::Ok(items[2].big);
+}
+
+#[export]
+fn owned() -> i64 {
+    let mut source = array.fixed::<Item>(4);
+    defer array.finish(source);
+    return match (grown(&mut source)) {
+        std.Result::Ok(value) => value,
+        std.Result::Err(_) => -1,
+    };
+}
+
+#[export]
+fn overflow() {
+    let items: [Item; 256] = [Item { ok: true, big: 1, seq: 1 }; 256];
+    short_length(&items[0..255], mark(6));
+    short_length(&items, mark(8));
+}

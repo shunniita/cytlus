@@ -1,0 +1,60 @@
+{
+  "feature_name": "repr-c-struct-slices",
+  "created_at": "2027-01-01T14:44:53Z",
+  "updated_at": "2027-01-02T10:02:51Z",
+  "language": "ja",
+  "phase": "implementation-complete",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2027-01-01の「構造体スライスの要件作成に進んで」に基づく。初回の判定はAstraが不合格、Neonが条件付き合格だった。指摘を反映した版は両者とも条件付き合格で、示された2点（読み取り専用の配列に書き込みを求めないこと、#[repr(C)]が必要と示す診断の条件）を直せば仮承認できると判定した。その2点と改善の指摘を反映した。反映後の再レビューは受けていない。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "130799cbe469fa39ce892f5b86564e01953c81e6bb8bd24ffebcb9e65001e968",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2027-01-01T15:01:07Z"
+    },
+    "design": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2027-01-02の「Astra君が合格ならタスク作成に進んで」に基づく。初回はAstraが条件付き合格とし、5件の指摘を反映した版をNeonが合格とした。Astraの再確認は条件付き合格で、move型を含む#[repr(C)]構造体の診断の行を直せば仮承認できると判定した。その1点と、参照で受け取る場合の説明の改善を反映した。反映後の再レビューは受けていない。 その後、タスク案のレビューでAstraが挙げた指摘を受けて、更新する既存の試験の一覧にsrc/export_buffers/tests.rsを加え、アドレスの一致を長さ1以上に限ると明記した。この追記は、Astraが妥当と判定した。最後に、変更するファイルの一覧へtests/run_docs.pyを加えた。",
+      "artifact_path": "design.md",
+      "artifact_sha256": "e0f4fbe71a80316b63e18406f53782617ebc114ddd66a7877fdc6978be1a7bb3",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2027-01-01T15:47:24Z"
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）に基づく。Astraは初回を不合格とし、5件の指摘を反映した版を合格とした。Neonも同じ版を合格とした。3群8タスクを仮承認し、実装を開始する。",
+      "artifact_path": "tasks.md",
+      "artifact_sha256": "d0313820f7d5180318800c1837ab948b6616a8b7e647c8734e545ff13c269d65",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content with checkboxes normalized to unchecked",
+      "approved_at": "2027-01-01T20:47:27Z"
+    }
+  },
+  "ready_for_implementation": true,
+  "implementation": {
+    "completed_tasks": [
+      "1",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "3.1",
+      "3.2",
+      "3.3"
+    ],
+    "verification_record": "verification.md",
+    "approval_kind": "pending",
+    "human_reviewed": false,
+    "verified_revision": "c496954"
+  }
+}

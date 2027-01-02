@@ -1,0 +1,30 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "1 666 1 111 1 0 1 0 1 0 2 7 50 100 201 10 100 30 3 10 6 12 -92 15 1 2 1 2 1 0 1 0 1 0 1 0 1 5 4 4 3 6 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "1 666 1 111 1 0 1 0 1 0 2 7 50 100 201 10 100 30 3 10 6 12 -92 15 1 2 1 2 1 0 1 0 1 0 1 0 1 5 4 4 3 6 ", "stderr": ""}
+  },
+  "uninitialized": {
+    "hosted": {"exit": 0, "stdout": "2 20 200 5 2 3132 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "2 20 200 5 2 3132 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "9 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "9 ", "stderr": "freestanding-handler"}
+  },
+  "negative": {
+    "hosted": {"exit": 98, "stdout": "9 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "9 ", "stderr": "freestanding-handler"}
+  },
+  "second-null": {
+    "hosted": {"exit": 98, "stdout": "9 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "9 ", "stderr": "freestanding-handler"}
+  },
+  "too-long": {
+    "hosted": {"exit": 98, "stdout": "9 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "9 ", "stderr": "freestanding-handler"}
+  },
+  "narrow": {
+    "hosted": {"exit": 98, "stdout": "9 4 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "9 4 ", "stderr": "freestanding-handler"}
+  }
+}

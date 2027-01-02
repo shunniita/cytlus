@@ -562,7 +562,7 @@ fn the_c_boundary_rejects_char_without_reaching_the_header() {
                     "&[char]",
                 ),
                 (
-                    "external C slice elements must be fixed-width integers or `c_char`",
+                    "external C slice elements must be fixed-width integers, `c_char` or `#[repr(C)]` structs",
                     "&[char]",
                 ),
             ],

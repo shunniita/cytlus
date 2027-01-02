@@ -1,0 +1,28 @@
+#[repr(C)]
+struct NodeState { seen: bool, last_seq: u8, baseline: i32 }
+
+extern "C" fn baselines(states: &[NodeState], #[length_of(states)] n: size_t) -> i32;
+extern "C" fn lift(states: &mut [NodeState], #[length_of(states)] n: size_t);
+
+#[export]
+fn track(states: &mut [NodeState], #[length_of(states)] n: size_t, node: u8, seq: u8) -> i32 {
+    let slot = node as i64;
+    if slot >= states.len { return -1; }
+    let mut lost = 0;
+    if states[slot].seen {
+        lost = (seq as i32 - states[slot].last_seq as i32 + 255) % 256;
+    }
+    states[slot].seen = true;
+    states[slot].last_seq = seq;
+    return lost;
+}
+
+#[export]
+fn lend() -> i32 {
+    let mut states: [NodeState; 3] = [NodeState { seen: false, last_seq: 0, baseline: 5 }; 3];
+    let before = baselines(&states);
+    lift(&mut states);
+    let mut after = 0;
+    for state in states { after += state.baseline; }
+    return before * 100 + after;
+}
