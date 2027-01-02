@@ -117,21 +117,19 @@ def check_warnings(generated, output, configuration, profile, number):
     source = generated / profile / "user.c"
     result, errors, _ = compile_only(configuration, profile, source, output / f"{number}-{profile}-user", ("-Wall", "-Wextra"))
     found = re.findall(r"warning: (.*)", errors)
-    require(result["exit"] == 0 and len(found) == 1 and "'cytlus_temp5'" in found[0], f"{configuration}: {found}")
+    require(result["exit"] == 0 and len(found) == 1 and re.search(r"unused variable .cytlus_temp5\W", found[0]), f"{configuration}: {found}")
     return count + 2
 
 
 COMPARISON = """#include <limits.h>
-#include <setjmp.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-static jmp_buf stopped;
-static int cases, stops, failures;
+static int old_stop, new_stop, cases, stops, failures;
 void old_handler(void);
 void new_handler(void);
-void old_handler(void) { longjmp(stopped, 1); }
-void new_handler(void) { longjmp(stopped, 1); }
+void old_handler(void) { old_stop++; }
+void new_handler(void) { new_stop++; }
 /* 値を符号と絶対値で持ち、どの整数型の境界も C の変換を経ずに比べる。 */
 typedef struct { int negative; uintmax_t size; } Number;
 static Number of_signed(intmax_t v) {
@@ -181,20 +179,21 @@ def comparison():
 {c_target} new_{name}({c_source} v);
 static void test_{name}(void) {{
     Number c[10], low = of_signed({target_low}), high = of_unsigned({target_high});
-    volatile int k;
+    int k;
     candidates(c, of_signed({low}), of_unsigned({high}), low, high);
     for (k = 0; k < 10; k++) {{
         volatile {c_source} v;
-        volatile {c_target} before = 0, after = 0;
-        volatile int old_stop = 0, new_stop = 0;
+        {c_target} before, after;
         int fits = at_most(low, c[k]) && at_most(c[k], high);
         if (!at_most(c[0], c[k]) || !at_most(c[k], c[1])) {{ continue; }}
         v = c[k].negative ? ({c_source})(intmax_t)((uintmax_t)0 - c[k].size) : ({c_source})c[k].size;
-        if (setjmp(stopped) == 0) {{ before = old_{name}(v); }} else {{ old_stop = 1; }}
-        if (setjmp(stopped) == 0) {{ after = new_{name}(v); }} else {{ new_stop = 1; }}
+        old_stop = new_stop = 0;
+        before = old_{name}(v);
+        after = new_{name}(v);
         cases++;
         stops += new_stop;
-        if (old_stop != new_stop || before != after || new_stop == fits
+        /* 停止した後の値には意味がないので、収まる値だけを比べる。 */
+        if (old_stop != new_stop || new_stop != !fits || (fits && before != after)
             || (fits && !same({number_of(target, 'after')}, c[k]))) {{
             failures++;
             printf("{name} %d\\n", k);
@@ -208,13 +207,18 @@ static void test_{name}(void) {{
 
 
 def check_results(generated, output, configuration, number, mutate=None):
-    """Return the numbers of compared values and of stops. The freestanding handler comes back with longjmp."""
+    """Return the numbers of compared values and of stops.
+
+    The stop handler only counts, and the generated C loses the loop after it, so one run can try every value.
+    """
     directory = output / f"{number}-results"
     directory.mkdir()
     code = (generated / "freestanding/conversions.c").read_text("utf-8")
     objects = []
     for version, text in (("old", old_form(code)), ("new", mutate(code) if mutate else code)):
         text = re.sub(r"\bx_(\w+_to_\w+)\(", rf"{version}_x_\1(", text).replace("cytlus_trap_handler", f"{version}_handler")
+        text, loops = re.subn(re.escape(" for (;;) {}"), "", text)
+        require(loops == 1, "the stop does not loop after its handler")
         source = directory / f"{version}.c"
         source.write_text(text, "utf-8", newline="\n")
         result, errors, target = compile_only(configuration, "freestanding", source, directory / version, ())
