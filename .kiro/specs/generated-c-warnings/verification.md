@@ -96,3 +96,55 @@ Windows版は、`src`・`Cargo.toml`・`Cargo.lock` が `d96a4ea` と同じ `a66
 - 固定比較 `--through 2.3` は、両環境とも23,004観測で差0件だった。
 - 全構成の件数は、上の表と同じだった。
 - 誤りを入れない場合は成功し、9件の誤りはすべて検出した。
+
+## 3.2 最終版の検証（2027-01-03）
+
+すべての検査を `5635000` で行い、数値はそのログから集計した（`final.sh`、`final/`、`final-gate/`）。
+
+| 検査 | 結果 |
+|---|---|
+| 書式、Clippy、Rust試験 | 成功。4,055件成功、失敗0 |
+| 固定比較 `--through 2.3`（Windows・WSL） | 各23,004観測、差0 |
+| 変換・長さ・配列リテラル、境界の値、2つの組の全構成 | 成功。件数は「全構成での確認」の表と同じ |
+| GCCの `-m32` | 3つのプログラムのコンパイルが警告なしで成功。実行は未確認 |
+| 文書検査 `tests/run_docs.py` | 26/26 |
+| 変えていないC連携の受け入れ試験（C99〜C23 × O0・O2） | GCC 80件、Clang 80件、失敗0 |
+
+警告の例外を取り除いた2つの実行試験も、全構成で行った（`suites.sh`、`final/suites/`）。
+
+| 環境 | `export_buffers` | `repr_c_slices` |
+|---|---:|---:|
+| Windows の GCC・Clang 16構成 | 1,856/1,856 | 448/448 |
+| MSVC 4構成 | 464/464 | 112/112 |
+| WSL の GCC・Clang 16構成と ASan・UBSan 4構成（`repr_c_slices` は MSan 2構成も） | 2,320/2,320 | 616/616 |
+
+`pwsh -NoProfile -File tests/run_compact.ps1` を単独で実行し、32段すべて成功、終了値0だった（`final/compact.log`）。Rust 4,055件を含む20,385件が成功し、失敗・無視・スキップは0である。要件3.4の確認と負の対照を行う `generated_c_has_no_warnings_and_conversions_keep_their_results`、`conversions_stop_once_in_both_profiles`、`array_elements_are_evaluated_in_order_and_once` が実行されて成功したことを、標準検証のRustのログで確かめた（`final/rust.stdout.log`）。
+
+### 複雑度
+
+`cccc` で `src/codegen/casts.rs` と `src/codegen/propagation.rs` を開始版と比べた。解析エラーは0件だった。
+
+| 関数 | 認知的 | 循環的 |
+|---|---:|---:|
+| `superseded_propagation_temps` | 28（25） | 16（13） |
+| `c_int_cast_check` | 1（1） | 4（4） |
+
+括弧内は開始版の値。ほかの関数の値は変わらない。
+
+### 要件ごとの証拠
+
+| 要件 | 証拠 |
+|---|---|
+| 1.1、1.2 | 変換380通りと長さ20種の型のコンパイル |
+| 1.3 | WindowsとWSLの全構成、`-funsigned-char`、`-m32` のコンパイル |
+| 1.4、1.6 | 境界の値の照合（WindowsとLinux、`char` の符号の両方） |
+| 1.5 | 境界の値の停止の照合、組 `stops` |
+| 2.1、2.2 | 配列リテラル338関数のコンパイル |
+| 2.3、2.4 | 組 `order`、3.1の誤りの検出 |
+| 3.1、3.2 | 固定比較 |
+| 3.3 | 全構成の実行。32ビットの実行は未確認 |
+| 3.4 | 標準検証のログ |
+| 3.5 | `export_buffers` と `repr_c_slices` の全構成。`tests` と `.github` に `-Wno-type-limits` が残っていないことの検索 |
+| 3.6 | 境界の値の照合 |
+
+再現手順は [README](../../../tests/generated_c_warnings/README.md) にある。
