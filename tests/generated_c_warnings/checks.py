@@ -3,7 +3,7 @@
 
 python3 tests/generated_c_warnings/checks.py --generated DIRECTORY --output NEW [--cc "gcc -std=c99 -O2" ...]
 
-DIRECTORY is a run of tests/generated_c_warnings.rs: PROFILE/conversions.c, PROFILE/lengths.c and, later, PROFILE/arrays.c.
+DIRECTORY is a run of tests/generated_c_warnings.rs: PROFILE/{conversions,lengths,arrays,user}.c.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -68,6 +68,12 @@ def old_form(code):
     return code
 
 
+def with_unused_temporary(code):
+    code, count = re.subn(r"(?m)^(static .* literal_0\(void\) \{)$", r"\1\n    cytlus_array_i32_2 cytlus_unused;", code)
+    require(count == 1, "the first array literal is not found")
+    return code
+
+
 def compile_only(configuration, profile, source, directory, flags=("-Wall", "-Wextra", "-Werror", "-pedantic-errors")):
     directory.mkdir(parents=True)
     target = directory / "object.o"
@@ -81,9 +87,12 @@ def compile_only(configuration, profile, source, directory, flags=("-Wall", "-We
 
 
 def check_warnings(generated, output, configuration, profile, number):
-    """Every file compiles without a warning, and GCC refuses the checks in their old form."""
+    """The files compile without a warning, and the same files with one of the old defects do not."""
     count = 0
-    for source in sorted((generated / profile).glob("*.c")):
+    # The sign of `char` cannot change the array literals.
+    arrays = "-funsigned-char" not in configuration.split()
+    for name in ("conversions", "lengths", "arrays") if arrays else ("conversions", "lengths"):
+        source = generated / profile / f"{name}.c"
         directory = output / f"{number}-{profile}-{source.stem}"
         result, errors, _ = compile_only(configuration, profile, source, directory)
         require(result["exit"] == 0, f"{configuration} {profile} {source.name}:\n{errors[:2000]}")
@@ -98,7 +107,18 @@ def check_warnings(generated, output, configuration, profile, number):
         else:
             require(result["exit"] == 0, f"{configuration}: {errors[:2000]}")
         count += 1
-    return count
+    if not arrays:
+        return count
+    source = output / f"{number}-{profile}-arrays-unused.c"
+    source.write_text(with_unused_temporary((generated / profile / "arrays.c").read_text("utf-8")), "utf-8", newline="\n")
+    result, errors, _ = compile_only(configuration, profile, source, output / f"{number}-{profile}-arrays-unused")
+    require(result["exit"] != 0 and "cytlus_unused" in errors, f"{configuration}: an unused temporary is accepted")
+    # The variable that the user wrote looks like a temporary, but its warning stays.
+    source = generated / profile / "user.c"
+    result, errors, _ = compile_only(configuration, profile, source, output / f"{number}-{profile}-user", ("-Wall", "-Wextra"))
+    found = re.findall(r"warning: (.*)", errors)
+    require(result["exit"] == 0 and len(found) == 1 and "'cytlus_temp5'" in found[0], f"{configuration}: {found}")
+    return count + 2
 
 
 COMPARISON = """#include <limits.h>
@@ -220,7 +240,7 @@ def main():
     parser.add_argument("--generated", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cc", action="append")
-    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--jobs", type=int, default=8)
     args = parser.parse_args()
     generated, output = args.generated.resolve(), args.output.resolve()
     output.mkdir(parents=True)
