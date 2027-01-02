@@ -5,7 +5,7 @@
 `compat.py` は、`d96a4ea` のコンパイラと比較する。期待値を書き出す機能は持たない。Windows と WSL Ubuntu でそれぞれ実行する。
 
 ```powershell
-python3 tests/generated_c_warnings/compat.py <compiler> --through 2.1 --scratch <新しい作業フォルダー>
+python3 tests/generated_c_warnings/compat.py <compiler> --through 2.3 --scratch <新しい作業フォルダー>
 python3 tests/generated_c_warnings/compat.py --self-test --scratch <別の新しい作業フォルダー>
 ```
 
@@ -25,7 +25,9 @@ python3 tests/generated_c_warnings/compat.py --self-test --scratch <別の新し
 - 利用者の使わない変数 `cytlus_temp5` がある関数では、その警告1件だけが残る。
 - C の整数型が関わる324通りの変換が、境界の値で、変更前の形とも、独立に求めた正解とも一致する。
 
-GCC と Clang では、どの構成も `-funsigned-char` を付けた場合と付けない場合の両方で調べる。MSVC では、変換の結果だけを調べる。
+比べた値と停止の数は、変換ごとに、型の大きさと `char` の符号から独立に計算した数と照合する。
+
+GCC と Clang では、変換、長さ、境界の値を、`-funsigned-char` を付けた場合と付けない場合の両方で調べる。配列リテラルと利用者の変数は `char` の符号に関係しないので、付けない場合だけで調べる。MSVC では、変換の結果だけを調べる。
 
 `runtime.py` は `tests/export_buffers/runtime.py` を再利用し、組ごとの `entry.cyt` と `caller.c` を実行する。期待値は手で求め、ハッシュで固定する。
 

@@ -103,7 +103,8 @@ def check_warnings(generated, output, configuration, profile, number):
         source.write_text(old_form((generated / profile / f"{name}.c").read_text("utf-8")), "utf-8", newline="\n")
         result, errors, _ = compile_only(configuration, profile, source, directory)
         if is_gcc(configuration):
-            require(result["exit"] != 0 and "type-limits" in errors, f"{configuration}: GCC accepts the old {name}")
+            refused = result["exit"] not in (0, None) and not result["timed_out"]
+            require(refused and "type-limits" in errors, f"{configuration}: GCC accepts the old {name}")
         else:
             require(result["exit"] == 0, f"{configuration}: {errors[:2000]}")
         count += 1
@@ -112,7 +113,8 @@ def check_warnings(generated, output, configuration, profile, number):
     source = output / f"{number}-{profile}-arrays-unused.c"
     source.write_text(with_unused_temporary((generated / profile / "arrays.c").read_text("utf-8")), "utf-8", newline="\n")
     result, errors, _ = compile_only(configuration, profile, source, output / f"{number}-{profile}-arrays-unused")
-    require(result["exit"] != 0 and "cytlus_unused" in errors, f"{configuration}: an unused temporary is accepted")
+    refused = result["exit"] not in (0, None) and not result["timed_out"]
+    require(refused and re.search(r"error: unused variable .cytlus_unused\W", errors), f"{configuration}: an unused temporary is accepted")
     # The variable that the user wrote looks like a temporary, but its warning stays.
     source = generated / profile / "user.c"
     result, errors, _ = compile_only(configuration, profile, source, output / f"{number}-{profile}-user", ("-Wall", "-Wextra"))
@@ -125,7 +127,7 @@ COMPARISON = """#include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-static int old_stop, new_stop, cases, stops, failures;
+static int old_stop, new_stop, failures;
 void old_handler(void);
 void new_handler(void);
 void old_handler(void) { old_stop++; }
@@ -179,7 +181,7 @@ def comparison():
 {c_target} new_{name}({c_source} v);
 static void test_{name}(void) {{
     Number c[10], low = of_signed({target_low}), high = of_unsigned({target_high});
-    int k;
+    int k, cases = 0, stops = 0;
     candidates(c, of_signed({low}), of_unsigned({high}), low, high);
     for (k = 0; k < 10; k++) {{
         volatile {c_source} v;
@@ -196,14 +198,36 @@ static void test_{name}(void) {{
         if (old_stop != new_stop || new_stop != !fits || (fits && before != after)
             || (fits && !same({number_of(target, 'after')}, c[k]))) {{
             failures++;
-            printf("{name} %d\\n", k);
+            printf("BAD {name} %d\\n", k);
         }}
     }}
+    printf("{source} {target} %d %d\\n", cases, stops);
 }}
 """)
     calls = "\n".join(f"    test_x_{source}_to_{target}();" for source, target in PAIRS)
-    parts.append(f'int main(void) {{\n{calls}\n    printf("%d %d %d\\n", cases, stops, failures);\n    return failures != 0;\n}}\n')
+    sizes = ", ".join(f"(int)sizeof({TYPES[name][0]})" for name in C_INTEGERS)
+    shape = " ".join(["%d"] * (len(C_INTEGERS) + 1))
+    parts.append(f'int main(void) {{\n    printf("{shape}\\n", CHAR_MIN < 0, {sizes});\n{calls}\n    return failures != 0;\n}}\n')
     return "".join(parts)
+
+
+def expected_counts(shape):
+    """The numbers of values and of stops of every conversion, from nothing but the sizes and the sign of `char`."""
+    char_is_signed, *sizes = map(int, shape.split())
+    bits = {**{name: int(name[1:]) for name in FIXED}, **{name: 8 * size for name, size in zip(C_INTEGERS, sizes, strict=True)}}
+
+    def limits(name):
+        signed = bool(char_is_signed) if name == "c_char" else TYPES[name][1] != "0"
+        return (-(2 ** (bits[name] - 1)), 2 ** (bits[name] - 1) - 1) if signed else (0, 2 ** bits[name] - 1)
+
+    counts = {}
+    for source, target in PAIRS:
+        (low, high), (target_low, target_high) = limits(source), limits(target)
+        above = min(target_high + 1, 2**64 - 1)
+        values = [low, high, target_low, target_high, target_low - 1, above, target_low + 1, target_high - 1, 0, -1]
+        values = [value for value in values if low <= value <= high]
+        counts[source, target] = (len(values), sum(not target_low <= value <= target_high for value in values))
+    return counts
 
 
 def check_results(generated, output, configuration, number, mutate=None):
@@ -231,11 +255,11 @@ def check_results(generated, output, configuration, number, mutate=None):
     build = runner.execute(command, directory / "link", 120)
     require(build["exit"] == 0, f"{configuration}: {bytes.fromhex(build['stderr']).decode('utf-8', 'replace')[:2000]}")
     run = runner.execute([str(program)], directory / "run", 60)
-    shown = bytes.fromhex(run["stdout"]).decode().split("\n")
+    shape, *shown = bytes.fromhex(run["stdout"]).decode().splitlines() or [""]
     require(run["exit"] == 0 and not run["timed_out"], f"{configuration}: {shown[:20]}")
-    compared, stops, failures = map(int, shown[0].split())
-    # Every conversion has at least the two ends of its source, and most of them have a value that does not fit.
-    require(failures == 0 and compared >= 5 * len(PAIRS) and stops > len(PAIRS), f"{configuration}: {shown[0]}")
+    counts = {(source, target): (int(compared), int(stops)) for source, target, compared, stops in map(str.split, shown)}
+    require(len(shown) == len(PAIRS) and counts == expected_counts(shape), f"{configuration}: a value was not compared")
+    compared, stops = map(sum, zip(*counts.values()))
     return compared, stops
 
 

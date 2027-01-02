@@ -26,7 +26,13 @@ PROFILES = slices.PROFILES
 
 # 2.1: a bound of a conversion check becomes a compound literal.
 BOUND = re.compile(r"(?<=[<>] )\((u?intmax_t)\)\((\w+)\)")
-CHECK = re.compile(r"    if \(.*\) \{ \w+\(\); \}")
+LOW = r"\((?:0|(?:INT(?:8|16|32|64)|CHAR|SCHAR|SHRT|INT|LONG|LLONG)_MIN)\)"
+HIGH = r"\((?:U?INT(?:8|16|32|64)|CHAR|[SU]CHAR|U?SHRT|U?INT|U?LONG|U?LLONG|SIZE)_MAX\)"
+VALUE = r"cytlus_value(?:_\d+)?(?:\.\w+)?"
+UNSIGNED = rf"\(uintmax_t\){VALUE} > \(uintmax_t\){HIGH}"
+SIGNED = rf"\(intmax_t\){VALUE} < \(intmax_t\){LOW} \|\| \({VALUE} > 0 && {UNSIGNED}\)"
+CONDITION = rf"(?:{SIGNED}|{UNSIGNED}|\(CHAR_MIN < 0\) \? \({SIGNED}\) : \({UNSIGNED}\))"
+CHECK = re.compile(rf"    if \({CONDITION}\) \{{ cytlus_trap(?:_\d+)?\(\); \}}")
 # 2.3: these declarations of temporaries disappear. Every other observation keeps all of its declarations.
 UNUSED = {
     "warnings:fixed/unused/main.cyt": ["    cytlus_array_i32_2 cytlus_temp2;"],
@@ -100,10 +106,20 @@ def rejects(action):
 
 
 def check_rules():
-    check = "    if ((intmax_t)v < (intmax_t)(INT8_MIN) || (v > 0 && (uintmax_t)v > (uintmax_t)(INT8_MAX))) { cytlus_trap(); }"
-    literal = "    if ((intmax_t)v < (intmax_t){ INT8_MIN } || (v > 0 && (uintmax_t)v > (uintmax_t){ INT8_MAX })) { cytlus_trap(); }"
+    v = "cytlus_value"
+    check = f"    if ((intmax_t){v} < (intmax_t)(INT8_MIN) || ({v} > 0 && (uintmax_t){v} > (uintmax_t)(INT8_MAX))) {{ cytlus_trap(); }}"
+    literal = f"    if ((intmax_t){v} < (intmax_t){{ INT8_MIN }} || ({v} > 0 && (uintmax_t){v} > (uintmax_t){{ INT8_MAX }})) {{ cytlus_trap(); }}"
     assert with_literal_bounds(f"a\n{check}\n") == f"a\n{literal}\n"
-    assert rejects(lambda: with_literal_bounds("    return v > (uintmax_t)(INT8_MAX);"))
+    for other in (
+        "    if (x > (uintmax_t)(y)) { foo(); }",
+        f"    return {v} > (uintmax_t)(INT8_MAX);",
+        check.replace("cytlus_trap", "foo"),
+        check.replace("INT8_MAX", "limit"),
+        check.replace(" || ", " && "),
+        check.replace(f"{v} > 0", "other > 0"),
+        check + " foo();",
+    ):
+        assert other != check and rejects(lambda: with_literal_bounds(other)), other
     assert without_declarations("a\nb\nc", ["b"]) == "a\nc"
     assert rejects(lambda: without_declarations("a\nc", ["b"])) and rejects(lambda: without_declarations("b\nb", ["b"]))
 
