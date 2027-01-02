@@ -125,7 +125,7 @@ def generate(compiler, directory, source, declarations, profile):
     require(f"\n{declarations}#endif" in header, f"{profile}: undocumented declarations\n{header}")
 
 
-def check_release(compiler, output, examples, profile):
+def check_release(compiler, output, examples, profile, expected=RELEASE_EXIT):
     directory = output / f"release-{profile}"
     generate(compiler, directory, examples["release"], examples["release-declaration"], profile)
     handler = directory / "handler.c"
@@ -137,7 +137,7 @@ def check_release(compiler, output, examples, profile):
         build = runner.execute(command, directory / f"build{number}", 120)
         require(build["exit"] == 0, f"release {profile}: C build failed\n{bytes.fromhex(build['stderr']).decode()}")
         run = runner.execute([str(executable)], directory / f"run{number}", 20)
-        require(runner.matches(run, {"exit": RELEASE_EXIT, "stdout": "", "stderr": ""}), f"release {profile}: {run}")
+        require(runner.matches(run, {"exit": expected, "stdout": "", "stderr": ""}), f"release {profile}: {run}")
     return len(configurations)
 
 
