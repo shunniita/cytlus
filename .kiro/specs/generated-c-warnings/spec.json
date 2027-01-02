@@ -1,0 +1,29 @@
+{
+  "feature_name": "generated-c-warnings",
+  "created_at": "2027-01-02T11:35:36Z",
+  "updated_at": "2027-01-02T12:46:50Z",
+  "language": "ja",
+  "phase": "requirements-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true,
+      "approval_kind": "provisional",
+      "human_reviewed": false,
+      "authorization_basis": "独立レビュー2つを経た工程は仮承認で進めるという利用者の決定（2026-12-08）と、2027-01-02の「進めて」に基づく。Astraは条件付き合格とし、7件の指摘を反映した版をNeonが条件付き合格とした。Neonの2件の指摘（charが符号なしの構成の確認、負の対照の扱い）と、最適化の段階の明記を反映した。反映後の再レビューは受けていない。",
+      "artifact_path": "requirements.md",
+      "artifact_sha256": "a36acbfd9a483e3ec73506596ed5d563bf7efd54000537bba12f5e754ecd5a34",
+      "artifact_hash_basis": "SHA-256 of UTF-8 LF content",
+      "approved_at": "2027-01-02T12:46:50Z"
+    },
+    "design": {
+      "generated": false,
+      "approved": false
+    },
+    "tasks": {
+      "generated": false,
+      "approved": false
+    }
+  },
+  "ready_for_implementation": false
+}
