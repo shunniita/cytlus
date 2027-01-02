@@ -54,6 +54,20 @@ def as_documented(run, examples):
     return run["exit"] == 0 and not run["timed_out"] and not run["error"] and shown == examples["output"]
 
 
+def declares_exactly(header, declarations):
+    """Whether the whole header after its includes is documented, so that no structure can be left out."""
+    return re.fullmatch(r"#ifndef .*\n#define .*\n(?:#include <.*>\n)+\n(.*)#endif\n", header, re.S)[1] == declarations
+
+
+def check_headers(output, examples, profile):
+    for directory, name in ((profile, "declarations"), (f"release-{profile}", "release-declaration")):
+        header = (output / directory / "cytlus_exports.h").read_text("utf-8")
+        documented = examples[name]
+        require(declares_exactly(header, documented), f"{directory}: the documented header differs\n{header}")
+        for changed in ("", documented[documented.index("} NodeState;\n\n") + len("} NodeState;\n\n"):], documented + "\n"):
+            require(not declares_exactly(header, changed), f"{directory}: control was accepted: {changed!r}")
+
+
 def controls(documents, examples):
     text = documents[DOCUMENT]
     first = BLOCK.search(text)[0]
@@ -101,6 +115,8 @@ def main():
     controls(documents, examples)
     runs = sum(check(args.compiler.resolve(), output, examples, profile) for profile in runner.PROFILES)
     runs += sum(exports.check_release(args.compiler.resolve(), output, examples, profile, RELEASE_EXIT) for profile in runner.PROFILES)
+    for profile in runner.PROFILES:
+        check_headers(output, examples, profile)
     print(f"PASS struct-slice documentation: {len(examples)} blocks, {runs} executions")
 
 
