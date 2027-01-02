@@ -56,3 +56,9 @@ tests/repr_c_slices/start.json.gz binary
 tests/repr_c_slices/start.sha256  text eol=lf
 tests/repr_c_slices/**/*.cyt text eol=lf
 tests/repr_c_slices/**/expectations.json text eol=lf
+
+# generated-c-warnings の互換比較と期待値もhashで固定する。
+tests/generated_c_warnings/start.json.gz binary
+tests/generated_c_warnings/start.sha256  text eol=lf
+tests/generated_c_warnings/**/*.cyt text eol=lf
+tests/generated_c_warnings/**/expectations.json text eol=lf

@@ -920,6 +920,17 @@ impl CodeGenerator<'_> {
             {
                 keys.insert(crate::cnames::legacy_temp_key(site));
             }
+            // 要素の順序を保つ一時領域が要らない配列リテラルは、C の初期化子で直接作る。
+            if self.body().array_literal_value_at(site).is_some()
+                && self.body().repeat_literal_at(site).is_none()
+                && !self
+                    .body()
+                    .evaluation_plans_at(site)
+                    .iter()
+                    .any(|plan| plan.kind() == EvaluationPlanKind::OrderedAggregate)
+            {
+                keys.insert(crate::cnames::legacy_temp_key(site));
+            }
             if let PropagationAction::Assignment { old_value, .. } = &plan.action {
                 if old_value
                     .as_ref()

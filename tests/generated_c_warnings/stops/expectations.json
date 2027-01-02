@@ -1,0 +1,22 @@
+{
+  "normal": {
+    "hosted": {"exit": 0, "stdout": "-128 -128 127 127 65 65 65 65 ", "stderr": ""},
+    "freestanding": {"exit": 0, "stdout": "-128 -128 127 127 65 65 65 65 ", "stderr": ""}
+  },
+  "bounds": {
+    "hosted": {"exit": 98, "stdout": "128 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "128 ", "stderr": "freestanding-handler"}
+  },
+  "below": {
+    "hosted": {"exit": 98, "stdout": "-129 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "-129 ", "stderr": "freestanding-handler"}
+  },
+  "unsigned": {
+    "hosted": {"exit": 98, "stdout": "128 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "128 ", "stderr": "freestanding-handler"}
+  },
+  "character": {
+    "hosted": {"exit": 98, "stdout": "200 ", "stderr": "hosted-abort"},
+    "freestanding": {"exit": 99, "stdout": "200 ", "stderr": "freestanding-handler"}
+  }
+}

@@ -21,7 +21,7 @@ python3 tests/export_buffers/compat.py --self-test --scratch <別の新しい作
 
 `tests/export_buffers.rs` は、組ごとの `entry.cyt` を生成 C とヘッダーにする。`runtime.py` は、生成ヘッダーを最初に取り込む C の呼び出し側（`caller.c`）を、生成 C とは別にコンパイルしてリンクし、固定した期待値で実行する。入口は `tests/owned_array/harness.rs`、実行器は `tests/owned_array/runtime.py`、共通の C は `tests/owned_array/common/driver.c` を使う。
 
-警告はエラーにする。GCC の構成に限り、`-Wtype-limits` を外す。C の整数型を変換する既存の補助関数が、型によっては必ず偽になる比較を含むためである。
+警告はエラーにする。
 
 `matrix.py` は、この試験を1回実行して残した C とヘッダーを、指定した全構成でもう一度実行する。
 

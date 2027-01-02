@@ -1,0 +1,60 @@
+import std;
+
+extern "C" fn note(value: i64);
+
+fn f(n: i32) -> std.Option<i32> {
+    note(n as i64);
+    if n < 0 { return std.Option::None(); }
+    return std.Option::Some(n);
+}
+fn g(n: i32) -> i32 { note(n as i64); return n; }
+fn take(a: [i32; 2]) -> i32 { return a[0] + a[1]; }
+fn takes(k: i32, a: [i32; 2], m: i32) -> i32 { return k + a[0] + a[1] + m; }
+fn wrap<T: Copy>(v: T) -> std.Option<T> { note(1); return std.Option::Some(v); }
+fn first<T: Copy>(a: [T; 2]) -> T { return a[0]; }
+fn generic<T: Copy>(x: T, y: T) -> std.Option<T> { return std.Option::Some(first::<T>([wrap(x)?, y])); }
+fn call(h: fn(i32) -> std.Option<i32>) -> std.Option<i32> { return h(1); }
+
+fn direct() -> std.Option<i32> { return std.Option::Some(take([f(1)?, 2])); }
+fn early() -> std.Option<i32> { return std.Option::Some(take([f(-1)?, g(2)])); }
+fn both() -> std.Option<i32> { return std.Option::Some(take([f(1)?, f(2)?])); }
+fn late() -> std.Option<i32> { return std.Option::Some(take([g(1), f(-2)?])); }
+fn plain_then_early() -> std.Option<i32> { return std.Option::Some(take([g(1), f(2)?])); }
+fn repeated() -> std.Option<i32> { return std.Option::Some(take([f(3)?; 2])); }
+fn between() -> std.Option<i32> { return std.Option::Some(takes(g(1), [f(2)?, g(3)], f(4)?)); }
+fn arm() -> std.Option<i32> { return std.Option::Some(take(match (f(1)?) { 1 => [f(2)?, 3], _ => [g(9), 9] })); }
+fn shared() -> std.Option<i32> {
+    let a = take([f(1)?, 8]);
+    return std.Option::Some(take([a, 2]));
+}
+fn value_if() -> std.Option<i32> { return std.Option::Some(take([if g(1) > 0 { g(2) } else { g(9) }, 1])); }
+fn closure() -> std.Option<i32> {
+    return call(fn(x: i32) -> std.Option<i32> { return std.Option::Some(take([f(x)?, g(2)])); });
+}
+fn instances() -> std.Option<i32> {
+    let small = generic(4u8, 7u8)?;
+    return std.Option::Some(small as i32);
+}
+
+fn show(v: std.Option<i32>) {
+    note(match (v) { std.Option::Some(x) => x as i64, std.Option::None() => -1 });
+}
+
+#[export]
+fn in_order() {
+    show(direct());
+    show(early());
+    show(both());
+    show(late());
+    show(plain_then_early());
+    show(repeated());
+    show(between());
+    show(arm());
+    show(shared());
+    show(value_if());
+    show(closure());
+    show(instances());
+}
+
+#[export]
+fn overflow() { show(std.Option::Some(take([g(1), 2147483647 - g(2) + 2]))); }

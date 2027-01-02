@@ -1,0 +1,14 @@
+extern "C" fn mark(value: i64) -> i64;
+extern "C" fn pass(value: c_char) -> c_char;
+
+#[export]
+fn from_signed(value: i64) -> i8 { return (mark(value) as c_longlong) as i8; }
+
+#[export]
+fn from_unsigned(value: i64) -> i8 { return (mark(value) as c_ulonglong) as i8; }
+
+#[export]
+fn char_to_u8(value: c_char) -> u8 { return pass(value) as u8; }
+
+#[export]
+fn char_to_i8(value: c_char) -> i8 { return pass(value) as i8; }
