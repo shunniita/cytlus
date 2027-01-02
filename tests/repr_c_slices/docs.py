@@ -16,8 +16,11 @@ spec.loader.exec_module(exports)
 runner, require, plain = exports.runner, exports.require, exports.plain
 
 DOCUMENT = exports.DOCUMENT
+RELEASE = "docs/RELEASE-v0.6.0.md"
 SECTION = "#### 構造体の配列をCと受け渡す\n"
 EXAMPLES = {"source": "cytlus", "declarations": "c", "caller": "c", "output": "text"}
+RELEASE_EXAMPLES = {"release": "cytlus", "release-declaration": "c"}
+RELEASE_EXIT = 22
 BLOCK = re.compile(r"^<!-- repr-c-slices-example: ([a-z-]+) -->\n```([a-z]+)\n(.*?)^```$", re.M | re.S)
 # Statements that were true while slices at the C boundary held only integers, compared without spaces and markup.
 OUTDATED = (
@@ -31,19 +34,38 @@ def extract(documents):
     for path, text in documents.items():
         for statement in OUTDATED:
             require(statement not in plain(text), f"{path}: outdated statement: {statement}")
-        require(path == DOCUMENT or "repr-c-slices-example:" not in text, f"{path}: unexpected example")
+        require(path in (DOCUMENT, RELEASE) or "repr-c-slices-example:" not in text, f"{path}: unexpected example")
     text = documents[DOCUMENT]
     section = re.split(r"\n#{2,4} ", text.split(SECTION, 1)[1], maxsplit=1)[0]
     blocks = BLOCK.findall(section)
     require([(name, language) for name, language, _ in blocks] == list(EXAMPLES.items()), "the examples differ")
     require(text.count("<!-- repr-c-slices-example:") == len(blocks), "an example is outside the section")
     require(len(re.findall(r"^```[a-z]+$", section, re.M)) == len(blocks), "unmarked example in the section")
-    return {name: body for name, _, body in blocks}
+    notes = documents[RELEASE]
+    released = BLOCK.findall(notes)
+    require([(name, language) for name, language, _ in released] == list(RELEASE_EXAMPLES.items()), "the release examples differ")
+    require(len(re.findall(r"^```[a-z]+$", notes, re.M)) == len(released), "unmarked example in the release notes")
+    require(f"終了コードは{RELEASE_EXIT}です" in notes, "the release notes state another exit code")
+    return {name: body for name, _, body in blocks + released}
 
 
 def as_documented(run, examples):
     shown = bytes.fromhex(run["stdout"]).replace(b"\r\n", b"\n").decode()
     return run["exit"] == 0 and not run["timed_out"] and not run["error"] and shown == examples["output"]
+
+
+def declares_exactly(header, declarations):
+    """Whether the whole header after its includes is documented, so that no structure can be left out."""
+    return re.fullmatch(r"#ifndef .*\n#define .*\n(?:#include <.*>\n)+\n(.*)#endif\n", header, re.S)[1] == declarations
+
+
+def check_headers(output, examples, profile):
+    for directory, name in ((profile, "declarations"), (f"release-{profile}", "release-declaration")):
+        header = (output / directory / "cytlus_exports.h").read_text("utf-8")
+        documented = examples[name]
+        require(declares_exactly(header, documented), f"{directory}: the documented header differs\n{header}")
+        for changed in ("", documented[documented.index("} NodeState;\n\n") + len("} NodeState;\n\n"):], documented + "\n"):
+            require(not declares_exactly(header, changed), f"{directory}: control was accepted: {changed!r}")
 
 
 def controls(documents, examples):
@@ -88,10 +110,13 @@ def main():
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True)
-    documents = exports.read_documents()
+    documents = {**exports.read_documents(), RELEASE: (exports.ROOT / RELEASE).read_text(encoding="utf-8")}
     examples = extract(documents)
     controls(documents, examples)
     runs = sum(check(args.compiler.resolve(), output, examples, profile) for profile in runner.PROFILES)
+    runs += sum(exports.check_release(args.compiler.resolve(), output, examples, profile, RELEASE_EXIT) for profile in runner.PROFILES)
+    for profile in runner.PROFILES:
+        check_headers(output, examples, profile)
     print(f"PASS struct-slice documentation: {len(examples)} blocks, {runs} executions")
 
 
