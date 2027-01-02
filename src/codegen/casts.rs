@@ -74,10 +74,11 @@ fn source_sign(source: &ResolvedType) -> CIntSign {
 
 fn c_int_cast_check(source: &ResolvedType, target: &ResolvedType, value: &str) -> String {
     let (tmin, tmax) = target_limits(target);
-    let unsigned_check = || format!("(uintmax_t){value} > (uintmax_t)({tmax})");
+    // 境界を定数で書くと、型の範囲から必ず偽になる組で GCC の -Wtype-limits が出る。複合リテラルは定数式ではない。
+    let unsigned_check = || format!("(uintmax_t){value} > (uintmax_t){{ {tmax} }}");
     let signed_check = || {
         format!(
-            "(intmax_t){value} < (intmax_t)({tmin}) || ({value} > 0 && (uintmax_t){value} > (uintmax_t)({tmax}))"
+            "(intmax_t){value} < (intmax_t){{ {tmin} }} || ({value} > 0 && (uintmax_t){value} > (uintmax_t){{ {tmax} }})"
         )
     };
     match source_sign(source) {

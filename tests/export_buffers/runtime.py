@@ -19,7 +19,7 @@ runner.SUITE_PINS = {
     "types": "70c8d35767ed393ac5e3b9b79a5607c7170b2a46628d9d3589bab3a670391465",
     "values": "6c6588a1364c83f25121ee102890bf99c4158f0af95808f16eded24e2b19462c",
 }
-shared_input, shared_command = runner.input_directory, runner.compiler_command
+shared_input = runner.input_directory
 
 
 def input_directory(args, output, expected):
@@ -43,13 +43,7 @@ def input_directory(args, output, expected):
     return generated
 
 
-def compiler_command(configuration, *paths):
-    command = shared_command(configuration, *paths)
-    # The conversions of C integers compare against limits that some of the types can never exceed; only GCC warns about it.
-    return [*command, "-Wno-type-limits"] if "gcc" in Path(configuration.split()[0]).name else command
-
-
-runner.input_directory, runner.compiler_command = input_directory, compiler_command
+runner.input_directory = input_directory
 
 if __name__ == "__main__":
     sys.exit(runner.main())

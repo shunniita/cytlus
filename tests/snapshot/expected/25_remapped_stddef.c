@@ -23,19 +23,19 @@ static void cytlus_trap(void) { abort(); }
 
 // Conversion Helpers
 static inline int cytlus_cast_i32_to_c_int(i32 cytlus_value) {
-    if ((intmax_t)cytlus_value < (intmax_t)(INT_MIN) || (cytlus_value > 0 && (uintmax_t)cytlus_value > (uintmax_t)(INT_MAX))) { cytlus_trap(); }
+    if ((intmax_t)cytlus_value < (intmax_t){ INT_MIN } || (cytlus_value > 0 && (uintmax_t)cytlus_value > (uintmax_t){ INT_MAX })) { cytlus_trap(); }
     return (int)cytlus_value;
 }
 static inline size_t cytlus_cast_i32_to_size_t(i32 cytlus_value) {
-    if ((intmax_t)cytlus_value < (intmax_t)(0) || (cytlus_value > 0 && (uintmax_t)cytlus_value > (uintmax_t)(SIZE_MAX))) { cytlus_trap(); }
+    if ((intmax_t)cytlus_value < (intmax_t){ 0 } || (cytlus_value > 0 && (uintmax_t)cytlus_value > (uintmax_t){ SIZE_MAX })) { cytlus_trap(); }
     return (size_t)cytlus_value;
 }
 static inline i32 cytlus_cast_c_int_to_i32(int cytlus_value) {
-    if ((intmax_t)cytlus_value < (intmax_t)(INT32_MIN) || (cytlus_value > 0 && (uintmax_t)cytlus_value > (uintmax_t)(INT32_MAX))) { cytlus_trap(); }
+    if ((intmax_t)cytlus_value < (intmax_t){ INT32_MIN } || (cytlus_value > 0 && (uintmax_t)cytlus_value > (uintmax_t){ INT32_MAX })) { cytlus_trap(); }
     return (i32)cytlus_value;
 }
 static inline i32 cytlus_cast_size_t_to_i32(size_t cytlus_value) {
-    if ((uintmax_t)cytlus_value > (uintmax_t)(INT32_MAX)) { cytlus_trap(); }
+    if ((uintmax_t)cytlus_value > (uintmax_t){ INT32_MAX }) { cytlus_trap(); }
     return (i32)cytlus_value;
 }
 

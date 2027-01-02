@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Compile generated C without warnings and compare every conversion at its boundary values.
+
+python3 tests/generated_c_warnings/checks.py --generated DIRECTORY --output NEW [--cc "gcc -std=c99 -O2" ...]
+
+DIRECTORY is a run of tests/generated_c_warnings.rs: PROFILE/conversions.c, PROFILE/lengths.c and, later, PROFILE/arrays.c.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import importlib.util
+import itertools
+import json
+from pathlib import Path
+import re
+import sys
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("owned_string_runtime", HERE.parent / "owned_string/runtime.py")
+runner = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(runner)
+
+FIXED = {
+    **{f"i{bits}": (f"int{bits}_t", f"INT{bits}_MIN", f"INT{bits}_MAX") for bits in (8, 16, 32, 64)},
+    **{f"u{bits}": (f"uint{bits}_t", "0", f"UINT{bits}_MAX") for bits in (8, 16, 32, 64)},
+}
+C_INTEGERS = {
+    "c_char": ("char", "CHAR_MIN", "CHAR_MAX"),
+    "c_schar": ("signed char", "SCHAR_MIN", "SCHAR_MAX"),
+    "c_uchar": ("unsigned char", "0", "UCHAR_MAX"),
+    "c_short": ("short", "SHRT_MIN", "SHRT_MAX"),
+    "c_ushort": ("unsigned short", "0", "USHRT_MAX"),
+    "c_int": ("int", "INT_MIN", "INT_MAX"),
+    "c_uint": ("unsigned int", "0", "UINT_MAX"),
+    "c_long": ("long", "LONG_MIN", "LONG_MAX"),
+    "c_ulong": ("unsigned long", "0", "ULONG_MAX"),
+    "c_longlong": ("long long", "LLONG_MIN", "LLONG_MAX"),
+    "c_ulonglong": ("unsigned long long", "0", "ULLONG_MAX"),
+    "size_t": ("size_t", "0", "SIZE_MAX"),
+}
+TYPES = {**FIXED, **C_INTEGERS}
+PAIRS = [pair for pair in itertools.permutations(TYPES, 2) if set(pair) & set(C_INTEGERS)]
+LITERAL = re.compile(r"(?<=[<>] )\((u?intmax_t)\)\{ (\w+) \}")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def is_msvc(configuration):
+    return configuration.split()[0] == "cl"
+
+
+def is_gcc(configuration):
+    return "gcc" in Path(configuration.split()[0]).name
+
+
+def with_char_signs(configurations):
+    """The sign of `char` changes the checks, so every GCC and Clang configuration also runs with the other one."""
+    return [full for plain in configurations
+            for full in ([plain] if is_msvc(plain) else [plain, f"{plain} -funsigned-char"])]
+
+
+def old_form(code):
+    """The checks as they were before this feature: each bound is a constant in parentheses."""
+    code, count = LITERAL.subn(r"(\1)(\2)", code)
+    require(count, "no conversion check has the new form")
+    return code
+
+
+def compile_only(configuration, profile, source, directory, flags=("-Wall", "-Wextra", "-Werror", "-pedantic-errors")):
+    directory.mkdir(parents=True)
+    target = directory / "object.o"
+    if is_msvc(configuration):
+        command = [*configuration.split(), "/nologo", "/utf-8", "/W3", "/c", str(source), f"/Fo{target}"]
+    else:
+        command = [*configuration.split(), *flags, *(["-ffreestanding"] if profile == "freestanding" else []),
+                   "-c", str(source), "-o", str(target)]
+    result = runner.execute(command, directory / "compile", 120)
+    return result, bytes.fromhex(result["stderr"]).decode("utf-8", "replace"), target
+
+
+def check_warnings(generated, output, configuration, profile, number):
+    """Every file compiles without a warning, and GCC refuses the checks in their old form."""
+    count = 0
+    for source in sorted((generated / profile).glob("*.c")):
+        directory = output / f"{number}-{profile}-{source.stem}"
+        result, errors, _ = compile_only(configuration, profile, source, directory)
+        require(result["exit"] == 0, f"{configuration} {profile} {source.name}:\n{errors[:2000]}")
+        count += 1
+    for name in ("conversions", "lengths"):
+        directory = output / f"{number}-{profile}-{name}-old"
+        source = output / f"{number}-{profile}-{name}-old.c"
+        source.write_text(old_form((generated / profile / f"{name}.c").read_text("utf-8")), "utf-8", newline="\n")
+        result, errors, _ = compile_only(configuration, profile, source, directory)
+        if is_gcc(configuration):
+            require(result["exit"] != 0 and "type-limits" in errors, f"{configuration}: GCC accepts the old {name}")
+        else:
+            require(result["exit"] == 0, f"{configuration}: {errors[:2000]}")
+        count += 1
+    return count
+
+
+COMPARISON = """#include <limits.h>
+#include <setjmp.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+static jmp_buf stopped;
+static int cases, stops, failures;
+void old_handler(void);
+void new_handler(void);
+void old_handler(void) { longjmp(stopped, 1); }
+void new_handler(void) { longjmp(stopped, 1); }
+/* 値を符号と絶対値で持ち、どの整数型の境界も C の変換を経ずに比べる。 */
+typedef struct { int negative; uintmax_t size; } Number;
+static Number of_signed(intmax_t v) {
+    Number n;
+    n.negative = v < 0;
+    n.size = v < 0 ? (uintmax_t)0 - (uintmax_t)v : (uintmax_t)v;
+    return n;
+}
+static Number of_unsigned(uintmax_t v) { Number n; n.negative = 0; n.size = v; return n; }
+static int at_most(Number a, Number b) {
+    if (a.negative != b.negative) { return a.negative; }
+    return a.negative ? a.size >= b.size : a.size <= b.size;
+}
+static int same(Number a, Number b) { return a.negative == b.negative && a.size == b.size; }
+static Number above(Number a) {
+    if (!a.negative) { a.size++; } else if (--a.size == 0) { a.negative = 0; }
+    return a;
+}
+static Number below(Number a) {
+    if (a.negative || a.size == 0) { a.negative = 1; a.size++; } else { a.size--; }
+    return a;
+}
+static void candidates(Number *c, Number low, Number high, Number target_low, Number target_high) {
+    c[0] = low; c[1] = high; c[2] = target_low; c[3] = target_high;
+    c[4] = below(target_low);
+    c[5] = target_high.size == UINTMAX_MAX ? target_high : above(target_high);
+    c[6] = above(target_low); c[7] = below(target_high);
+    c[8] = of_signed(0); c[9] = of_signed(-1);
+}
+"""
+
+
+def number_of(target, name):
+    """A comparison of an unsigned value with zero would itself be a warning, so it is written only for signed types."""
+    if TYPES[target][1] == "0":
+        return f"of_unsigned({name})"
+    return f"({name} < 0 ? of_signed({name}) : of_unsigned((uintmax_t){name}))"
+
+
+def comparison():
+    """One function for each conversion, which runs the old and the new C and knows the right answer itself."""
+    parts = [COMPARISON]
+    for source, target in PAIRS:
+        (c_source, low, high), (c_target, target_low, target_high) = TYPES[source], TYPES[target]
+        name = f"x_{source}_to_{target}"
+        parts.append(f"""{c_target} old_{name}({c_source} v);
+{c_target} new_{name}({c_source} v);
+static void test_{name}(void) {{
+    Number c[10], low = of_signed({target_low}), high = of_unsigned({target_high});
+    volatile int k;
+    candidates(c, of_signed({low}), of_unsigned({high}), low, high);
+    for (k = 0; k < 10; k++) {{
+        volatile {c_source} v;
+        volatile {c_target} before = 0, after = 0;
+        volatile int old_stop = 0, new_stop = 0;
+        int fits = at_most(low, c[k]) && at_most(c[k], high);
+        if (!at_most(c[0], c[k]) || !at_most(c[k], c[1])) {{ continue; }}
+        v = c[k].negative ? ({c_source})(intmax_t)((uintmax_t)0 - c[k].size) : ({c_source})c[k].size;
+        if (setjmp(stopped) == 0) {{ before = old_{name}(v); }} else {{ old_stop = 1; }}
+        if (setjmp(stopped) == 0) {{ after = new_{name}(v); }} else {{ new_stop = 1; }}
+        cases++;
+        stops += new_stop;
+        if (old_stop != new_stop || before != after || new_stop == fits
+            || (fits && !same({number_of(target, 'after')}, c[k]))) {{
+            failures++;
+            printf("{name} %d\\n", k);
+        }}
+    }}
+}}
+""")
+    calls = "\n".join(f"    test_x_{source}_to_{target}();" for source, target in PAIRS)
+    parts.append(f'int main(void) {{\n{calls}\n    printf("%d %d %d\\n", cases, stops, failures);\n    return failures != 0;\n}}\n')
+    return "".join(parts)
+
+
+def check_results(generated, output, configuration, number, mutate=None):
+    """Return the numbers of compared values and of stops. The freestanding handler comes back with longjmp."""
+    directory = output / f"{number}-results"
+    directory.mkdir()
+    code = (generated / "freestanding/conversions.c").read_text("utf-8")
+    objects = []
+    for version, text in (("old", old_form(code)), ("new", mutate(code) if mutate else code)):
+        text = re.sub(r"\bx_(\w+_to_\w+)\(", rf"{version}_x_\1(", text).replace("cytlus_trap_handler", f"{version}_handler")
+        source = directory / f"{version}.c"
+        source.write_text(text, "utf-8", newline="\n")
+        result, errors, target = compile_only(configuration, "freestanding", source, directory / version, ())
+        require(result["exit"] == 0, f"{configuration} {version}: {errors[:2000]}")
+        objects.append(target)
+    source, program = directory / "comparison.c", directory / "comparison.exe"
+    source.write_text(comparison(), "utf-8", newline="\n")
+    command = [*configuration.split(), str(source), *map(str, objects)]
+    command += ["/nologo", "/utf-8", f"/Fe{program}", f"/Fo{directory}\\"] if is_msvc(configuration) else ["-o", str(program)]
+    build = runner.execute(command, directory / "link", 120)
+    require(build["exit"] == 0, f"{configuration}: {bytes.fromhex(build['stderr']).decode('utf-8', 'replace')[:2000]}")
+    run = runner.execute([str(program)], directory / "run", 60)
+    shown = bytes.fromhex(run["stdout"]).decode().split("\n")
+    require(run["exit"] == 0 and not run["timed_out"], f"{configuration}: {shown[:20]}")
+    compared, stops, failures = map(int, shown[0].split())
+    # Every conversion has at least the two ends of its source, and most of them have a value that does not fit.
+    require(failures == 0 and compared >= 5 * len(PAIRS) and stops > len(PAIRS), f"{configuration}: {shown[0]}")
+    return compared, stops
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--generated", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--cc", action="append")
+    parser.add_argument("--jobs", type=int, default=4)
+    args = parser.parse_args()
+    generated, output = args.generated.resolve(), args.output.resolve()
+    output.mkdir(parents=True)
+    configurations = with_char_signs(runner.compiler_configurations(args.cc))
+    require(len(PAIRS) == 324, "the conversions are not the 324 pairs with a C integer type")
+
+    def check(numbered):
+        number, configuration = numbered
+        compiled = 0
+        if not is_msvc(configuration):
+            compiled = sum(check_warnings(generated, output, configuration, profile, number) for profile in runner.PROFILES)
+        compared, stops = check_results(generated, output, configuration, number)
+        return {"configuration": configuration, "compiled": compiled, "compared": compared, "stops": stops}
+
+    with ThreadPoolExecutor(args.jobs) as pool:
+        rows = list(pool.map(check, enumerate(configurations)))
+    (output / "summary.json").write_text(json.dumps(rows, indent=2) + "\n", "utf-8")
+    for row in rows:
+        print("PASS {configuration}: {compiled} compilations, {compared} values, {stops} stops".format(**row))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
